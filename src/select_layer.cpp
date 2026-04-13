@@ -1,0 +1,50 @@
+#include "select_layer.hpp"
+#include "doom_layer.hpp"
+#include "wad_manager.hpp"
+// #include "DoomLayer.h"
+#include "engine/core/app.hpp"
+#include "pfd/portable-file-dialogs.h"
+
+void SelectLayer::onInit() {
+    App::get()->getWindow()->setCursorMode(CursorMode::Visible);
+}
+
+void SelectLayer::gui() {
+    ImGui::Begin("Select");
+
+    if(ImGui::Button("Load IWAD")) {
+        pfd::open_file iwad("Load IWAD", "", {"IWAD File", "*.wad"});
+
+        if(!iwad.result().empty())
+            WadManager::get()->loadIWAD(iwad.result().back());
+    }
+
+    ImGui::SameLine();
+
+    if(ImGui::Button("Add PWAD")) {
+        pfd::open_file pwads("Load PWAD", "", {"PWAD File", "*.wad"});
+
+        for(auto pwad : pwads.result())
+            WadManager::get()->loadPWAD(pwad);
+    }
+
+    if(ImGui::Button("Ti setuppo")) {
+        WadManager::get()->loadIWAD("Doom2.wad");
+    }
+
+    if(ImGui::Button("Clear"))
+        WadManager::get()->clear();
+
+    if(WadManager::get()->hasMaps()) {
+
+        ImGui::Separator();
+
+        for(const wad::Map& map : WadManager::get()->getMaps()) {
+            if(ImGui::Button(map.m_id.c_str())) {
+                App::get()->setCurrentLayer(std::make_unique<DoomLayer>(&map));
+            }
+        }
+    }
+
+    ImGui::End();
+}
