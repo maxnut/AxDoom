@@ -7,7 +7,7 @@ public:
     Thinker(DoomGame& game) : m_game(game) {}
     virtual ~Thinker() = default;
 
-    virtual void think();
+    virtual void think() = 0;
 
     void markForDeletion() { m_deleted = true; }
     bool isMarkedForDeletion() const { return m_deleted; }

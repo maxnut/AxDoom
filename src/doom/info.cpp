@@ -1,4 +1,48 @@
-// #include "info.hpp"
+#include "info.hpp"
+#include "doom/map_format.hpp"
+#include "doom/play/map.hpp"
+#include "sounds.hpp"
+
+MobjInfo::MobjInfo(const DoomMobjInfo& doomMobjInfo) {
+    m_doomednum    = doomMobjInfo.m_doomednum;
+    m_spawnstate   = doomMobjInfo.m_spawnstate;
+    m_spawnhealth  = doomMobjInfo.m_spawnhealth;
+    m_seestate     = doomMobjInfo.m_seestate;
+    m_seesound     = doomMobjInfo.m_seesound;
+    m_reactiontime = doomMobjInfo.m_reactiontime;
+    m_attacksound  = doomMobjInfo.m_attacksound;
+    m_painstate    = doomMobjInfo.m_painstate;
+    m_painchance   = doomMobjInfo.m_painchance;
+    m_painsound    = doomMobjInfo.m_painsound;
+    m_meleestate   = doomMobjInfo.m_meleestate;
+    m_missilestate = doomMobjInfo.m_missilestate;
+    m_deathstate   = doomMobjInfo.m_deathstate;
+    m_xdeathstate  = doomMobjInfo.m_xdeathstate;
+    m_deathsound   = doomMobjInfo.m_deathsound;
+    m_speed        = doomMobjInfo.m_speed;
+    m_radius       = doomMobjInfo.m_radius;
+    m_height       = doomMobjInfo.m_height;
+    m_mass         = doomMobjInfo.m_mass;
+    m_damage       = doomMobjInfo.m_damage;
+    m_activesound  = doomMobjInfo.m_activesound;
+    m_flags        = doomMobjInfo.m_flags;
+    m_raisestate   = doomMobjInfo.m_raisestate;
+    m_droppeditem  = MT_NULL;
+    m_crashstate   = 0; // not in doom
+    m_flags2       = 0; // not in doom
+
+    // mbf21
+    m_infighting_group = IG_DEFAULT;
+    m_projectile_group = PG_DEFAULT;
+    m_splash_group = SG_DEFAULT;
+    m_ripsound = sfx_None;
+    m_altspeed = NO_ALTSPEED;
+    m_meleerange = MELEERANGE;
+
+    // misc
+    m_bloodcolor = 0; // default
+    m_visibility = VF_DOOM;
+}
 
 // std::array<State, DOOM_NUMSTATES> g_doomStates = {
 //   {SPR_TROO,0,-1,NULL,S_NULL,0,0},  // S_NULL
