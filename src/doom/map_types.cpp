@@ -1,7 +1,306 @@
-// #include "map_types.hpp"
-// #include "unchanged/m_swap.hpp"
+#include "map_types.hpp"
+#include "map.hpp"
+#include "unchanged/m_swap.hpp"
+#include <cmath>
 
-// Vertex::Vertex(const wad::Vertex& vertex) {
-//     m_x = LittleShort(vertex.m_xPosition)<<FRACBITS;
-//     m_y = LittleShort(vertex.m_yPosition)<<FRACBITS;
-// }
+Vertex::Vertex(const wad::Vertex& vertex) {
+    m_x = LittleShort(vertex.m_xPosition)<<FRACBITS;
+    m_y = LittleShort(vertex.m_yPosition)<<FRACBITS;
+}
+
+Sector::Sector(const wad::Sector& sector) {
+    floorheight = LittleShort(sector.m_floorHeight)<<FRACBITS;
+    ceilingheight = LittleShort(sector.m_ceilingHeight)<<FRACBITS;
+    lightlevel = LittleShort(sector.m_lightLevel);
+    special = LittleShort(sector.m_special);
+    tag = LittleShort(sector.m_tag);
+}
+
+static float GetTexelDistance(int dx, int dy) {
+    float fx = (float)(dx)/FRACUNIT, fy = (float)(dy)/FRACUNIT;
+    return (float)((int)(0.5f + (float)std::sqrt(fx*fx + fy*fy)));
+}
+
+static int GetOffset(Vertex *v1, Vertex *v2) {
+    float a, b;
+    int r;
+    a = (float)(v1->m_x - v2->m_x) / (float)FRACUNIT;
+    b = (float)(v1->m_y - v2->m_y) / (float)FRACUNIT;
+    r = (int)(std::sqrt(a*a+b*b) * (float)FRACUNIT);
+    return r;
+}
+
+Linedef::Linedef(const wad::Linedef& linedef, Map& map) {
+    flags = (unsigned short)LittleShort(linedef.m_flags);
+    special = LittleShort(linedef.m_type);
+    id = LittleShort(linedef.m_sectorTag);
+    special_args[0] = id; // UDMF: tag -> arg0/id split
+    special_args[1] = 0;
+    special_args[2] = 0;
+    special_args[3] = 0;
+    special_args[4] = 0;
+    v1 = &map.m_vertices[(unsigned short)LittleShort(linedef.m_startVertex)];
+    v2 = &map.m_vertices[(unsigned short)LittleShort(linedef.m_endVertex)];
+    sidenum[0] = (unsigned short)LittleShort(linedef.m_frontSidedef);
+    sidenum[1] = (unsigned short)LittleShort(linedef.m_backSidedef);
+
+    if ((unsigned short) -1 == sidenum[0]) sidenum[0] = -1;
+    if ((unsigned short) -1 == sidenum[1]) sidenum[1] = -1;
+
+    // int filter;
+    // if (mbf21) filter = (*flags & ML_RESERVED && comp[comp_reservedlineflag]) ? ML_VANILLA : ML_MBF21;
+    // else filter = ML_BOOM;
+    int filter = ML_BOOM;
+
+    flags = flags & filter;
+    activation = SPAC_NONE;
+
+    dx = v2->m_x - v1->m_x;
+    dy = v2->m_y - v1->m_y;
+
+    // e6y
+    // Rounding the wall length to the nearest integer
+    // when determining length instead of always rounding down
+    // There is no more glitches on seams between identical textures.
+    texel_length = GetTexelDistance(dx, dy);
+
+    slopetype = !dx ? ST_VERTICAL :
+        !dy ? ST_HORIZONTAL :
+        Fixed::div(dy, dx) > 0 ? ST_POSITIVE : ST_NEGATIVE;
+
+    if (v1->m_x < v2->m_x) {
+        m_bbox.m_box[BOXLEFT] = v1->m_x;
+        m_bbox.m_box[BOXRIGHT] = v2->m_x;
+    }
+    else {
+        m_bbox.m_box[BOXLEFT] = v2->m_x;
+        m_bbox.m_box[BOXRIGHT] = v1->m_x;
+    }
+    if (v1->m_y < v2->m_y)
+    {
+        m_bbox.m_box[BOXBOTTOM] = v1->m_y;
+        m_bbox.m_box[BOXTOP] = v2->m_y;
+    }
+    else
+    {
+        m_bbox.m_box[BOXBOTTOM] = v2->m_y;
+        m_bbox.m_box[BOXTOP] = v1->m_y;
+    }
+
+    /* calculate sound origin of line to be its midpoint */
+    //e6y: fix sound origin for large levels
+    // no need for comp_sound test, these are only used when comp_sound = 0
+    soundorg.m_x = m_bbox.m_box[BOXLEFT] / 2 + m_bbox.m_box[BOXRIGHT] / 2;
+    soundorg.m_y = m_bbox.m_box[BOXTOP] / 2 + m_bbox.m_box[BOXBOTTOM] / 2;
+
+    {
+        /* cph 2006/09/30 - fix sidedef errors right away.
+        * cph 2002/07/20 - these errors are fatal if not fixed, so apply them
+        * in compatibility mode - a desync is better than a crash! */
+        // for (int j = 0; j < 2; j++)
+        // {
+        //     if (sidenum[j] != NO_INDEX && sidenum[j] >= numsides)
+        //     {
+        //         sidenum[j] = NO_INDEX;
+        //         lprintf(LO_DEBUG, "P_LoadLineDefs: linedef %d"
+        //                         " has out-of-range sidedef number\n", iLineID);
+        //     }
+        // }
+
+        // killough 11/98: fix common wad errors (missing sidedefs):
+
+        if (sidenum[0] == NO_INDEX) {
+            sidenum[0] = 0;  // Substitute dummy sidedef for missing right side
+        }
+
+        // if ((sidenum[1] == NO_INDEX) && (flags & ML_TWOSIDED)) {
+        //     // e6y
+        //     // ML_TWOSIDED flag shouldn't be cleared for compatibility purposes
+        //     // see CLNJ-506.LMP at https://dsdarchive.com/wads/challenj
+        //     MissedBackSideOverrun(ld);
+        //     if (!demo_compatibility || !EMULATE(OVERFLOW_MISSEDBACKSIDE))
+        //     {
+        //         flags &= ~ML_TWOSIDED;  // Clear 2s flag for missing left side
+        //     }
+
+        //     // cph - print a warning about the bug
+        //     lprintf(LO_DEBUG, "P_LoadLineDefs: linedef %d"
+        //             " has two-sided flag set, but no second sidedef\n", iLineID);
+        // }
+    }
+
+    // killough 4/4/98: support special sidedef interpretation below
+    if (sidenum[0] != NO_INDEX && special) {
+        map.m_sidedefs[sidenum[0]].special = special;
+    }
+}
+
+Sidedef::Sidedef(const wad::Sidedef& sidedef, Map& map) {
+    textureoffset = LittleShort(sidedef.m_xOffset)<<FRACBITS;
+    rowoffset = LittleShort(sidedef.m_yOffset)<<FRACBITS;
+    scalex_top = FRACUNIT;
+    scaley_top = FRACUNIT;
+    scalex_mid = FRACUNIT;
+    scaley_mid = FRACUNIT;
+    scalex_bottom = FRACUNIT;
+    scaley_bottom = FRACUNIT;
+
+    unsigned short sector_num = LittleShort(sidedef.m_sectorNumber);
+    //   if (sector_num >= map.m_sectors.size()) {
+    //     lprintf(LO_DEBUG,"P_LoadSideDefs: sidedef %i has out-of-range sector num %u\n", i, sector_num);
+    //     sector_num = 0;
+    //   }
+    sector = &map.m_sectors[sector_num];
+}
+
+Blockmap::Blockmap(const wad::Blockmap& blockmap) {
+    m_xOrigin = blockmap.m_xOrigin << FRACBITS;
+    m_yOrigin = blockmap.m_yOrigin << FRACBITS;
+    m_columns = (long)(LittleShort(blockmap.m_columns)) & 0xffff;
+    m_rows = (long)(LittleShort(blockmap.m_rows)) & 0xffff;
+    m_blocklist = blockmap.m_blocklist;
+}
+
+Thing::Thing(const wad::Thing& thing) {
+    tid = 0;
+    x = LittleShort(thing.m_xPosition) << FRACBITS;
+    y = LittleShort(thing.m_yPosition) << FRACBITS;
+    height = 0;
+    angle = LittleShort(thing.m_angle);
+    type = LittleShort(thing.m_type);
+    options = LittleShort(thing.m_flags);
+    special = 0;
+    special_args[0] = 0;
+    special_args[1] = 0;
+    special_args[2] = 0;
+    special_args[3] = 0;
+    special_args[4] = 0;
+    gravity = FRACUNIT;
+    health = FRACUNIT;
+    alpha = 1.f;
+
+    if (options & MTF_EASY) options |= MTF_SKILL1 | MTF_SKILL2;
+    if (options & MTF_NORMAL) options |= MTF_SKILL3;
+    if (options & MTF_HARD) options |= MTF_SKILL4 | MTF_SKILL5;
+}
+
+Subsector::Subsector(const wad::Subsector& subsec) {
+    numlines  = (unsigned short)LittleShort(subsec.m_numSeg);
+    firstline = (unsigned short)LittleShort(subsec.m_firstSeg);
+}
+
+Seg::Seg(const wad::Seg& seg, Map& map) {
+    unsigned short nv1 = (unsigned short)LittleShort(seg.m_startVertex);
+    unsigned short nv2 = (unsigned short)LittleShort(seg.m_endVertex);
+
+    // e6y
+    // moved down for additional checks to avoid overflow
+    // if wrong vertexe's indexes are in SEGS lump
+    // see below for more detailed information
+    //v1 = &vertexes[v1];
+    //v2 = &vertexes[v2];
+
+    // e6y: moved down, see below
+    //length  = GetDistance(v2->x - v1->x, v2->y - v1->y);
+
+    angle = (LittleShort(seg.m_angle))<<16;
+    offset =(LittleShort(seg.m_offset))<<16;
+    int nlinedef = (unsigned short)LittleShort(seg.m_linedef);
+
+    //e6y: check for wrong indexes
+    // if ((unsigned)linedef >= (unsigned)numlines)
+    // {
+    // I_Error("P_LoadSegs: seg %d references a non-existent linedef %d",
+    //     i, (unsigned)linedef);
+    // }
+
+    Linedef* ldef = &map.m_linedefs[nlinedef];
+    linedef = ldef;
+    int nside = LittleShort(seg.m_direction);
+
+    //e6y: fix wrong side index
+    if (nside != 0 && nside != 1) {
+    // lprintf(LO_DEBUG, "P_LoadSegs: seg %d contains wrong side index %d. Replaced with 1.\n", i, side);
+        nside = 1;
+    }
+
+    //e6y: check for wrong indexes
+    // if ((unsigned)ldef->sidenum[nside] >= (unsigned)numsides)
+    // {
+    // I_Error("P_LoadSegs: linedef %d for seg %d references a non-existent sidedef %d",
+    //     linedef, i, (unsigned)ldef->sidenum[side]);
+    // }
+
+    sidedef = &map.m_sidedefs[ldef->sidenum[nside]];
+
+    /* cph 2006/09/30 - our frontsector can be the second side of the
+    * linedef, so must check for NO_INDEX in case we are incorrectly
+    * referencing the back of a 1S line */
+    if (ldef->sidenum[nside] != NO_INDEX) {
+        frontsector = map.m_sidedefs[ldef->sidenum[nside]].sector;
+    }
+    else {
+        frontsector = 0;
+        // lprintf(LO_DEBUG, "P_LoadSegs: front of seg %i has no sidedef\n", i);
+    }
+
+    if (ldef->flags & ML_TWOSIDED) {
+        int sidenum = ldef->sidenum[nside ^ 1];
+
+        if (sidenum == NO_INDEX) {
+            // this is wrong
+            // backsector = GetSectorAtNullAddress();
+            static Sector nullsector;
+            static bool init = false;
+            if(!init) {
+                init = true;
+                nullsector.flags = NULL_SECTOR;
+            }
+            backsector = &nullsector;
+        }
+        else {
+            backsector = map.m_sidedefs[sidenum].sector;
+        }
+    }
+    else {
+        backsector = 0;
+    }
+
+    // e6y
+    // check and fix wrong references to non-existent vertexes
+    // see e1m9 @ NIVELES.WAD
+    // http://www.doomworld.com/idgames/index.php?id=12647
+    if (nv1 >= map.m_vertices.size() || nv2 >= map.m_vertices.size()) {
+        // char str[200] =
+        //     "P_LoadSegs: compatibility loss - seg %d references a non-existent vertex %d\n";
+
+        // if (demorecording)
+        // {
+        //     I_Error(strcat(str, "Demo recording on levels with invalid nodes is not allowed"),
+        //     i, (v1 >= numvertexes ? v1 : v2));
+        // }
+
+        // if (v1 >= numvertexes)
+        //     lprintf(LO_WARN, str, i, v1);
+        // if (v2 >= numvertexes)
+        //     lprintf(LO_WARN, str, i, v2);
+
+        if (sidedef == &map.m_sidedefs[linedef->sidenum[0]]) {
+            v1 = map.m_linedefs[seg.m_linedef].v1;
+            v2 = map.m_linedefs[seg.m_linedef].v2;
+        }
+        else {
+            v1 = map.m_linedefs[seg.m_linedef].v2;
+            v2 = map.m_linedefs[seg.m_linedef].v1;
+        }
+    }
+    else {
+        v1 = &map.m_vertices[nv1];
+        v2 = &map.m_vertices[nv2];
+    }
+
+    // Recalculate seg offsets that are sometimes incorrect
+    // with certain nodebuilders. Fixes among others, line 20365
+    // of DV.wad, map 5
+    offset = GetOffset(v1, (seg.m_direction ? ldef->v2 : ldef->v1));
+}

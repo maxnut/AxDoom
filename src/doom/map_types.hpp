@@ -1,210 +1,215 @@
-// #pragma once
+#pragma once
 
-// #include "doom/fixed.hpp"
-// #include "doom/mobj.hpp"
-// #include "doom/play/thinker.hpp"
-// #include "wad/types.hpp"
+#include "doom/bounding_box.hpp"
+#include "doom/defs.hpp"
+#include "doom/fixed.hpp"
+#include "doom/play/thinker.hpp"
+#include "wad/types.hpp"
 
-// using byte = unsigned char;
+class Mobj;
+class Map;
 
-// struct Vertex {
-//     Vertex() = default;
-//     Vertex(const wad::Vertex& vertex);
+using byte = unsigned char;
 
-//     Fixed m_x, m_y;
-//     // Fixed m_px, m_py; not sure what this is used for
-// };
+struct Vertex {
+    Vertex() = default;
+    Vertex(const wad::Vertex& vertex);
 
-// struct DegenMobj : public Thinker {
-//     void think() override {}
+    Fixed m_x, m_y;
+    // Fixed m_px, m_py; not sure what this is used for
+};
 
-//     Fixed m_x, m_y, m_z;
-// };
+struct DegenMobj {
+    Fixed m_x, m_y, m_z;
+};
 
-// constexpr int NO_TOPTEXTURES =             0x00000001;
-// constexpr int NO_BOTTOMTEXTURES =          0x00000002;
-// constexpr int SECTOR_IS_CLOSED =           0x00000004;
-// constexpr int NULL_SECTOR =                0x00000008;
-// constexpr int MISSING_TOPTEXTURES =        0x00000010;
-// constexpr int MISSING_BOTTOMTEXTURES =     0x00000020;
-// constexpr int SECF_SECRET =                0x00000040;
-// constexpr int SECF_WASSECRET =             0x00000080;
-// constexpr int SECF_HIDDEN =                0x00000100;
-// constexpr int SECF_ENDGODMODE =            0x00000200;
-// constexpr int SECF_ENDLEVEL =              0x00000400;
-// constexpr int SECF_DMGTERRAINFX =          0x00000800;
-// constexpr int SECF_HAZARD =                0x00001000;
-// constexpr int SECF_DMGUNBLOCKABLE =        0x00002000;
-// constexpr int SECF_FRICTION =              0x00004000;
-// constexpr int SECF_PUSH =                  0x00008000;
-// constexpr int SECF_NOATTACK =              0x00010000;
-// constexpr int SECF_SILENT =                0x00020000;
-// constexpr int SECF_LIGHTFLOORABSOLUTE =    0x00040000;
-// constexpr int SECF_LIGHTCEILINGABSOLUTE =  0x00080000;
-// constexpr int SECF_DAMAGEFLAGS = (SECF_ENDGODMODE|SECF_ENDLEVEL|SECF_DMGTERRAINFX|SECF_HAZARD|SECF_DMGUNBLOCKABLE);
-// constexpr int SECF_TRANSFERMASK = (SECF_SECRET|SECF_WASSECRET|SECF_DAMAGEFLAGS|SECF_FRICTION|SECF_PUSH);
+constexpr int NO_TOPTEXTURES =             0x00000001;
+constexpr int NO_BOTTOMTEXTURES =          0x00000002;
+constexpr int SECTOR_IS_CLOSED =           0x00000004;
+constexpr int NULL_SECTOR =                0x00000008;
+constexpr int MISSING_TOPTEXTURES =        0x00000010;
+constexpr int MISSING_BOTTOMTEXTURES =     0x00000020;
+constexpr int SECF_SECRET =                0x00000040;
+constexpr int SECF_WASSECRET =             0x00000080;
+constexpr int SECF_HIDDEN =                0x00000100;
+constexpr int SECF_ENDGODMODE =            0x00000200;
+constexpr int SECF_ENDLEVEL =              0x00000400;
+constexpr int SECF_DMGTERRAINFX =          0x00000800;
+constexpr int SECF_HAZARD =                0x00001000;
+constexpr int SECF_DMGUNBLOCKABLE =        0x00002000;
+constexpr int SECF_FRICTION =              0x00004000;
+constexpr int SECF_PUSH =                  0x00008000;
+constexpr int SECF_NOATTACK =              0x00010000;
+constexpr int SECF_SILENT =                0x00020000;
+constexpr int SECF_LIGHTFLOORABSOLUTE =    0x00040000;
+constexpr int SECF_LIGHTCEILINGABSOLUTE =  0x00080000;
+constexpr int SECF_DAMAGEFLAGS = (SECF_ENDGODMODE|SECF_ENDLEVEL|SECF_DMGTERRAINFX|SECF_HAZARD|SECF_DMGUNBLOCKABLE);
+constexpr int SECF_TRANSFERMASK = (SECF_SECRET|SECF_WASSECRET|SECF_DAMAGEFLAGS|SECF_FRICTION|SECF_PUSH);
 
-// // typedef struct
-// // {
-// //   short amount;
-// //   byte leakrate;
-// //   byte interval;
-// // } damage_t;
+typedef struct
+{
+  short amount;
+  byte leakrate;
+  byte interval;
+} damage_t;
 
-// struct Sector
-// {
-//   unsigned int flags;    //e6y: instead of .no_toptextures and .no_bottomtextures
-//   Fixed floorheight;
-//   Fixed ceilingheight;
-//   byte soundtraversed;   // 0 = untraversed, 1,2 = sndlines-1
-//   Mobj *soundtarget;   // thing that made a sound (or null)
-//   int blockbox[4];       // mapblock bounding box for height changes
-//   int bbox[4];           // bounding box in map units
-//   DegenMobj soundorg;  // origin for any sounds played by the sector
-//   int validcount;        // if == validcount, already checked
-//   // Needed by GL path to register flats in sector for rendering only once
-//   int gl_validcount;
-// //   mobj_t *thinglist;     // list of mobjs in sector
+struct Sector {
+    Sector() = default;
+    Sector(const wad::Sector& sector);
+    
+    unsigned int flags;    //e6y: instead of .no_toptextures and .no_bottomtextures
+    Fixed floorheight;
+    Fixed ceilingheight;
+    byte soundtraversed;   // 0 = untraversed, 1,2 = sndlines-1
+    Mobj *soundtarget;   // thing that made a sound (or null)
+    int blockbox[4];       // mapblock bounding box for height changes
+    int bbox[4];           // bounding box in map units
+    DegenMobj soundorg;  // origin for any sounds played by the sector
+    int validcount;        // if == validcount, already checked
+    // Needed by GL path to register flats in sector for rendering only once
+    //   int gl_validcount;
+    //   mobj_t *thinglist;     // list of mobjs in sector
 
-//   /* killough 8/28/98: friction is a sector property, not an mobj property.
-//    * these fields used to be in mobj_t, but presented performance problems
-//    * when processed as mobj properties. Fix is to make them sector properties.
-//    */
-//   int friction,movefactor;
+    /* killough 8/28/98: friction is a sector property, not an mobj property.
+    * these fields used to be in mobj_t, but presented performance problems
+    * when processed as mobj properties. Fix is to make them sector properties.
+    */
+    int friction = ORIG_FRICTION,movefactor = ORIG_FRICTION_FACTOR;
 
-//   // thinker_t for reversable actions
-//   void *floordata;    // jff 2/22/98 make thinkers on
-//   void *ceilingdata;  // floors, ceilings, and lights independent
-//   void *lightingdata;
+    // thinker_t for reversable actions
+    Thinker* m_floordata;    // jff 2/22/98 make thinkers on
+    Thinker* m_ceilingdata;  // floors, ceilings, and lights independent
+    Thinker* m_lightingdata;
 
-//   // jff 2/26/98 lockout machinery for stairbuilding
-//   signed char stairlock; // -2 on first locked -1 after thinker done 0 normally
-//   int prevsec;     // -1 or number of sector for previous step
-//   int nextsec;     // -1 or number of next step sector
+    // jff 2/26/98 lockout machinery for stairbuilding
+    signed char stairlock; // -2 on first locked -1 after thinker done 0 normally
+    int prevsec = -1;     // -1 or number of sector for previous step
+    int nextsec = -1;     // -1 or number of next step sector
 
-//   // killough 3/7/98: support flat heights drawn at another sector's heights
-//   int heightsec;    // other sector, or -1 if no other sector
+    // killough 3/7/98: support flat heights drawn at another sector's heights
+    int heightsec = -1;    // other sector, or -1 if no other sector
 
-//   // killough 4/4/98: dynamic colormaps
-//   short bottommap;
-//   short midmap;
-//   short topmap;
-//   short colormap;
+    // killough 4/4/98: dynamic colormaps
+    short bottommap = 0;
+    short midmap = 0;
+    short topmap = 0;
+    short colormap = 0;
 
-//   // list of mobjs that are at least partially in the sector
-//   // thinglist is a subset of touching_thinglist
-// //   struct msecnode_s *touching_thinglist;               // phares 3/14/98
-//     std::vector<Mobj*> m_touchingMobjs;
+    // list of mobjs that are at least partially in the sector
+    // thinglist is a subset of touching_thinglist
+    //   struct msecnode_s *touching_thinglist;               // phares 3/14/98
+    std::vector<Mobj*> m_touchingMobjs;
 
-//   int linecount;
-//   struct line_s **lines;
+    int linecount;
+    struct line_s **lines;
 
-//   int floorsky;
-//   int ceilingsky;
+    int floorsky = 0;
+    int ceilingsky = 0;
 
-//   // killough 3/7/98: floor and ceiling texture offsets
-//   Fixed   floor_xoffs,   floor_yoffs;
-//   Fixed ceiling_xoffs, ceiling_yoffs;
+    // killough 3/7/98: floor and ceiling texture offsets
+    Fixed floor_xoffs = 0, floor_yoffs = 0;
+    Fixed ceiling_xoffs = 0, ceiling_yoffs = 0;
 
-//   // killough 4/11/98: support for lightlevels coming from another sector
-//   int floorlightsec, ceilinglightsec;
+    // killough 4/11/98: support for lightlevels coming from another sector
+    int floorlightsec = -1, ceilinglightsec = -1;
 
-//   short floorpic;
-//   short ceilingpic;
-//   short lightlevel;
-//   short special;
-//   short tag;
+    // short floorpic;
+    // short ceilingpic;
+    short lightlevel;
+    short special;
+    short tag;
 
-//   // [kb] For R_FixWiggle
-//   int cachedheight;
-//   int scaleindex;
+    // [kb] For R_FixWiggle
+    int cachedheight = 0;
+    int scaleindex = 0;
 
-//   //e6y
-//   int INTERP_SectorFloor;
-//   int INTERP_SectorCeiling;
-//   int INTERP_FloorPanning;
-//   int INTERP_CeilingPanning;
-//   int fakegroup[2];
+    //e6y
+    int INTERP_SectorFloor;
+    int INTERP_SectorCeiling;
+    int INTERP_FloorPanning;
+    int INTERP_CeilingPanning;
+    int fakegroup[2];
 
-//   // hexen
-//   seqtype_t seqType;          // stone, metal, heavy, etc...
+    // hexen
+    // seqtype_t seqType;          // stone, metal, heavy, etc...
 
-//   // zdoom
-//   Fixed gravity;
-//   damage_t damage;
-//   short lightlevel_floor;
-//   short lightlevel_ceiling;
-//   angle_t floor_rotation;
-//   angle_t ceiling_rotation;
-//   Fixed floor_xscale;
-//   Fixed floor_yscale;
-//   Fixed ceiling_xscale;
-//   Fixed ceiling_yscale;
-// } sector_t;
+    // zdoom
+    Fixed gravity = FRACUNIT;
+    damage_t damage;
+    short lightlevel_floor;
+    short lightlevel_ceiling;
+    Angle floor_rotation = 0;
+    Angle ceiling_rotation = 0;
+    Fixed floor_xscale = FRACUNIT;
+    Fixed floor_yscale = FRACUNIT;
+    Fixed ceiling_xscale = FRACUNIT;
+    Fixed ceiling_yscale = FRACUNIT;
+};
 
 // //
 // // The SideDef.
 // //
 
-// #define SF_LIGHTABSOLUTE       0x0001
-// // #define SF_LIGHTFOG            0x0002
-// #define SF_NOFAKECONTRAST      0x0004
-// #define SF_SMOOTHLIGHTING      0x0008
-// #define SF_CLIPMIDTEX          0x0010
-// #define SF_WRAPMIDTEX          0x0020
-// // #define SF_NODECALS            0x0040
-// #define SF_LIGHTABSOLUTETOP    0x0080
-// #define SF_LIGHTABSOLUTEMID    0x0100
-// #define SF_LIGHTABSOLUTEBOTTOM 0x0200
+constexpr int SF_LIGHTABSOLUTE =        0x0001;
+// #define SF_LIGHTFOG            0x0002
+constexpr int SF_NOFAKECONTRAST =       0x0004;
+constexpr int SF_SMOOTHLIGHTING =       0x0008;
+constexpr int SF_CLIPMIDTEX =           0x0010;
+constexpr int SF_WRAPMIDTEX =           0x0020;
+// #define SF_NODECALS            0x0040
+constexpr int SF_LIGHTABSOLUTETOP =     0x0080;
+constexpr int SF_LIGHTABSOLUTEMID =     0x0100;
+constexpr int SF_LIGHTABSOLUTEBOTTOM =  0x0200;
 
-// typedef struct
-// {
-//   Fixed textureoffset; // add this to the calculated texture column
-//   Fixed rowoffset;     // add this to the calculated texture top
-//   short toptexture;      // Texture indices. We do not maintain names here.
-//   short bottomtexture;
-//   short midtexture;
-//   sector_t* sector;      // Sector the SideDef is facing.
+struct Sidedef {
+    Sidedef(const wad::Sidedef& sidedef, Map& map);
 
-//   // killough 4/4/98, 4/11/98: highest referencing special linedef's type,
-//   // or lump number of special effect. Allows texture names to be overloaded
-//   // for other functions.
+    Fixed textureoffset; // add this to the calculated texture column
+    Fixed rowoffset;     // add this to the calculated texture top
+    short toptexture;      // Texture indices. We do not maintain names here.
+    short bottomtexture;
+    short midtexture;
+    Sector* sector;      // Sector the SideDef is facing.
 
-//   int special;
+    // killough 4/4/98, 4/11/98: highest referencing special linedef's type,
+    // or lump number of special effect. Allows texture names to be overloaded
+    // for other functions.
 
-//   int INTERP_WallPanning;
+    int special;
 
-//   Fixed textureoffset_top;
-//   Fixed textureoffset_mid;
-//   Fixed textureoffset_bottom;
-//   Fixed rowoffset_top;
-//   Fixed rowoffset_mid;
-//   Fixed rowoffset_bottom;
+    int INTERP_WallPanning;
 
-//   Fixed scalex_top;
-//   Fixed scaley_top;
-//   Fixed scalex_mid;
-//   Fixed scaley_mid;
-//   Fixed scalex_bottom;
-//   Fixed scaley_bottom;
+    Fixed textureoffset_top;
+    Fixed textureoffset_mid;
+    Fixed textureoffset_bottom;
+    Fixed rowoffset_top;
+    Fixed rowoffset_mid;
+    Fixed rowoffset_bottom;
 
-//   int lightlevel;
-//   int lightlevel_top;
-//   int lightlevel_mid;
-//   int lightlevel_bottom;
-//   unsigned short flags;
-// } side_t;
+    Fixed scalex_top;
+    Fixed scaley_top;
+    Fixed scalex_mid;
+    Fixed scaley_mid;
+    Fixed scalex_bottom;
+    Fixed scaley_bottom;
 
-// //
-// // Move clipping aid for LineDefs.
-// //
-// typedef enum
-// {
-//   ST_HORIZONTAL,
-//   ST_VERTICAL,
-//   ST_POSITIVE,
-//   ST_NEGATIVE
-// } slopetype_t;
+    int lightlevel;
+    int lightlevel_top;
+    int lightlevel_mid;
+    int lightlevel_bottom;
+    unsigned short flags;
+};
+
+//
+// Move clipping aid for LineDefs.
+//
+enum SlopeType
+{
+  ST_HORIZONTAL,
+  ST_VERTICAL,
+  ST_POSITIVE,
+  ST_NEGATIVE
+};
 
 // typedef byte r_flags_t;
 // #define RF_TOP_TILE 0x01 // Upper texture needs tiling
@@ -214,66 +219,222 @@
 // #define RF_CLOSED   0x10 // Line blocks view
 // #define RF_ISOLATED 0x20 // Isolated line
 
-// typedef enum
-// {
-//   ams_default,
-//   ams_one_sided,
-//   ams_two_sided,
-//   ams_floor_diff,
-//   ams_ceiling_diff,
-//   ams_extra_floor,
-//   ams_special,
-//   ams_secret,
-//   ams_unseen,
-//   ams_locked,
-//   ams_teleport,
-//   ams_exit,
-//   ams_exit_secret,
-//   ams_unseen_secret,
-//   ams_portal,
+enum AutomapStyle
+{
+  ams_default,
+  ams_one_sided,
+  ams_two_sided,
+  ams_floor_diff,
+  ams_ceiling_diff,
+  ams_extra_floor,
+  ams_special,
+  ams_secret,
+  ams_unseen,
+  ams_locked,
+  ams_teleport,
+  ams_exit,
+  ams_exit_secret,
+  ams_unseen_secret,
+  ams_portal,
 
-//   ams_invisible,
-//   ams_revealed_secret,
-//   ams_closed_door,
-// } automap_style_t;
+  ams_invisible,
+  ams_revealed_secret,
+  ams_closed_door,
+};
 
-// typedef unsigned short line_activation_t;
-// typedef unsigned int line_flags_t;
+using LineActivation = unsigned short;
+using LineFlags = unsigned int;
+using RFlags = byte;
 
-// typedef struct line_s
-// {
-//   int iLineID;           // proff 04/05/2000: needed for OpenGL
-//   vertex_t *v1, *v2;     // Vertices, from v1 to v2.
-//   Fixed dx, dy;        // Precalculated v2 - v1 for side checking.
-//   float texel_length;
-//   line_flags_t flags;           // Animation related.
-//   short special;
-//   short id;
-//   int32_t sidenum[2];    // Visual appearance: SideDefs.
-//   Fixed bbox[4];       // A bounding box, for the linedef's extent
-//   slopetype_t slopetype; // To aid move clipping.
-//   sector_t *frontsector; // Front and back sector.
-//   sector_t *backsector;
-//   int validcount;        // if == validcount, already checked
-//   int validcount2;
-//   void *specialdata;     // thinker_t for reversable actions
-//   int r_validcount;      // cph: if == gametic, r_flags already done
-//   r_flags_t r_flags;     // cph
-//   degenmobj_t soundorg;  // sound origin for switches/buttons
+struct Linedef {
+    Linedef(const wad::Linedef& linedef, Map& map);
+        
+    Vertex *v1, *v2;     // Vertices, from v1 to v2.
+    Fixed dx, dy;        // Precalculated v2 - v1 for side checking.
+    float texel_length;
+    LineFlags flags;           // Animation related.
+    short special;
+    short id;
+    int32_t sidenum[2];    // Visual appearance: SideDefs.
+    BoundingBox m_bbox;       // A bounding box, for the linedef's extent
+    SlopeType slopetype; // To aid move clipping.
+    Sector *frontsector; // Front and back sector.
+    Sector *backsector;
+    int validcount;        // if == validcount, already checked
+    int validcount2;
+    Thinker* specialdata;     // thinker_t for reversable actions
+    int r_validcount;      // cph: if == gametic, r_flags already done
+    RFlags r_flags;     // cph
+    DegenMobj soundorg;  // sound origin for switches/buttons
 
-//   // dsda
-//   byte player_activations;
+    // dsda
+    byte player_activations;
 
-//   // hexen
-//   // also used in UDMF -- tag -> arg0/id split
-//   int special_args[5];
+    // hexen
+    // also used in UDMF -- tag -> arg0/id split
+    int special_args[5];
 
-//   // zdoom
-//   line_activation_t activation;
-//   byte locknumber;
-//   automap_style_t automap_style;
-//   int health;
-//   int healthgroup;
-//   const byte* tranmap;
-//   float alpha;
-// } line_t;
+    // zdoom
+    LineActivation activation;
+    byte locknumber;
+    AutomapStyle automap_style;
+    int health;
+    int healthgroup;
+    const byte* tranmap;
+    float alpha = 1.f;
+};
+
+// line activation
+constexpr int SPAC_NONE =      0x0000;
+constexpr int SPAC_CROSS =     0x0001;
+constexpr int SPAC_USE =       0x0002;
+constexpr int SPAC_MCROSS =    0x0004;
+constexpr int SPAC_IMPACT =    0x0008;
+constexpr int SPAC_PUSH =      0x0010;
+constexpr int SPAC_PCROSS =    0x0020;
+constexpr int SPAC_USEBACK =   0x0040;
+constexpr int SPAC_MPUSH =     0x0080;
+constexpr int SPAC_MUSE =      0x0100;
+constexpr int SPAC_ANYCROSS =  0x0200;
+constexpr int SPAC_DAMAGE =    0x0400;
+constexpr int SPAC_DEATH =     0x0800;
+
+//
+// LineDef attributes.
+//
+
+// Solid, is an obstacle.
+constexpr int ML_BLOCKING =       0x0001;
+
+// Blocks monsters only.
+constexpr int ML_BLOCKMONSTERS =  0x0002;
+
+// Backside will not be drawn if not two sided.
+constexpr int ML_TWOSIDED =       0x0004;
+
+// If a texture is pegged, the texture will have
+// the end exposed to air held constant at the
+// top or bottom of the texture (stairs or pulled
+// down things) and will move with a height change
+// of one of the neighbor sectors.
+// Unpegged textures always have the first row of
+// the texture at the top pixel of the line for both
+// top and bottom textures (use next to windows).
+
+// upper texture unpegged
+constexpr int ML_DONTPEGTOP =     0x0008;
+
+// lower texture unpegged
+constexpr int ML_DONTPEGBOTTOM =  0x0010;
+
+// In AutoMap: don't map as two sided: IT'S A SECRET!
+constexpr int ML_SECRET =         0x0020;
+
+// Sound rendering: don't let sound cross two of these.
+constexpr int ML_SOUNDBLOCK =     0x0040;
+
+// Don't draw on the automap at all.
+constexpr int ML_DONTDRAW =       0x0080;
+
+// Set if already seen, thus drawn in automap.
+constexpr int ML_MAPPED =         0x0100;
+
+//jff 3/21/98 Set if line absorbs use by player
+//allow multiple push/switch triggers to be used on one push
+constexpr int ML_PASSUSE =  0x0200;
+
+// Reserved by EE
+// SoM 9/02/02: 3D Middletexture flag!
+constexpr int ML_ETERNITY =  0x0400;
+
+// haleyjd 05/02/06: Although it was believed until now that a reserved line
+// flag was unnecessary, a problem with Ultimate DOOM E2M7 has disproven this
+// theory. It has roughly 1000 linedefs with 0xFE00 masked into the flags, so
+// making the next line flag reserved and using it to toggle off ALL extended
+// flags will preserve compatibility for such maps. I have been told this map
+// is one of the first ever created, so it may have something to do with that.
+constexpr int ML_RESERVED =  0x0800;
+
+// mbf21
+constexpr int ML_BLOCKLANDMONSTERS =  0x1000;
+constexpr int ML_BLOCKPLAYERS =       0x2000;
+
+constexpr int ML_VANILLA =  0x01ff;
+constexpr int ML_BOOM =     0x03ff;
+constexpr int ML_MBF21 =    0x3fff;
+
+// extensions
+constexpr int ML_MONSTERSCANACTIVATE =  0x4000; // zdoom
+constexpr int ML_BLOCKEVERYTHING =      0x8000; // zdoom
+
+constexpr int ML_REPEATSPECIAL =        0x00010000; // hexen
+
+// udmf
+constexpr int ML_CLIPMIDTEX =           0x00020000;
+constexpr int ML_BLOCKSIGHT =           0x00040000;
+constexpr int ML_BLOCKHITSCAN =         0x00080000;
+constexpr int ML_BLOCKPROJECTILES =     0x00100000;
+constexpr int ML_BLOCKUSE =             0x00200000;
+constexpr int ML_BLOCKFLOATERS =        0x00400000;
+constexpr int ML_JUMPOVER =             0x00800000;
+constexpr int ML_3DMIDTEX =             0x01000000;
+constexpr int ML_3DMIDTEXIMPASSIBLE =   0x02000000;
+constexpr int ML_FIRSTSIDEONLY =        0x04000000;
+constexpr int ML_REVEALED =             0x08000000;
+constexpr int ML_CHECKSWITCHRANGE =     0x10000000;
+constexpr int ML_WRAPMIDTEX =           0x20000000;
+
+constexpr unsigned int NO_INDEX = -1;
+
+struct Blockmap {
+    Blockmap() = default;
+    Blockmap(const wad::Blockmap& blockmap);
+
+    int m_xOrigin;
+    int m_yOrigin;
+    int m_columns;
+    int m_rows;
+    std::vector<std::pair<int16_t, int16_t>> m_blocklist;
+};
+
+struct Thing {
+    Thing() = default;
+    Thing(const wad::Thing& thing);
+
+    short tid;
+    Fixed x;
+    Fixed y;
+    Fixed height;
+    short angle;
+    short type;
+    int options;
+    int special;
+    int special_args[5];
+    Fixed gravity;
+    Fixed health;
+    float alpha;
+};
+
+struct Subsector {
+    Subsector(const wad::Subsector& subsec);
+
+    int numlines;
+    int firstline;
+};
+
+struct Seg {
+    Seg(const wad::Seg& seg, Map& map);
+
+    Vertex *v1, *v2;
+    Sidedef* sidedef;
+    Linedef* linedef;
+    // Sector references.
+    // Could be retrieved from linedef, too
+    // (but that would be slower -- killough)
+    // backsector is NULL for one sided lines
+    Sector *frontsector, *backsector;
+    Fixed offset;
+    Angle angle;
+    Angle pangle; // re-calculated angle used for rendering
+    uint32_t halflength; // fix long wall wobble
+};

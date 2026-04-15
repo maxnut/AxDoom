@@ -335,4 +335,25 @@ namespace wad {
         return lump.m_size == 4096;
     }
 
+    void Blockmap::read(Reader& reader) {
+        std::streamoff beg = reader.position();
+
+        m_xOrigin = reader.readShort();
+        m_yOrigin = reader.readShort();
+        m_columns = reader.readShort();
+        m_rows = reader.readShort();
+
+        size_t count = m_columns * m_rows;
+        std::vector<int> offsets;
+        offsets.reserve(count);
+        m_blocklist.reserve(count);
+        for(size_t i = 0; i < count; i++) {
+            offsets.push_back(reader.readShort() * 2);
+        }
+
+        for(int offset : offsets) {
+            reader.seek(beg + offset);
+            m_blocklist.push_back({reader.readShort(), reader.readShort()});
+        }
+    }
 }

@@ -18,6 +18,7 @@ namespace wad
         std::vector<Subsector> m_subsectors;
         std::vector<Node> m_nodes;
         std::vector<Sector> m_sectors;
+        Blockmap m_blockmap;
 
         Map(const std::string& id) : m_id(id) {}
         Map() = default;

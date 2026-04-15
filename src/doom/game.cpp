@@ -3,7 +3,7 @@
 #include "doom/info.hpp"
 
 void Game::loadMap(const wad::Map& map) {
-
+    m_map = Map(map);
 }
 
 DoomGame::DoomGame() {

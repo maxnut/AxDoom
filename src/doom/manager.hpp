@@ -1,13 +1,13 @@
 #pragma once
 
-class DoomGame;
+class Game;
 
 class Manager {
 public:
-    Manager(DoomGame& game) : m_game(game) {}
+    Manager(Game& game) : m_game(game) {}
 
     virtual void tick() = 0;
 
 protected:
-    DoomGame& m_game;
+    Game& m_game;
 };

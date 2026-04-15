@@ -1,10 +1,10 @@
 #pragma once
 
-class DoomGame;
+class Game;
 
 class Thinker {
 public:
-    Thinker(DoomGame& game) : m_game(game) {}
+    Thinker(Game& game) : m_game(game) {}
     virtual ~Thinker() = default;
 
     virtual void think() = 0;
@@ -15,5 +15,5 @@ public:
 protected:
     bool m_deleted = false;
 
-    DoomGame& m_game;
+    Game& m_game;
 };

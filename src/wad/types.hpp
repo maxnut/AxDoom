@@ -4,6 +4,7 @@
 #include <cstdint>
 #include <string>
 #include <unordered_map>
+#include <utility>
 #include <vector>
 
 namespace wad {
@@ -62,8 +63,8 @@ namespace wad {
         int16_t m_type;
         int16_t m_sectorTag;
         uint16_t m_frontSidedef;
+        
         uint16_t m_backSidedef;
-
         Linedef() = default;
         Linedef(Reader& reader);
         void read(Reader& reader) override;
@@ -247,6 +248,17 @@ namespace wad {
         void print() override {};
 
         static bool checkValid(LumpEntry& lump, Reader& reader);
+    };
+
+    struct Blockmap : public Type {
+        int16_t m_xOrigin;
+        int16_t m_yOrigin;
+        int16_t m_columns;
+        int16_t m_rows;
+        std::vector<std::pair<int16_t, int16_t>> m_blocklist;
+        
+        void read(Reader& reader) override;
+        void print() override {};
     };
 
 }

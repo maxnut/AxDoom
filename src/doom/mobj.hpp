@@ -2,15 +2,269 @@
 
 #include "doom/fixed.hpp"
 #include "doom/info.hpp"
+#include "doom/map_types.hpp"
 #include "doom/play/thinker.hpp"
+#include <vector>
+
+struct Specialval {
+    int i;
+    Mobj* m;
+};
 
 class Mobj : public Thinker {
 public:
+    Mobj(Game& game) : Thinker(game) {}
+
     void think() override {}
 
+    int getSpawnHealth() const;
+    bool isAlive() const;
+
 public:
-    Fixed m_x, m_y, m_z;
-    Angle m_angle;
-    Spritenum m_spritenum;
-    int m_frame;
+    Fixed x, y, z;
+    Angle angle;
+    Spritenum spritenum;
+    int frame;
+    Subsector* subsector;
+    Fixed floorz;
+    Fixed ceilingz;
+
+    // killough 11/98: the lowest floor over all contacted Sectors.
+    Fixed dropoffz;
+
+    // For movement checking.
+    Fixed radius;
+    Fixed height;
+
+    // Momentums, used to update position.
+    Fixed             momx;
+    Fixed             momy;
+    Fixed             momz;
+
+    // If == validcount, already checked.
+    int                 validcount;
+
+    MobjType          type;
+    MobjInfo*         info;   // &mobjinfo[mobj->type]
+
+    int                 tics;   // state tic counter
+    State*            state;
+    uint64_t            flags;
+    int                 intflags;  // killough 9/15/98: internal flags
+    int                 health;
+
+    // Movement direction, movement generation (zig-zagging).
+    short               movedir;        // 0-7
+    short               movecount;      // when 0, select a new dir
+    short               strafecount;    // killough 9/8/98: monster strafing
+
+    // Thing being chased/attacked (or NULL),
+    // also the originator for missiles.
+    Mobj*      target;
+
+    // Reaction time: if non 0, don't attack yet.
+    // Used by player to freeze a bit after teleporting.
+    short               reactiontime;
+
+    // If >0, the current target will be chased no
+    // matter what (even if shot by another object)
+    short               threshold;
+
+    // killough 9/9/98: How long a monster pursues a target.
+    short               pursuecount;
+
+    short               gear; // killough 11/98: used in torque simulation
+
+    // Additional info record for player avatars only.
+    // Only valid if type == MT_PLAYER
+    // struct player_s*    player;
+
+    // Player number last looked for.
+    short               lastlook;
+
+    // For nightmare respawn.
+    Thing          spawnpoint;
+
+    // Thing being chased/attacked for tracers.
+    Mobj*      tracer;
+
+    // new field: last known enemy -- killough 2/15/98
+    Mobj*      lastenemy;
+
+    // killough 8/2/98: friction properties part of sectors,
+    // not objects -- removed friction properties from here
+    // e6y: restored friction properties here
+    // Friction values for the sector the object is in
+    int friction;                                           // phares 3/17/98
+    int movefactor;
+
+    // a linked list of sectors where this object appears
+    // struct msecnode_s* touching_sectorlist;                 // phares 3/14/98
+    std::vector<Sector*> m_touchingSectors;
+
+    Fixed             PrevX;
+    Fixed             PrevY;
+    Fixed             PrevZ;
+
+    //e6y
+    Angle             pitch;  // orientation
+    int index;
+    short patch_width;
+
+    int iden_nums;		// hi word stores thing num, low word identifier num
+
+    // heretic
+    int damage;                 // For missiles
+    uint64_t flags2;           // Heretic & MBF21 flags
+    Specialval special1;      // Special info
+    Specialval special2;      // Special info
+
+    // hexen
+    Fixed floorpic;           // contacted sec floorpic
+    Fixed floorclip;          // value to use for floor clipping
+    int archiveNum;             // Identity during archive
+    short tid;                  // thing identifier
+    int special;                // special
+    int special_args[5];        // special arguments
+
+    // zdoom
+    Fixed gravity;
+    float alpha;
+
+    // misc
+    byte color;
+    const byte* tranmap;
+};
+
+//
+// Misc. mobj flags
+//
+
+// Call P_SpecialThing when touched.
+constexpr uint64_t MF_SPECIAL =      0x0000000000000001ull;
+// Blocks.
+constexpr uint64_t MF_SOLID =        0x0000000000000002ull;
+// Can be hit.
+constexpr uint64_t MF_SHOOTABLE =    0x0000000000000004ull;
+// Don't use the sector links (invisible but touchable).
+constexpr uint64_t MF_NOSECTOR =     0x0000000000000008ull;
+// Don't use the blocklinks (inert but displayable)
+constexpr uint64_t MF_NOBLOCKMAP =   0x0000000000000010ull;
+
+// Not to be activated by sound, deaf monster.
+constexpr uint64_t MF_AMBUSH =       0x0000000000000020ull;
+// Will try to attack right back.
+constexpr uint64_t MF_JUSTHIT =      0x0000000000000040ull;
+// Will take at least one step before attacking.
+constexpr uint64_t MF_JUSTATTACKED = 0x0000000000000080ull;
+// On level spawning (initial position),
+//  hang from ceiling instead of stand on floor.
+constexpr uint64_t MF_SPAWNCEILING = 0x0000000000000100ull;
+// Don't apply gravity (every tic),
+//  that is, object will float, keeping current height
+//  or changing it actively.
+constexpr uint64_t MF_NOGRAVITY =    0x0000000000000200ull;
+
+// Movement flags.
+// This allows jumps from high places.
+constexpr uint64_t MF_DROPOFF =      0x0000000000000400ull;
+// For players, will pick up items.
+constexpr uint64_t MF_PICKUP =       0x0000000000000800ull;
+// Player cheat. ???
+constexpr uint64_t MF_NOCLIP =       0x0000000000001000ull;
+// Player: keep info about sliding along walls.
+constexpr uint64_t MF_SLIDE =        0x0000000000002000ull;
+// Allow moves to any height, no gravity.
+// For active floaters, e.g. cacodemons, pain elementals.
+constexpr uint64_t MF_FLOAT =        0x0000000000004000ull;
+// Don't cross lines
+//   ??? or look at heights on teleport.
+constexpr uint64_t MF_TELEPORT =     0x0000000000008000ull;
+// Don't hit same species, explode on block.
+// Player missiles as well as fireballs of various kinds.
+constexpr uint64_t MF_MISSILE =      0x0000000000010000ull;
+// Dropped by a demon, not level spawned.
+// E.g. ammo clips dropped by dying former humans.
+constexpr uint64_t MF_DROPPED =      0x0000000000020000ull;
+// Use fuzzy draw (shadow demons or spectres),
+//  temporary player invisibility powerup.
+constexpr uint64_t MF_SHADOW =       0x0000000000040000ull;
+// Flag: don't bleed when shot (use puff),
+//  barrels and shootable furniture shall not bleed.
+constexpr uint64_t MF_NOBLOOD =      0x0000000000080000ull;
+// Don't stop moving halfway off a step,
+//  that is, have dead bodies slide down all the way.
+constexpr uint64_t MF_CORPSE =       0x0000000000100000ull;
+// Floating to a height for a move, ???
+//  don't auto float to target's height.
+constexpr uint64_t MF_INFLOAT =      0x0000000000200000ull;
+
+// On kill, count this enemy object
+//  towards intermission kill total.
+// Happy gathering.
+constexpr uint64_t MF_COUNTKILL =    0x0000000000400000ull;
+
+// On picking up, count this item object
+//  towards intermission item total.
+constexpr uint64_t MF_COUNTITEM =    0x0000000000800000ull;
+
+// Special handling: skull in flight.
+// Neither a cacodemon nor a missile.
+constexpr uint64_t MF_SKULLFLY =     0x0000000001000000ull;
+
+// Don't spawn this object
+//  in death match mode (e.g. key cards).
+constexpr uint64_t MF_NOTDMATCH =    0x0000000002000000ull;
+
+// Player sprites in multiplayer modes are modified
+//  using an internal color lookup table for re-indexing.
+// If 0x4 0x8 or 0xc,
+//  use a translation table for player colormaps
+constexpr uint64_t MF_TRANSLATION =  (uint64_t)(0x000000000c000000);
+constexpr uint64_t MF_TRANSLATION1 = 0x0000000004000000ull;
+constexpr uint64_t MF_TRANSLATION2 = 0x0000000008000000ull;
+// Hmm ???.
+constexpr uint64_t MF_TRANSSHIFT = 26;
+
+constexpr uint64_t MF_UNUSED2 =      0x0000000010000000ull;
+constexpr uint64_t MF_UNUSED3 =      0x0000000020000000ull;
+
+    // Translucent sprite?                                          // phares
+constexpr uint64_t MF_TRANSLUCENT =  0x0000000040000000ull;
+
+// this is free            0x0000000100000000ull
+
+// these are greater than an int. That's why the flags below are now uint64_t
+
+constexpr uint64_t MF_TOUCHY =          0x0000000100000000ull;
+constexpr uint64_t MF_BOUNCES =         0x0000000200000000ull;
+constexpr uint64_t MF_FRIEND =          0x0000000400000000ull;
+
+constexpr uint64_t MF_RESSURECTED =     0x0000001000000000ull;
+constexpr uint64_t MF_NO_DEPTH_TEST =   0x0000002000000000ull;
+constexpr uint64_t MF_FOREGROUND =      0x0000004000000000ull;
+constexpr uint64_t MF_PLAYERSPRITE =    0x0000008000000000ull;
+
+// This actor not targetted when it hurts something else
+constexpr uint64_t MF_NOTARGET =        0x0000010000000000ull;
+// fly mode is active
+constexpr uint64_t MF_FLY =             0x0000020000000000ull;
+
+// hexen
+constexpr uint64_t MF_ALTSHADOW = 0x0000040000000000ull; // alternate translucent draw
+constexpr uint64_t MF_ICECORPSE = 0x0000080000000000ull; // a frozen corpse (for blasting)
+
+// hexen_note: MF_TRANSLATION covers doom's (MF_TRANSLATION | MF_UNUSED2)
+
+
+// killough 9/15/98: Same, but internal flags, not intended for .deh
+// (some degree of opaqueness is good, to avoid compatibility woes)
+
+enum {
+    MIF_FALLING = 1,      // Object is falling
+    MIF_ARMED = 2,        // Object is armed (for MF_TOUCHY objects)
+    MIF_SCROLLING = 4,    // Object is affected by scroller / pusher / puller
+    MIF_PLAYER_DAMAGED_BARREL = 8,
+    MIF_SPAWNED_BY_ICON = 16,
+    MIF_FAKE = 32, // Not a real thing, transient (e.g., for cheats)
 };
