@@ -2,6 +2,8 @@
 
 #include "doom/fixed.hpp"
 
+namespace doom {
+
 constexpr int USERANGE =        (64*FRACUNIT);
 constexpr int MELEERANGE =      (64*FRACUNIT);
 constexpr int MISSILERANGE =    (32*64*FRACUNIT);
@@ -19,3 +21,5 @@ constexpr int STAIRS_UNINITIALIZED_CRUSH_FIELD_VALUE = -2;
 
 constexpr int BF_DAMAGESOURCE = 0x01;
 constexpr int BF_HORIZONTAL =   0x02;
+
+}

@@ -1,5 +1,17 @@
 #pragma once
 
+namespace doom {
+
+enum ThinkerClass {
+    th_delete,
+    th_misc,
+    th_friends,
+    th_enemies,
+    NUMTHCLASS,
+    th_all = NUMTHCLASS, /* For P_NextThinker, indicates "any class" */
+    th_null // only initial value
+};
+
 class Game;
 
 class Thinker {
@@ -9,11 +21,17 @@ public:
 
     virtual void think() = 0;
 
+    void setClass(ThinkerClass tclass) { m_class = tclass; }
+
     void markForDeletion() { m_deleted = true; }
     bool isMarkedForDeletion() const { return m_deleted; }
+    ThinkerClass getClass() const { return m_class; }
 
 protected:
     bool m_deleted = false;
+    ThinkerClass m_class = th_null;
 
     Game& m_game;
 };
+
+}

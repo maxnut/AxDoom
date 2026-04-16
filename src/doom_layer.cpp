@@ -8,8 +8,9 @@
 
 #include <imgui.h>
 
-DoomLayer::DoomLayer(const wad::Map* map) {
-    m_map = map;
+DoomLayer::DoomLayer(const wad::Map& map) : m_map(map) {
+    m_game = std::make_unique<doom::DoomGame>();
+    m_game->loadMap(map);
 }
 
 void DoomLayer::onInit() {
@@ -19,7 +20,7 @@ void DoomLayer::onInit() {
 
     Mesher mesher(m_map);
 
-    for(size_t i = 0; i < m_map->m_sectors.size(); i++) {
+    for(size_t i = 0; i < m_map.m_sectors.size(); i++) {
         m_shapes.push_back(mesher.detectShapes(i));
     }
     
@@ -42,6 +43,8 @@ void DoomLayer::onInit() {
 }
 
 void DoomLayer::update() {
+    m_game->m_playManager.tick();
+    
     auto input = App::get()->getInput();
 
     if(m_canMove) {

@@ -1,10 +1,11 @@
 #pragma once
 
-#include "doom/fixed.hpp"
 #include "doom/info.hpp"
 #include "doom/map_types.hpp"
 #include "doom/play/thinker.hpp"
 #include <vector>
+
+namespace doom {
 
 struct Specialval {
     int i;
@@ -19,6 +20,7 @@ public:
 
     int getSpawnHealth() const;
     bool isAlive() const;
+    bool isSentient() const;
 
 public:
     Fixed x, y, z;
@@ -135,6 +137,24 @@ public:
     byte color;
     const byte* tranmap;
 };
+
+constexpr int MAXMOVE =         (30*FRACUNIT);
+
+constexpr int ONFLOORZ =        INT_MIN;
+constexpr int ONCEILINGZ =      INT_MAX;
+constexpr int FLOATRANDZ =     (INT_MAX-1);
+
+// Time interval for item respawning.
+constexpr int ITEMQUESIZE =     128;
+
+constexpr int FLOATSPEED =      (FRACUNIT*4);
+constexpr int STOPSPEED =       (FRACUNIT/16);
+
+// killough 11/98:
+// For torque simulation:
+
+constexpr int OVERDRIVE = 6;
+constexpr int MAXGEAR = (OVERDRIVE+16);
 
 //
 // Misc. mobj flags
@@ -268,3 +288,78 @@ enum {
     MIF_SPAWNED_BY_ICON = 16,
     MIF_FAKE = 32, // Not a real thing, transient (e.g., for cheats)
 };
+
+// --- mobj.flags2 ---
+
+constexpr uint64_t MF2_LOGRAV =         0x00000001ull;  // alternate gravity setting
+constexpr uint64_t MF2_WINDTHRUST =     0x00000002ull;  // gets pushed around by the wind
+constexpr uint64_t MF2_FLOORBOUNCE =    0x00000004ull;  // bounces off the floor
+constexpr uint64_t MF2_THRUGHOST =      0x00000008ull;  // missile will pass through ghosts
+constexpr uint64_t MF2_FLY =            0x00000010ull;  // fly mode is active
+constexpr uint64_t MF2_FOOTCLIP =       0x00000020ull;  // if feet are allowed to be clipped
+constexpr uint64_t MF2_SPAWNFLOAT =     0x00000040ull;  // spawn random float z
+constexpr uint64_t MF2_NOTELEPORT =     0x00000080ull;  // does not teleport
+constexpr uint64_t MF2_RIP =            0x00000100ull;  // missile rips through solid
+constexpr uint64_t MF2_PUSHABLE =       0x00000200ull;  // can be pushed by other moving
+constexpr uint64_t MF2_SLIDE =          0x00000400ull;  // slides against walls
+constexpr uint64_t MF2_ONMOBJ =         0x00000800ull;  // mobj is resting on top of another
+constexpr uint64_t MF2_PASSMOBJ =       0x00001000ull;  // Enable z block checking (pass over / under)
+constexpr uint64_t MF2_CANNOTPUSH =     0x00002000ull;  // cannot push other pushable mobjs
+constexpr uint64_t MF2_FEETARECLIPPED = 0x00004000ull;  // a mobj's feet are now being cut
+constexpr uint64_t MF2_BOSS =           0x00008000ull;  // mobj is a major boss
+constexpr uint64_t MF2_FIREDAMAGE =     0x00010000ull;  // does fire damage
+constexpr uint64_t MF2_NODMGTHRUST =    0x00020000ull;  // does not thrust target when
+constexpr uint64_t MF2_TELESTOMP =      0x00040000ull;  // mobj can stomp another
+constexpr uint64_t MF2_FLOATBOB =       0x00080000ull;  // use float bobbing z movement
+constexpr uint64_t MF2_DONTDRAW =       0x00100000ull;  // don't generate a vissprite
+
+// mbf21
+constexpr uint64_t MF2_SHORTMRANGE =    0x00200000ull; // has short missile range (archvile)
+constexpr uint64_t MF2_DMGIGNORED =     0x00400000ull; // other things ignore its attacks (archvile)
+constexpr uint64_t MF2_NORADIUSDMG =    0x00800000ull; // Doesn't take damage from blast radii
+constexpr uint64_t MF2_FORCERADIUSDMG = 0x01000000ull; // Does radius damage to everything, no exceptions
+constexpr uint64_t MF2_HIGHERMPROB =    0x02000000ull; // min prob. of miss. att. = 37.5% vs 22%
+constexpr uint64_t MF2_RANGEHALF =      0x04000000ull; // use half actual distance for missile attack probability
+constexpr uint64_t MF2_NOTHRESHOLD =    0x08000000ull; // has no target threshold
+constexpr uint64_t MF2_MAP07BOSS1 =     0x10000000ull; // is a MAP07 boss type 1 (666)
+constexpr uint64_t MF2_MAP07BOSS2 =     0x20000000ull; // is a MAP07 boss type 2 (667)
+constexpr uint64_t MF2_E1M8BOSS =       0x40000000ull; // is an E1M8 boss
+constexpr uint64_t MF2_E2M8BOSS =       0x80000000ull; // is an E2M8 boss
+constexpr uint64_t MF2_E3M8BOSS =  0x0000000100000000ull; // is an E3M8 boss
+constexpr uint64_t MF2_E4M6BOSS =  0x0000000200000000ull; // is an E4M6 boss
+constexpr uint64_t MF2_E4M8BOSS =  0x0000000400000000ull; // is an E4M8 boss
+constexpr uint64_t MF2_LONGMELEE = 0x0000000800000000ull; // has long melee range (revenant)
+constexpr uint64_t MF2_FULLVOLSOUNDS = 0x0000001000000000ull; // full volume see / death sound
+
+// hexen
+constexpr uint64_t MF2_BLASTED =	          0x0000002000000000ull; // missile will pass through ghosts
+constexpr uint64_t MF2_IMPACT =            0x0000004000000000ull; // an MF_MISSILE mobj can activate SPAC_IMPACT
+constexpr uint64_t MF2_PUSHWALL =          0x0000008000000000ull; // mobj can push walls
+constexpr uint64_t MF2_MCROSS =            0x0000010000000000ull; // can activate monster cross lines
+constexpr uint64_t MF2_PCROSS =            0x0000020000000000ull; // can activate projectile cross lines
+constexpr uint64_t MF2_CANTLEAVEFLOORPIC = 0x0000040000000000ull; // stay within a certain floor type
+constexpr uint64_t MF2_NONSHOOTABLE =      0x0000080000000000ull; // mobj is totally non-shootable, but still considered solid
+constexpr uint64_t MF2_INVULNERABLE =      0x0000100000000000ull; // mobj is invulnerable
+constexpr uint64_t MF2_DORMANT =           0x0000200000000000ull; // thing is dormant
+constexpr uint64_t MF2_ICEDAMAGE =         0x0000400000000000ull; // does ice damage
+constexpr uint64_t MF2_SEEKERMISSILE =     0x0000800000000000ull; // is a seeker (for reflection)
+constexpr uint64_t MF2_REFLECTIVE =        0x0001000000000000ull; // reflects missiles
+
+// zdoom
+constexpr uint64_t MF2_CANUSEWALLS =       0x0002000000000000ull; // can activate use lines
+constexpr uint64_t MF2_COUNTSECRET =       0x0004000000000000ull; // picking up counts as a secret
+
+constexpr int AMMO_GWND_WIMPY = 10;
+constexpr int AMMO_GWND_HEFTY = 50;
+constexpr int AMMO_CBOW_WIMPY = 5;
+constexpr int AMMO_CBOW_HEFTY = 20;
+constexpr int AMMO_BLSR_WIMPY = 10;
+constexpr int AMMO_BLSR_HEFTY = 25;
+constexpr int AMMO_SKRD_WIMPY = 20;
+constexpr int AMMO_SKRD_HEFTY = 100;
+constexpr int AMMO_PHRD_WIMPY = 1;
+constexpr int AMMO_PHRD_HEFTY = 10;
+constexpr int AMMO_MACE_WIMPY = 20;
+constexpr int AMMO_MACE_HEFTY = 100;
+
+}

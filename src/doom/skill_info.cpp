@@ -1,5 +1,7 @@
 #include "skill_info.hpp"
 
+namespace doom {
+
 extern const std::array<SkillInfo, 5> g_doomSkillInfos = {
     SkillInfo{
         .ammo_factor = FRACUNIT * 2,
@@ -41,3 +43,5 @@ extern const std::array<SkillInfo, 5> g_doomSkillInfos = {
         .flags = SI_FAST_MONSTERS | SI_INSTANT_REACTION | SI_MUST_CONFIRM
     },
 };
+
+}

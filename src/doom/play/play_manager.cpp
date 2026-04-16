@@ -1,5 +1,12 @@
 #include "play_manager.hpp"
 #include "doom/game.hpp"
+#include "doom/map_types.hpp"
+#include "doom/play/thinker.hpp"
+#include "doom/utils.hpp"
+
+#include <memory>
+
+namespace doom {
 
 void PlayManager::tick() {
     runThinkers();
@@ -7,8 +14,11 @@ void PlayManager::tick() {
 }
 
 void PlayManager::runThinkers() {
-    for(auto& thinker : m_thinkers) {
-        if(thinker->isMarkedForDeletion()) continue;
+    for(auto& thinker : m_thinkers[th_all]) {
+        if(thinker->isMarkedForDeletion()) {
+            std::erase(m_thinkers[thinker->getClass()], thinker);
+            continue;
+        }
         thinker->think();
     }
 
@@ -16,9 +26,28 @@ void PlayManager::runThinkers() {
 }
 
 void PlayManager::cleanThinkers() {
-    std::erase_if(m_thinkers, [](auto& t){ return t->isMarkedForDeletion(); });
+    std::erase_if(m_thinkers[th_all], [](auto& t){ return t->isMarkedForDeletion(); });
 }
 
+void PlayManager::addThinker(std::shared_ptr<Thinker> thinker) {
+    m_thinkers[th_all].push_back(thinker);
+    updateThinkerClass(thinker);
+}
+
+void PlayManager::updateThinkerClass(std::shared_ptr<Thinker> thinker) {
+    ThinkerClass tclass = th_misc;
+    if(thinker->isMarkedForDeletion()) tclass = th_delete;
+    else if(auto mobj = std::dynamic_pointer_cast<Mobj>(thinker); mobj && mobj->health > 0 && mobj->flags & MF_COUNTKILL || mobj->type == MT_SKULL) {
+        tclass = mobj->flags & MF_FRIEND ? th_friends : th_enemies;
+    } 
+
+    if(thinker->getClass() != th_null) {
+        std::erase(m_thinkers[thinker->getClass()], thinker);
+    }
+
+    thinker->setClass(tclass);
+    m_thinkers[tclass].push_back(thinker);
+}
 
 std::shared_ptr<Mobj> PlayManager::spawnMobj(Fixed x, Fixed y, Fixed z, MobjType type) {
     MobjInfo* info = &m_game.m_mobjInfo[type];
@@ -32,14 +61,14 @@ std::shared_ptr<Mobj> PlayManager::spawnMobj(Fixed x, Fixed y, Fixed z, MobjType
     mobj->height = info->m_height;                                      // phares
     mobj->flags  = info->m_flags;
     mobj->flags2 = info->m_flags2;
-    // if (raven) mobj->damage = info->m_damage;
+    if (m_game.isRaven()) mobj->damage = info->m_damage;
 
     /* killough 8/23/98: no friends, bouncers, or touchy things in old demos */
-    // if (!mbf_features)
-    //     mobj->flags &= ~(MF_BOUNCES | MF_FRIEND | MF_TOUCHY);
-    // else
-    //     if (type == g_mt_player)         // Except in old demos, players
-    //     mobj->flags |= MF_FRIEND;    // are always friends.
+    if (!m_game.hasMBFFeatures())
+        mobj->flags &= ~(MF_BOUNCES | MF_FRIEND | MF_TOUCHY);
+    else if (type == m_game.m_mtPlayer) {         // Except in old demos, players
+        mobj->flags |= MF_FRIEND;    // are always friends.
+    }
 
     // if (map_info.flags & MI_PASSOVER && mobj->flags & MF_SOLID)
     //     mobj->flags2 |= MF2_PASSMOBJ;
@@ -49,23 +78,22 @@ std::shared_ptr<Mobj> PlayManager::spawnMobj(Fixed x, Fixed y, Fixed z, MobjType
     if (!(m_game.m_skillInfo.flags & SI_INSTANT_REACTION))
         mobj->reactiontime = info->m_reactiontime;
 
-    if (type != ZMT_AMBIENTSOUND)
-        mobj->lastlook = P_Random (pr_lastlook) % g_maxplayers;
+    if (type != m_game.m_zmtAmbientSound)
+        mobj->lastlook = m_game.m_rng.random(pr_lastlook) % m_game.m_maxPlayers;
 
     // do not set the state with P_SetMobjState,
     // because action routines can not be called yet
 
-    st = &states[info->spawnstate];
+    State* st = &m_game.m_states[info->m_spawnstate];
 
     mobj->state  = st;
-    mobj->tics   = st->tics;
-    mobj->sprite = st->sprite;
-    mobj->frame  = st->frame;
-    mobj->touching_sectorlist = NULL; // NULL head of sector list // phares 3/13/98
+    mobj->tics   = st->m_tics;
+    mobj->spritenum = st->m_sprite;
+    mobj->frame  = st->m_frame;
 
     // set subsector and/or block links
 
-    P_SetThingPosition (mobj);
+    // P_SetThingPosition (mobj);
 
     mobj->dropoffz =           /* killough 11/98: for tracking dropoffs */
     mobj->floorz   = mobj->subsector->sector->floorheight;
@@ -79,76 +107,469 @@ std::shared_ptr<Mobj> PlayManager::spawnMobj(Fixed x, Fixed y, Fixed z, MobjType
     {
         mobj->z = mobj->ceilingz - mobj->height;
     }
-    else if (raven && z == FLOATRANDZ)
-    {
-        fixed_t space;
+    // else if (raven && z == FLOATRANDZ)
+    // {
+    //     fixed_t space;
 
-        space = ((mobj->ceilingz) - (mobj->height)) - mobj->floorz;
-        if (space > 48 * FRACUNIT)
-        {
-        space -= 40 * FRACUNIT;
-        mobj->z =
-            ((space * P_Random(pr_heretic)) >> 8) + mobj->floorz + 40 * FRACUNIT;
-        }
-        else
-        {
-        mobj->z = mobj->floorz;
-        }
-    }
-    else if (hexen && mobj->flags2 & MF2_FLOATBOB)
-    {
-        mobj->z = mobj->floorz + z;     // artifact z passed in as height
-    }
+    //     space = ((mobj->ceilingz) - (mobj->height)) - mobj->floorz;
+    //     if (space > 48 * FRACUNIT)
+    //     {
+    //     space -= 40 * FRACUNIT;
+    //     mobj->z =
+    //         ((space * P_Random(pr_heretic)) >> 8) + mobj->floorz + 40 * FRACUNIT;
+    //     }
+    //     else
+    //     {
+    //     mobj->z = mobj->floorz;
+    //     }
+    // }
+    // else if (hexen && mobj->flags2 & MF2_FLOATBOB)
+    // {
+    //     mobj->z = mobj->floorz + z;     // artifact z passed in as height
+    // }
     else
     {
         mobj->z = z;
     }
 
-    if (hexen)
-    {
-        if (mobj->flags2 & MF2_FOOTCLIP
-            && P_GetThingFloorType(mobj) >= FLOOR_LIQUID
-            && mobj->z == mobj->subsector->sector->floorheight)
-        {
-        mobj->floorclip = 10 * FRACUNIT;
-        }
-        else
-        {
-        mobj->floorclip = 0;
-        }
-    }
-    else
-    {
-        if (mobj->flags2 & MF2_FOOTCLIP
-            && P_GetThingFloorType(mobj) != FLOOR_SOLID
-            && mobj->floorz == mobj->subsector->sector->floorheight)
-        {
-            mobj->flags2 |= MF2_FEETARECLIPPED;
-        }
-        else
-        {
-            mobj->flags2 &= ~MF2_FEETARECLIPPED;
-        }
-    }
+    // if (hexen)
+    // {
+    //     if (mobj->flags2 & MF2_FOOTCLIP
+    //         && P_GetThingFloorType(mobj) >= FLOOR_LIQUID
+    //         && mobj->z == mobj->subsector->sector->floorheight)
+    //     {
+    //     mobj->floorclip = 10 * FRACUNIT;
+    //     }
+    //     else
+    //     {
+    //     mobj->floorclip = 0;
+    //     }
+    // }
+    // else
+    // {
+        // if (mobj->flags2 & MF2_FOOTCLIP
+        //     && P_GetThingFloorType(mobj) != FLOOR_SOLID
+        //     && mobj->floorz == mobj->subsector->sector->floorheight)
+        // {
+        //     mobj->flags2 |= MF2_FEETARECLIPPED;
+        // }
+        // else
+        // {
+        //     mobj->flags2 &= ~MF2_FEETARECLIPPED;
+        // }
+    // }
 
     mobj->PrevX = mobj->x;
     mobj->PrevY = mobj->y;
     mobj->PrevZ = mobj->z;
 
-    mobj->thinker.function = P_MobjThinker;
+    // mobj->thinker.function = P_MobjThinker;
 
     //e6y
     mobj->friction = ORIG_FRICTION;                        // phares 3/17/98
-    mobj->gravity = map_info.gravity;
+    // mobj->gravity = map_info.gravity;
+    mobj->gravity = FRACUNIT; // dsda_LegacyGravity
     mobj->alpha = 1.f;
     mobj->index = -1;
 
     mobj->target = mobj->tracer = mobj->lastenemy = NULL;
-    P_AddThinker(&mobj->thinker);
-    if (!((mobj->flags ^ MF_COUNTKILL) & (MF_FRIEND | MF_COUNTKILL)))
-        totallive++;
+    addThinker(mobj);
+    if (!((mobj->flags ^ MF_COUNTKILL) & (MF_FRIEND | MF_COUNTKILL))) {
+        m_game.m_totalLive++;
+    }
 
-    m_thinkers.push_back(mobj);
     m_game.m_map.m_mobjList.push_back(mobj);
+    
     return mobj;
+}
+
+static int typeToPlayer(short type) {
+    if (type <= 4 && type > 0) return type - 1;
+    // if (map_format.hexen && type >= 9100 && type <= 9103) return 4 + type - 9100;
+    return -1;
+}
+
+bool PlayManager::isTypeMatch(unsigned doomednum, int type) {
+    return (unsigned) m_game.m_mobjInfo[type].m_doomednum == doomednum &&
+            m_game.m_mobjInfo[type].m_visibility & m_game.m_mapFormat->visibility;
+}
+
+MobjType PlayManager::findDoomedNum(short type) {
+    struct Hash { int first, next; };
+    static std::vector<Hash> hash;
+
+    if (hash.empty())
+    {
+        hash.resize(m_game.m_mobjInfo.size());
+
+        for (size_t i = 0; i < m_game.m_mobjInfo.size(); i++) {
+            hash[i].first = m_game.m_mobjInfo.size();
+        }
+
+        for (size_t i = m_game.m_mobjTypeZero; i < m_game.m_mobjInfo.size(); i++) {
+            if (m_game.m_mobjInfo[i].m_doomednum != -1)
+            {
+                unsigned h = (unsigned) m_game.m_mobjInfo[i].m_doomednum % m_game.m_mobjInfo.size();
+                hash[i].next = hash[h].first;
+                hash[h].first = i;
+            }
+        }
+    }
+
+    int i = hash[type % m_game.m_mobjInfo.size()].first;
+    while (i < m_game.m_mobjInfo.size() && !isTypeMatch(type, i)) {
+        i = hash[i].next;
+    }
+
+    return (MobjType)i;
+}
+
+std::shared_ptr<Mobj> PlayManager::spawnMapThing(const Thing& mthing) {
+    MobjType type;
+    short thingtype = mthing.type;
+    int options = mthing.options;
+    int idenNum = 0;
+
+    auto spawnIt = [&]() {
+        // if (heretic && i == HERETIC_MT_WMACE) {
+        //     P_AddMaceSpot(mthing);
+        //     return NULL;
+        // }
+
+        Fixed x = mthing.x;
+        Fixed y = mthing.y;
+        Fixed z;
+
+        if (m_game.m_mobjInfo[type].m_flags & MF_SPAWNCEILING) {
+            z = ONCEILINGZ;
+        }
+        else if (m_game.m_mobjInfo[type].m_flags2 & MF2_SPAWNFLOAT) {
+            z = FLOATRANDZ;
+        }
+        // else if (hexen && m_game.m_mobjInfo[type].m_flags2 & MF2_FLOATBOB) {
+        //     z = mthing.height;
+        // }
+        else {
+            z = ONFLOORZ;
+        }
+
+        // if (hexen && i == HEXEN_MT_ZLYNCHED_NOHEART) {
+        //     P_SpawnMobj(x, y, ONFLOORZ, HEXEN_MT_BLOODPOOL);
+        // }
+
+        auto mobj = spawnMobj(x, y, z, type);
+
+        if (!(mobj->flags & MF_FRIEND) &&
+            // options & (map_format.zdoom ? MTF_FRIENDLY : MTF_FRIEND) &&
+            options & MTF_FRIEND &&
+            m_game.hasMBFFeatures()) {
+            mobj->flags |= MF_FRIEND;            // killough 10/98:
+            updateThinkerClass(mobj);     // transfer friendliness flag
+
+            // Friends can have a different spawn health
+            mobj->health = mobj->getSpawnHealth();
+        }
+
+        if (mthing.health != FRACUNIT) {
+            if (mthing.health < 0) mobj->health = -mthing.health >> FRACBITS;
+            else mobj->health = Fixed::mul(mobj->health, mthing.health);
+        }
+
+        if (mthing.gravity != FRACUNIT) {
+            if (mthing.gravity < 0) mobj->gravity = -mthing.gravity;
+            // else mobj->gravity = Fixed::mul(map_info.gravity, mthing.gravity);
+            else mobj->gravity = Fixed::mul(FRACUNIT, mthing.gravity); // dsda_LegacyGravity
+        }
+
+        mobj->alpha = mthing.alpha;
+        // if (mobj->alpha < 1.f) {
+        //     mobj->tranmap = dsda_TranMap(utils::floatToPercent(mobj->alpha));
+        // }
+        // else {
+            mobj->tranmap = nullptr;
+        // }
+
+        mobj->spawnpoint = mthing; // heretic_note: this is only done with totalkills++ in heretic
+        // mobj->index = index;//e6y
+        mobj->iden_nums = idenNum;
+
+        // if (map_format.hexen)
+        // {
+        //     if (z == ONFLOORZ)
+        //     {
+        //     mobj->z += mthing.height;
+        //     }
+        //     else if (z == ONCEILINGZ)
+        //     {
+        //     mobj->z -= mthing.height;
+        //     }
+
+        //     if (map_format.zdoom)
+        //     P_AdjustZLimits(mobj);
+
+        //     mobj->tid = mthing.tid;
+        //     mobj->special = mthing.special;
+        //     mobj->special_args[0] = mthing.special_args[0];
+        //     mobj->special_args[1] = mthing.special_args[1];
+        //     mobj->special_args[2] = mthing.special_args[2];
+        //     mobj->special_args[3] = mthing.special_args[3];
+        //     mobj->special_args[4] = mthing.special_args[4];
+        // }
+
+        if (mobj->flags2 & MF2_FLOATBOB) {
+            // Seed random starting index for bobbing motion
+            mobj->health = m_game.m_rng.random(pr_heretic);
+            // if (hexen) mobj->special1.i = mthing.height;
+        }
+
+        if (mobj->tics > 0) {
+            mobj->tics = 1 + (m_game.m_rng.random(pr_spawnthing) % mobj->tics);
+        }
+
+        // if (map_format.zdoom) {
+        //     if (options & MTF_TRANSLUCENT)
+        //     mobj->flags |= MF_TRANSLUCENT;
+
+        //     if (options & MTF_INVISIBLE)
+        //     {
+        //     P_UnsetThingPosition(mobj);
+        //     mobj->flags |= MF_NOSECTOR;
+        //     P_SetThingPosition(mobj);
+        //     }
+
+        //     if (options & MTF_COUNTSECRET)
+        //     P_AddMobjSecret(mobj);
+        // }
+
+        /* killough 7/20/98: exclude friends */
+        if (!((mobj->flags ^ MF_COUNTKILL) & (MF_FRIEND | MF_COUNTKILL))) {
+            m_game.m_totalKills++;
+        }
+
+        if (mobj->flags & MF_COUNTITEM) {
+            m_game.m_totalItems++;
+        }
+
+        // if (map_format.hexen)
+        // {
+        //     if (mobj->flags & MF_COUNTKILL)
+        //     {
+        //     // Quantize angle to 45 degree increments
+        //     mobj->angle = ANG45 * (mthing.angle / 45);
+        //     }
+        //     else
+        //     {
+        //     // Scale angle correctly (source is 0..359)
+        //     mobj->angle = ((mthing.angle << 8) / 360) << 24;
+        //     }
+        // }
+        // else
+            mobj->angle = ANG45 * (mthing.angle / 45);
+
+        if (options & MTF_AMBUSH) {
+            mobj->flags |= MF_AMBUSH;
+        }
+
+        // if (map_format.hexen && mthing.options & MTF_DORMANT)
+        // {
+        //     mobj->flags2 |= MF2_DORMANT;
+        //     if (hexen && mobj->type == HEXEN_MT_ICEGUY)
+        //     {
+        //         P_SetMobjState(mobj, HEXEN_S_ICEGUY_DORMANT);
+        //     }
+        //     mobj->tics = -1;
+        // }
+
+        // if (!raven && thingtype == 14064)
+        // {
+        //     dsda_SpawnAmbientSource(mobj);
+        // }
+
+        return mobj;
+    };
+
+    // if (!hexen)
+    // {
+        switch(thingtype) {
+            case 0:
+            case DEN_PLAYER5:
+            case DEN_PLAYER6:
+            case DEN_PLAYER7:
+            case DEN_PLAYER8:
+                return nullptr;
+        }
+    // }
+
+    // killough 11/98: clear flags unused by Doom
+    //
+    // We clear the flags unused in Doom if we see flag mask 256 set, since
+    // it is reserved to be 0 under the new scheme. A 1 in this reserved bit
+    // indicates it's a Doom wad made by a Doom editor which puts 1's in
+    // bits that weren't used in Doom (such as HellMaker wads). So we should
+    // then simply ignore all upper bits.
+
+    if (
+        // !map_format.hexen &&
+        (
+        m_game.hasDemoCompatibility() ||
+        (
+            m_game.m_compLevel >= lxdoom_1_compatibility &&
+            options & MTF_RESERVED
+        )
+        )
+    )
+    {
+        // if (!demo_compatibility) { // cph - Add warning about bad thing flags
+        //     lprintf(LO_WARN, "P_SpawnMapThing: correcting bad flags (%u) (thing type %d)\n", options, thingtype);
+        // }
+        options &= MTF_SKILL1|MTF_SKILL2|MTF_SKILL3|MTF_SKILL4|MTF_SKILL5|MTF_AMBUSH|MTF_NOTSINGLE;
+    }
+
+    // count deathmatch start positions
+
+    // doom2.exe has at most 10 deathmatch starts
+    if (thingtype == 11) {
+        if (m_game.hasCompatibility() && m_deathmatchStarts.size() >= 10) {
+            return nullptr;
+        }
+        else {
+            // 1/11/98 killough -- new code removes limit on deathmatch starts:
+            m_deathmatchStarts.push_back(mthing);
+            return nullptr;
+        }
+    }
+
+    // if (PO_Detect(mthing->type)) {
+    //     return NULL;
+    // }
+
+    // check for players specially
+    int player = typeToPlayer(thingtype);
+    if (player >= 0)
+    {
+        // if (map_info.flags & MI_FILTER_STARTS)
+        // if (!P_ShouldSpawnMapThing(options))
+        //     return NULL;
+
+        // killough 7/19/98: Marine's best friend :)
+        // if (
+        // !netgame &&
+        // player > 0 && player <= dogs &&
+        // !players[player].secretcount
+        // )
+        // {  // use secretcount to avoid multiple dogs in case of multiple starts
+        //     players[player].secretcount = 1;
+
+        //     // killough 10/98: force it to be a friend
+        //     options |= (map_format.zdoom ? MTF_FRIENDLY : MTF_FRIEND);
+        //     if (HelperThing != -1) // haleyjd 9/22/99: deh substitution
+        //     {
+        //         int type = HelperThing - 1;
+        //         if (type >= 0 && type < num_mobj_types)
+        //         {
+        //         i = type;
+        //         }
+        //         else
+        //         {
+        //         doom_printf("Invalid value %i for helper, ignored.", HelperThing);
+        //         i = MT_DOGS;
+        //         }
+        //     }
+        //     else {
+        //         i = MT_DOGS;
+        //     }
+        //     goto spawnit;
+        // }
+
+        P_TrySpawnPlayer(mthing, player);
+
+        return nullptr;
+    }
+
+    // MAP_FORMAT_TODO: need to verify heretic types
+    // if (m_game.isHeretic())
+    // {
+    //     // Ambient sound sequences
+    //     if (mthing->type >= 1200 && mthing->type < 1300)
+    //     {
+    //     P_AddAmbientSfx(mthing->type - 1200);
+    //     return NULL;
+    //     }
+
+    //     // Check for boss spots
+    //     if (mthing->type == 56)     // Monster_BossSpot
+    //     {
+    //     P_AddBossSpot(mthing->x, mthing->y,
+    //                     ANG45 * (mthing->angle / 45));
+    //     return NULL;
+    //     }
+    // }
+
+    // if (map_format.hexen)
+    // {
+    //     if (mthing->type >= 1400 && mthing->type < 1410)
+    //     {
+    //     R_PointInSector(
+    //         mthing->x, mthing->y
+    //     )->seqType = mthing->type - 1400;
+    //     return NULL;
+    //     }
+    // }
+
+    if (!P_ShouldSpawnMapThing(options))
+        return NULL;
+
+    if (!m_game.isRaven() && thingtype >= 14001 && thingtype <= 14064)
+    {
+        idenNum = thingtype - 14000; // Ambient sound id
+        thingtype = 14064; // ZMT_AMBIENTSOUND
+    }
+
+    if (!m_game.isRaven() && thingtype == 14065)
+    {
+        idenNum = mthing.special_args[0]; // Ambient sound id
+        thingtype = 14064; // ZMT_AMBIENTSOUND
+    }
+
+    if (!m_game.isRaven() && thingtype >= 14100 && thingtype <= 14164)
+    {
+        idenNum = thingtype - 14100; // Mus change
+        thingtype = 14164;            // MT_MUSICSOURCE
+    }
+
+    // if (!m_game.isRaven() && thingtype == 14165 && map_format.hexen)
+    // {
+    //     idenNum = BETWEEN(0, 64, mthing->special_args[0]); // Mus change
+    //     thingtype = 14164;            // MT_MUSICSOURCE
+    // }
+
+    // find which type to spawn
+
+    // killough 8/23/98: use table for faster lookup
+    type = findDoomedNum(thingtype);
+
+    // phares 5/16/98:
+    // Do not abort because of an unknown thing. Ignore it, but post a
+    // warning message for the player.
+
+    if (type == m_game.m_mobjInfo.size()) {
+        // lprintf(LO_INFO, "P_SpawnMapThing: Unknown Thing type %i at (%i, %i)\n", thingtype, mthing->x, mthing->y);
+        return nullptr;
+    }
+
+    // don't spawn keycards and players in deathmatch
+
+    if (m_game.m_deathmatch && m_game.m_mobjInfo[type].m_flags & MF_NOTDMATCH) {
+        return nullptr;
+    }
+
+    // don't spawn any monsters if -nomonsters
+
+    if (m_game.m_nomonsters && (type == MT_SKULL || (m_game.m_mobjInfo[type].m_flags & MF_COUNTKILL))) {
+        return nullptr;
+    }
+
+    return spawnIt();
+}
+
 }

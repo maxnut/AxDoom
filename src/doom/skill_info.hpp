@@ -5,6 +5,8 @@
 #include <array>
 #include <cstdint>
 
+namespace doom {
+
 constexpr uint16_t SI_SPAWN_MULTI =      0x0001;
 constexpr uint16_t SI_FAST_MONSTERS =    0x0002;
 constexpr uint16_t SI_INSTANT_REACTION = 0x0004;
@@ -36,3 +38,5 @@ struct SkillInfo {
 };
 
 extern const std::array<SkillInfo, 5> g_doomSkillInfos;
+
+}

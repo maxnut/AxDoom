@@ -41,7 +41,7 @@ void SelectLayer::gui() {
 
         for(const wad::Map& map : WadManager::get()->getMaps()) {
             if(ImGui::Button(map.m_id.c_str())) {
-                App::get()->setCurrentLayer(std::make_unique<DoomLayer>(&map));
+                App::get()->setCurrentLayer(std::make_unique<DoomLayer>(map));
             }
         }
     }

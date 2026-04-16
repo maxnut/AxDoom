@@ -4,12 +4,14 @@
 #include <cstdint>
 #include <cstdlib>
 
-using Angle = unsigned;
+namespace doom {
+
+class Angle;
 
 constexpr int FRACBITS = 16;
 constexpr int FRACUNIT = (1<<FRACBITS);
 
-struct Fixed {
+class Fixed {
 public:
     Fixed() = default;
     Fixed(int value) : m_value(value) {}
@@ -42,6 +44,10 @@ public:
         return (int)(((int64_t)a*b)/c);
     }
 
+    Angle toAngle() const;
+
 public:
     int m_value;
 };
+
+}

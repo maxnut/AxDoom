@@ -1,5 +1,7 @@
 #pragma once
 
+namespace doom {
+
 enum MusicEnum {
   mus_None,
   mus_e1m1,
@@ -870,3 +872,5 @@ enum SfxEnum {
   hexen_sfx_mysticincant,
   HEXEN_NUMSFX
 };
+
+}

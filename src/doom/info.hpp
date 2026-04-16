@@ -4,6 +4,8 @@
 #include <cstddef>
 #include <cstdint>
 
+namespace doom {
+
 enum Spritenum {
   SPR_TROO,
   SPR_SHTG,
@@ -6558,3 +6560,7 @@ constexpr int NO_ALTSPEED = -1;
 extern std::array<State, DOOM_NUMSTATES> g_doomStates;
 extern std::array<const char *, DOOM_NUMSPRITES> g_doomSpritenames;
 extern std::array<DoomMobjInfo, DOOM_NUMMOBJTYPES> g_doomMobjInfo;
+
+constexpr int ZMT_UNDEFINED = -2;
+
+}

@@ -1,5 +1,7 @@
 #pragma once
 
+namespace doom {
+
 class Game;
 
 class Manager {
@@ -11,3 +13,5 @@ public:
 protected:
     Game& m_game;
 };
+
+}

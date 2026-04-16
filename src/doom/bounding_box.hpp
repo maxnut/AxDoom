@@ -5,6 +5,8 @@
 #include <array>
 #include <climits>
 
+namespace doom {
+
 enum {
     BOXTOP = 0,
     BOXBOTTOM = 1,
@@ -30,3 +32,5 @@ public:
 public:
     std::array<Fixed, 4> m_box;
 };
+
+}

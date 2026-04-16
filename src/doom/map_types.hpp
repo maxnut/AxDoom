@@ -2,9 +2,11 @@
 
 #include "doom/bounding_box.hpp"
 #include "doom/defs.hpp"
-#include "doom/fixed.hpp"
+#include "doom/angle.hpp"
 #include "doom/play/thinker.hpp"
 #include "wad/types.hpp"
+
+namespace doom {
 
 class Mobj;
 class Map;
@@ -46,24 +48,28 @@ constexpr int SECF_LIGHTCEILINGABSOLUTE =  0x00080000;
 constexpr int SECF_DAMAGEFLAGS = (SECF_ENDGODMODE|SECF_ENDLEVEL|SECF_DMGTERRAINFX|SECF_HAZARD|SECF_DMGUNBLOCKABLE);
 constexpr int SECF_TRANSFERMASK = (SECF_SECRET|SECF_WASSECRET|SECF_DAMAGEFLAGS|SECF_FRICTION|SECF_PUSH);
 
-typedef struct
+struct Damage
 {
   short amount;
   byte leakrate;
   byte interval;
-} damage_t;
+};
+
+class Linedef;
 
 struct Sector {
     Sector() = default;
     Sector(const wad::Sector& sector);
+
+    void addLine(Linedef* line);
     
     unsigned int flags;    //e6y: instead of .no_toptextures and .no_bottomtextures
     Fixed floorheight;
     Fixed ceilingheight;
     byte soundtraversed;   // 0 = untraversed, 1,2 = sndlines-1
     Mobj *soundtarget;   // thing that made a sound (or null)
-    int blockbox[4];       // mapblock bounding box for height changes
-    int bbox[4];           // bounding box in map units
+    BoundingBox blockbox;       // mapblock bounding box for height changes
+    BoundingBox bbox;           // bounding box in map units
     DegenMobj soundorg;  // origin for any sounds played by the sector
     int validcount;        // if == validcount, already checked
     // Needed by GL path to register flats in sector for rendering only once
@@ -99,9 +105,7 @@ struct Sector {
     // thinglist is a subset of touching_thinglist
     //   struct msecnode_s *touching_thinglist;               // phares 3/14/98
     std::vector<Mobj*> m_touchingMobjs;
-
-    int linecount;
-    struct line_s **lines;
+    std::vector<Linedef*> m_lines;
 
     int floorsky = 0;
     int ceilingsky = 0;
@@ -135,7 +139,7 @@ struct Sector {
 
     // zdoom
     Fixed gravity = FRACUNIT;
-    damage_t damage;
+    Damage damage;
     short lightlevel_floor;
     short lightlevel_ceiling;
     Angle floor_rotation = 0;
@@ -162,6 +166,7 @@ constexpr int SF_LIGHTABSOLUTEMID =     0x0100;
 constexpr int SF_LIGHTABSOLUTEBOTTOM =  0x0200;
 
 struct Sidedef {
+    Sidedef() = default;
     Sidedef(const wad::Sidedef& sidedef, Map& map);
 
     Fixed textureoffset; // add this to the calculated texture column
@@ -418,6 +423,7 @@ struct Thing {
 struct Subsector {
     Subsector(const wad::Subsector& subsec);
 
+    Sector* sector = nullptr;
     int numlines;
     int firstline;
 };
@@ -438,3 +444,7 @@ struct Seg {
     Angle pangle; // re-calculated angle used for rendering
     uint32_t halflength; // fix long wall wobble
 };
+    
+using LineActication = unsigned short;
+
+}

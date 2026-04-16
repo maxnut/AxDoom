@@ -3,6 +3,9 @@
 // Game mode handling - identify IWAD version
 //  to handle IWAD dependend animations etc.
 #include "doom/fixed.hpp"
+
+namespace doom {
+
 enum GameMode {
   shareware,    // DOOM 1 shareware, E1, M9
   registered,   // DOOM 1 registered, E3, M27
@@ -12,7 +15,7 @@ enum GameMode {
 };
 
 // Mission packs - might be useful for TC stuff?
-enum Mission {
+enum class Mission {
   doom,         // DOOM 1
   doom2,        // DOOM 2
   pack_tnt,     // TNT mission pack
@@ -462,3 +465,5 @@ constexpr const char* TXT_ARTIPUZZCWEAPON =    "HOLY RELIC";
 constexpr const char* TXT_ARTIPUZZMWEAPON =    "SIGIL OF THE MAGUS";
 constexpr const char* TXT_ARTIPUZZGEAR =       "CLOCK GEAR";
 constexpr const char* TXT_USEPUZZLEFAILED =    "YOU CANNOT USE THIS HERE";
+
+}

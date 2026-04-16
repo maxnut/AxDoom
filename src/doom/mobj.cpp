@@ -1,6 +1,8 @@
 #include "mobj.hpp"
 #include "doom/game.hpp"
 
+namespace doom {
+
 int Mobj::getSpawnHealth() const {
     if (type == MT_SKULL || flags & MF_COUNTKILL) {
         int result;
@@ -22,5 +24,11 @@ int Mobj::getSpawnHealth() const {
 }
 
 bool Mobj::isAlive() const {
-    #define ALIVE(thing) ((thing->health > 0) && ((thing->flags & (MF_COUNTKILL | MF_CORPSE | MF_RESSURECTED)) == MF_COUNTKILL))
+    return (health > 0) && ((flags & (MF_COUNTKILL | MF_CORPSE | MF_RESSURECTED)) == MF_COUNTKILL);
+}
+
+bool Mobj::isSentient() const {
+    return health > 0 && info->m_seestate;
+}
+
 }

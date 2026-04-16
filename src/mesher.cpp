@@ -10,11 +10,9 @@
 #include <cstdint>
 #include <map>
 #include <optional>
-#include <functional>
 #include <unordered_set>
 
-Mesher::Mesher(const wad::Map* map) {
-    m_map = *map;
+Mesher::Mesher(const wad::Map& map) : m_map(map) {
     auto assetManager = App::get()->getAssetManager();
     m_vs = assetManager->getShader("shader.hlsl", "VSMain", ShaderType::Vertex, ShaderLanguage::HLSL);
     m_ps = assetManager->getShader("shader.hlsl", "PSMain", ShaderType::Pixel, ShaderLanguage::HLSL);
@@ -711,67 +709,67 @@ glm::vec4 Mesher::shapeAABB(const Shape& shape) {
     return {aabbMin.x, aabbMin.y, aabbMax.x, aabbMax.y};
 }
 
-void Mesher::subdivideSector(int sectorID) {
+// void Mesher::subdivideSector(int sectorID) {
 
-    struct Parent {
-        Shape* self;
-        std::vector<Shape*> children;
-    };
+//     struct Parent {
+//         Shape* self;
+//         std::vector<Shape*> children;
+//     };
 
-    std::vector<Parent> parents;
+//     std::vector<Parent> parents;
 
-    auto shapes = detectShapes(sectorID);
-    for(auto& shape : shapes) {
-        Parent p;
-        p.self = &shape;
-        parents.push_back(p);
-    }
+//     auto shapes = detectShapes(sectorID);
+//     for(auto& shape : shapes) {
+//         Parent p;
+//         p.self = &shape;
+//         parents.push_back(p);
+//     }
 
-    for(auto& parent : parents) {
-        auto aabb = shapeAABB(*parent.self);
+//     for(auto& parent : parents) {
+//         auto aabb = shapeAABB(*parent.self);
 
-        for(auto& shape : shapes) {
-            if(&shape == parent.self) continue;
+//         for(auto& shape : shapes) {
+//             if(&shape == parent.self) continue;
 
-            bool inside = isShapeInside(*parent.self, shape, aabb);
-            for(wad::Linedef& linedef : shape.m_linedefs) {
-                const wad::Vertex& start = m_map.m_vertices[linedef.m_startVertex];
-                const wad::Vertex& end = m_map.m_vertices[linedef.m_endVertex];
+//             bool inside = isShapeInside(*parent.self, shape, aabb);
+//             for(wad::Linedef& linedef : shape.m_linedefs) {
+//                 const wad::Vertex& start = m_map.m_vertices[linedef.m_startVertex];
+//                 const wad::Vertex& end = m_map.m_vertices[linedef.m_endVertex];
 
-                if(inside) {
-                    parent.children.push_back(&shape);
-                    break;
-                }
-            }
-        }
-    }
+//                 if(inside) {
+//                     parent.children.push_back(&shape);
+//                     break;
+//                 }
+//             }
+//         }
+//     }
 
-    parents.erase(std::remove_if(
-    parents.begin(), parents.end(),
-    [](const Parent& x) { 
-        return x.children.size() == 0;
-    }), parents.end());
+//     parents.erase(std::remove_if(
+//     parents.begin(), parents.end(),
+//     [](const Parent& x) { 
+//         return x.children.size() == 0;
+//     }), parents.end());
 
-    std::function<void(Shape*, int)> replace = [&](Shape* shape, int sector) {
-        for(auto& line : shape->m_linedefs) {
-            if(m_map.m_sidedefs[line.m_frontSidedef].m_sectorNumber == sectorID) {
-                m_map.m_sidedefs[line.m_frontSidedef].m_sectorNumber = sector;
-            }
+//     std::function<void(Shape*, int)> replace = [&](Shape* shape, int sector) {
+//         for(auto& line : shape->m_linedefs) {
+//             if(m_map.m_sidedefs[line.m_frontSidedef].m_sectorNumber == sectorID) {
+//                 m_map.m_sidedefs[line.m_frontSidedef].m_sectorNumber = sector;
+//             }
 
-            if(line.m_backSidedef != 0xFFFF && m_map.m_sidedefs[line.m_backSidedef].m_sectorNumber == sectorID) {
-                m_map.m_sidedefs[line.m_backSidedef].m_sectorNumber = sector;
-            }
-        }
-    };
+//             if(line.m_backSidedef != 0xFFFF && m_map.m_sidedefs[line.m_backSidedef].m_sectorNumber == sectorID) {
+//                 m_map.m_sidedefs[line.m_backSidedef].m_sectorNumber = sector;
+//             }
+//         }
+//     };
 
-    for(auto& parent : parents) {
-        wad::Sector& s = m_map.m_sectors[sectorID];
-        m_map.m_sectors.push_back(s);
+//     for(auto& parent : parents) {
+//         wad::Sector& s = m_map.m_sectors[sectorID];
+//         m_map.m_sectors.push_back(s);
 
-        replace(parent.self, m_map.m_sectors.size() - 1);
+//         replace(parent.self, m_map.m_sectors.size() - 1);
         
-        for(auto& child : parent.children) {
-            replace(child, m_map.m_sectors.size() - 1);
-        }
-    }
-}
+//         for(auto& child : parent.children) {
+//             replace(child, m_map.m_sectors.size() - 1);
+//         }
+//     }
+// }

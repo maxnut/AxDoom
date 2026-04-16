@@ -3,6 +3,8 @@
 #include "unchanged/m_swap.hpp"
 #include <cmath>
 
+namespace doom {
+
 Vertex::Vertex(const wad::Vertex& vertex) {
     m_x = LittleShort(vertex.m_xPosition)<<FRACBITS;
     m_y = LittleShort(vertex.m_yPosition)<<FRACBITS;
@@ -14,6 +16,12 @@ Sector::Sector(const wad::Sector& sector) {
     lightlevel = LittleShort(sector.m_lightLevel);
     special = LittleShort(sector.m_special);
     tag = LittleShort(sector.m_tag);
+}
+
+void Sector::addLine(Linedef* line) {
+    m_lines.push_back(line);
+    bbox.add(line->v1->m_x, line->v1->m_y);
+    bbox.add(line->v2->m_x, line->v2->m_y);
 }
 
 static float GetTexelDistance(int dx, int dy) {
@@ -303,4 +311,6 @@ Seg::Seg(const wad::Seg& seg, Map& map) {
     // with certain nodebuilders. Fixes among others, line 20365
     // of DV.wad, map 5
     offset = GetOffset(v1, (seg.m_direction ? ldef->v2 : ldef->v1));
+}
+
 }

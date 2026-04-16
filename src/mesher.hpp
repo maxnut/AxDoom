@@ -50,7 +50,7 @@ public:
         MIDDLE_FLOATING
     };
     
-    Mesher(const wad::Map* map);
+    Mesher(const wad::Map& map);
     std::vector<WallResult> generateWalls();
     std::vector<GroundResult> generateGround();
     std::vector<Shape> detectShapes(int sectorIdx);
@@ -77,13 +77,13 @@ private:
     std::pair<GroundResult, GroundResult> makeGroundResult(std::shared_ptr<Mesh> meshFloor, int sectorIdx);
     std::vector<WallResult> optimizeWalls(std::vector<WallResult> meshes);
     std::vector<GroundResult> optimizeGround(std::vector<GroundResult> results);
-    void subdivideSector(int sectorId);
+    // void subdivideSector(int sectorId);
     int windingNumber(const Shape& poly, const wad::Vertex& point); 
     bool isPointInPolygon(const Shape& poly, const wad::Vertex& point);
     bool isShapeInside(const Shape& A, const Shape& B, const glm::vec4& aabb);
     
 private:
-    wad::Map m_map;
+    const wad::Map& m_map;
     std::unordered_map<Texture*, std::shared_ptr<Material>> m_cachedMaterials; 
     
     std::shared_ptr<Shader> m_vs = nullptr, m_ps = nullptr;

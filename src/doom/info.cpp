@@ -3,6 +3,8 @@
 #include "doom/play/map.hpp"
 #include "sounds.hpp"
 
+namespace doom {
+
 MobjInfo::MobjInfo(const DoomMobjInfo& doomMobjInfo) {
     m_doomednum    = doomMobjInfo.m_doomednum;
     m_spawnstate   = doomMobjInfo.m_spawnstate;
@@ -4948,3 +4950,5 @@ std::array<const char *, DOOM_NUMSPRITES> g_doomSpritenames = {
   "SP80", "SP81", "SP82", "SP83", "SP84", "SP85", "SP86", "SP87", "SP88", "SP89",
   "SP90", "SP91", "SP92", "SP93", "SP94", "SP95", "SP96", "SP97", "SP98", "SP99",
 };
+
+}
