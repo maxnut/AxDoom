@@ -1,5 +1,6 @@
 #pragma once
 
+#include "defs.hpp"
 #include "doom/complevel.hpp"
 #include "doom/info.hpp"
 #include "doom/map.hpp"
@@ -7,6 +8,7 @@
 #include "doom/play/play_manager.hpp"
 #include "doom/random.hpp"
 #include "doom/skill_info.hpp"
+#include "player.hpp"
 #include "wad/wad.hpp"
 
 #include <memory>
@@ -14,6 +16,8 @@
 #include <vector>
 
 namespace doom {
+
+constexpr int MAX_PLAYER_STARTS = 8;
 
 enum class GameType {
     Doom,
@@ -47,6 +51,8 @@ public:
     std::span<State> m_states;
     std::span<const char*> m_spritenames;
     GameType m_gameType = GameType::Doom;
+    std::array<PlayerInfo, MAX_MAXPLAYERS> m_playerInfo;
+    std::array<std::array<Thing, MAX_PLAYER_STARTS>, MAX_MAXPLAYERS> m_playerStarts;
 
     RNG m_rng;
     Map m_map;
@@ -62,6 +68,7 @@ public:
     int m_totalLive = 0;
     int m_totalKills = 0;
     int m_totalItems = 0;
+    bool m_netGame = false;
     bool m_deathmatch = false;
     bool m_nomonsters = false;
 

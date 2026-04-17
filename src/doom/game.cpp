@@ -9,6 +9,7 @@ void Game::loadMap(const wad::Map& map) {
     m_totalLive = 0;
     m_totalKills = 0;
     m_totalItems = 0;
+    m_playerStarts.fill({});
     m_map = Map(map);
 }
 

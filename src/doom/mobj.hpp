@@ -3,6 +3,7 @@
 #include "doom/info.hpp"
 #include "doom/map_types.hpp"
 #include "doom/play/thinker.hpp"
+#include <memory>
 #include <vector>
 
 namespace doom {
@@ -62,7 +63,7 @@ public:
 
     // Thing being chased/attacked (or NULL),
     // also the originator for missiles.
-    Mobj*      target;
+    std::shared_ptr<Mobj>      target;
 
     // Reaction time: if non 0, don't attack yet.
     // Used by player to freeze a bit after teleporting.
@@ -88,10 +89,10 @@ public:
     Thing          spawnpoint;
 
     // Thing being chased/attacked for tracers.
-    Mobj*      tracer;
+    std::shared_ptr<Mobj>      tracer;
 
     // new field: last known enemy -- killough 2/15/98
-    Mobj*      lastenemy;
+    std::shared_ptr<Mobj>      lastenemy;
 
     // killough 8/2/98: friction properties part of sectors,
     // not objects -- removed friction properties from here

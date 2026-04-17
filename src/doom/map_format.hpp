@@ -11,6 +11,8 @@ constexpr int VF_ZDOOM =   0x08;
 
 class MapFormat {
 public:
+    virtual ~MapFormat() = default;
+
     virtual void initSectorSpecial(Sector*, int) = 0;
     // virtual void playerInSpecialSector(playerT*, Sector*) = 0;
     virtual bool mobjInSpecialSector(Mobj*) = 0;

@@ -7,34 +7,34 @@
 namespace doom {
 
 enum GameMode {
-  shareware,    // DOOM 1 shareware, E1, M9
-  registered,   // DOOM 1 registered, E3, M27
-  commercial,   // DOOM 2 retail, E1 M34  (DOOM 2 german edition not handled)
-  retail,       // DOOM 1 retail, E4, M36
-  indetermined  // Well, no IWAD found.
+	shareware,    // DOOM 1 shareware, E1, M9
+	registered,   // DOOM 1 registered, E3, M27
+	commercial,   // DOOM 2 retail, E1 M34  (DOOM 2 german edition not handled)
+	retail,       // DOOM 1 retail, E4, M36
+	indetermined  // Well, no IWAD found.
 };
 
 // Mission packs - might be useful for TC stuff?
 enum class Mission {
-  doom,         // DOOM 1
-  doom2,        // DOOM 2
-  pack_tnt,     // TNT mission pack
-  pack_plut,    // Plutonia pack
-  pack_nerve,   // No Rest For The Living
-  tc_hacx,      // HACX - Twitch 'n Kill
-  tc_chex,      // Chex Quest
-  tc_chex3v,    // Chex Quest 3: Vanilla/Modding Edition
-  tc_rekkr,     // REKKR
-  tc_freedoom,  // Freedoom
-  none
+	doom,         // DOOM 1
+	doom2,        // DOOM 2
+	pack_tnt,     // TNT mission pack
+	pack_plut,    // Plutonia pack
+	pack_nerve,   // No Rest For The Living
+	tc_hacx,      // HACX - Twitch 'n Kill
+	tc_chex,      // Chex Quest
+	tc_chex3v,    // Chex Quest 3: Vanilla/Modding Edition
+	tc_rekkr,     // REKKR
+	tc_freedoom,  // Freedoom
+	none
 };
 
 // Identify language to use, software localization.
 enum Language {
-  english,
-  french,
-  german,
-  unknown
+	english,
+	french,
+	german,
+	unknown
 };
 
 // It is educational but futile to change this
@@ -68,11 +68,11 @@ constexpr int TICRATE = 35;
 // at the intermission screen, the game final animation, or a demo.
 
 enum GameState {
-  GS_DEFAULT = -1,
-  GS_LEVEL,
-  GS_INTERMISSION,
-  GS_FINALE,
-  GS_DEMOSCREEN
+	GS_DEFAULT = -1,
+	GS_LEVEL,
+	GS_INTERMISSION,
+	GS_FINALE,
+	GS_DEMOSCREEN
 };
 
 //
@@ -119,130 +119,130 @@ constexpr int MTF_SKILL5 =   0x00100000;
 // Key cards.
 //
 
-typedef enum {
-  it_bluecard,
-  it_yellowcard,
-  it_redcard,
-  it_blueskull,
-  it_yellowskull,
-  it_redskull,
-  DOOM_NUMCARDS,
+enum CardType {
+	it_bluecard,
+	it_yellowcard,
+	it_redcard,
+	it_blueskull,
+	it_yellowskull,
+	it_redskull,
+	DOOM_NUMCARDS,
 
-  // heretic
-  key_blue = 0,
-  key_yellow,
-  key_green,
+	// heretic
+	key_blue = 0,
+	key_yellow,
+	key_green,
 
-  // hexen
-  key_1 = 0,
-  key_2,
-  key_3,
-  key_4,
-  key_5,
-  key_6,
-  key_7,
-  key_8,
-  key_9,
-  key_a,
-  key_b,
-  NUMCARDS
-} card_t;
+	// hexen
+	key_1 = 0,
+	key_2,
+	key_3,
+	key_4,
+	key_5,
+	key_6,
+	key_7,
+	key_8,
+	key_9,
+	key_a,
+	key_b,
+	NUMCARDS
+};
 
 // indicating user has not changed weapon.
-typedef enum {
-  wp_fist,
-  wp_pistol,
-  wp_shotgun,
-  wp_chaingun,
-  wp_missile,
-  wp_plasma,
-  wp_bfg,
-  wp_chainsaw,
-  wp_supershotgun,
+enum WeaponType {
+	wp_fist,
+	wp_pistol,
+	wp_shotgun,
+	wp_chaingun,
+	wp_missile,
+	wp_plasma,
+	wp_bfg,
+	wp_chainsaw,
+	wp_supershotgun,
 
-  // heretic
-  wp_staff = 0,
-  wp_goldwand,
-  wp_crossbow,
-  wp_blaster,
-  wp_skullrod,
-  wp_phoenixrod,
-  wp_mace,
-  wp_gauntlets,
-  wp_beak,
+	// heretic
+	wp_staff = 0,
+	wp_goldwand,
+	wp_crossbow,
+	wp_blaster,
+	wp_skullrod,
+	wp_phoenixrod,
+	wp_mace,
+	wp_gauntlets,
+	wp_beak,
 
-  NUMWEAPONS,
-  wp_nochange,             // No pending weapon change.
+	NUMWEAPONS,
+	wp_nochange,             // No pending weapon change.
 
-  // hexen
-  wp_first = 0,
-  wp_second,
-  wp_third,
-  wp_fourth,
-  HEXEN_NUMWEAPONS
-} weapontype_t;
+	// hexen
+	wp_first = 0,
+	wp_second,
+	wp_third,
+	wp_fourth,
+	HEXEN_NUMWEAPONS
+};
 
-typedef enum {
-  am_clip,    // Pistol / chaingun ammo.
-  am_shell,   // Shotgun / double barreled shotgun.
-  am_cell,    // Plasma rifle, BFG.
-  am_misl,    // Missile launcher.
-  DOOM_NUMAMMO,
+enum AmmoType {
+	am_clip,    // Pistol / chaingun ammo.
+	am_shell,   // Shotgun / double barreled shotgun.
+	am_cell,    // Plasma rifle, BFG.
+	am_misl,    // Missile launcher.
+	DOOM_NUMAMMO,
 
-  // heretic
-  am_goldwand = 0,
-  am_crossbow,
-  am_blaster,
-  am_skullrod,
-  am_phoenixrod,
-  am_mace,
-  HERETIC_NUMAMMO,
+	// heretic
+	am_goldwand = 0,
+	am_crossbow,
+	am_blaster,
+	am_skullrod,
+	am_phoenixrod,
+	am_mace,
+	HERETIC_NUMAMMO,
 
-  NUMAMMO = HERETIC_NUMAMMO,
-  am_noammo,   // fist, chainsaw, staff, gauntlets
+	NUMAMMO = HERETIC_NUMAMMO,
+	am_noammo,   // fist, chainsaw, staff, gauntlets
 
-  // hexen
-  MANA_1 = 0,
-  MANA_2,
-  NUMMANA,
-  MANA_BOTH,
-  MANA_NONE = am_noammo
-} ammotype_t;
+	// hexen
+	MANA_1 = 0,
+	MANA_2,
+	NUMMANA,
+	MANA_BOTH,
+	MANA_NONE = am_noammo
+};
 
 // Power up artifacts.
-typedef enum {
-  pw_invulnerability,
-  pw_strength,
-  pw_invisibility,
-  pw_ironfeet,
-  pw_allmap,
-  pw_infrared,
+enum PowerupType {
+	pw_invulnerability,
+	pw_strength,
+	pw_invisibility,
+	pw_ironfeet,
+	pw_allmap,
+	pw_infrared,
 
-  // heretic
-  pw_weaponlevel2,
-  pw_flight,
-  pw_shield,
-  pw_health2,
+	// heretic
+	pw_weaponlevel2,
+	pw_flight,
+	pw_shield,
+	pw_health2,
 
-  // hexen
-  pw_speed,
-  pw_minotaur,
+	// hexen
+	pw_speed,
+	pw_minotaur,
 
-  NUMPOWERS
-} powertype_t;
+	NUMPOWERS
+};
 
 // Power up durations (how many seconds till expiration).
-typedef enum {
-  INVULNTICS   = (30*TICRATE),
-  INVISTICS    = (60*TICRATE),
-  INFRATICS    = (120*TICRATE),
-  IRONTICS     = (60*TICRATE),
-  WPNLEV2TICS  = (40*TICRATE),
-  FLIGHTTICS   = (60*TICRATE),
-  SPEEDTICS    = (45*TICRATE),
-  MORPHTICS    = (40*TICRATE),
-  MAULATORTICS = (25*TICRATE)
-} powerduration_t;
+enum PowerupDuration {
+	INVULNTICS   = (30*TICRATE),
+	INVISTICS    = (60*TICRATE),
+	INFRATICS    = (120*TICRATE),
+	IRONTICS     = (60*TICRATE),
+	WPNLEV2TICS  = (40*TICRATE),
+	FLIGHTTICS   = (60*TICRATE),
+	SPEEDTICS    = (45*TICRATE),
+	MORPHTICS    = (40*TICRATE),
+	MAULATORTICS = (25*TICRATE)
+};
 
 // DOOM keyboard definition.
 // This is the stuff configured by Setup.Exe.
@@ -342,14 +342,14 @@ constexpr int ANG1_X =           0x01000000;
 constexpr int FOOTCLIPSIZE =  10*FRACUNIT;
 
 // Any floor type >= FLOOR_LIQUID will floorclip sprites (hexen)
-typedef enum {
-  FLOOR_SOLID,
-  FLOOR_ICE,
-  FLOOR_LIQUID,
-  FLOOR_WATER,
-  FLOOR_LAVA,
-  FLOOR_SLUDGE
-} floortype_t;
+enum FloorType {
+	FLOOR_SOLID,
+	FLOOR_ICE,
+	FLOOR_LIQUID,
+	FLOOR_WATER,
+	FLOOR_LAVA,
+	FLOOR_SLUDGE
+};
 
 constexpr int USE_GWND_AMMO_1 =  1;
 constexpr int USE_GWND_AMMO_2 =  1;
@@ -378,26 +378,24 @@ constexpr int AFLAG_MASK =     0x3F;
 constexpr int AFLAG_SUICIDE =  0x40;
 constexpr int AFLAG_JUMP =     0x80;
 
-typedef enum
-{
-  ARMOR_ARMOR,
-  ARMOR_SHIELD,
-  ARMOR_HELMET,
-  ARMOR_AMULET,
-  NUMARMOR
-} armortype_t;
+enum ArmorType {
+    ARMOR_ARMOR,
+    ARMOR_SHIELD,
+    ARMOR_HELMET,
+    ARMOR_AMULET,
+    NUMARMOR
+};
 
-typedef enum
-{
+enum PlayerClass {
   PCLASS_NULL,
   PCLASS_FIGHTER,
   PCLASS_CLERIC,
   PCLASS_MAGE,
   PCLASS_PIG,
   NUMCLASSES
-} pclass_t;
+};
 
-typedef ammotype_t manatype_t;
+using ManaType = AmmoType;
 
 constexpr int MAX_MANA =  200;
 
@@ -405,46 +403,44 @@ constexpr int WPIECE1 =  1;
 constexpr int WPIECE2 =  2;
 constexpr int WPIECE3 =  4;
 
-enum
-{
-  SEQ_PLATFORM,
-  SEQ_PLATFORM_HEAVY,         // same script as a normal platform
-  SEQ_PLATFORM_METAL,
-  SEQ_PLATFORM_CREAK,         // same script as a normal platform
-  SEQ_PLATFORM_SILENCE,
-  SEQ_PLATFORM_LAVA,
-  SEQ_PLATFORM_WATER,
-  SEQ_PLATFORM_ICE,
-  SEQ_PLATFORM_EARTH,
-  SEQ_PLATFORM_METAL2,
-  SEQ_DOOR_STONE,
-  SEQ_DOOR_HEAVY,
-  SEQ_DOOR_METAL,
-  SEQ_DOOR_CREAK,
-  SEQ_DOOR_SILENCE,
-  SEQ_DOOR_LAVA,
-  SEQ_DOOR_WATER,
-  SEQ_DOOR_ICE,
-  SEQ_DOOR_EARTH,
-  SEQ_DOOR_METAL2,
-  SEQ_ESOUND_WIND,
-  SEQ_NUMSEQ
+enum {
+    SEQ_PLATFORM,
+    SEQ_PLATFORM_HEAVY,         // same script as a normal platform
+    SEQ_PLATFORM_METAL,
+    SEQ_PLATFORM_CREAK,         // same script as a normal platform
+    SEQ_PLATFORM_SILENCE,
+    SEQ_PLATFORM_LAVA,
+    SEQ_PLATFORM_WATER,
+    SEQ_PLATFORM_ICE,
+    SEQ_PLATFORM_EARTH,
+    SEQ_PLATFORM_METAL2,
+    SEQ_DOOR_STONE,
+    SEQ_DOOR_HEAVY,
+    SEQ_DOOR_METAL,
+    SEQ_DOOR_CREAK,
+    SEQ_DOOR_SILENCE,
+    SEQ_DOOR_LAVA,
+    SEQ_DOOR_WATER,
+    SEQ_DOOR_ICE,
+    SEQ_DOOR_EARTH,
+    SEQ_DOOR_METAL2,
+    SEQ_ESOUND_WIND,
+    SEQ_NUMSEQ
 };
 
-typedef enum
-{
-  SEQTYPE_STONE,
-  SEQTYPE_HEAVY,
-  SEQTYPE_METAL,
-  SEQTYPE_CREAK,
-  SEQTYPE_SILENCE,
-  SEQTYPE_LAVA,
-  SEQTYPE_WATER,
-  SEQTYPE_ICE,
-  SEQTYPE_EARTH,
-  SEQTYPE_METAL2,
-  SEQTYPE_NUMSEQ
-} seqtype_t;
+enum SequenceType {
+	SEQTYPE_STONE,
+	SEQTYPE_HEAVY,
+	SEQTYPE_METAL,
+	SEQTYPE_CREAK,
+	SEQTYPE_SILENCE,
+	SEQTYPE_LAVA,
+	SEQTYPE_WATER,
+	SEQTYPE_ICE,
+	SEQTYPE_EARTH,
+	SEQTYPE_METAL2,
+	SEQTYPE_NUMSEQ
+};
 
 constexpr int MAX_INTRMSN_MESSAGE_SIZE =  1024;
 

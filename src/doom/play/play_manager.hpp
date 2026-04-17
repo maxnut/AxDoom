@@ -31,6 +31,9 @@ private:
 
     MobjType findDoomedNum(short type);
     bool isTypeMatch(unsigned doomednum, int type);
+    bool shouldSpawnMapThing(int options);
+    bool shouldSpawnPlayer(const Thing& thing);
+    void trySpawnPlayer(const Thing& thing, int player);
 
 private:
     std::array<std::vector<std::shared_ptr<Thinker>>, th_all + 1> m_thinkers;

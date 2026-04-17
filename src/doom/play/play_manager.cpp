@@ -224,6 +224,105 @@ MobjType PlayManager::findDoomedNum(short type) {
     return (MobjType)i;
 }
 
+bool PlayManager::shouldSpawnMapThing(int options) {
+    unsigned int spawnMask;
+
+    bool spawnMulti = m_game.m_skillInfo.flags & SI_SPAWN_MULTI;
+
+    if (m_game.m_mapFormat->hexen) {
+        // Check current game type with spawn flags
+        if (m_game.m_netGame == false) {
+            spawnMask = MTF_GSINGLE;
+            if (spawnMulti) spawnMask |= MTF_GCOOP;
+        }
+        else if (m_game.m_deathmatch) {
+            spawnMask = MTF_GDEATHMATCH;
+        }
+        else {
+            spawnMask = MTF_GCOOP;
+        }
+
+        if (!(options & spawnMask)) return false;
+    }
+    else {
+        /* jff "not single" thing flag */
+        if (!spawnMulti && !m_game.m_netGame && options & MTF_NOTSINGLE) return false;
+
+        //jff 3/30/98 implement "not deathmatch" thing flag
+        if (m_game.m_netGame && m_game.m_deathmatch && options & MTF_NOTDM) return false;
+
+        //jff 3/30/98 implement "not cooperative" thing flag
+        if ((spawnMulti || m_game.m_netGame) && !m_game.m_deathmatch && options & MTF_NOTCOOP) return false;
+    }
+
+    // check for appropriate skill level
+    if (
+        m_game.m_skillInfo.spawn_filter == 1 ? !(options & MTF_SKILL1) :
+        m_game.m_skillInfo.spawn_filter == 2 ? !(options & MTF_SKILL2) :
+        m_game.m_skillInfo.spawn_filter == 3 ? !(options & MTF_SKILL3) :
+        m_game.m_skillInfo.spawn_filter == 4 ? !(options & MTF_SKILL4) :
+                                    !(options & MTF_SKILL5)
+    ) {
+        return false;
+    }
+
+    if (m_game.isHexen()) {
+        static unsigned int classFlags[] = {
+            0, // null class
+            MTF_FIGHTER,
+            MTF_CLERIC,
+            MTF_MAGE
+        };
+
+        // Check current character classes with spawn flags
+        if (m_game.m_netGame == false) {                           
+            // Single player
+            if ((options & classFlags[m_game.m_playerInfo[0].m_class]) == 0) {
+                // Not for current class
+                return false;
+            }
+        }
+        else if (m_game.m_deathmatch == false) {                           
+            // Cooperative
+            spawnMask = 0;
+            for (int i = 0; i < m_game.m_maxPlayers; i++)
+            {
+                if (m_game.m_playerInfo[i].m_inGame) {
+                    spawnMask |= classFlags[m_game.m_playerInfo[i].m_class];
+                }
+            }
+            if ((options & spawnMask) == 0) {
+                return false;
+            }
+        }
+    }
+
+    return true;
+}
+
+bool PlayManager::shouldSpawnPlayer(const Thing& thing) {
+    return !m_game.m_deathmatch && (m_game.m_mapFormat->zdoom ?
+                        // thing.special_args[0] == leave_data.position : TODO
+                        true :
+                        !thing.special_args[0]);
+}
+
+void PlayManager::trySpawnPlayer(const Thing& thing, int player) {
+    Thing& playerStart = m_game.m_playerStarts[thing.special_args[0]][player];
+    playerStart = thing;
+    playerStart.type = player + 1;
+
+    /* cph 2006/07/24 - use the otherwise-unused options field to flag that
+    * this start is present (so we know which elements of the array are filled
+    * in, in effect). Also note that the call below to P_SpawnPlayer must use
+    * the playerstarts version with this field set */
+    playerStart.options = 1;
+
+    if(shouldSpawnPlayer(thing)) {
+
+    }
+}
+
 std::shared_ptr<Mobj> PlayManager::spawnMapThing(const Thing& mthing) {
     MobjType type;
     short thingtype = mthing.type;
@@ -481,7 +580,7 @@ std::shared_ptr<Mobj> PlayManager::spawnMapThing(const Thing& mthing) {
         //     goto spawnit;
         // }
 
-        P_TrySpawnPlayer(mthing, player);
+        trySpawnPlayer(mthing, player);
 
         return nullptr;
     }
@@ -516,8 +615,9 @@ std::shared_ptr<Mobj> PlayManager::spawnMapThing(const Thing& mthing) {
     //     }
     // }
 
-    if (!P_ShouldSpawnMapThing(options))
-        return NULL;
+    if (!shouldSpawnMapThing(options)) {
+        return nullptr;
+    }
 
     if (!m_game.isRaven() && thingtype >= 14001 && thingtype <= 14064)
     {
