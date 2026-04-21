@@ -68,6 +68,8 @@ public:
     int m_totalLive = 0;
     int m_totalKills = 0;
     int m_totalItems = 0;
+    int m_viewheight = 41 * FRACUNIT;
+    int m_consolePlayer = 0;
     bool m_netGame = false;
     bool m_deathmatch = false;
     bool m_nomonsters = false;

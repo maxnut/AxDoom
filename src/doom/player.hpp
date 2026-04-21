@@ -1,14 +1,129 @@
 #pragma once
 
 #include "doom/defs.hpp"
+#include "doom/info.hpp"
 #include "doom/mobj.hpp"
+#include "doom/ticcmd.hpp"
 #include <memory>
 
 namespace doom {
 
-struct Player : public Mobj {
-    playerstate_t       playerstate;
-    ticcmd_t            cmd;
+enum PsprNum
+{
+  ps_weapon,
+  ps_flash,
+  NUMPSPRITES
+};
+
+struct PspDef
+{
+  State *state;       /* a NULL state means not active */
+  int     tics;
+  Fixed sx;
+  Fixed sy;
+};
+
+enum
+{
+    CENTERWEAPON_OFF,
+    CENTERWEAPON_HOR,
+    CENTERWEAPON_HORVER,
+    CENTERWEAPON_BOB,
+    NUM_CENTERWEAPON,
+};
+    
+//
+// Player states.
+//
+enum PlayerState {
+  // Playing or camping.
+  PST_LIVE,
+  // Dead on the ground, view follows killer.
+  PST_DEAD,
+  // Ready to restart/respawn???
+  PST_REBORN
+
+};
+
+constexpr int CF_NOCLIP        = 0x01; // no clipping
+constexpr int CF_GODMODE       = 0x02; // immune to damage
+constexpr int CF_INFINITE_AMMO = 0x04; // infinite ammo
+constexpr int CF_NOTARGET      = 0x08; // monsters don't target
+constexpr int CF_FLY           = 0x10; // flying player
+
+// heretic
+struct Inventory {
+    int type;
+    int count;
+};
+
+// heretic
+enum ArtifactType {
+    arti_none,
+    arti_invulnerability,
+    arti_invisibility,
+    arti_health,
+    arti_superhealth,
+    arti_tomeofpower,
+    arti_torch,
+    arti_firebomb,
+    arti_egg,
+    arti_fly,
+    arti_teleport,
+    NUMARTIFACTS,
+
+    // hexen
+    hexen_arti_none = arti_none,
+    hexen_arti_invulnerability,
+    hexen_arti_health,
+    hexen_arti_superhealth,
+    hexen_arti_healingradius,
+    hexen_arti_summon,
+    hexen_arti_torch,
+    hexen_arti_egg,
+    hexen_arti_fly,
+    hexen_arti_blastradius,
+    hexen_arti_poisonbag,
+    hexen_arti_teleportother,
+    hexen_arti_speed,
+    hexen_arti_boostmana,
+    hexen_arti_boostarmor,
+    hexen_arti_teleport,
+    // Puzzle artifacts
+    hexen_arti_firstpuzzitem,
+    hexen_arti_puzzskull = hexen_arti_firstpuzzitem,
+    hexen_arti_puzzgembig,
+    hexen_arti_puzzgemred,
+    hexen_arti_puzzgemgreen1,
+    hexen_arti_puzzgemgreen2,
+    hexen_arti_puzzgemblue1,
+    hexen_arti_puzzgemblue2,
+    hexen_arti_puzzbook1,
+    hexen_arti_puzzbook2,
+    hexen_arti_puzzskull2,
+    hexen_arti_puzzfweapon,
+    hexen_arti_puzzcweapon,
+    hexen_arti_puzzmweapon,
+    hexen_arti_puzzgear1,
+    hexen_arti_puzzgear2,
+    hexen_arti_puzzgear3,
+    hexen_arti_puzzgear4,
+    HEXEN_NUMARTIFACTS
+};
+
+constexpr int NUMINVENTORYSLOTS = HEXEN_NUMARTIFACTS;
+
+class Player : public Mobj {
+public:
+    Player(Game& game) : Mobj(game) {}
+
+    void setupPsprites();
+    void bringUpWeapon();
+
+public:
+
+    PlayerState       playerstate = PST_LIVE;
+    TicCmd            cmd;
 
     // Determine POV,
     //  including viewpoint bobbing during movement.
@@ -52,7 +167,7 @@ struct Player : public Mobj {
     int                 cheats;
 
     // Refired shots are less accurate.
-    int                 refire;
+    int                 refire = 0;
 
     // For intermission stats.
     int                 killcount;
@@ -60,25 +175,25 @@ struct Player : public Mobj {
     int                 secretcount;
 
     // For screen flashing (red or bright).
-    int                 damagecount;
-    int                 bonuscount;
+    int                 damagecount = 0;
+    int                 bonuscount = 0;
 
     // Who did damage (NULL for floors/ceilings).
     std::shared_ptr<Mobj>             attacker;
 
     // So gun flashes light up areas.
-    int                 extralight;
+    int                 extralight = 0;
 
     // Current PLAYPAL, ???
     //  can be set to REDCOLORMAP for pain, etc.
-    int                 fixedcolormap;
+    int                 fixedcolormap = 0;
 
     // Player skin colorshift,
     //  0-3 for which color to draw player.
     int                 colormap;
 
     // Overlay view sprites (gun, etc).
-    pspdef_t            psprites[NUMPSPRITES];
+    std::array<PspDef, NUMPSPRITES> psprites;
 
     // True if secret level has been done.
     bool           didsecret;
@@ -92,7 +207,7 @@ struct Player : public Mobj {
     * This only represents the thrust that the player applies himself.
     * This avoids anomolies with such things as Boom ice and conveyors.
     */
-    Fixed            momx, momy;      // killough 10/98
+    Fixed            momx = 0, momy = 0;      // killough 10/98
 
     //e6y
     int                 maxkilldiscount;
@@ -105,23 +220,23 @@ struct Player : public Mobj {
     int flyheight;
     int lookdir;
     bool centering;
-    inventory_t inventory[NUMINVENTORYSLOTS];
-    artitype_t readyArtifact;
+    std::array<Inventory, NUMINVENTORYSLOTS> inventory;
+    ArtifactType readyArtifact;
     int artifactCount;
     int inventorySlotNum;
     int flamecount;             // for flame thrower duration
-    int chickenTics;            // player is a chicken if > 0
+    int chickenTics = 0;            // player is a chicken if > 0
     int chickenPeck;            // chicken peck countdown
-    std::shared_ptr<Mobj> rain1;              // active rain maker 1
-    std::shared_ptr<Mobj> rain2;              // active rain maker 2
+    std::shared_ptr<Mobj> rain1 = nullptr;              // active rain maker 1
+    std::shared_ptr<Mobj> rain2 = nullptr;              // active rain maker 2
 
     // hexen
-    PlayerClass pclass;            // player class type
-    int morphTics;              // player is a pig if > 0
+    PlayerClass pclass = PCLASS_NULL;            // player class type
+    int morphTics = 0;              // player is a pig if > 0
     int pieces;                 // Fourth Weapon pieces
     int ravenkeys;              // Track statusbar keys
     short yellowMessage;
-    int poisoncount;            // screen flash for poison damage
+    int poisoncount = 0;            // screen flash for poison damage
     std::shared_ptr<Mobj> poisoner;           // NULL for non-player mobjs
     unsigned int jumpTics;      // delay the next jump for a moment
     unsigned int worldTimer;    // total time the player's been playing
@@ -134,6 +249,7 @@ struct Player : public Mobj {
 struct PlayerInfo {
     PlayerClass m_class = PCLASS_NULL;
     bool m_inGame = false;
+    Player* m_player = nullptr;
 };
 
 }

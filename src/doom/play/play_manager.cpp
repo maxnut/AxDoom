@@ -49,9 +49,8 @@ void PlayManager::updateThinkerClass(std::shared_ptr<Thinker> thinker) {
     m_thinkers[tclass].push_back(thinker);
 }
 
-std::shared_ptr<Mobj> PlayManager::spawnMobj(Fixed x, Fixed y, Fixed z, MobjType type) {
+void PlayManager::spawnMobj(std::shared_ptr<Mobj> mobj, Fixed x, Fixed y, Fixed z, MobjType type) {
     MobjInfo* info = &m_game.m_mobjInfo[type];
-    std::shared_ptr<Mobj> mobj = std::make_shared<Mobj>(m_game);
 
     mobj->type = type;
     mobj->info = info;
@@ -179,8 +178,6 @@ std::shared_ptr<Mobj> PlayManager::spawnMobj(Fixed x, Fixed y, Fixed z, MobjType
     }
 
     m_game.m_map.m_mobjList.push_back(mobj);
-    
-    return mobj;
 }
 
 static int typeToPlayer(short type) {
@@ -319,8 +316,134 @@ void PlayManager::trySpawnPlayer(const Thing& thing, int player) {
     playerStart.options = 1;
 
     if(shouldSpawnPlayer(thing)) {
-
+        spawnPlayer(playerStart, player);
     }
+}
+
+void PlayManager::spawnPlayer(const Thing& mthing, int player) {
+    // e6y
+    // playeringame overflow detection
+    // it detects and emulates overflows on vex6d.wad\bug_wald(toke).lmp, etc.
+    // http://www.doom2.net/doom2/research/runningbody.zip
+    // if (PlayeringameOverrun(mthing))
+    //     return;
+
+    // not playing?
+
+    if(!m_game.m_playerInfo[player].m_inGame)
+        return;
+
+    // if (p->playerstate == PST_REBORN)
+    //     G_PlayerReborn (n);
+
+    /* cph 2001/08/14 - use the options field of memorised player starts to
+    * indicate whether the start really exists in the level.
+    */
+    if (!mthing.options) {
+        throw std::runtime_error("P_SpawnPlayer: attempt to spawn player at unavailable start point");
+    }
+
+    Fixed x    = mthing.x;
+    Fixed y    = mthing.y;
+    Fixed z    = ONFLOORZ;
+
+    std::shared_ptr<Player> pptr = nullptr;
+
+    // if (hexen)
+    // {
+    //     if (randomclass && deathmatch)
+    //     {
+    //     p->pclass = 1 + P_Random(pr_hexen) % 3;
+    //     if (p->pclass == PlayerClass[mthing->type - 1])
+    //     {
+    //         p->pclass = 1 + ((p->pclass + 1) % 3);
+    //     }
+    //     PlayerClass[mthing->type - 1] = p->pclass;
+    //     SB_SetClassData();
+    //     }
+    //     else
+    //     {
+    //     p->pclass = PlayerClass[mthing->type - 1];
+    //     }
+    //     switch (p->pclass)
+    //     {
+    //     case PCLASS_FIGHTER:
+    //         mobj = P_SpawnMobj(x, y, z, HEXEN_MT_PLAYER_FIGHTER);
+    //         break;
+    //     case PCLASS_CLERIC:
+    //         mobj = P_SpawnMobj(x, y, z, HEXEN_MT_PLAYER_CLERIC);
+    //         break;
+    //     case PCLASS_MAGE:
+    //         mobj = P_SpawnMobj(x, y, z, HEXEN_MT_PLAYER_MAGE);
+    //         break;
+    //     default:
+    //         I_Error("P_SpawnPlayer: Unknown class type");
+    //         return;
+    //     }
+    // }
+    // else
+        pptr = spawnMobj<Player>(x,y,z, m_game.m_mtPlayer);
+
+    m_game.m_playerInfo[player].m_player = pptr.get();
+
+    // if (map_info.flags & MI_USE_PLAYER_START_Z)
+    //     mobj->z += mthing->height;
+
+    // if (map_format.zdoom)
+    //     P_AdjustZLimits(mobj);
+
+    // set color translations for player sprites
+    // if (hexen)
+    // {
+    //     if (p->pclass == PCLASS_FIGHTER && (mthing->type == 1 || mthing->type == 3))
+    //     {
+    //     // The first type should be blue, and the third should be the
+    //     // Fighter's original gold color
+    //     if (mthing->type == 1)
+    //     {
+    //         mobj->flags |= MF_TRANSLATION2;
+    //     }
+    //     }
+    //     else if (mthing->type > 1)
+    //     {                           // Set color translation bits for player sprites
+    //     mobj->flags |= (mthing->type - 1) << MF_TRANSSHIFT;
+    //     }
+    // }
+    // else
+        // pptr->flags |= playernumtotrans[n]<<MF_TRANSSHIFT;
+
+    // if (leave_data.flags & LF_SET_ANGLE)
+    //     pptr->angle = leave_data.angle;
+    // else
+        pptr->angle = ANG45 * (mthing.angle/45);
+
+    // pptr->player     = p;
+    // pptr->health     = p->health;
+    pptr->prev_viewangle = pptr->angle;
+
+    // pptr->mo            = mobj;
+    pptr->viewheight    = m_game.m_viewheight;
+
+    // setup gun psprite
+
+    // P_SetupPsprites (p);
+
+    // give all cards in death match mode
+
+    if (m_game.m_deathmatch)
+    {
+        for (size_t i = 0 ; i < NUMCARDS ; i++) {
+            pptr->cards[i] = true;
+        }
+        if (pptr.get() == m_game.m_playerInfo[m_game.m_consolePlayer].m_player) {
+            pptr->ravenkeys = 7;
+        }
+    }
+    else if (pptr.get() == m_game.m_playerInfo[m_game.m_consolePlayer].m_player && !m_game.isHexen()) {
+        pptr->ravenkeys = 0;
+    }
+
+    // R_SmoothPlaying_Reset(p); // e6y
 }
 
 std::shared_ptr<Mobj> PlayManager::spawnMapThing(const Thing& mthing) {
@@ -356,7 +479,7 @@ std::shared_ptr<Mobj> PlayManager::spawnMapThing(const Thing& mthing) {
         //     P_SpawnMobj(x, y, ONFLOORZ, HEXEN_MT_BLOODPOOL);
         // }
 
-        auto mobj = spawnMobj(x, y, z, type);
+        auto mobj = spawnMobj<Mobj>(x, y, z, type);
 
         if (!(mobj->flags & MF_FRIEND) &&
             // options & (map_format.zdoom ? MTF_FRIENDLY : MTF_FRIEND) &&

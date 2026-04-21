@@ -17,7 +17,13 @@ public:
     // P_Ticker
     void tick() override;
     
-    std::shared_ptr<Mobj> spawnMobj(Fixed x, Fixed y, Fixed z, MobjType type);
+    template<typename MobjT>
+    std::shared_ptr<MobjT> spawnMobj(Fixed x, Fixed y, Fixed z, MobjType type) {
+        auto mobj = std::make_shared<MobjT>(m_game);
+        spawnMobj(std::static_pointer_cast<Mobj>(mobj), x, y, z, type);
+        return mobj;
+    }
+
     std::shared_ptr<Mobj> spawnMapThing(const Thing& thing);
 
     void addThinker(std::shared_ptr<Thinker> thinker);
@@ -34,7 +40,9 @@ private:
     bool shouldSpawnMapThing(int options);
     bool shouldSpawnPlayer(const Thing& thing);
     void trySpawnPlayer(const Thing& thing, int player);
+    void spawnPlayer(const Thing& thing, int player);
 
+    void spawnMobj(std::shared_ptr<Mobj> mobj, Fixed x, Fixed y, Fixed z, MobjType type);
 private:
     std::array<std::vector<std::shared_ptr<Thinker>>, th_all + 1> m_thinkers;
     std::vector<Thing> m_deathmatchStarts;
