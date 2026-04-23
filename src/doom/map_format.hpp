@@ -41,6 +41,10 @@ public:
     virtual void addMobjhingId(Mobj *, short) = 0;
     virtual void removeMobjhingId(Mobj *) = 0;
     virtual void iteratspechit(Mobj*, Fixed, Fixed) = 0;
+    virtual int pointOnSide(Fixed, Fixed, const Node& node) = 0;
+    virtual int pointOnLineSide(Fixed x, Fixed y, const Linedef& line);
+
+    int boxOnLineSide(BoundingBox& bbox, const Linedef& line);
 
 public:
     bool zdoom;
@@ -97,6 +101,8 @@ public:
     void addMobjhingId(Mobj *, short) override {};
     void removeMobjhingId(Mobj *) override {};
     void iteratspechit(Mobj*, Fixed, Fixed) override {};
+    int pointOnSide(Fixed, Fixed, const Node& node) override;
+    int pointOnLineSide(Fixed x, Fixed y, const Linedef& line) override;
 };
 
 }

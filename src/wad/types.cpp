@@ -105,13 +105,13 @@ namespace wad {
         m_yPartitionChange = reader.readShort();
 
         for(int i = 0; i < 4; ++i)
-            m_rightBox[i] = reader.readShort();
+            m_bbox[0][i] = reader.readShort();
 
         for(int i = 0; i < 4; ++i)
-            m_leftBox[i] = reader.readShort();
+            m_bbox[1][i] = reader.readShort();
         
-        m_rightChild = reader.readShort();
-        m_leftChild = reader.readShort();
+        m_children[0] = reader.readShort();
+        m_children[1] = reader.readShort();
     }
 
     Sector::Sector(Reader& reader) {
@@ -346,14 +346,19 @@ namespace wad {
         size_t count = m_columns * m_rows;
         std::vector<int> offsets;
         offsets.reserve(count);
-        m_blocklist.reserve(count);
+        m_blocklist.resize(count);
         for(size_t i = 0; i < count; i++) {
             offsets.push_back(reader.readShort() * 2);
         }
 
-        for(int offset : offsets) {
+        for(size_t i = 0; i < offsets.size(); i++) {
+            int offset = offsets[i];
             reader.seek(beg + offset);
-            m_blocklist.push_back({reader.readShort(), reader.readShort()});
+            while(true) {
+                int16_t line = reader.readShort();
+                if(line == -1) break;
+                m_blocklist[i].push_back(line);
+            }
         }
     }
 }

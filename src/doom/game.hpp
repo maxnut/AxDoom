@@ -1,8 +1,9 @@
 #pragma once
 
 #include "defs.hpp"
-#include "doom/complevel.hpp"
+#include "doom/type.hpp"
 #include "doom/info.hpp"
+#include "doom/items.hpp"
 #include "doom/map.hpp"
 #include "doom/map_format.hpp"
 #include "doom/play/play_manager.hpp"
@@ -30,6 +31,7 @@ public:
     Game();
 
     void loadMap(const wad::Map& map);
+    Subsector* pointInSubsector(Fixed x, Fixed y);
 
     bool hasCompatibility() const { return m_compLevel <= boom_compatibility_compatibility; }
     bool hasDemoCompatibility() const { return m_compLevel < boom_compatibility_compatibility; }
@@ -50,12 +52,15 @@ public:
     int m_mobjTypeZero;
     std::span<State> m_states;
     std::span<const char*> m_spritenames;
+    std::span<WeaponInfo> m_weaponInfo;
     GameType m_gameType = GameType::Doom;
     std::array<PlayerInfo, MAX_MAXPLAYERS> m_playerInfo;
     std::array<std::array<Thing, MAX_PLAYER_STARTS>, MAX_MAXPLAYERS> m_playerStarts;
 
     RNG m_rng;
     Map m_map;
+    GameMode m_gameMode = indetermined;
+    Mission m_mission = Mission::doom;
     SkillInfo m_skillInfo;
     CompLevel m_compLevel;
     MobjType m_mtPlayer;

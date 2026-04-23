@@ -23,12 +23,14 @@ public:
     bool isAlive() const;
     bool isSentient() const;
 
+    void linkFromPosition();
+
 public:
     Fixed x, y, z;
     Angle angle;
     Spritenum spritenum;
     int frame;
-    Subsector* subsector;
+    Subsector* subsector = nullptr;
     Fixed floorz;
     Fixed ceilingz;
 
@@ -48,10 +50,10 @@ public:
     int                 validcount;
 
     MobjType          type;
-    MobjInfo*         info;   // &mobjinfo[mobj->type]
+    MobjInfo*         info = nullptr;   // &mobjinfo[mobj->type]
 
     int                 tics;   // state tic counter
-    State*            state;
+    State*            state = nullptr;
     uint64_t            flags;
     int                 intflags;  // killough 9/15/98: internal flags
     int                 health;
@@ -89,10 +91,10 @@ public:
     Thing          spawnpoint;
 
     // Thing being chased/attacked for tracers.
-    std::shared_ptr<Mobj>      tracer;
+    std::shared_ptr<Mobj>      tracer = nullptr;
 
     // new field: last known enemy -- killough 2/15/98
-    std::shared_ptr<Mobj>      lastenemy;
+    std::shared_ptr<Mobj>      lastenemy = nullptr;
 
     // killough 8/2/98: friction properties part of sectors,
     // not objects -- removed friction properties from here
@@ -136,7 +138,7 @@ public:
 
     // misc
     byte color;
-    const byte* tranmap;
+    const byte* tranmap = nullptr;
 };
 
 constexpr int MAXMOVE =         (30*FRACUNIT);

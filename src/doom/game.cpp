@@ -1,6 +1,7 @@
 #include "game.hpp"
 #include "doom/fixed.hpp"
 #include "doom/info.hpp"
+#include "doom/items.hpp"
 #include "doom/map_format.hpp"
 
 namespace doom {
@@ -10,7 +11,7 @@ void Game::loadMap(const wad::Map& map) {
     m_totalKills = 0;
     m_totalItems = 0;
     m_playerStarts.fill({});
-    m_map = Map(map);
+    m_map = Map(*this, map);
 }
 
 DoomGame::DoomGame() {
@@ -21,6 +22,7 @@ DoomGame::DoomGame() {
 
     m_states = std::span<State>(g_doomStates);
     m_spritenames = std::span<const char*>(g_doomSpritenames);
+    m_weaponInfo = std::span<WeaponInfo>(g_doomWeaponInfo);
 
     for(auto& doomInfo : g_doomMobjInfo) {
         m_mobjInfo.emplace_back(doomInfo);
@@ -52,6 +54,8 @@ DoomGame::DoomGame() {
     for (size_t i = S_SARG_RUN1; i <= S_SARG_PAIN2; ++i) {
         m_states[i].m_flags |= STATEF_SKILL5FAST;
     }
+
+    m_playerInfo.front().m_inGame = true;
 }
 
 Game::Game() : m_rng(false, *this) {
@@ -2115,6 +2119,20 @@ Game::Game() : m_rng(false, *this) {
         535533216,535700704,535868128,536035456,536202720,536369888,536536992,536704000,
         536870912
     };
+}
+
+Subsector* Game::pointInSubsector(Fixed x, Fixed y) {
+    int nodenum = m_map.m_nodes.size()-1;
+
+    // special case for trivial maps (single subsector, no nodes)
+    if (m_map.m_nodes.size() == 0) {
+        return &m_map.m_subsectors.front();
+    }
+
+    while (!(nodenum & NF_SUBSECTOR)) {
+        nodenum = m_map.m_nodes[nodenum].children[m_mapFormat->pointOnSide(x, y, m_map.m_nodes.at(nodenum))];
+    }
+    return &m_map.m_subsectors[nodenum & ~NF_SUBSECTOR];
 }
 
 }

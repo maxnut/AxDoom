@@ -119,6 +119,8 @@ public:
 
     void setupPsprites();
     void bringUpWeapon();
+    void setPsprite(int position, Statenum stnum);
+    void setPspritePtr(PspDef& psp, Statenum stnum);
 
 public:
 

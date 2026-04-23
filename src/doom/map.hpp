@@ -3,6 +3,7 @@
 #include "map_types.hpp"
 #include "wad/wad.hpp"
 
+#include <functional>
 #include <memory>
 #include <vector>
 
@@ -20,13 +21,20 @@ constexpr int FRACTOMAPBITS = (FRACBITS-MAPBITS);
 class Map {
 public:
     Map() = default;
-    Map(const wad::Map& map);
+    Map(Game& game, const wad::Map& map);
 
     static int getSafeBlockX(int coord);
     static int getSafeBlockY(int coord);
 
+    bool blockLineIterator2(Game& game, int x, int y, std::function<bool(Game& game, Linedef&)> func);
+    void addSecnode(Sector* sector, Mobj* mobj);
+    void createSecnodeList(Game& game, Mobj* thing, Fixed x, Fixed y);
+
 private:
     int groupLines();
+    bool isDoomnumAllowed(Game& game, short type);
+
+    bool PITGetSectors(Game& game, Linedef& ld);
 
 public:
     // important: these vectors should be resized once on map load and never again
@@ -36,11 +44,15 @@ public:
     std::vector<Linedef> m_linedefs;
     std::vector<Sidedef> m_sidedefs;
     std::vector<Subsector> m_subsectors;
+    std::vector<Node> m_nodes;
     std::vector<Seg> m_segs;
     std::vector<Thing> m_things;
     Blockmap m_blockmap;
 
-    std::vector<std::shared_ptr<Mobj>> m_mobjList;
+    int m_validcount1 = 1, m_validcount2 = 1;
+    Mobj* m_tmthing = nullptr;
+    Fixed m_tmx, m_tmy;
+    BoundingBox m_tmbbox;
 };
 
 }

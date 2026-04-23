@@ -31,4 +31,22 @@ bool Mobj::isSentient() const {
     return health > 0 && info->m_seestate;
 }
 
+void Mobj::linkFromPosition() {
+    Subsector* ss = subsector = m_game.pointInSubsector(x, y);
+    if(!(flags & MF_NOSECTOR)) {
+        ss->sector->m_mobjs.push_back(this);
+
+        m_game.m_map.createSecnodeList(m_game, this, x, y);
+    }
+
+    if(!(flags & MF_NOBLOCKMAP)) {
+        auto& bmap = m_game.m_map.m_blockmap;
+        int blockx = Map::getSafeBlockX(x - bmap.m_xOrigin);
+        int blocky = Map::getSafeBlockY(y - bmap.m_yOrigin);
+        if (blockx>=0 && blockx < bmap.m_columns && blocky>=0 && blocky < bmap.m_rows) {
+            bmap.m_mobjs[blocky*bmap.m_columns*blockx].push_back(this);
+        }
+    }
+}
+
 }

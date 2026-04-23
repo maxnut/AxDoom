@@ -88,16 +88,16 @@ namespace wad {
 
         std::cout << "Right Box: ";
         for(int i = 0; i < 4; i++)
-            std::cout << m_rightBox[i] << " ";
+            std::cout << m_bbox[0][i] << " ";
         std::cout << "\n";
 
         std::cout << "Left Box: ";
         for(int i = 0; i < 4; i++)
-            std::cout << m_leftBox[i] << " ";
+            std::cout << m_bbox[1][i] << " ";
         std::cout << "\n";
         
-        std::cout << "Right Child: " << m_rightChild << "\n";
-        std::cout << "Left Child: " << m_leftChild << "\n";
+        std::cout << "Right Child: " << m_children[0] << "\n";
+        std::cout << "Left Child: " << m_children[1] << "\n";
         std::cout << "============================================================\n\n\n";
     }
 

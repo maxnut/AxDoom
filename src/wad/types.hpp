@@ -124,10 +124,8 @@ namespace wad {
         int16_t m_yPartitionStart;
         int16_t m_xPartitionChange;
         int16_t m_yPartitionChange;
-        std::array<int16_t, 4> m_rightBox;
-        std::array<int16_t, 4> m_leftBox;
-        int16_t m_rightChild;
-        int16_t m_leftChild;
+        std::array<std::array<int16_t, 4>, 2> m_bbox;
+        std::array<int16_t, 2> m_children;
 
         Node() = default;
         Node(Reader& reader);
@@ -255,7 +253,7 @@ namespace wad {
         int16_t m_yOrigin;
         int16_t m_columns;
         int16_t m_rows;
-        std::vector<std::pair<int16_t, int16_t>> m_blocklist;
+        std::vector<std::vector<int16_t>> m_blocklist;
         
         void read(Reader& reader) override;
         void print() override {};

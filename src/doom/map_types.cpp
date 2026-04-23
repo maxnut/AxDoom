@@ -166,7 +166,13 @@ Blockmap::Blockmap(const wad::Blockmap& blockmap) {
     m_yOrigin = blockmap.m_yOrigin << FRACBITS;
     m_columns = (long)(LittleShort(blockmap.m_columns)) & 0xffff;
     m_rows = (long)(LittleShort(blockmap.m_rows)) & 0xffff;
-    m_blocklist = blockmap.m_blocklist;
+    m_blocklist.resize(m_columns * m_rows);
+    for(size_t i = 0; i < blockmap.m_blocklist.size(); i++) {
+        for(size_t j = 0; j < blockmap.m_blocklist[i].size(); j++) {
+            m_blocklist[i].push_back((int)blockmap.m_blocklist[i][j]);
+        }
+    }
+    m_mobjs.resize(m_columns * m_rows);
 }
 
 Thing::Thing(const wad::Thing& thing) {
@@ -311,6 +317,39 @@ Seg::Seg(const wad::Seg& seg, Map& map) {
     // with certain nodebuilders. Fixes among others, line 20365
     // of DV.wad, map 5
     offset = GetOffset(v1, (seg.m_direction ? ldef->v2 : ldef->v1));
+}
+
+Node::Node(const wad::Node& node, const Map& map) {
+    x = LittleShort(node.m_xPartitionStart)<<FRACBITS;
+    y = LittleShort(node.m_yPartitionStart)<<FRACBITS;
+    dx = LittleShort(node.m_xPartitionChange)<<FRACBITS;
+    dy = LittleShort(node.m_yPartitionChange)<<FRACBITS;
+    
+    for (size_t j = 0; j < 2; j++) {
+        // e6y: support for extended nodes
+        children[j] = (unsigned short)LittleShort(node.m_children[j]);
+
+        // e6y: support for extended nodes
+        if (children[j] == 0xFFFF) {
+            children[j] = -1;
+        }
+        else if (children[j] & 0x8000) {
+            // Convert to extended type
+            children[j] &= ~0x8000;
+
+            // haleyjd 11/06/10: check for invalid subsector reference
+            if(children[j] >= map.m_subsectors.size()) {
+                // lprintf(LO_ERROR, "P_LoadNodes: BSP tree references invalid subsector %d.\n", children[j]);
+                children[j] = 0;
+            }
+
+            children[j] |= NF_SUBSECTOR;
+        }
+
+        for (size_t k = 0; k < 4; k++) {
+            bbox[j][k] = LittleShort(node.m_bbox[j][k])<<FRACBITS;
+        }
+    }
 }
 
 }

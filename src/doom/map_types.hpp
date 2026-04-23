@@ -74,7 +74,7 @@ struct Sector {
     int validcount;        // if == validcount, already checked
     // Needed by GL path to register flats in sector for rendering only once
     //   int gl_validcount;
-    //   mobj_t *thinglist;     // list of mobjs in sector
+    std::vector<Mobj*> m_mobjs;
 
     /* killough 8/28/98: friction is a sector property, not an mobj property.
     * these fields used to be in mobj_t, but presented performance problems
@@ -391,6 +391,8 @@ constexpr int ML_WRAPMIDTEX =           0x20000000;
 
 constexpr unsigned int NO_INDEX = -1;
 
+constexpr int NF_SUBSECTOR =    0x80000000;
+
 struct Blockmap {
     Blockmap() = default;
     Blockmap(const wad::Blockmap& blockmap);
@@ -399,7 +401,8 @@ struct Blockmap {
     int m_yOrigin;
     int m_columns;
     int m_rows;
-    std::vector<std::pair<int16_t, int16_t>> m_blocklist;
+    std::vector<std::vector<int>> m_blocklist;
+    std::vector<std::vector<Mobj*>> m_mobjs;
 };
 
 struct Thing {
@@ -431,18 +434,26 @@ struct Subsector {
 struct Seg {
     Seg(const wad::Seg& seg, Map& map);
 
-    Vertex *v1, *v2;
+    Vertex *v1 = nullptr, *v2 = nullptr;
     Sidedef* sidedef;
     Linedef* linedef;
     // Sector references.
     // Could be retrieved from linedef, too
     // (but that would be slower -- killough)
     // backsector is NULL for one sided lines
-    Sector *frontsector, *backsector;
+    Sector *frontsector = nullptr, *backsector = nullptr;
     Fixed offset;
     Angle angle;
     Angle pangle; // re-calculated angle used for rendering
     uint32_t halflength; // fix long wall wobble
+};
+
+struct Node {
+    Node(const wad::Node& node, const Map& map);
+
+    Fixed x, y, dx, dy;
+    Fixed bbox[2][4];
+    int children[2];
 };
     
 using LineActication = unsigned short;

@@ -43,6 +43,7 @@ private:
     void spawnPlayer(const Thing& thing, int player);
 
     void spawnMobj(std::shared_ptr<Mobj> mobj, Fixed x, Fixed y, Fixed z, MobjType type);
+    
 private:
     std::array<std::vector<std::shared_ptr<Thinker>>, th_all + 1> m_thinkers;
     std::vector<Thing> m_deathmatchStarts;

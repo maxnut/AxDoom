@@ -31,4 +31,6 @@ enum CompLevel {
   best_compatibility = mbf21_compatibility
 };
 
+inline int between(int l, int u, int x) { return ((l)>(x)?(l):(x)>(u)?(u):(x)); }
+
 }

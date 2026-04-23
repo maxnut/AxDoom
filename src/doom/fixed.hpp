@@ -18,6 +18,9 @@ public:
 
     operator int() const { return m_value; }
 
+    Fixed operator+=(const Fixed& other) { return m_value += other.m_value; }
+    Fixed operator-=(const Fixed& other) { return m_value -= other.m_value; }
+
     static Fixed mul(Fixed f1, Fixed f2) {
         return (int)((int64_t) f1.m_value * f2.m_value >> FRACBITS);
     }

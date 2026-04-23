@@ -2,6 +2,7 @@
 #include "doom/game.hpp"
 #include "doom/map_types.hpp"
 #include "doom/play/thinker.hpp"
+#include "doom/type.hpp"
 #include "doom/utils.hpp"
 
 #include <memory>
@@ -176,8 +177,6 @@ void PlayManager::spawnMobj(std::shared_ptr<Mobj> mobj, Fixed x, Fixed y, Fixed 
     if (!((mobj->flags ^ MF_COUNTKILL) & (MF_FRIEND | MF_COUNTKILL))) {
         m_game.m_totalLive++;
     }
-
-    m_game.m_map.m_mobjList.push_back(mobj);
 }
 
 static int typeToPlayer(short type) {
@@ -426,7 +425,7 @@ void PlayManager::spawnPlayer(const Thing& mthing, int player) {
 
     // setup gun psprite
 
-    // P_SetupPsprites (p);
+    pptr->setupPsprites();
 
     // give all cards in death match mode
 
@@ -515,42 +514,41 @@ std::shared_ptr<Mobj> PlayManager::spawnMapThing(const Thing& mthing) {
         // mobj->index = index;//e6y
         mobj->iden_nums = idenNum;
 
-        // if (map_format.hexen)
-        // {
-        //     if (z == ONFLOORZ)
-        //     {
-        //     mobj->z += mthing.height;
-        //     }
-        //     else if (z == ONCEILINGZ)
-        //     {
-        //     mobj->z -= mthing.height;
-        //     }
+        if (m_game.m_mapFormat->hexen) {
+            if (z == ONFLOORZ) {
+                mobj->z += mthing.height;
+            }
+            else if (z == ONCEILINGZ) {
+                mobj->z -= mthing.height;
+            }
 
-        //     if (map_format.zdoom)
-        //     P_AdjustZLimits(mobj);
+            // if (m_game.m_mapFormat->zdoom) {
+            //     P_AdjustZLimits(mobj);
+            // }
 
-        //     mobj->tid = mthing.tid;
-        //     mobj->special = mthing.special;
-        //     mobj->special_args[0] = mthing.special_args[0];
-        //     mobj->special_args[1] = mthing.special_args[1];
-        //     mobj->special_args[2] = mthing.special_args[2];
-        //     mobj->special_args[3] = mthing.special_args[3];
-        //     mobj->special_args[4] = mthing.special_args[4];
-        // }
+            mobj->tid = mthing.tid;
+            mobj->special = mthing.special;
+            mobj->special_args[0] = mthing.special_args[0];
+            mobj->special_args[1] = mthing.special_args[1];
+            mobj->special_args[2] = mthing.special_args[2];
+            mobj->special_args[3] = mthing.special_args[3];
+            mobj->special_args[4] = mthing.special_args[4];
+        }
 
         if (mobj->flags2 & MF2_FLOATBOB) {
             // Seed random starting index for bobbing motion
             mobj->health = m_game.m_rng.random(pr_heretic);
-            // if (hexen) mobj->special1.i = mthing.height;
+            if (m_game.isHexen()) mobj->special1.i = mthing.height;
         }
 
         if (mobj->tics > 0) {
             mobj->tics = 1 + (m_game.m_rng.random(pr_spawnthing) % mobj->tics);
         }
 
-        // if (map_format.zdoom) {
-        //     if (options & MTF_TRANSLUCENT)
-        //     mobj->flags |= MF_TRANSLUCENT;
+        if (m_game.m_mapFormat->zdoom) {
+            if (options & MTF_TRANSLUCENT) {
+                mobj->flags |= MF_TRANSLUCENT;
+            }
 
         //     if (options & MTF_INVISIBLE)
         //     {
@@ -561,7 +559,7 @@ std::shared_ptr<Mobj> PlayManager::spawnMapThing(const Thing& mthing) {
 
         //     if (options & MTF_COUNTSECRET)
         //     P_AddMobjSecret(mobj);
-        // }
+        }
 
         /* killough 7/20/98: exclude friends */
         if (!((mobj->flags ^ MF_COUNTKILL) & (MF_FRIEND | MF_COUNTKILL))) {
@@ -572,21 +570,22 @@ std::shared_ptr<Mobj> PlayManager::spawnMapThing(const Thing& mthing) {
             m_game.m_totalItems++;
         }
 
-        // if (map_format.hexen)
-        // {
-        //     if (mobj->flags & MF_COUNTKILL)
-        //     {
-        //     // Quantize angle to 45 degree increments
-        //     mobj->angle = ANG45 * (mthing.angle / 45);
-        //     }
-        //     else
-        //     {
-        //     // Scale angle correctly (source is 0..359)
-        //     mobj->angle = ((mthing.angle << 8) / 360) << 24;
-        //     }
-        // }
-        // else
+        if (m_game.m_mapFormat->hexen)
+        {
+            if (mobj->flags & MF_COUNTKILL)
+            {
+            // Quantize angle to 45 degree increments
             mobj->angle = ANG45 * (mthing.angle / 45);
+            }
+            else
+            {
+            // Scale angle correctly (source is 0..359)
+            mobj->angle = ((mthing.angle << 8) / 360) << 24;
+            }
+        }
+        else {
+            mobj->angle = ANG45 * (mthing.angle / 45);
+        }
 
         if (options & MTF_AMBUSH) {
             mobj->flags |= MF_AMBUSH;
@@ -610,8 +609,8 @@ std::shared_ptr<Mobj> PlayManager::spawnMapThing(const Thing& mthing) {
         return mobj;
     };
 
-    // if (!hexen)
-    // {
+    if (!m_game.isHexen())
+    {
         switch(thingtype) {
             case 0:
             case DEN_PLAYER5:
@@ -620,7 +619,7 @@ std::shared_ptr<Mobj> PlayManager::spawnMapThing(const Thing& mthing) {
             case DEN_PLAYER8:
                 return nullptr;
         }
-    // }
+    }
 
     // killough 11/98: clear flags unused by Doom
     //
@@ -631,7 +630,7 @@ std::shared_ptr<Mobj> PlayManager::spawnMapThing(const Thing& mthing) {
     // then simply ignore all upper bits.
 
     if (
-        // !map_format.hexen &&
+        !m_game.m_mapFormat->hexen &&
         (
         m_game.hasDemoCompatibility() ||
         (
@@ -667,8 +666,7 @@ std::shared_ptr<Mobj> PlayManager::spawnMapThing(const Thing& mthing) {
 
     // check for players specially
     int player = typeToPlayer(thingtype);
-    if (player >= 0)
-    {
+    if (player >= 0) {
         // if (map_info.flags & MI_FILTER_STARTS)
         // if (!P_ShouldSpawnMapThing(options))
         //     return NULL;
@@ -760,11 +758,11 @@ std::shared_ptr<Mobj> PlayManager::spawnMapThing(const Thing& mthing) {
         thingtype = 14164;            // MT_MUSICSOURCE
     }
 
-    // if (!m_game.isRaven() && thingtype == 14165 && map_format.hexen)
-    // {
-    //     idenNum = BETWEEN(0, 64, mthing->special_args[0]); // Mus change
-    //     thingtype = 14164;            // MT_MUSICSOURCE
-    // }
+    if (!m_game.isRaven() && thingtype == 14165 && m_game.m_mapFormat->hexen)
+    {
+        idenNum = between(0, 64, mthing.special_args[0]); // Mus change
+        thingtype = 14164;            // MT_MUSICSOURCE
+    }
 
     // find which type to spawn
 
