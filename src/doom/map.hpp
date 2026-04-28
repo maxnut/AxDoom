@@ -26,15 +26,14 @@ public:
     static int getSafeBlockX(int coord);
     static int getSafeBlockY(int coord);
 
-    bool blockLineIterator2(Game& game, int x, int y, std::function<bool(Game& game, Linedef&)> func);
-    void addSecnode(Sector* sector, Mobj* mobj);
     void createSecnodeList(Game& game, Mobj* thing, Fixed x, Fixed y);
+    bool blockLineIterator2(Game& game, int x, int y, std::function<bool(Game& game, Linedef&)> func);
 
 private:
     int groupLines();
-    bool isDoomnumAllowed(Game& game, short type);
-
     bool PITGetSectors(Game& game, Linedef& ld);
+    void addSecnode(Sector* sector, Mobj* mobj);
+    void initSubsectorLines();
 
 public:
     // important: these vectors should be resized once on map load and never again
@@ -47,6 +46,8 @@ public:
     std::vector<Node> m_nodes;
     std::vector<Seg> m_segs;
     std::vector<Thing> m_things;
+    std::vector<Ssline> m_ssLines;
+    std::vector<int> m_sslineIndices;
     Blockmap m_blockmap;
 
     int m_validcount1 = 1, m_validcount2 = 1;

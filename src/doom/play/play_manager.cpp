@@ -51,7 +51,7 @@ void PlayManager::updateThinkerClass(std::shared_ptr<Thinker> thinker) {
 }
 
 void PlayManager::spawnMobj(std::shared_ptr<Mobj> mobj, Fixed x, Fixed y, Fixed z, MobjType type) {
-    MobjInfo* info = &m_game.m_mobjInfo[type];
+    MobjInfo* info = &m_game->m_mobjInfo[type];
 
     mobj->type = type;
     mobj->info = info;
@@ -61,12 +61,12 @@ void PlayManager::spawnMobj(std::shared_ptr<Mobj> mobj, Fixed x, Fixed y, Fixed 
     mobj->height = info->m_height;                                      // phares
     mobj->flags  = info->m_flags;
     mobj->flags2 = info->m_flags2;
-    if (m_game.isRaven()) mobj->damage = info->m_damage;
+    if (m_game->isRaven()) mobj->damage = info->m_damage;
 
     /* killough 8/23/98: no friends, bouncers, or touchy things in old demos */
-    if (!m_game.hasMBFFeatures())
+    if (!m_game->hasMBFFeatures())
         mobj->flags &= ~(MF_BOUNCES | MF_FRIEND | MF_TOUCHY);
-    else if (type == m_game.m_mtPlayer) {         // Except in old demos, players
+    else if (type == m_game->m_mtPlayer) {         // Except in old demos, players
         mobj->flags |= MF_FRIEND;    // are always friends.
     }
 
@@ -75,16 +75,16 @@ void PlayManager::spawnMobj(std::shared_ptr<Mobj> mobj, Fixed x, Fixed y, Fixed 
 
     mobj->health = mobj->getSpawnHealth();
 
-    if (!(m_game.m_skillInfo.flags & SI_INSTANT_REACTION))
+    if (!(m_game->m_skillInfo.flags & SI_INSTANT_REACTION))
         mobj->reactiontime = info->m_reactiontime;
 
-    if (type != m_game.m_zmtAmbientSound)
-        mobj->lastlook = m_game.m_rng.random(pr_lastlook) % m_game.m_maxPlayers;
+    if (type != m_game->m_zmtAmbientSound)
+        mobj->lastlook = m_game->m_rng.random(pr_lastlook) % m_game->m_maxPlayers;
 
     // do not set the state with P_SetMobjState,
     // because action routines can not be called yet
 
-    State* st = &m_game.m_states[info->m_spawnstate];
+    State* st = &m_game->m_states[info->m_spawnstate];
 
     mobj->state  = st;
     mobj->tics   = st->m_tics;
@@ -94,6 +94,7 @@ void PlayManager::spawnMobj(std::shared_ptr<Mobj> mobj, Fixed x, Fixed y, Fixed 
     // set subsector and/or block links
 
     // P_SetThingPosition (mobj);
+    mobj->linkFromPosition();
 
     mobj->dropoffz =           /* killough 11/98: for tracking dropoffs */
     mobj->floorz   = mobj->subsector->sector->floorheight;
@@ -175,7 +176,7 @@ void PlayManager::spawnMobj(std::shared_ptr<Mobj> mobj, Fixed x, Fixed y, Fixed 
     mobj->target = mobj->tracer = mobj->lastenemy = NULL;
     addThinker(mobj);
     if (!((mobj->flags ^ MF_COUNTKILL) & (MF_FRIEND | MF_COUNTKILL))) {
-        m_game.m_totalLive++;
+        m_game->m_totalLive++;
     }
 }
 
@@ -186,8 +187,8 @@ static int typeToPlayer(short type) {
 }
 
 bool PlayManager::isTypeMatch(unsigned doomednum, int type) {
-    return (unsigned) m_game.m_mobjInfo[type].m_doomednum == doomednum &&
-            m_game.m_mobjInfo[type].m_visibility & m_game.m_mapFormat->visibility;
+    return (unsigned) m_game->m_mobjInfo[type].m_doomednum == doomednum &&
+            m_game->m_mobjInfo[type].m_visibility & m_game->m_mapFormat->visibility;
 }
 
 MobjType PlayManager::findDoomedNum(short type) {
@@ -196,24 +197,24 @@ MobjType PlayManager::findDoomedNum(short type) {
 
     if (hash.empty())
     {
-        hash.resize(m_game.m_mobjInfo.size());
+        hash.resize(m_game->m_mobjInfo.size());
 
-        for (size_t i = 0; i < m_game.m_mobjInfo.size(); i++) {
-            hash[i].first = m_game.m_mobjInfo.size();
+        for (size_t i = 0; i < m_game->m_mobjInfo.size(); i++) {
+            hash[i].first = m_game->m_mobjInfo.size();
         }
 
-        for (size_t i = m_game.m_mobjTypeZero; i < m_game.m_mobjInfo.size(); i++) {
-            if (m_game.m_mobjInfo[i].m_doomednum != -1)
+        for (size_t i = m_game->m_mobjTypeZero; i < m_game->m_mobjInfo.size(); i++) {
+            if (m_game->m_mobjInfo[i].m_doomednum != -1)
             {
-                unsigned h = (unsigned) m_game.m_mobjInfo[i].m_doomednum % m_game.m_mobjInfo.size();
+                unsigned h = (unsigned) m_game->m_mobjInfo[i].m_doomednum % m_game->m_mobjInfo.size();
                 hash[i].next = hash[h].first;
                 hash[h].first = i;
             }
         }
     }
 
-    int i = hash[type % m_game.m_mobjInfo.size()].first;
-    while (i < m_game.m_mobjInfo.size() && !isTypeMatch(type, i)) {
+    int i = hash[type % m_game->m_mobjInfo.size()].first;
+    while (i < m_game->m_mobjInfo.size() && !isTypeMatch(type, i)) {
         i = hash[i].next;
     }
 
@@ -223,15 +224,15 @@ MobjType PlayManager::findDoomedNum(short type) {
 bool PlayManager::shouldSpawnMapThing(int options) {
     unsigned int spawnMask;
 
-    bool spawnMulti = m_game.m_skillInfo.flags & SI_SPAWN_MULTI;
+    bool spawnMulti = m_game->m_skillInfo.flags & SI_SPAWN_MULTI;
 
-    if (m_game.m_mapFormat->hexen) {
+    if (m_game->m_mapFormat->hexen) {
         // Check current game type with spawn flags
-        if (m_game.m_netGame == false) {
+        if (m_game->m_netGame == false) {
             spawnMask = MTF_GSINGLE;
             if (spawnMulti) spawnMask |= MTF_GCOOP;
         }
-        else if (m_game.m_deathmatch) {
+        else if (m_game->m_deathmatch) {
             spawnMask = MTF_GDEATHMATCH;
         }
         else {
@@ -242,27 +243,27 @@ bool PlayManager::shouldSpawnMapThing(int options) {
     }
     else {
         /* jff "not single" thing flag */
-        if (!spawnMulti && !m_game.m_netGame && options & MTF_NOTSINGLE) return false;
+        if (!spawnMulti && !m_game->m_netGame && options & MTF_NOTSINGLE) return false;
 
         //jff 3/30/98 implement "not deathmatch" thing flag
-        if (m_game.m_netGame && m_game.m_deathmatch && options & MTF_NOTDM) return false;
+        if (m_game->m_netGame && m_game->m_deathmatch && options & MTF_NOTDM) return false;
 
         //jff 3/30/98 implement "not cooperative" thing flag
-        if ((spawnMulti || m_game.m_netGame) && !m_game.m_deathmatch && options & MTF_NOTCOOP) return false;
+        if ((spawnMulti || m_game->m_netGame) && !m_game->m_deathmatch && options & MTF_NOTCOOP) return false;
     }
 
     // check for appropriate skill level
     if (
-        m_game.m_skillInfo.spawn_filter == 1 ? !(options & MTF_SKILL1) :
-        m_game.m_skillInfo.spawn_filter == 2 ? !(options & MTF_SKILL2) :
-        m_game.m_skillInfo.spawn_filter == 3 ? !(options & MTF_SKILL3) :
-        m_game.m_skillInfo.spawn_filter == 4 ? !(options & MTF_SKILL4) :
+        m_game->m_skillInfo.spawn_filter == 1 ? !(options & MTF_SKILL1) :
+        m_game->m_skillInfo.spawn_filter == 2 ? !(options & MTF_SKILL2) :
+        m_game->m_skillInfo.spawn_filter == 3 ? !(options & MTF_SKILL3) :
+        m_game->m_skillInfo.spawn_filter == 4 ? !(options & MTF_SKILL4) :
                                     !(options & MTF_SKILL5)
     ) {
         return false;
     }
 
-    if (m_game.isHexen()) {
+    if (m_game->isHexen()) {
         static unsigned int classFlags[] = {
             0, // null class
             MTF_FIGHTER,
@@ -271,20 +272,20 @@ bool PlayManager::shouldSpawnMapThing(int options) {
         };
 
         // Check current character classes with spawn flags
-        if (m_game.m_netGame == false) {                           
+        if (m_game->m_netGame == false) {                           
             // Single player
-            if ((options & classFlags[m_game.m_playerInfo[0].m_class]) == 0) {
+            if ((options & classFlags[m_game->m_playerInfo[0].m_class]) == 0) {
                 // Not for current class
                 return false;
             }
         }
-        else if (m_game.m_deathmatch == false) {                           
+        else if (m_game->m_deathmatch == false) {                           
             // Cooperative
             spawnMask = 0;
-            for (int i = 0; i < m_game.m_maxPlayers; i++)
+            for (int i = 0; i < m_game->m_maxPlayers; i++)
             {
-                if (m_game.m_playerInfo[i].m_inGame) {
-                    spawnMask |= classFlags[m_game.m_playerInfo[i].m_class];
+                if (m_game->m_playerInfo[i].m_inGame) {
+                    spawnMask |= classFlags[m_game->m_playerInfo[i].m_class];
                 }
             }
             if ((options & spawnMask) == 0) {
@@ -297,14 +298,14 @@ bool PlayManager::shouldSpawnMapThing(int options) {
 }
 
 bool PlayManager::shouldSpawnPlayer(const Thing& thing) {
-    return !m_game.m_deathmatch && (m_game.m_mapFormat->zdoom ?
+    return !m_game->m_deathmatch && (m_game->m_mapFormat->zdoom ?
                         // thing.special_args[0] == leave_data.position : TODO
                         true :
                         !thing.special_args[0]);
 }
 
 void PlayManager::trySpawnPlayer(const Thing& thing, int player) {
-    Thing& playerStart = m_game.m_playerStarts[thing.special_args[0]][player];
+    Thing& playerStart = m_game->m_playerStarts[thing.special_args[0]][player];
     playerStart = thing;
     playerStart.type = player + 1;
 
@@ -329,11 +330,8 @@ void PlayManager::spawnPlayer(const Thing& mthing, int player) {
 
     // not playing?
 
-    if(!m_game.m_playerInfo[player].m_inGame)
+    if(!m_game->m_playerInfo[player].m_inGame)
         return;
-
-    // if (p->playerstate == PST_REBORN)
-    //     G_PlayerReborn (n);
 
     /* cph 2001/08/14 - use the options field of memorised player starts to
     * indicate whether the start really exists in the level.
@@ -381,9 +379,11 @@ void PlayManager::spawnPlayer(const Thing& mthing, int player) {
     //     }
     // }
     // else
-        pptr = spawnMobj<Player>(x,y,z, m_game.m_mtPlayer);
+        pptr = spawnMobj<Player>(x,y,z, m_game->m_mtPlayer);
 
-    m_game.m_playerInfo[player].m_player = pptr.get();
+    m_game->m_playerInfo[player].m_player = pptr.get();
+
+    m_game->playerReborn(player);
 
     // if (map_info.flags & MI_USE_PLAYER_START_Z)
     //     mobj->z += mthing->height;
@@ -421,7 +421,7 @@ void PlayManager::spawnPlayer(const Thing& mthing, int player) {
     pptr->prev_viewangle = pptr->angle;
 
     // pptr->mo            = mobj;
-    pptr->viewheight    = m_game.m_viewheight;
+    pptr->viewheight    = m_game->m_viewheight;
 
     // setup gun psprite
 
@@ -429,16 +429,16 @@ void PlayManager::spawnPlayer(const Thing& mthing, int player) {
 
     // give all cards in death match mode
 
-    if (m_game.m_deathmatch)
+    if (m_game->m_deathmatch)
     {
         for (size_t i = 0 ; i < NUMCARDS ; i++) {
             pptr->cards[i] = true;
         }
-        if (pptr.get() == m_game.m_playerInfo[m_game.m_consolePlayer].m_player) {
+        if (pptr.get() == m_game->m_playerInfo[m_game->m_consolePlayer].m_player) {
             pptr->ravenkeys = 7;
         }
     }
-    else if (pptr.get() == m_game.m_playerInfo[m_game.m_consolePlayer].m_player && !m_game.isHexen()) {
+    else if (pptr.get() == m_game->m_playerInfo[m_game->m_consolePlayer].m_player && !m_game->isHexen()) {
         pptr->ravenkeys = 0;
     }
 
@@ -461,13 +461,13 @@ std::shared_ptr<Mobj> PlayManager::spawnMapThing(const Thing& mthing) {
         Fixed y = mthing.y;
         Fixed z;
 
-        if (m_game.m_mobjInfo[type].m_flags & MF_SPAWNCEILING) {
+        if (m_game->m_mobjInfo[type].m_flags & MF_SPAWNCEILING) {
             z = ONCEILINGZ;
         }
-        else if (m_game.m_mobjInfo[type].m_flags2 & MF2_SPAWNFLOAT) {
+        else if (m_game->m_mobjInfo[type].m_flags2 & MF2_SPAWNFLOAT) {
             z = FLOATRANDZ;
         }
-        // else if (hexen && m_game.m_mobjInfo[type].m_flags2 & MF2_FLOATBOB) {
+        // else if (hexen && m_game->m_mobjInfo[type].m_flags2 & MF2_FLOATBOB) {
         //     z = mthing.height;
         // }
         else {
@@ -483,7 +483,7 @@ std::shared_ptr<Mobj> PlayManager::spawnMapThing(const Thing& mthing) {
         if (!(mobj->flags & MF_FRIEND) &&
             // options & (map_format.zdoom ? MTF_FRIENDLY : MTF_FRIEND) &&
             options & MTF_FRIEND &&
-            m_game.hasMBFFeatures()) {
+            m_game->hasMBFFeatures()) {
             mobj->flags |= MF_FRIEND;            // killough 10/98:
             updateThinkerClass(mobj);     // transfer friendliness flag
 
@@ -514,7 +514,7 @@ std::shared_ptr<Mobj> PlayManager::spawnMapThing(const Thing& mthing) {
         // mobj->index = index;//e6y
         mobj->iden_nums = idenNum;
 
-        if (m_game.m_mapFormat->hexen) {
+        if (m_game->m_mapFormat->hexen) {
             if (z == ONFLOORZ) {
                 mobj->z += mthing.height;
             }
@@ -522,7 +522,7 @@ std::shared_ptr<Mobj> PlayManager::spawnMapThing(const Thing& mthing) {
                 mobj->z -= mthing.height;
             }
 
-            // if (m_game.m_mapFormat->zdoom) {
+            // if (m_game->m_mapFormat->zdoom) {
             //     P_AdjustZLimits(mobj);
             // }
 
@@ -537,25 +537,24 @@ std::shared_ptr<Mobj> PlayManager::spawnMapThing(const Thing& mthing) {
 
         if (mobj->flags2 & MF2_FLOATBOB) {
             // Seed random starting index for bobbing motion
-            mobj->health = m_game.m_rng.random(pr_heretic);
-            if (m_game.isHexen()) mobj->special1.i = mthing.height;
+            mobj->health = m_game->m_rng.random(pr_heretic);
+            if (m_game->isHexen()) mobj->special1.i = mthing.height;
         }
 
         if (mobj->tics > 0) {
-            mobj->tics = 1 + (m_game.m_rng.random(pr_spawnthing) % mobj->tics);
+            mobj->tics = 1 + (m_game->m_rng.random(pr_spawnthing) % mobj->tics);
         }
 
-        if (m_game.m_mapFormat->zdoom) {
+        if (m_game->m_mapFormat->zdoom) {
             if (options & MTF_TRANSLUCENT) {
                 mobj->flags |= MF_TRANSLUCENT;
             }
 
-        //     if (options & MTF_INVISIBLE)
-        //     {
-        //     P_UnsetThingPosition(mobj);
-        //     mobj->flags |= MF_NOSECTOR;
-        //     P_SetThingPosition(mobj);
-        //     }
+            if (options & MTF_INVISIBLE) {
+                mobj->unlinkFromPosition();
+                mobj->flags |= MF_NOSECTOR;
+                mobj->linkFromPosition();
+            }
 
         //     if (options & MTF_COUNTSECRET)
         //     P_AddMobjSecret(mobj);
@@ -563,24 +562,22 @@ std::shared_ptr<Mobj> PlayManager::spawnMapThing(const Thing& mthing) {
 
         /* killough 7/20/98: exclude friends */
         if (!((mobj->flags ^ MF_COUNTKILL) & (MF_FRIEND | MF_COUNTKILL))) {
-            m_game.m_totalKills++;
+            m_game->m_totalKills++;
         }
 
         if (mobj->flags & MF_COUNTITEM) {
-            m_game.m_totalItems++;
+            m_game->m_totalItems++;
         }
 
-        if (m_game.m_mapFormat->hexen)
+        if (m_game->m_mapFormat->hexen)
         {
-            if (mobj->flags & MF_COUNTKILL)
-            {
-            // Quantize angle to 45 degree increments
-            mobj->angle = ANG45 * (mthing.angle / 45);
+            if (mobj->flags & MF_COUNTKILL) {
+                // Quantize angle to 45 degree increments
+                mobj->angle = ANG45 * (mthing.angle / 45);
             }
-            else
-            {
-            // Scale angle correctly (source is 0..359)
-            mobj->angle = ((mthing.angle << 8) / 360) << 24;
+            else {
+                // Scale angle correctly (source is 0..359)
+                mobj->angle = ((mthing.angle << 8) / 360) << 24;
             }
         }
         else {
@@ -609,7 +606,7 @@ std::shared_ptr<Mobj> PlayManager::spawnMapThing(const Thing& mthing) {
         return mobj;
     };
 
-    if (!m_game.isHexen())
+    if (!m_game->isHexen())
     {
         switch(thingtype) {
             case 0:
@@ -630,11 +627,11 @@ std::shared_ptr<Mobj> PlayManager::spawnMapThing(const Thing& mthing) {
     // then simply ignore all upper bits.
 
     if (
-        !m_game.m_mapFormat->hexen &&
+        !m_game->m_mapFormat->hexen &&
         (
-        m_game.hasDemoCompatibility() ||
+        m_game->hasDemoCompatibility() ||
         (
-            m_game.m_compLevel >= lxdoom_1_compatibility &&
+            m_game->m_compLevel >= lxdoom_1_compatibility &&
             options & MTF_RESERVED
         )
         )
@@ -650,7 +647,7 @@ std::shared_ptr<Mobj> PlayManager::spawnMapThing(const Thing& mthing) {
 
     // doom2.exe has at most 10 deathmatch starts
     if (thingtype == 11) {
-        if (m_game.hasCompatibility() && m_deathmatchStarts.size() >= 10) {
+        if (m_game->hasCompatibility() && m_deathmatchStarts.size() >= 10) {
             return nullptr;
         }
         else {
@@ -707,7 +704,7 @@ std::shared_ptr<Mobj> PlayManager::spawnMapThing(const Thing& mthing) {
     }
 
     // MAP_FORMAT_TODO: need to verify heretic types
-    // if (m_game.isHeretic())
+    // if (m_game->isHeretic())
     // {
     //     // Ambient sound sequences
     //     if (mthing->type >= 1200 && mthing->type < 1300)
@@ -740,25 +737,25 @@ std::shared_ptr<Mobj> PlayManager::spawnMapThing(const Thing& mthing) {
         return nullptr;
     }
 
-    if (!m_game.isRaven() && thingtype >= 14001 && thingtype <= 14064)
+    if (!m_game->isRaven() && thingtype >= 14001 && thingtype <= 14064)
     {
         idenNum = thingtype - 14000; // Ambient sound id
         thingtype = 14064; // ZMT_AMBIENTSOUND
     }
 
-    if (!m_game.isRaven() && thingtype == 14065)
+    if (!m_game->isRaven() && thingtype == 14065)
     {
         idenNum = mthing.special_args[0]; // Ambient sound id
         thingtype = 14064; // ZMT_AMBIENTSOUND
     }
 
-    if (!m_game.isRaven() && thingtype >= 14100 && thingtype <= 14164)
+    if (!m_game->isRaven() && thingtype >= 14100 && thingtype <= 14164)
     {
         idenNum = thingtype - 14100; // Mus change
         thingtype = 14164;            // MT_MUSICSOURCE
     }
 
-    if (!m_game.isRaven() && thingtype == 14165 && m_game.m_mapFormat->hexen)
+    if (!m_game->isRaven() && thingtype == 14165 && m_game->m_mapFormat->hexen)
     {
         idenNum = between(0, 64, mthing.special_args[0]); // Mus change
         thingtype = 14164;            // MT_MUSICSOURCE
@@ -773,20 +770,20 @@ std::shared_ptr<Mobj> PlayManager::spawnMapThing(const Thing& mthing) {
     // Do not abort because of an unknown thing. Ignore it, but post a
     // warning message for the player.
 
-    if (type == m_game.m_mobjInfo.size()) {
+    if (type == m_game->m_mobjInfo.size()) {
         // lprintf(LO_INFO, "P_SpawnMapThing: Unknown Thing type %i at (%i, %i)\n", thingtype, mthing->x, mthing->y);
         return nullptr;
     }
 
     // don't spawn keycards and players in deathmatch
 
-    if (m_game.m_deathmatch && m_game.m_mobjInfo[type].m_flags & MF_NOTDMATCH) {
+    if (m_game->m_deathmatch && m_game->m_mobjInfo[type].m_flags & MF_NOTDMATCH) {
         return nullptr;
     }
 
     // don't spawn any monsters if -nomonsters
 
-    if (m_game.m_nomonsters && (type == MT_SKULL || (m_game.m_mobjInfo[type].m_flags & MF_COUNTKILL))) {
+    if (m_game->m_nomonsters && (type == MT_SKULL || (m_game->m_mobjInfo[type].m_flags & MF_COUNTKILL))) {
         return nullptr;
     }
 

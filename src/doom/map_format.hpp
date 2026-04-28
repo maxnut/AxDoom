@@ -42,7 +42,7 @@ public:
     virtual void removeMobjhingId(Mobj *) = 0;
     virtual void iteratspechit(Mobj*, Fixed, Fixed) = 0;
     virtual int pointOnSide(Fixed, Fixed, const Node& node) = 0;
-    virtual int pointOnLineSide(Fixed x, Fixed y, const Linedef& line);
+    virtual int pointOnLineSide(Fixed x, Fixed y, const Linedef& line) = 0;
 
     int boxOnLineSide(BoundingBox& bbox, const Linedef& line);
 

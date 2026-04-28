@@ -115,16 +115,17 @@ constexpr int NUMINVENTORYSLOTS = HEXEN_NUMARTIFACTS;
 
 class Player : public Mobj {
 public:
-    Player(Game& game) : Mobj(game) {}
+    Player(Game* game) : Mobj(game) {}
 
     void setupPsprites();
     void bringUpWeapon();
     void setPsprite(int position, Statenum stnum);
     void setPspritePtr(PspDef& psp, Statenum stnum);
+    void setInitialInventory();
 
 public:
 
-    PlayerState       playerstate = PST_LIVE;
+    PlayerState       playerstate = PST_REBORN;
     TicCmd            cmd;
 
     // Determine POV,
@@ -151,7 +152,7 @@ public:
     bool           backpack;
 
     // Frags, kills of other players.
-    int                 frags[MAX_MAXPLAYERS];
+    std::array<int, MAX_MAXPLAYERS>                 frags;
     WeaponType        readyweapon;
 
     // Is wp_nochange if not changing.
@@ -241,7 +242,7 @@ public:
     int poisoncount = 0;            // screen flash for poison damage
     std::shared_ptr<Mobj> poisoner;           // NULL for non-player mobjs
     unsigned int jumpTics;      // delay the next jump for a moment
-    unsigned int worldTimer;    // total time the player's been playing
+    unsigned int worldTimer = 0;    // total time the player's been playing
 
     // zdoom
     int hazardcount;

@@ -31,6 +31,7 @@ public:
     Game();
 
     void loadMap(const wad::Map& map);
+    void playerReborn(int player);
     Subsector* pointInSubsector(Fixed x, Fixed y);
 
     bool hasCompatibility() const { return m_compLevel <= boom_compatibility_compatibility; }
@@ -43,16 +44,21 @@ public:
 
     int boomLogicTic() const { return m_gameTic - m_boomBaseTic; }
     int trueLogicTic() const { return m_gameTic - m_trueBaseTic; }
+
+private:
+    bool isDoomnumAllowed(short type);
     
 public:
-    PlayManager m_playManager{*this};
+    PlayManager m_playManager{this};
     std::unique_ptr<MapFormat> m_mapFormat = nullptr;
+    std::vector<std::shared_ptr<Mobj>> m_mobjList;
 
     std::vector<MobjInfo> m_mobjInfo;    
     int m_mobjTypeZero;
     std::span<State> m_states;
     std::span<const char*> m_spritenames;
     std::span<WeaponInfo> m_weaponInfo;
+    std::span<SkillInfo> m_skillInfos;
     GameType m_gameType = GameType::Doom;
     std::array<PlayerInfo, MAX_MAXPLAYERS> m_playerInfo;
     std::array<std::array<Thing, MAX_PLAYER_STARTS>, MAX_MAXPLAYERS> m_playerStarts;
@@ -75,6 +81,28 @@ public:
     int m_totalItems = 0;
     int m_viewheight = 41 * FRACUNIT;
     int m_consolePlayer = 0;
+    int m_initialHealth = 100;
+    int m_initialBullets = 50;
+    int m_maxHealth = 100;
+    int m_maxHealthBonus = 200;
+    int m_maxArmor = 200;
+    int m_greenArmorClass = 1;
+    int m_blueArmorClass = 2;
+    int m_maxSoul = 200;
+    int m_soulHealth = 100;
+    int m_megaHealth = 200;
+    int m_godHealth = 100;
+    int m_idfaArmor = 200;
+    int m_idfaArmorClass = 2;
+    int m_idkfaArmor = 200;
+    int m_idkfaArmorClass = 2;
+    int m_bfgCells = 40;
+    int m_monstersInfight = 0;
+    doom::WeaponType m_wpPistol;
+    doom::WeaponType m_wpFist;
+    doom::WeaponType m_wpChainsaw;
+    std::array<int, NUMAMMO> m_maxAmmo = {200, 50, 300, 50, 0, 0};
+    std::array<int, NUMAMMO> m_clipAmmo = { 10,  4,  20,  1, 0, 0};
     bool m_netGame = false;
     bool m_deathmatch = false;
     bool m_nomonsters = false;

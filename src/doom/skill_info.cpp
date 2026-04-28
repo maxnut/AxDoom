@@ -2,7 +2,7 @@
 
 namespace doom {
 
-extern const std::array<SkillInfo, 5> g_doomSkillInfos = {
+std::array<SkillInfo, 5> g_doomSkillInfos = {
     SkillInfo{
         .ammo_factor = FRACUNIT * 2,
         .damage_factor = FRACUNIT / 2,

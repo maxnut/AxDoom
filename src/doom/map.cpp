@@ -39,33 +39,10 @@ Map::Map(Game& game, const wad::Map& map) : m_blockmap(map.m_blockmap) {
     for(auto& wadSeg : map.m_segs) m_segs.emplace_back(wadSeg, *this);
 
     groupLines();
-
-    for(auto& subsector : m_subsectors) {
-        size_t last = subsector.firstline + subsector.numlines;
-        for(size_t i = subsector.firstline; i < last; i++) {
-            auto& seg = m_segs[i];
-            if(!seg.linedef) continue;
-            seg.linedef->validcount = 0;
-            seg.linedef->validcount2 = 0;
-        }
-        for(size_t i = subsector.firstline; i < last; i++) {
-            auto& seg = m_segs[i];
-            if(!seg.linedef || seg.linedef->validcount == 1) continue;
-            seg.linedef->validcount = 1;
-        }
-    }
+    initSubsectorLines();
 
     m_things.reserve(map.m_things.size());
-    for(auto& wadThing : map.m_things) {
-        Thing& thing = m_things.emplace_back(wadThing);
-        if(!isDoomnumAllowed(game, thing.type)) continue;
-          // Although all resources of the Wolf SS have been removed
-        // off the BFG Edition, there is still one left in MAP33.
-        // Replace with a Former Human instead.
-        // if (bfgedition && allow_incompatibility && mt->type == 84)
-        //     thing.type = 3004;
-        game.m_playManager.spawnMapThing(thing);
-    }
+    for(auto& wadThing : map.m_things) m_things.emplace_back(wadThing);
 }
 
 int Map::groupLines() {
@@ -158,27 +135,6 @@ int Map::getSafeBlockY(int coord) {
     //     return coord & 0x1FF; // Broke width boundary
 
     return coord;
-}
-
-bool Map::isDoomnumAllowed(Game& game, short type) {
-    // Do not spawn cool, new monsters if !commercial
-    if (!game.isRaven() && game.m_gameMode != commercial) {
-        switch(type) {
-            case 64:  // Archvile
-            case 65:  // Former Human Commando
-            case 66:  // Revenant
-            case 67:  // Mancubus
-            case 68:  // Arachnotron
-            case 69:  // Hell Knight
-            case 71:  // Pain Elemental
-            case 84:  // Wolf SS
-            case 88:  // Boss Brain
-            case 89:  // Boss Shooter
-                return false;
-        }
-    }
-
-    return true;
 }
 
 bool Map::PITGetSectors(Game& game, Linedef& ld) {
@@ -285,6 +241,74 @@ void Map::createSecnodeList(Game& game, Mobj* thing, Fixed x, Fixed y) {
 //       tmbbox[BOXLEFT]   = tmx - tmthing->radius;
 //     }
 //   }
+}
+
+void Map::initSubsectorLines() {
+    size_t count = 0;
+    m_sslineIndices.resize(m_subsectors.size() + 1);
+    
+    for(size_t num = 0; num < m_subsectors.size(); num++) {
+        auto& subsector = m_subsectors[num];
+        size_t last = subsector.firstline + subsector.numlines;
+        m_sslineIndices[num] = count;
+    
+        for(size_t i = subsector.firstline; i < last; i++) {
+            auto& seg = m_segs[i];
+            if(!seg.linedef) continue;
+            seg.linedef->validcount = 0;
+            seg.linedef->validcount2 = 0;
+        }
+
+        for(size_t i = subsector.firstline; i < last; i++) {
+            auto& seg = m_segs[i];
+            if(!seg.linedef || seg.linedef->validcount == 1) continue;
+            seg.linedef->validcount = 1;
+            count++;
+        }
+    }
+
+    m_sslineIndices[m_subsectors.size()] = count;
+
+    m_ssLines.resize(count);
+    count = 0;
+
+    for(size_t num = 0; num < m_subsectors.size(); num++) {
+        auto& subsector = m_subsectors[num];
+        size_t last = subsector.firstline + subsector.numlines;
+
+        for(size_t i = subsector.firstline; i < last; i++) {
+            auto& seg = m_segs[i];
+            if(!seg.linedef) continue;
+            seg.linedef->validcount = 0;
+            seg.linedef->validcount2 = 0;
+        }
+
+        for(size_t i = subsector.firstline; i < last; i++) {
+            auto& seg = m_segs[i];
+            if(!seg.linedef || seg.linedef->validcount == 1) continue;
+            seg.linedef->validcount = 1;
+
+            auto& ssline = m_ssLines[count];
+            ssline.seg = &seg;
+            ssline.linedef = seg.linedef;
+
+            ssline.x1 = seg.linedef->v1->m_x;
+            ssline.y1 = seg.linedef->v1->m_y;
+            ssline.x2 = seg.linedef->v2->m_x;
+            ssline.y2 = seg.linedef->v2->m_y;
+            ssline.bbox.m_box[0] = seg.linedef->m_bbox.m_box[0];
+            ssline.bbox.m_box[1] = seg.linedef->m_bbox.m_box[1];
+            ssline.bbox.m_box[2] = seg.linedef->m_bbox.m_box[2];
+            ssline.bbox.m_box[3] = seg.linedef->m_bbox.m_box[3];
+
+            count++;
+        }
+    }
+
+    for(auto& line : m_linedefs) {
+        line.validcount = 0;
+        line.validcount2 = 0;
+    }
 }
 
 }

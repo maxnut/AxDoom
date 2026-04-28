@@ -44,14 +44,14 @@ void Player::bringUpWeapon() {
     // }
     // else
     // {
-        newstate = (Statenum)m_game.m_weaponInfo[pendingweapon].upstate;
+        newstate = (Statenum)m_game->m_weaponInfo[pendingweapon].upstate;
     // }
 
     pendingweapon = wp_nochange;
     // killough 12/98: prevent pistol from starting visibly at bottom of screen:
-    psprites[ps_weapon].sy = m_game.hasMBFFeatures() ? WEAPONBOTTOM + FRACUNIT * 2 : WEAPONBOTTOM;
+    psprites[ps_weapon].sy = m_game->hasMBFFeatures() ? WEAPONBOTTOM + FRACUNIT * 2 : WEAPONBOTTOM;
 
-    // P_SetPsprite(player, ps_weapon, newstate);
+    setPsprite(ps_weapon, newstate);
 }
 
 void Player::setPsprite(int position, Statenum stnum) {
@@ -66,11 +66,11 @@ void Player::setPspritePtr(PspDef& psp, Statenum stnum) {
             break;
         }
 
-        State* state = &m_game.m_states[stnum];
+        State* state = &m_game->m_states[stnum];
         psp.state = state;
         psp.tics = state->m_tics;        // could be 0
 
-        if (m_game.isHexen()) {
+        if (m_game->isHexen()) {
             if (state->m_misc1) {                       // Set coordinates.
                 psp.sx = state->m_misc1 << FRACBITS;
             }
@@ -93,6 +93,24 @@ void Player::setPspritePtr(PspDef& psp, Statenum stnum) {
         stnum = psp.state->m_nextState;
     }
     while (!psp.tics);     // an initial state of 0 could cycle through
+}
+
+void Player::setInitialInventory() {
+    if (m_game->isHexen()) {
+        readyweapon = pendingweapon = wp_first;
+        weaponowned[wp_first] = true;
+    }
+    else
+    {
+        readyweapon = pendingweapon = m_game->m_wpPistol;
+        weaponowned[m_game->m_wpFist] = true;
+        weaponowned[m_game->m_wpPistol] = true;
+        if(m_game->isHeretic()) ammo[am_goldwand] = 50;
+        else ammo[am_clip] = m_game->m_initialBullets;
+    }
+
+    for (size_t i = 0; i < NUMAMMO; i++)
+        maxammo[i] = m_game->m_maxAmmo[i];
 }
 
 }

@@ -15,7 +15,7 @@ struct Specialval {
 
 class Mobj : public Thinker {
 public:
-    Mobj(Game& game) : Thinker(game) {}
+    Mobj(Game* game) : Thinker(game) {}
 
     void think() override {}
 
@@ -24,6 +24,7 @@ public:
     bool isSentient() const;
 
     void linkFromPosition();
+    void unlinkFromPosition();
 
 public:
     Fixed x, y, z;
@@ -139,6 +140,8 @@ public:
     // misc
     byte color;
     const byte* tranmap = nullptr;
+
+    std::vector<Mobj*>* m_bmapList = nullptr;
 };
 
 constexpr int MAXMOVE =         (30*FRACUNIT);

@@ -397,8 +397,8 @@ struct Blockmap {
     Blockmap() = default;
     Blockmap(const wad::Blockmap& blockmap);
 
-    int m_xOrigin;
-    int m_yOrigin;
+    Fixed m_xOrigin;
+    Fixed m_yOrigin;
     int m_columns;
     int m_rows;
     std::vector<std::vector<int>> m_blocklist;
@@ -446,6 +446,14 @@ struct Seg {
     Angle angle;
     Angle pangle; // re-calculated angle used for rendering
     uint32_t halflength; // fix long wall wobble
+};
+
+struct Ssline {
+    Seg* seg;
+    Linedef* linedef;
+    Fixed x1, y1;
+    Fixed x2, y2;
+    BoundingBox bbox;
 };
 
 struct Node {

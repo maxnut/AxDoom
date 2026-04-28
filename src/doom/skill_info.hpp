@@ -37,6 +37,6 @@ struct SkillInfo {
   SkillInfoFlags flags;
 };
 
-extern const std::array<SkillInfo, 5> g_doomSkillInfos;
+extern std::array<SkillInfo, 5> g_doomSkillInfos;
 
 }

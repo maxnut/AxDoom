@@ -1,5 +1,6 @@
 #pragma once
 
+#include <functional>
 namespace doom {
 
 enum ThinkerClass {
@@ -16,7 +17,7 @@ class Game;
 
 class Thinker {
 public:
-    Thinker(Game& game) : m_game(game) {}
+    Thinker(Game* game) : m_game(game) {}
     virtual ~Thinker() = default;
 
     virtual void think() = 0;
@@ -31,7 +32,7 @@ protected:
     bool m_deleted = false;
     ThinkerClass m_class = th_null;
 
-    Game& m_game;
+    Game* m_game;
 };
 
 }

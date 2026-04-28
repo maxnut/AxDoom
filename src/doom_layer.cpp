@@ -11,6 +11,20 @@
 DoomLayer::DoomLayer(const wad::Map& map) : m_map(map) {
     m_game = std::make_unique<doom::DoomGame>();
     m_game->loadMap(map);
+    auto deviceManager = App::get()->getDeviceManager();
+    m_mesh = std::make_shared<Mesh>();
+    m_mesh->addVertex({ { -1.0f, -1.0f, 0.0f }, { 0.0f, 1.0f } });
+    m_mesh->addVertex({ {  1.0f, -1.0f, 0.0f }, { 1.0f, 1.0f } });
+    m_mesh->addVertex({ {  1.0f,  1.0f, 0.0f }, { 1.0f, 0.0f } });
+    m_mesh->addVertex({ { -1.0f,  1.0f, 0.0f }, { 0.0f, 0.0f } });
+    m_mesh->addIndex(2); m_mesh->addIndex(1); m_mesh->addIndex(0);
+    m_mesh->addIndex(3); m_mesh->addIndex(2); m_mesh->addIndex(0);
+    m_mesh->build(deviceManager, true);
+
+    for(auto& mobj : m_game->m_mobjList) {
+        GameObject* obj = m_scene.addGameObject();
+        std::cout << m_game->m_spritenames[mobj->spritenum] << "\n";
+    }
 }
 
 void DoomLayer::onInit() {

@@ -33,5 +33,6 @@ private:
     
 	std::vector<std::vector<Shape>> m_shapes;
 	
+	std::shared_ptr<Mesh> m_mesh = nullptr;
 	std::unique_ptr<doom::Game> m_game = nullptr;
 };

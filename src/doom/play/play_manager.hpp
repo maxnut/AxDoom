@@ -12,7 +12,7 @@ namespace doom {
 
 class PlayManager : Manager {
 public:
-    PlayManager(Game& game) : Manager(game) {}
+    PlayManager(Game* game) : Manager(game) {}
 
     // P_Ticker
     void tick() override;

@@ -12,6 +12,19 @@ void Game::loadMap(const wad::Map& map) {
     m_totalItems = 0;
     m_playerStarts.fill({});
     m_map = Map(*this, map);
+
+    m_mobjList.reserve(m_map.m_things.size());
+
+    for(auto& thing : m_map.m_things) {
+        if(!isDoomnumAllowed(thing.type)) continue;
+        // Although all resources of the Wolf SS have been removed
+        // off the BFG Edition, there is still one left in MAP33.
+        // Replace with a Former Human instead.
+        // if (bfgedition && allow_incompatibility && mt->type == 84)
+        //     thing.type = 3004;
+        auto mobj = m_playManager.spawnMapThing(thing);
+        if(mobj) m_mobjList.push_back(mobj);
+    }
 }
 
 DoomGame::DoomGame() {
@@ -23,6 +36,8 @@ DoomGame::DoomGame() {
     m_states = std::span<State>(g_doomStates);
     m_spritenames = std::span<const char*>(g_doomSpritenames);
     m_weaponInfo = std::span<WeaponInfo>(g_doomWeaponInfo);
+    m_skillInfos = std::span<SkillInfo>(g_doomSkillInfos);
+    m_skillInfo = m_skillInfos[3];
 
     for(auto& doomInfo : g_doomMobjInfo) {
         m_mobjInfo.emplace_back(doomInfo);
@@ -56,6 +71,10 @@ DoomGame::DoomGame() {
     }
 
     m_playerInfo.front().m_inGame = true;
+
+    m_wpPistol = wp_pistol;
+    m_wpFist = wp_fist;
+    m_wpChainsaw = wp_chainsaw;
 }
 
 Game::Game() : m_rng(false, *this) {
@@ -2133,6 +2152,77 @@ Subsector* Game::pointInSubsector(Fixed x, Fixed y) {
         nodenum = m_map.m_nodes[nodenum].children[m_mapFormat->pointOnSide(x, y, m_map.m_nodes.at(nodenum))];
     }
     return &m_map.m_subsectors[nodenum & ~NF_SUBSECTOR];
+}
+
+bool Game::isDoomnumAllowed(short type) {
+    // Do not spawn cool, new monsters if !commercial
+    if (!isRaven() && m_gameMode != commercial) {
+        switch(type) {
+            case 64:  // Archvile
+            case 65:  // Former Human Commando
+            case 66:  // Revenant
+            case 67:  // Mancubus
+            case 68:  // Arachnotron
+            case 69:  // Hell Knight
+            case 71:  // Pain Elemental
+            case 84:  // Wolf SS
+            case 88:  // Boss Brain
+            case 89:  // Boss Shooter
+                return false;
+        }
+    }
+
+    return true;
+}
+
+void Game::playerReborn(int player) {
+    Player* p = nullptr;
+    std::array<int, MAX_MAXPLAYERS> frags;
+    int killcount;
+    int itemcount;
+    int secretcount;
+    int maxkilldiscount; //e6y
+    unsigned int worldTimer;
+
+    p = m_playerInfo[player].m_player;
+
+    frags = p->frags;
+    killcount = p->killcount;
+    itemcount = p->itemcount;
+    secretcount = p->secretcount;
+    maxkilldiscount = p->maxkilldiscount; //e6y
+    worldTimer = p->worldTimer;
+
+    // killough 3/10/98,3/21/98: preserve cheats across idclev
+    {
+        int cheats = p->cheats;
+        *p = Player(this);
+        p->cheats = cheats;
+    }
+
+    m_playerInfo[player].m_player->frags = frags;
+    m_playerInfo[player].m_player->killcount = killcount;
+    m_playerInfo[player].m_player->itemcount = itemcount;
+    m_playerInfo[player].m_player->secretcount = secretcount;
+    m_playerInfo[player].m_player->maxkilldiscount = maxkilldiscount; //e6y
+    m_playerInfo[player].m_player->worldTimer = worldTimer;
+    // m_playerInfo[player].m_player->pclass = PlayerClass[player];
+
+    p->usedown = p->attackdown = true;  // don't do anything immediately
+    p->playerstate = PST_LIVE;
+    p->health = m_initialHealth;
+    p->setInitialInventory();
+
+    p->lookdir = 0;
+    // localQuakeHappening[player] = false;
+    if(player == m_consolePlayer)
+    {
+        // SB_Start();             // refresh the status bar
+        // inv_ptr = 0;            // reset the inventory pointer
+        // curpos = 0;
+    }
+
+    // levels_completed = 0;
 }
 
 }
