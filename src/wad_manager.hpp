@@ -22,6 +22,7 @@ public:
 
     const wad::Map* getMap(int idx);
     const std::vector<wad::Map>& getMaps();
+    const std::vector<std::pair<wad::LumpEntry*, wad::Patch*>>& getSprites();
 
     std::shared_ptr<Texture> getTexture(const std::string& name);
 
@@ -32,4 +33,5 @@ private:
     std::vector<wad::Wad> m_pwads;
 
     std::unordered_map<std::string, std::shared_ptr<Texture>> m_cachedTextures;
+    std::vector<std::pair<wad::LumpEntry*, wad::Patch*>> m_cachedSprites;
 };

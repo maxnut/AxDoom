@@ -32,6 +32,7 @@ public:
 
     void loadMap(const wad::Map& map);
     void playerReborn(int player);
+    void initSpriteDefs();
     Subsector* pointInSubsector(Fixed x, Fixed y);
 
     bool hasCompatibility() const { return m_compLevel <= boom_compatibility_compatibility; }
@@ -53,6 +54,7 @@ public:
     std::unique_ptr<MapFormat> m_mapFormat = nullptr;
     std::vector<std::shared_ptr<Mobj>> m_mobjList;
 
+    std::vector<SpriteDef> m_spriteDefs;
     std::vector<MobjInfo> m_mobjInfo;    
     int m_mobjTypeZero;
     std::span<State> m_states;

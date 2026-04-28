@@ -27,9 +27,12 @@ namespace wad {
         }
 
         std::optional<Map> currentMap;
+        std::vector<size_t> spriteLumpIdx;
 
-        for(auto& lumpEntry : m_directoryFastAccess)
-        {
+        bool isSprites = false;
+
+        for(size_t i = 0; i < m_directoryFastAccess.size(); i++) {
+            auto& lumpEntry = m_directoryFastAccess[i];
             m_reader.seek(lumpEntry.m_pos);
 
             if((lumpEntry.m_name.starts_with("MAP") && lumpEntry.m_name != "MAPINFO") || (lumpEntry.m_name.size() == 4 && lumpEntry.m_name.at(0) == 'E' && lumpEntry.m_name.at(2) == 'M')) {
@@ -78,10 +81,17 @@ namespace wad {
             else if(lumpEntry.m_name == "TEXTURE2") {
                 m_texture2 = TextureX(m_reader);
             }
+            else if(lumpEntry.m_name == "S_START") {
+                isSprites = true;
+            }
+            else if(lumpEntry.m_name == "S_END") {
+                isSprites = false;
+            }
             else { //manually check types
                 if(Patch::checkValid(lumpEntry, m_reader)) {
                     Patch patch(m_reader);
                     m_patches.insert({lumpEntry.m_name, patch});
+                    if(isSprites) spriteLumpIdx.push_back(i);
                 }
                 else if(Flat::checkValid(lumpEntry, m_reader)) {
                     Flat flat(m_reader);
@@ -90,9 +100,14 @@ namespace wad {
             }
         }
 
-        if(currentMap)
+        if(currentMap) {
             m_maps.push_back(currentMap.value());
+        }
 
+        for(size_t idx : spriteLumpIdx) {
+            auto& lump = m_directoryFastAccess[idx];
+            m_sprites.push_back({&lump, &m_patches[lump.m_name]});
+        }
 
         for(const std::string& patchName : m_patchNames.m_patches) {
             if(m_patches.contains(patchName))
@@ -110,17 +125,14 @@ namespace wad {
     }
 
     void Wad::addLump(const std::string& name, LumpEntry& entry) {
-
-        static std::unordered_map<std::string, size_t> foundCount;
-
         std::string newName = name;
 
         if(m_directory.find(newName) != m_directory.end()) {
-            if(foundCount.find(name) == foundCount.end())
-                foundCount[name] = 0;
+            if(m_foundCount.find(name) == m_foundCount.end())
+                m_foundCount[name] = 0;
             
-            foundCount[name]++;
-            newName = name + "_" + std::to_string(foundCount[name]);
+            m_foundCount[name]++;
+            newName = name + "_" + std::to_string(m_foundCount[name]);
         }
 
         m_directoryFastAccess.push_back(entry);

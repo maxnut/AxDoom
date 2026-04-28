@@ -3,6 +3,8 @@
 // Game mode handling - identify IWAD version
 //  to handle IWAD dependend animations etc.
 #include "doom/fixed.hpp"
+#include <array>
+#include <vector>
 
 namespace doom {
 
@@ -461,5 +463,18 @@ constexpr const char* TXT_ARTIPUZZCWEAPON =    "HOLY RELIC";
 constexpr const char* TXT_ARTIPUZZMWEAPON =    "SIGIL OF THE MAGUS";
 constexpr const char* TXT_ARTIPUZZGEAR =       "CLOCK GEAR";
 constexpr const char* TXT_USEPUZZLEFAILED =    "YOU CANNOT USE THIS HERE";
+
+struct SpriteFrame {
+	SpriteFrame() {
+		m_idx.fill(-1);
+	}
+	int m_rotate = -1;
+	std::array<short, 16> m_idx;
+	unsigned short m_flip = -1;
+};
+
+struct SpriteDef {
+	std::vector<SpriteFrame> m_spriteFrames;
+};
 
 }

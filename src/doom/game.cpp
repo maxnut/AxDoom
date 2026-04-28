@@ -3,6 +3,10 @@
 #include "doom/info.hpp"
 #include "doom/items.hpp"
 #include "doom/map_format.hpp"
+#include "wad_manager.hpp"
+#include <format>
+#include <iostream>
+#include <stdexcept>
 
 namespace doom {
 
@@ -75,6 +79,8 @@ DoomGame::DoomGame() {
     m_wpPistol = wp_pistol;
     m_wpFist = wp_fist;
     m_wpChainsaw = wp_chainsaw;
+
+    initSpriteDefs();
 }
 
 Game::Game() : m_rng(false, *this) {
@@ -2223,6 +2229,170 @@ void Game::playerReborn(int player) {
     }
 
     // levels_completed = 0;
+}
+
+static unsigned spriteNameHash(const std::string& s) {
+    return (unsigned)((s)[0]-((s)[1]*3-(s)[3]*2-(s)[2])*2);
+}
+
+void Game::initSpriteDefs() {
+    struct Hash { int index, next; };
+    std::vector<Hash> hash;
+    auto& spriteLumps = WadManager::get()->getSprites();
+    m_spriteDefs.resize(m_spritenames.size());
+    hash.resize(spriteLumps.size());
+    for(auto& entry : hash) {
+        entry.index = -1;
+    }
+
+    for(size_t i = 0; i < spriteLumps.size(); i++) {
+        auto& sprite = spriteLumps[i];
+        int j = spriteNameHash(sprite.first->m_name) % spriteLumps.size();
+        hash[i].next = hash[j].index;
+        hash[j].index = i;
+    }
+
+    auto installSpriteLump = [&](int idx, unsigned int frame, char rot, bool flipped, std::array<SpriteFrame, 30>& sprtemp, int& maxFrame) {
+        unsigned int rotation;
+
+        if (rot >= '0' && rot <= '9') {
+            rotation = rot - '0';
+        }
+        else if (rot >= 'A') {
+            rotation = rot - 'A' + 10;
+        }
+        else {
+            rotation = 17;
+        }
+
+        if (frame >= sprtemp.size() || rotation > 16) {
+            throw std::runtime_error(std::format("Bad frame characters in sprite {}", idx));
+        }
+
+        if ((int) frame > maxFrame) {
+            maxFrame = frame;
+        }
+
+        if (rotation == 0) {    // the lump should be used for all rotations
+            for (int r = 14; r >= 0; r -= 2) {
+                if (sprtemp[frame].m_idx[r] == -1) {
+                    sprtemp[frame].m_idx[r] = idx;
+                    if (flipped){
+                        sprtemp[frame].m_flip |= (1 << r);
+                    }
+                    sprtemp[frame].m_rotate = false; //jff 4/24/98 if any subbed, rotless
+                }
+            }
+            return;
+        }
+
+        // the lump is only used for one rotation
+
+        if (rotation <= 8){
+            rotation = (rotation - 1) * 2;
+        }
+        else {
+            rotation = (rotation - 9) * 2 + 1;
+        }
+
+        if (sprtemp[frame].m_idx[rotation] == -1) {
+            sprtemp[frame].m_idx[rotation] = idx;
+            if (flipped) {
+                sprtemp[frame].m_flip |= (1 << rotation);
+            }
+            sprtemp[frame].m_rotate = true; //jff 4/24/98 only change if rot used
+        }
+    };
+
+    for(size_t i = 0; i < m_spriteDefs.size(); i++) {
+        const char* spritename = m_spritenames[i];
+        if(!spritename) continue;
+
+        int j = hash[spriteNameHash(spritename) % spriteLumps.size()].index;
+        if(j < 0) continue;
+
+        std::array<SpriteFrame, 30> sprtemp;
+        int maxFrame = -1;
+        for(auto& entry : sprtemp) entry.m_flip = 0;
+
+        do {
+            auto& entry = spriteLumps[j];
+            if (!((entry.first->m_name[0] ^ spritename[0]) |
+                (entry.first->m_name[1] ^ spritename[1]) |
+                (entry.first->m_name[2] ^ spritename[2]) |
+                (entry.first->m_name[3] ^ spritename[3]))) {
+                    installSpriteLump(j,
+                        entry.first->m_name[4] - 'A',
+                        entry.first->m_name[5],
+                        false,
+                        sprtemp,
+                        maxFrame
+                    );
+                    if (entry.first->m_name[6]) {
+                        installSpriteLump(j,
+                            entry.first->m_name[6] - 'A',
+                            entry.first->m_name[7],
+                            true,
+                            sprtemp,
+                            maxFrame
+                        );
+                    }
+                }
+        }
+        while((j = hash[j].next) >= 0);
+
+        if(!(++maxFrame)) continue; 
+
+        for(size_t frame = 0; frame < maxFrame; frame++) {
+            auto& entry = sprtemp[frame];
+            switch(entry.m_rotate) {
+                case -1: break;
+                case 0: {
+                    for(size_t rot = 1; rot < 16; rot++) {
+                        entry.m_idx[rot] = entry.m_idx[0];
+                    }
+
+                    if(entry.m_flip & 1) {
+                        entry.m_flip = 0xFFFF;
+                    }
+                    break;
+                }
+                case 1: {
+                    for (size_t rot = 0; rot < 8; rot++) {
+                        auto& entry = sprtemp[frame];
+                        if (entry.m_idx[rot * 2 + 1] == -1) {
+                            entry.m_idx[rot * 2 + 1] = entry.m_idx[rot * 2];
+                            if (entry.m_flip & (1 << (rot * 2))) {
+                                entry.m_flip |= 1 << (rot * 2 + 1);
+                            }
+                        }
+                        if (entry.m_idx[rot * 2] == -1) {
+                            entry.m_idx[rot * 2] = entry.m_idx[rot * 2 + 1];
+                            if (entry.m_flip & (1 << (rot * 2 + 1))) {
+                                entry.m_flip |= 1 << (rot * 2);
+                            }
+                        }
+                    }
+                    for (size_t rot = 0; rot < 16; rot++) {
+                        if (entry.m_idx[rot] == -1) {
+                            throw std::runtime_error(std::format("Sprite {} frame {} is missing rotations", m_spritenames[i], frame+'A'));
+                        }
+                    }
+                    break;
+                }
+            }
+        }
+
+        for(size_t frame = 0; frame < maxFrame; frame++) {
+            auto& entry = sprtemp[frame];
+            if(entry.m_rotate != -1) continue;
+            entry.m_idx.fill(0);
+            entry.m_flip = 0;
+            entry.m_rotate = 0;
+        }
+
+        m_spriteDefs[i].m_spriteFrames.insert(m_spriteDefs[i].m_spriteFrames.begin(), sprtemp.begin(), sprtemp.begin() + maxFrame);
+    }
 }
 
 }

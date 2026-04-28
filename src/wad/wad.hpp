@@ -40,6 +40,7 @@ namespace wad
         const std::vector<Playpal>& getPalettes() const { return m_palettes; }
         const std::unordered_map<std::string, Patch>& getPatches() const { return m_patches; }
         const std::unordered_map<std::string, Flat>& getFlats() const { return m_flats; }
+        const std::vector<std::pair<LumpEntry*, Patch*>>& getSprites() const { return m_sprites; }
 
         LumpEntry* getLump(const std::string& name) { 
             if(m_directory.find(name) == m_directory.end()) return nullptr;
@@ -65,8 +66,10 @@ namespace wad
         //lumps
         std::vector<Map> m_maps;
         std::vector<Playpal> m_palettes;
+        std::vector<std::pair<LumpEntry*, Patch*>> m_sprites;
         std::unordered_map<std::string, Patch> m_patches;
         std::unordered_map<std::string, Flat> m_flats;
+        std::unordered_map<std::string, size_t> m_foundCount;
         
         PatchNames m_patchNames;
         TextureX m_texture1;

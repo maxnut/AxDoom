@@ -6,10 +6,12 @@
 
 void WadManager::loadIWAD(const std::string& path) {
     m_iwad = wad::Wad(path);
+    m_cachedSprites.clear();
 }
 
 void WadManager::loadPWAD(const std::string& path) {
     m_pwads.emplace_back(path);
+    m_cachedSprites.clear();
 }
 
 bool WadManager::hasMaps() {
@@ -37,6 +39,15 @@ const wad::Map* WadManager::getMap(int idx) {
 const std::vector<wad::Map>& WadManager::getMaps() {
     if(m_pwads.size() > 0) return m_pwads.back().getMaps();
     return m_iwad->getMaps();
+}
+
+const std::vector<std::pair<wad::LumpEntry*, wad::Patch*>>& WadManager::getSprites() {
+    if(!m_cachedSprites.empty()) return m_cachedSprites;
+    m_cachedSprites.insert(m_cachedSprites.begin(), m_iwad->getSprites().begin(), m_iwad->getSprites().end());
+    for(auto& pwad : m_pwads) {
+        m_cachedSprites.insert(m_cachedSprites.begin(), pwad.getSprites().begin(), pwad.getSprites().end());
+    }
+    return m_cachedSprites;
 }
 
 std::shared_ptr<Texture> WadManager::getTexture(const std::string& name) {
