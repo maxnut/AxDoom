@@ -1,9 +1,12 @@
 #pragma pack_matrix(column_major)
 
 cbuffer SceneConstants : register(b0) {
-    float4x4 model;
     float4x4 view;
     float4x4 proj;
+};
+
+cbuffer ObjectConstants : register(b1) {
+    float4x4 model;
 };
 
 void VSMain(
@@ -24,8 +27,7 @@ void PSMain(
 	in float2 i_uv : TEXCOORD0,
 	out float4 o_col : SV_Target0
 ) {
-    float2 flip = float2(i_uv.x, -i_uv.y);
-    float4 tex = g_texture.Sample(g_sampler, flip);
+    float4 tex = g_texture.Sample(g_sampler, i_uv);
     if (tex.a == 0) discard;
 
     o_col = tex;

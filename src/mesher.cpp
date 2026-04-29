@@ -123,20 +123,14 @@ std::vector<GroundResult> Mesher::generateGround() {
             if(isShapeInside(shapes[biggestShapeIndex], shapes[i], biggestShape))
                 continue;
 
-            for(wad::Linedef& linedef : shapes[i].m_linedefs) {
-                const wad::Vertex& start = m_map.m_vertices[linedef.m_startVertex];
-                const wad::Vertex& end = m_map.m_vertices[linedef.m_endVertex];
+            std::vector<Vertex> floorVertices = holes.at(i);
+            removeFromHoles.push_back(i);
 
-                std::vector<Vertex> floorVertices = holes.at(i);
-                removeFromHoles.push_back(i);
+            if(floorVertices.size() < 3) continue;
 
-                if(floorVertices.size() < 3) continue;
-
-                auto pair = makeGroundResult(triangulatePolygon(floorVertices), secIdx);
-                meshes.push_back(pair.first);
-                meshes.push_back(pair.second);
-                // break;
-            }
+            auto pair = makeGroundResult(triangulatePolygon(floorVertices), secIdx);
+            meshes.push_back(pair.first);
+            meshes.push_back(pair.second);
         }
 
         std::vector<Vertex> floorVertices = holes.at(biggestShapeIndex);
