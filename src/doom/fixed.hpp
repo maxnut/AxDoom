@@ -48,6 +48,7 @@ public:
     }
 
     Angle toAngle() const;
+    float toFloat() const;
 
 public:
     int m_value;

@@ -130,10 +130,12 @@ std::vector<GroundResult> Mesher::generateGround() {
                 std::vector<Vertex> floorVertices = holes.at(i);
                 removeFromHoles.push_back(i);
 
+                if(floorVertices.size() < 3) continue;
+
                 auto pair = makeGroundResult(triangulatePolygon(floorVertices), secIdx);
                 meshes.push_back(pair.first);
                 meshes.push_back(pair.second);
-                break;
+                // break;
             }
         }
 
@@ -146,14 +148,20 @@ std::vector<GroundResult> Mesher::generateGround() {
         holes.erase(holes.begin() + biggestShapeIndex);
 
         if(holes.size() > 0) {
-            auto pair = makeGroundResult(triangulatePolygon(floorVertices, holes), secIdx);
-            meshes.push_back(pair.first);
-            meshes.push_back(pair.second);
+            auto mesh = triangulatePolygon(floorVertices, holes);
+            if(mesh) {
+                auto pair = makeGroundResult(mesh, secIdx);
+                meshes.push_back(pair.first);
+                meshes.push_back(pair.second);
+            }
         }
         else {
-            auto pair = makeGroundResult(triangulatePolygon(floorVertices), secIdx);
-            meshes.push_back(pair.first);
-            meshes.push_back(pair.second);
+            auto mesh = triangulatePolygon(floorVertices);
+            if(mesh) {
+                auto pair = makeGroundResult(mesh, secIdx);
+                meshes.push_back(pair.first);
+                meshes.push_back(pair.second);
+            }
         }
     }
 
@@ -237,7 +245,7 @@ void Mesher::assignMaterial(WallResult& res, std::shared_ptr<Texture> tex) {
     }
 
     std::shared_ptr<Material> material = std::make_shared<Material>(m_vs, m_ps);
-    material->addTextureWithSampler(0, tex->getHandle(), nvrhi::SamplerDesc());
+    material->addTextureWithSampler(0, tex->getHandle(), nvrhi::SamplerDesc().setAllFilters(false).setAllAddressModes(nvrhi::SamplerAddressMode::Wrap));
     material->build();
     res.m_material = material;
 
@@ -251,7 +259,7 @@ void Mesher::assignMaterial(GroundResult& res, std::shared_ptr<Texture> tex) {
     }
 
     std::shared_ptr<Material> material = std::make_shared<Material>(m_vs, m_ps);
-    material->addTextureWithSampler(0, tex->getHandle(), nvrhi::SamplerDesc());
+    material->addTextureWithSampler(0, tex->getHandle(), nvrhi::SamplerDesc().setAllFilters(false).setAllAddressModes(nvrhi::SamplerAddressMode::Wrap));
     material->build();
     res.m_material = material;
 
@@ -548,6 +556,7 @@ std::shared_ptr<Mesh> Mesher::triangulatePolygon(std::vector<Vertex>& body, std:
     }
 
     std::vector<uint32_t> indices = mapbox::earcut<uint32_t>(polygon);
+    if(indices.empty()) return nullptr;
 
     std::shared_ptr<Mesh> mesh = std::make_shared<Mesh>();
     mesh->setIndices(indices);
@@ -570,6 +579,7 @@ std::shared_ptr<Mesh> Mesher::triangulatePolygon(std::vector<Vertex>& body) {
     polygon.push_back(body);
 
     std::vector<uint32_t> indices = mapbox::earcut<uint32_t>(polygon);
+    if(indices.empty()) return nullptr;
     std::shared_ptr<Mesh> mesh = std::make_shared<Mesh>();
     mesh->setIndices(indices);
     mesh->setVertices(polygon[0]);

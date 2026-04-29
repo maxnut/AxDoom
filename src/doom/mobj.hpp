@@ -29,8 +29,8 @@ public:
 public:
     Fixed x, y, z;
     Angle angle;
-    Spritenum spritenum;
-    int frame;
+    Spritenum spritenum = SPR_TROO;
+    int frame = 0;
     Subsector* subsector = nullptr;
     Fixed floorz;
     Fixed ceilingz;

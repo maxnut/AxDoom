@@ -1,6 +1,7 @@
 #include "doom_layer.hpp"
 #include "engine/core/app.hpp"
 #include "engine/core/window.hpp"
+#include "mobj_component.hpp"
 #include "select_layer.hpp"
 #include "wad/wad.hpp"
 #include "engine/world/components/camera_component.hpp"
@@ -9,28 +10,24 @@
 #include <imgui.h>
 
 DoomLayer::DoomLayer(const wad::Map& map) : m_map(map) {
-    m_game = std::make_unique<doom::DoomGame>();
-    m_game->loadMap(map);
-    auto deviceManager = App::get()->getDeviceManager();
-    m_mesh = std::make_shared<Mesh>();
-    m_mesh->addVertex({ { -1.0f, -1.0f, 0.0f }, { 0.0f, 1.0f } });
-    m_mesh->addVertex({ {  1.0f, -1.0f, 0.0f }, { 1.0f, 1.0f } });
-    m_mesh->addVertex({ {  1.0f,  1.0f, 0.0f }, { 1.0f, 0.0f } });
-    m_mesh->addVertex({ { -1.0f,  1.0f, 0.0f }, { 0.0f, 0.0f } });
-    m_mesh->addIndex(2); m_mesh->addIndex(1); m_mesh->addIndex(0);
-    m_mesh->addIndex(3); m_mesh->addIndex(2); m_mesh->addIndex(0);
-    m_mesh->build(deviceManager, true);
-
-    for(auto& mobj : m_game->m_mobjList) {
-        GameObject* obj = m_scene.addGameObject();
-        std::cout << m_game->m_spritenames[mobj->spritenum] << "\n";
-    }
 }
 
 void DoomLayer::onInit() {
+    m_game = std::make_unique<doom::DoomGame>();
+    m_game->loadMap(m_map);
+    auto deviceManager = App::get()->getDeviceManager();
+
     m_camera = m_scene.addGameObject();
     auto cameraComponent = m_camera->addComponent<CameraComponent>();
     cameraComponent->resize(App::get()->getWindow()->getResolution());
+
+    for(auto& mobj : m_game->m_mobjList) {
+        GameObject* obj = m_scene.addGameObject();
+        obj->addComponent<MeshRenderer>();
+        auto comp = obj->addComponent<MobjComponent>();
+        comp->setMobj(mobj);
+        comp->setCamera(m_camera);
+    }
 
     Mesher mesher(m_map);
 

@@ -190,7 +190,8 @@ namespace wad {
 
                     int textureIndex = (pixelY * texture.m_width + pixelX) * channels;
 
-                    int patchIndex = (y * patch.m_width + x) * channels;
+                    int flippedY = patch.m_height - 1 - y;
+                    int patchIndex = (flippedY * patch.m_width + x) * channels;
 
                     pixels[textureIndex] = patchPixels.at(patchIndex);
                     pixels[textureIndex + 1] = patchPixels.at(patchIndex + 1);

@@ -2247,7 +2247,7 @@ void Game::initSpriteDefs() {
 
     for(size_t i = 0; i < spriteLumps.size(); i++) {
         auto& sprite = spriteLumps[i];
-        int j = spriteNameHash(sprite.first->m_name) % spriteLumps.size();
+        int j = spriteNameHash(sprite.m_lump->m_name) % spriteLumps.size();
         hash[i].next = hash[j].index;
         hash[j].index = i;
     }
@@ -2317,21 +2317,21 @@ void Game::initSpriteDefs() {
 
         do {
             auto& entry = spriteLumps[j];
-            if (!((entry.first->m_name[0] ^ spritename[0]) |
-                (entry.first->m_name[1] ^ spritename[1]) |
-                (entry.first->m_name[2] ^ spritename[2]) |
-                (entry.first->m_name[3] ^ spritename[3]))) {
+            if (!((entry.m_lump->m_name[0] ^ spritename[0]) |
+                (entry.m_lump->m_name[1] ^ spritename[1]) |
+                (entry.m_lump->m_name[2] ^ spritename[2]) |
+                (entry.m_lump->m_name[3] ^ spritename[3]))) {
                     installSpriteLump(j,
-                        entry.first->m_name[4] - 'A',
-                        entry.first->m_name[5],
+                        entry.m_lump->m_name[4] - 'A',
+                        entry.m_lump->m_name[5],
                         false,
                         sprtemp,
                         maxFrame
                     );
-                    if (entry.first->m_name[6]) {
+                    if (entry.m_lump->m_name[6]) {
                         installSpriteLump(j,
-                            entry.first->m_name[6] - 'A',
-                            entry.first->m_name[7],
+                            entry.m_lump->m_name[6] - 'A',
+                            entry.m_lump->m_name[7],
                             true,
                             sprtemp,
                             maxFrame

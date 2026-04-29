@@ -27,6 +27,7 @@ public:
     void markForDeletion() { m_deleted = true; }
     bool isMarkedForDeletion() const { return m_deleted; }
     ThinkerClass getClass() const { return m_class; }
+    Game* getGame() const { return m_game; }
 
 protected:
     bool m_deleted = false;

@@ -41,11 +41,36 @@ const std::vector<wad::Map>& WadManager::getMaps() {
     return m_iwad->getMaps();
 }
 
-const std::vector<std::pair<wad::LumpEntry*, wad::Patch*>>& WadManager::getSprites() {
+const std::vector<SpriteEntry>& WadManager::getSprites() {
     if(!m_cachedSprites.empty()) return m_cachedSprites;
-    m_cachedSprites.insert(m_cachedSprites.begin(), m_iwad->getSprites().begin(), m_iwad->getSprites().end());
-    for(auto& pwad : m_pwads) {
-        m_cachedSprites.insert(m_cachedSprites.begin(), pwad.getSprites().begin(), pwad.getSprites().end());
+
+    std::vector<wad::Wad*> wads;
+    wads.push_back(&m_iwad.value());
+
+    for(auto& wad : m_pwads)
+        wads.push_back(&wad);
+
+    std::reverse(wads.begin(), wads.end());
+
+    const wad::Playpal* palette;
+
+    for(wad::Wad* wad : wads) {
+        if(wad->getPalettes().size() > 0) {
+            palette = &wad->getPalettes().at(0);
+            break;
+        }
+    }
+
+    for(wad::Wad* wad : wads) {
+        for(auto& sprite : wad->getSprites()) {
+            std::vector<unsigned char> pixels = wad->getPatchAsPixels(*sprite.second, *palette);
+            auto texture = App::get()->getAssetManager()->getTexture(pixels, sprite.second->m_width, sprite.second->m_height);
+            m_cachedSprites.push_back(SpriteEntry{
+                sprite.first,
+                sprite.second,
+                texture
+            });
+        }
     }
     return m_cachedSprites;
 }

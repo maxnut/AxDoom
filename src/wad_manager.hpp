@@ -5,8 +5,13 @@
 
 #include <optional>
 
-class WadManager {
+struct SpriteEntry {
+    wad::LumpEntry* m_lump = nullptr;
+    wad::Patch* m_patch = nullptr;
+    std::shared_ptr<Texture> m_texture = nullptr;
+};
 
+class WadManager {
 public:
     static WadManager* get() {
         static WadManager instance;
@@ -22,7 +27,7 @@ public:
 
     const wad::Map* getMap(int idx);
     const std::vector<wad::Map>& getMaps();
-    const std::vector<std::pair<wad::LumpEntry*, wad::Patch*>>& getSprites();
+    const std::vector<SpriteEntry>& getSprites();
 
     std::shared_ptr<Texture> getTexture(const std::string& name);
 
@@ -33,5 +38,6 @@ private:
     std::vector<wad::Wad> m_pwads;
 
     std::unordered_map<std::string, std::shared_ptr<Texture>> m_cachedTextures;
-    std::vector<std::pair<wad::LumpEntry*, wad::Patch*>> m_cachedSprites;
+
+    std::vector<SpriteEntry> m_cachedSprites;
 };
