@@ -56,7 +56,7 @@ void DoomLayer::onInit() {
 void DoomLayer::update() {
     m_game->m_playManager.tick();
     
-    auto input = App::get()->getInput();
+    auto& input = App::get()->getInput();
 
     if(m_canMove) {
         auto& tr = m_camera->getTransform();
