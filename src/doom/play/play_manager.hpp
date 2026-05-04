@@ -23,11 +23,13 @@ public:
         spawnMobj(std::static_pointer_cast<Mobj>(mobj), x, y, z, type);
         return mobj;
     }
+    void removeMobj(std::shared_ptr<Mobj> mobj);
 
     std::shared_ptr<Mobj> spawnMapThing(const Thing& thing);
 
     void addThinker(std::shared_ptr<Thinker> thinker);
     void updateThinkerClass(std::shared_ptr<Thinker> thinker);
+    void removeThinker(std::shared_ptr<Thinker> thinker);
 
 private:
     // P_RunThinkers

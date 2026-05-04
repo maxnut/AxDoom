@@ -1,5 +1,7 @@
 #include "mobj.hpp"
 #include "doom/game.hpp"
+#include <memory>
+#include <unordered_set>
 
 namespace doom {
 
@@ -62,6 +64,42 @@ void Mobj::linkFromPosition() {
             m_bmapList->push_back(this);
         }
     }
+}
+
+bool Mobj::setState(Statenum state) {
+    std::unordered_set<Statenum> visited;
+
+    while(true) {
+        if(state == m_game->m_nullState) {
+            this->state = nullptr;
+            m_game->m_playManager.removeMobj(std::static_pointer_cast<Mobj>(shared_from_this()));
+            return false;
+        }
+
+        if(visited.contains(state)) {
+            return true;
+        }
+
+        auto& st = m_game->m_states[state];
+        this->state = &st;
+        tics = st.m_tics;
+        spritenum = st.m_sprite;
+        frame = st.m_frame;
+
+        if(st.m_action.mobjFn) {
+            st.m_action.mobjFn(*this);
+        }
+
+        if(st.m_frame != 0) {
+            return true;
+        }
+
+        visited.insert(state);
+
+        state = st.m_nextState;
+    }
+
+    return true;
 }
 
 }

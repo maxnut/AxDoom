@@ -1,6 +1,7 @@
 #pragma once
 
 #include <functional>
+#include <memory>
 namespace doom {
 
 enum ThinkerClass {
@@ -15,7 +16,7 @@ enum ThinkerClass {
 
 class Game;
 
-class Thinker {
+class Thinker : public std::enable_shared_from_this<Thinker> {
 public:
     Thinker(Game* game) : m_game(game) {}
     virtual ~Thinker() = default;

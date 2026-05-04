@@ -80,6 +80,8 @@ DoomGame::DoomGame() {
     m_wpFist = wp_fist;
     m_wpChainsaw = wp_chainsaw;
 
+    m_nullState = S_NULL;
+
     initSpriteDefs();
 }
 

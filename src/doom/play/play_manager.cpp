@@ -50,6 +50,11 @@ void PlayManager::updateThinkerClass(std::shared_ptr<Thinker> thinker) {
     m_thinkers[tclass].push_back(thinker);
 }
 
+void PlayManager::removeThinker(std::shared_ptr<Thinker> thinker) {
+    thinker->markForDeletion();
+    updateThinkerClass(thinker);
+}
+
 void PlayManager::spawnMobj(std::shared_ptr<Mobj> mobj, Fixed x, Fixed y, Fixed z, MobjType type) {
     MobjInfo* info = &m_game->m_mobjInfo[type];
 
@@ -443,6 +448,81 @@ void PlayManager::spawnPlayer(const Thing& mthing, int player) {
     }
 
     // R_SmoothPlaying_Reset(p); // e6y
+}
+
+void PlayManager::removeMobj(std::shared_ptr<Mobj> mobj) {
+    if (m_game->isRaven()) { // so short, just putting it here
+        // if (m_game->isHexen()) {
+        //     // Remove from creature queue
+        //     if (mobj->flags & MF_COUNTKILL && mobj->flags & MF_CORPSE) {
+        //         A_DeQueueCorpse(mobj);
+        //     }
+        // }
+
+        // if (m_game->m_mapFormat->thing_id && mobj->tid) {
+        //     m_game->m_mapFormat->removeMobjhingId(mobj.get());
+        // }
+
+        mobj->unlinkFromPosition();
+        // S_StopSound(mobj);
+        removeThinker(mobj);
+        return;
+    }
+
+    // if ((mobj->flags & MF_SPECIAL)
+    //     && !(mobj->flags & MF_DROPPED)
+    //     && (mobj->type != MT_INV)
+    //     && (mobj->type != MT_INS)) {
+    //     itemrespawnque[iquehead] = mobj->spawnpoint;
+    //     itemrespawntime[iquehead] = leveltime;
+    //     iquehead = (iquehead+1)&(ITEMQUESIZE-1);
+
+    //     // lose one off the end?
+
+    //     if (iquehead == iquetail)
+    //     iquetail = (iquetail+1)&(ITEMQUESIZE-1);
+    // }
+
+    // if (m_game->m_mapFormat->thing_id && mobj->tid) {
+    //     m_game->m_mapFormat->removeMobjhingId(mobj.get());
+    // }
+
+    // unlink from sector and block lists
+
+    mobj->unlinkFromPosition();
+
+    // Delete all nodes on the current sector_list               phares 3/16/98
+
+    // if (sector_list) {
+    //     P_DelSeclist(sector_list);
+    //     sector_list = NULL;
+    // }
+
+    // stop any playing sound
+
+    // [FG] removed map objects may finish their sounds
+    // if (full_sounds)
+    //     S_UnlinkSound(mobj);
+    // else
+    //     S_StopSound(mobj);
+
+    // killough 11/98:
+    //
+    // Remove any references to other mobjs.
+    //
+    // Older demos might depend on the fields being left alone, however,
+    // if multiple thinkers reference each other indirectly before the
+    // end of the current tic.
+    // CPhipps - only leave dead references in old demos; I hope lxdoom_1 level
+    // demos are rare and don't rely on this. I hope.
+
+    if (m_game->m_compLevel >= lxdoom_1_compatibility || m_game->allowIncompatibility()) {
+        mobj->target = nullptr;
+        mobj->tracer = nullptr;
+        mobj->lastenemy = nullptr;
+    }
+
+    removeThinker(mobj);
 }
 
 std::shared_ptr<Mobj> PlayManager::spawnMapThing(const Thing& mthing) {

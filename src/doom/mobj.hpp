@@ -25,6 +25,7 @@ public:
 
     void linkFromPosition();
     void unlinkFromPosition();
+    bool setState(Statenum state);
 
 public:
     Fixed x, y, z;

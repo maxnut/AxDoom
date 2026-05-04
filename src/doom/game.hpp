@@ -35,6 +35,7 @@ public:
     void initSpriteDefs();
     Subsector* pointInSubsector(Fixed x, Fixed y);
 
+    bool allowIncompatibility() const { return !m_demoRecording && !m_demoPlayback; }
     bool hasCompatibility() const { return m_compLevel <= boom_compatibility_compatibility; }
     bool hasDemoCompatibility() const { return m_compLevel < boom_compatibility_compatibility; }
     bool hasMBFFeatures() const { return m_compLevel >= mbf_compatibility; }
@@ -103,11 +104,14 @@ public:
     doom::WeaponType m_wpPistol;
     doom::WeaponType m_wpFist;
     doom::WeaponType m_wpChainsaw;
+    Statenum m_nullState;
     std::array<int, NUMAMMO> m_maxAmmo = {200, 50, 300, 50, 0, 0};
     std::array<int, NUMAMMO> m_clipAmmo = { 10,  4,  20,  1, 0, 0};
     bool m_netGame = false;
     bool m_deathmatch = false;
     bool m_nomonsters = false;
+    bool m_demoRecording = false;
+    bool m_demoPlayback = false;
 
     std::vector<Fixed> m_fineTangent;
     std::vector<Fixed> m_fineSine;

@@ -5703,8 +5703,10 @@ enum Statenum {
 
 class Player;
 class PspDef;
+class Mobj;
 
 union StateFn {
+	void(*mobjFn)(Mobj&);
 	void(*pspFn)(Player&, PspDef&);
 };
 
