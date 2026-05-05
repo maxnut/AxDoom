@@ -30,6 +30,7 @@ public:
     void addThinker(std::shared_ptr<Thinker> thinker);
     void updateThinkerClass(std::shared_ptr<Thinker> thinker);
     void removeThinker(std::shared_ptr<Thinker> thinker);
+    void appendSpecHit(Linedef* linedef) { m_specHits.push_back(linedef); }
 
 private:
     // P_RunThinkers
@@ -46,9 +47,10 @@ private:
 
     void spawnMobj(std::shared_ptr<Mobj> mobj, Fixed x, Fixed y, Fixed z, MobjType type);
     
-private:
+public:
     std::array<std::vector<std::shared_ptr<Thinker>>, th_all + 1> m_thinkers;
     std::vector<Thing> m_deathmatchStarts;
+    std::vector<Linedef*> m_specHits;
     size_t m_levelTime = 0;
 };
 

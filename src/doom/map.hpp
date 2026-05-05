@@ -27,11 +27,13 @@ public:
     static int getSafeBlockY(int coord);
 
     void createSecnodeList(Game& game, Mobj* thing, Fixed x, Fixed y);
+    bool blockLineIterator(Game& game, int x, int y, std::function<bool(Game& game, Linedef&)> func);
     bool blockLineIterator2(Game& game, int x, int y, std::function<bool(Game& game, Linedef&)> func);
 
 private:
     int groupLines();
     bool PITGetSectors(Game& game, Linedef& ld);
+    bool PITCheckLine(Game& game, Linedef& ld);
     void addSecnode(Sector* sector, Mobj* mobj);
     void initSubsectorLines();
 
@@ -50,7 +52,7 @@ public:
     std::vector<int> m_sslineIndices;
     Blockmap m_blockmap;
 
-    int m_validcount1 = 1, m_validcount2 = 1;
+    int m_validcount = 1, m_validcount2 = 1;
     Mobj* m_tmthing = nullptr;
     Fixed m_tmx, m_tmy;
     BoundingBox m_tmbbox;

@@ -17,15 +17,18 @@ class Mobj : public Thinker {
 public:
     Mobj(Game* game) : Thinker(game) {}
 
+    virtual void kill(Mobj* source);
+
     void think() override {}
 
     int getSpawnHealth() const;
     bool isAlive() const;
     bool isSentient() const;
-
+    bool isInfightingImmune(Mobj* source) const;
     void linkFromPosition();
     void unlinkFromPosition();
     bool setState(Statenum state);
+    void dealDamage(Mobj* inflictor, Mobj* source, int damage);
 
 public:
     Fixed x, y, z;

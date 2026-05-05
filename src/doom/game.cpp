@@ -79,8 +79,8 @@ DoomGame::DoomGame() {
     m_wpPistol = wp_pistol;
     m_wpFist = wp_fist;
     m_wpChainsaw = wp_chainsaw;
-
     m_nullState = S_NULL;
+    m_thrustFactor = 100;
 
     initSpriteDefs();
 }
@@ -2146,6 +2146,8 @@ Game::Game() : m_rng(false, *this) {
         535533216,535700704,535868128,536035456,536202720,536369888,536536992,536704000,
         536870912
     };
+
+    m_fineCosine = m_fineSine.data() + (FINEANGLES / 4);
 }
 
 Subsector* Game::pointInSubsector(Fixed x, Fixed y) {
@@ -2395,6 +2397,14 @@ void Game::initSpriteDefs() {
 
         m_spriteDefs[i].m_spriteFrames.insert(m_spriteDefs[i].m_spriteFrames.begin(), sprtemp.begin(), sprtemp.begin() + maxFrame);
     }
+}
+
+int Game::getPlayerID(Player* player) {
+    for(int i = 0; i < m_playerInfo.size(); i++) {
+        auto& p = m_playerInfo[i];
+        if(p.m_player == player) return i;
+    }
+    return -1;
 }
 
 }

@@ -8,6 +8,9 @@
 
 namespace doom {
 
+constexpr int FF_FULLBRIGHT = 0x8000;  /* flag in thing->frame */
+constexpr int FF_FRAMEMASK = 0x7fff;
+
 enum PsprNum
 {
   ps_weapon,
@@ -117,8 +120,12 @@ class Player : public Mobj {
 public:
     Player(Game* game) : Mobj(game) {}
 
+    void kill(Mobj* source) override;
+    void dealDamagePlayer(Mobj* inflictor, Mobj* source, int& damage);
+
     void setupPsprites();
     void bringUpWeapon();
+    void dropWeapon();
     void setPsprite(int position, Statenum stnum);
     void setPspritePtr(PspDef& psp, Statenum stnum);
     void setInitialInventory();

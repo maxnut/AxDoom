@@ -19,6 +19,9 @@
 namespace doom {
 
 constexpr int MAX_PLAYER_STARTS = 8;
+constexpr int BASETHRESHOLD = 100;
+
+using SlopeDivFn = int(*)(unsigned int num, unsigned int den);
 
 enum class GameType {
     Doom,
@@ -46,6 +49,13 @@ public:
 
     int boomLogicTic() const { return m_gameTic - m_boomBaseTic; }
     int trueLogicTic() const { return m_gameTic - m_trueBaseTic; }
+    int getPlayerID(Player* player);
+
+    // math
+    Angle pointToAngleSlope(Fixed x1, Fixed y1, Fixed x, Fixed y, SlopeDivFn fn);
+    Angle pointToAngle2(Fixed x1, Fixed y1, Fixed x, Fixed y);
+    Angle pointToAngleEx(Fixed x, Fixed y);
+    Angle pointToAngleEx2(Fixed x1, Fixed y1, Fixed x, Fixed y);
 
 private:
     bool isDoomnumAllowed(short type);
@@ -101,6 +111,8 @@ public:
     int m_idkfaArmorClass = 2;
     int m_bfgCells = 40;
     int m_monstersInfight = 0;
+    int m_thrustFactor;
+    Fixed m_viewX, m_viewY, m_viewZ;
     doom::WeaponType m_wpPistol;
     doom::WeaponType m_wpFist;
     doom::WeaponType m_wpChainsaw;
@@ -112,10 +124,12 @@ public:
     bool m_nomonsters = false;
     bool m_demoRecording = false;
     bool m_demoPlayback = false;
+    bool m_monsterInfighting = true;
 
     std::vector<Fixed> m_fineTangent;
     std::vector<Fixed> m_fineSine;
     std::vector<Angle> m_tanToAngle;
+    Fixed* m_fineCosine = nullptr;
 
     int m_zmtMapspot = ZMT_UNDEFINED;
     int m_zmpMapspotGravity = ZMT_UNDEFINED;

@@ -158,6 +158,42 @@ bool Map::PITGetSectors(Game& game, Linedef& ld) {
     return true;
 }
 
+// bool Map::PITCheckLine(Game& game, Linedef& ld) {
+//     if (m_tmbbox.m_box[BOXRIGHT]  <= ld.m_bbox.m_box[BOXLEFT]   ||
+//         m_tmbbox.m_box[BOXLEFT]   >= ld.m_bbox.m_box[BOXRIGHT]  ||
+//         m_tmbbox.m_box[BOXTOP]    <= ld.m_bbox.m_box[BOXBOTTOM] ||
+//         m_tmbbox.m_box[BOXBOTTOM] >= ld.m_bbox.m_box[BOXTOP]) {
+//         return true;
+//     }
+
+//     if (game.m_mapFormat->boxOnLineSide(m_tmbbox, ld) != -1) {
+//         return true;
+//     }
+// }
+
+bool Map::blockLineIterator(Game& game, int x, int y, std::function<bool(Game& game, Linedef&)> func) {
+    if (x<0 || y<0 || x>=m_blockmap.m_columns || y>=m_blockmap.m_rows) {
+        return true;
+    }
+
+    size_t idx = y * m_blockmap.m_columns + x;
+
+    if(game.m_mapFormat->polyobjs) {}
+
+    auto& list = m_blockmap.m_blocklist.at(idx);
+    size_t i = 0;
+    // if ((!game.hasDemoCompatibility() && !game.isMBF21()) || (game.isMBF21() && skipblstart)) {
+    //     i++;
+    // }
+    for(; i < list.size(); i++) {
+        Linedef& line = m_linedefs[i];
+        if(line.validcount == m_validcount) continue;
+        line.validcount = m_validcount;
+        if(!func(game, line)) return false;
+    }
+    return true;
+}
+
 bool Map::blockLineIterator2(Game& game, int x, int y, std::function<bool(Game& game, Linedef&)> func) {
     if (x<0 || y<0 || x>=m_blockmap.m_columns || y>=m_blockmap.m_rows) {
         return true;
