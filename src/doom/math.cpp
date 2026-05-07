@@ -59,4 +59,13 @@ int slopeDivEx(unsigned int num, unsigned int den) {
     return ans <= SLOPERANGE ? (int)ans : SLOPERANGE;
 }
 
+Fixed approxDistance(Fixed dx, Fixed dy) {
+    dx = std::abs(dx);
+    dy = std::abs(dy);
+    if (dx < dy) {
+        return dx+dy-(dx>>1);
+    }
+    return dx+dy-(dy>>1);
+}
+
 }

@@ -113,4 +113,9 @@ int RNG::randomHitscanAngle(RandomClass rclass, Fixed spread) {
     return (int)((spread_bam * (t - random(rclass))) / 255);
 }
 
+int RNG::subRandom() {
+    int r = random(pr_heretic);
+    return r - random(pr_heretic);
+}
+
 }

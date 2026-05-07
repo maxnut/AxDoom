@@ -1,5 +1,8 @@
 #include "map.hpp"
+#include "cast.hpp"
 #include "doom/map_format.hpp"
+#include "doom/map_types.hpp"
+#include "doom/math.hpp"
 #include "doom/play/map.hpp"
 #include "doom/game.hpp"
 
@@ -8,7 +11,7 @@
 
 namespace doom {
 
-Map::Map(Game& game, const wad::Map& map) : m_blockmap(map.m_blockmap) {
+Map::Map(Game* game, const wad::Map& map) : m_blockmap(map.m_blockmap), m_game(game) {
     m_vertices.reserve(map.m_vertices.size());
     for(auto& wadVtx : map.m_vertices) m_vertices.emplace_back(wadVtx);
 
@@ -137,82 +140,698 @@ int Map::getSafeBlockY(int coord) {
     return coord;
 }
 
-bool Map::PITGetSectors(Game& game, Linedef& ld) {
-    if (m_tmbbox.m_box[BOXRIGHT]  <= ld.m_bbox.m_box[BOXLEFT]   ||
-        m_tmbbox.m_box[BOXLEFT]   >= ld.m_bbox.m_box[BOXRIGHT]  ||
-        m_tmbbox.m_box[BOXTOP]    <= ld.m_bbox.m_box[BOXBOTTOM] ||
-        m_tmbbox.m_box[BOXBOTTOM] >= ld.m_bbox.m_box[BOXTOP]) {
+bool Map::ITGetSectors(Linedef& ld) {
+    if (m_tmBbox.m_box[BOXRIGHT]  <= ld.m_bbox.m_box[BOXLEFT]   ||
+        m_tmBbox.m_box[BOXLEFT]   >= ld.m_bbox.m_box[BOXRIGHT]  ||
+        m_tmBbox.m_box[BOXTOP]    <= ld.m_bbox.m_box[BOXBOTTOM] ||
+        m_tmBbox.m_box[BOXBOTTOM] >= ld.m_bbox.m_box[BOXTOP]) {
         return true;
     }
 
-    if (game.m_mapFormat->boxOnLineSide(m_tmbbox, ld) != -1) {
+    if (m_game->m_mapFormat->boxOnLineSide(m_tmBbox, ld) != -1) {
         return true;
     }
 
-    addSecnode(ld.frontsector, m_tmthing);
+    addSecnode(ld.frontsector, m_tmThing);
 
     if (ld.backsector && ld.backsector != ld.frontsector) {
-        addSecnode(ld.backsector, m_tmthing);
+        addSecnode(ld.backsector, m_tmThing);
     }
 
     return true;
 }
 
-// bool Map::PITCheckLine(Game& game, Linedef& ld) {
-//     if (m_tmbbox.m_box[BOXRIGHT]  <= ld.m_bbox.m_box[BOXLEFT]   ||
-//         m_tmbbox.m_box[BOXLEFT]   >= ld.m_bbox.m_box[BOXRIGHT]  ||
-//         m_tmbbox.m_box[BOXTOP]    <= ld.m_bbox.m_box[BOXBOTTOM] ||
-//         m_tmbbox.m_box[BOXBOTTOM] >= ld.m_bbox.m_box[BOXTOP]) {
-//         return true;
-//     }
+bool Map::ITCheckThing(Mobj* thing) {
+    // killough 11/98: add touchy things
+    if (!(thing->flags & (MF_SOLID|MF_SPECIAL|MF_SHOOTABLE|MF_TOUCHY)))
+        return true;
 
-//     if (game.m_mapFormat->boxOnLineSide(m_tmbbox, ld) != -1) {
-//         return true;
-//     }
-// }
+    int damage;
+    Fixed blockdist = thing->radius + m_tmThing->radius;
 
-bool Map::blockLineIterator(Game& game, int x, int y, std::function<bool(Game& game, Linedef&)> func) {
+    if (std::abs(thing->x - m_tmX) >= blockdist || std::abs(thing->y - m_tmY) >= blockdist)
+        return true; // didn't hit it
+
+    // killough 11/98:
+    //
+    // This test has less information content (it's almost always false), so it
+    // should not be moved up to first, as it adds more overhead than it removes.
+
+    // don't clip against self
+
+    if (thing == m_tmThing)
+        return true;
+
+    if (m_game->m_mapFormat->hexen)
+        m_blockingMobj = thing;
+
+    /* killough 11/98:
+    *
+    * TOUCHY flag, for mines or other objects which die on contact with solids.
+    * If a solid object of a different type comes in contact with a touchy
+    * thing, and the touchy thing is not the sole one moving relative to fixed
+    * surroundings such as walls, then the touchy thing dies immediately.
+    */
+
+    if (thing->flags & MF_TOUCHY &&                  // touchy object
+        m_tmThing->flags & MF_SOLID &&                 // solid object touches it
+        thing->health > 0 &&                         // touchy object is alive
+        (thing->intflags & MIF_ARMED ||              // Thing is an armed mine
+        thing->isSentient()) &&                         // ... or a sentient thing
+        (thing->type != m_tmThing->type ||             // only different species
+        thing->type == m_game->m_mtPlayer) &&                // ... or different players
+        thing->z + thing->height >= m_tmThing->z &&    // touches vertically
+        m_tmThing->z + m_tmThing->height >= thing->z &&
+        (thing->type ^ MT_PAIN) |                    // PEs and lost souls
+        (m_tmThing->type ^ MT_SKULL) &&                // are considered same
+        (thing->type ^ MT_SKULL) |                   // (but Barons & Knights
+        (m_tmThing->type ^ MT_PAIN))                   // are intentionally not)
+        {
+        thing->dealDamage(NULL, NULL, thing->health);  // kill object
+        return true;
+        }
+
+    if (m_tmThing->flags2 & MF2_PASSMOBJ)
+    {                           // check if a mobj passed over/under another object
+        if (m_game->isRaven())
+        {
+        if ((m_tmThing->type == HERETIC_MT_IMP || m_tmThing->type == HERETIC_MT_WIZARD)
+            && (thing->type == HERETIC_MT_IMP || thing->type == HERETIC_MT_WIZARD))
+        {                       // don't let imps/wizards fly over other imps/wizards
+            return false;
+        }
+
+        if (m_tmThing->type == HEXEN_MT_BISHOP && thing->type == HEXEN_MT_BISHOP)
+        {                       // don't let bishops fly over other bishops
+            return false;
+        }
+        }
+
+        if (
+        (m_game->m_mapFormat->hexen ? m_tmThing->z >= thing->z + thing->height
+                            : m_tmThing->z >  thing->z + thing->height)
+        && !(thing->flags & MF_SPECIAL)
+        )
+        {
+        return (true);
+        }
+        else if (
+        (m_game->m_mapFormat->zdoom ? m_tmThing->z + m_tmThing->height <= thing->z
+                            : m_tmThing->z + m_tmThing->height <  thing->z)
+        && !(thing->flags & MF_SPECIAL))
+        {                       // under thing
+        return (true);
+        }
+    }
+
+    Player* thingPlayer = dyn_cast<Player>(thing);
+
+    // check for skulls slamming into things
+
+    if (m_tmThing->flags & MF_SKULLFLY)
+    {
+        // A flying skull is smacking something.
+        // Determine damage amount, and the skull comes to a dead stop.
+
+        int new_state;
+        int damage;
+
+        if (m_game->isHexen())
+        {
+        if (m_tmThing->type == HEXEN_MT_MINOTAUR)
+        {
+            // Slamming minotaurs shouldn't move non-creatures
+            if (!(thing->flags & MF_COUNTKILL))
+            {
+            return (false);
+            }
+        }
+        else if (m_tmThing->type == HEXEN_MT_HOLY_FX)
+        {
+            if (thing->flags & MF_SHOOTABLE && thing != m_tmThing->target.get())
+            {
+            if (m_game->m_netGame && !m_game->m_deathmatch && thingPlayer)
+            {               // don't attack other co-op players
+                return true;
+            }
+            if (thing->flags2 & MF2_REFLECTIVE
+                && (thingPlayer || thing->flags2 & MF2_BOSS))
+            {
+                m_tmThing->special1.m = m_tmThing->target;
+                m_tmThing->target = cast<Mobj>(thing->shared_from_this());
+                return true;
+            }
+            if (thing->flags & MF_COUNTKILL || thingPlayer)
+            {
+                m_tmThing->special1.m = cast<Mobj>(thing->shared_from_this());
+            }
+            if (m_game->m_rng.random(pr_hexen) < 96)
+            {
+                damage = 12;
+                if (thingPlayer || thing->flags2 & MF2_BOSS)
+                {
+                damage = 3;
+                // ghost burns out faster when attacking players/bosses
+                m_tmThing->health -= 6;
+                }
+                thing->dealDamage(m_tmThing, m_tmThing->target.get(), damage);
+                if (m_game->m_rng.random(pr_hexen) < 128)
+                {
+                m_game->m_playManager.spawnMobj(m_tmThing->x, m_tmThing->y, m_tmThing->z,
+                            HEXEN_MT_HOLY_PUFF);
+                // S_StartMobjSound(m_tmthing, hexen_sfx_spirit_attack);
+                // if (thing->flags & MF_COUNTKILL && m_game->m_rng.random(pr_hexen) < 128
+                //     && !S_GetSoundPlayingInfo(thing, hexen_sfx_puppybeat))
+                // {
+                //     if ((thing->type == HEXEN_MT_CENTAUR) ||
+                //         (thing->type == HEXEN_MT_CENTAURLEADER) ||
+                //         (thing->type == HEXEN_MT_ETTIN))
+                //     {
+                //     S_StartMobjSound(thing, hexen_sfx_puppybeat);
+                //     }
+                // }
+                }
+            }
+            if (thing->health <= 0)
+            {
+                m_tmThing->special1.i = 0;
+                m_tmThing->special1.m = NULL;
+            }
+            }
+            return true;
+        }
+        }
+
+        damage = ((m_game->m_rng.random(pr_skullfly) % 8) + 1) * m_tmThing->info->m_damage;
+
+        thing->dealDamage(m_tmThing, m_tmThing, damage);
+
+        m_tmThing->flags &= ~MF_SKULLFLY;
+        m_tmThing->momx = m_tmThing->momy = m_tmThing->momz = 0;
+
+        if (m_game->isRaven()) new_state = m_tmThing->info->m_seestate;
+        else new_state = m_tmThing->info->m_spawnstate;
+
+        m_tmThing->setState((Statenum)new_state);
+
+        return false;   // stop moving
+    }
+
+    // Check for blasted thing running into another
+    if (m_tmThing->flags2 & MF2_BLASTED && thing->flags & MF_SHOOTABLE)
+    {
+        if (!(thing->flags2 & MF2_BOSS) && (thing->flags & MF_COUNTKILL))
+        {
+        thing->momx += m_tmThing->momx;
+        thing->momy += m_tmThing->momy;
+        if ((thing->momx + thing->momy) > 3 * FRACUNIT)
+        {
+            damage = (m_tmThing->info->m_mass / 100) + 1;
+            thing->dealDamage(m_tmThing, m_tmThing, damage);
+            damage = (thing->info->m_mass / 100) + 1;
+            m_tmThing->dealDamage(thing, thing, damage >> 2);
+        }
+        return (false);
+        }
+    }
+
+    // missiles can hit other things
+    // killough 8/10/98: bouncing non-solid things can hit other things too
+
+    if (m_tmThing->flags & MF_MISSILE ||
+        (m_tmThing->flags & MF_BOUNCES && !(m_tmThing->flags & MF_SOLID)))
+    {
+        // Check for a non-shootable mobj
+        if (thing->flags2 & MF2_NONSHOOTABLE)
+        {
+            return true;
+        }
+
+        // Check for passing through a ghost
+        if ((thing->flags & MF_SHADOW) && (m_tmThing->flags2 & MF2_THRUGHOST))
+        {
+            return (true);
+        }
+
+        // see if it went over / under
+
+        if (m_tmThing->z > thing->z + thing->height)
+            return true;    // overhead
+
+        if (m_tmThing->z + m_tmThing->height < thing->z)
+            return true;    // underneath
+
+        if (m_game->isHexen())
+        {
+        if (m_tmThing->flags2 & MF2_FLOORBOUNCE)
+        {
+            if (m_tmThing->target.get() == thing || !(thing->flags & MF_SOLID))
+            {
+            return true;
+            }
+            else
+            {
+            return false;
+            }
+        }
+
+        if (m_tmThing->type == HEXEN_MT_LIGHTNING_FLOOR
+            || m_tmThing->type == HEXEN_MT_LIGHTNING_CEILING)
+        {
+            if (thing->flags & MF_SHOOTABLE && thing != m_tmThing->target.get())
+            {
+            if (thing->info->m_mass != INT_MAX)
+            {
+                thing->momx += m_tmThing->momx >> 4;
+                thing->momy += m_tmThing->momy >> 4;
+            }
+            if ((!thingPlayer && !(thing->flags2 & MF2_BOSS))
+                || !(m_game->m_playManager.m_levelTime & 1))
+            {
+                if (thing->type == HEXEN_MT_CENTAUR
+                    || thing->type == HEXEN_MT_CENTAURLEADER)
+                {           // Lightning does more damage to centaurs
+                thing->dealDamage(m_tmThing, m_tmThing->target.get(), 9);
+                }
+                else
+                {
+                thing->dealDamage(m_tmThing, m_tmThing->target.get(), 3);
+                }
+                // if (!(S_GetSoundPlayingInfo(m_tmthing,
+                //                             hexen_sfx_mage_lightning_zap)))
+                // {
+                // S_StartMobjSound(m_tmthing, hexen_sfx_mage_lightning_zap);
+                // }
+                // if (thing->flags & MF_COUNTKILL && m_game->m_rng.random(pr_hexen) < 64
+                //     && !S_GetSoundPlayingInfo(thing, hexen_sfx_puppybeat))
+                // {
+                // if ((thing->type == HEXEN_MT_CENTAUR) ||
+                //     (thing->type == HEXEN_MT_CENTAURLEADER) ||
+                //     (thing->type == HEXEN_MT_ETTIN))
+                // {
+                //     S_StartMobjSound(thing, hexen_sfx_puppybeat);
+                // }
+                // }
+            }
+            m_tmThing->health--;
+            if (m_tmThing->health <= 0 || thing->health <= 0)
+            {
+                return false;
+            }
+            if (m_tmThing->type == HEXEN_MT_LIGHTNING_FLOOR)
+            {
+                if (m_tmThing->special2.m
+                    && !m_tmThing->special2.m->special1.m)
+                {
+                m_tmThing->special2.m->special1.m = cast<Mobj>(thing->shared_from_this());
+                }
+            }
+            else if (!m_tmThing->special1.m)
+            {
+                m_tmThing->special1.m = cast<Mobj>(thing->shared_from_this());
+            }
+            }
+            return true;        // lightning zaps through all sprites
+        }
+        else if (m_tmThing->type == HEXEN_MT_LIGHTNING_ZAP)
+        {
+
+            if (thing->flags & MF_SHOOTABLE && thing != m_tmThing->target.get())
+            {
+            auto lmo = m_tmThing->special2.m;
+            if (lmo)
+            {
+                if (lmo->type == HEXEN_MT_LIGHTNING_FLOOR)
+                {
+                if (lmo->special2.m
+                    && !lmo->special2.m->special1.m)
+                {
+                    lmo->special2.m->special1.m = cast<Mobj>(thing->shared_from_this());
+                }
+                }
+                else if (!lmo->special1.m)
+                {
+                lmo->special1.m = cast<Mobj>(thing->shared_from_this());
+                }
+                if (!(m_game->m_playManager.m_levelTime & 3))
+                {
+                lmo->health--;
+                }
+            }
+            }
+        }
+        else if (m_tmThing->type == HEXEN_MT_MSTAFF_FX2 && thing != m_tmThing->target.get())
+        {
+            if (!thingPlayer && !(thing->flags2 & MF2_BOSS))
+            {
+            switch (thing->type)
+            {
+                case HEXEN_MT_FIGHTER_BOSS:      // these not flagged boss
+                case HEXEN_MT_CLERIC_BOSS:       // so they can be blasted
+                case HEXEN_MT_MAGE_BOSS:
+                break;
+                default:
+                thing->dealDamage(m_tmThing, m_tmThing->target.get(), 10);
+                return true;
+                break;
+            }
+            }
+        }
+        }
+
+        if (m_tmThing->target && thing->isProjectileImmune(m_tmThing->target.get()))
+        {
+        if (thing == m_tmThing->target.get())
+            return true;                // Don't hit self.
+        else
+            // e6y: Dehacked support - monsters infight
+            if (thing->type != m_game->m_mtPlayer && !m_game->m_monstersInfight) // Explode, but do no damage.
+            return false;         // Let players missile other players.
+        }
+
+        // killough 8/10/98: if moving thing is not a missile, no damage
+        // is inflicted, and momentum is reduced if object hit is solid.
+
+        if (!(m_tmThing->flags & MF_MISSILE)) {
+        if (!(thing->flags & MF_SOLID))
+        {
+            return true;
+        }
+        else
+        {
+            m_tmThing->momx = -m_tmThing->momx;
+            m_tmThing->momy = -m_tmThing->momy;
+            if (!(m_tmThing->flags & MF_NOGRAVITY))
+            {
+            m_tmThing->momx.m_value >>= 2;
+            m_tmThing->momy.m_value >>= 2;
+            }
+            return false;
+        }
+        }
+
+        if (!(thing->flags & MF_SHOOTABLE)) {
+            return !(thing->flags & MF_SOLID); // didn't do any damage
+        }
+
+        if (m_tmThing->flags2 & MF2_RIP)
+        {
+        if (m_game->isRaven())
+        {
+            // if (!(thing->flags & MF_NOBLOOD) &&
+            //     !(thing->flags2 & MF2_REFLECTIVE) &&
+            //     !(thing->flags2 & MF2_INVULNERABLE))
+            // {                   // Ok to spawn some blood
+            // P_RipperBlood(m_tmthing, thing);
+            // }
+            // if (m_game->isHeretic()) S_StartMobjSound(m_tmthing, heretic_sfx_ripslop);
+            damage = ((m_game->m_rng.random(pr_heretic) & 3) + 2) * m_tmThing->damage;
+        }
+        else
+        {
+            damage = ((m_game->m_rng.random(pr_mbf21) & 3) + 2) * m_tmThing->info->m_damage;
+            if (!(thing->flags & MF_NOBLOOD))
+                m_game->m_playManager.spawnBlood(m_tmThing->x, m_tmThing->y, m_tmThing->z, damage, thing);
+            // if (m_tmthing->info->m_ripsound)
+            //     S_StartMobjSound(m_tmthing, m_tmthing->info->ripsound);
+        }
+
+        thing->dealDamage(m_tmThing, m_tmThing->target.get(), damage);
+        if (thing->flags2 & MF2_PUSHABLE && !(m_tmThing->flags2 & MF2_CANNOTPUSH))
+        {                   // Push thing
+            thing->momx += m_tmThing->momx >> 2;
+            thing->momy += m_tmThing->momy >> 2;
+        }
+        m_specHits.clear();
+        return (true);
+        }
+
+        // damage / explode
+
+        damage = m_game->isRaven() ? m_tmThing->damage : m_tmThing->info->m_damage;
+        damage = ((m_game->m_rng.random(pr_damage) % 8) + 1) * damage;
+        if (
+        m_game->isRaven() &&
+        damage &&
+        !(thing->flags & MF_NOBLOOD) &&
+        !(thing->flags2 & MF2_REFLECTIVE) &&
+        !(thing->flags2 & MF2_INVULNERABLE) &&
+        !(m_tmThing->type == HEXEN_MT_TELOTHER_FX1) &&
+        !(m_tmThing->type == HEXEN_MT_TELOTHER_FX2) &&
+        !(m_tmThing->type == HEXEN_MT_TELOTHER_FX3) &&
+        !(m_tmThing->type == HEXEN_MT_TELOTHER_FX4) &&
+        !(m_tmThing->type == HEXEN_MT_TELOTHER_FX5) &&
+        m_game->m_rng.random(pr_heretic) < 192
+        ) {
+            m_game->m_playManager.bloodSplatter(m_tmThing->x, m_tmThing->y, m_tmThing->z, thing);
+        }
+        if (!m_game->isRaven() || damage) {
+            thing->dealDamage(m_tmThing, m_tmThing->target.get(), damage);
+        }
+
+        // don't traverse any more
+        return false;
+    }
+
+    if (thing->flags2 & MF2_PUSHABLE && !(m_tmThing->flags2 & MF2_CANNOTPUSH))
+    {                           // Push thing
+        thing->momx += m_tmThing->momx >> 2;
+        thing->momy += m_tmThing->momy >> 2;
+    }
+
+    // check for special pickup
+
+    if (thing->flags & MF_SPECIAL)
+    {
+        uint64_t solid = thing->flags & MF_SOLID;
+        // if (m_tmthing->flags & MF_PICKUP) // hexen_note: can probably use tmflags here?
+        // P_TouchSpecialThing(thing, m_tmthing); // can remove thing
+        return !solid;
+    }
+
+    // RjY
+    // comperr_hangsolid, an attempt to handle blocking hanging bodies
+    // A solid hanging body will allow sufficiently small things underneath it.
+    // TODO comperr
+    // if (comperr(comperr_hangsolid) &&
+    //     !((~thing->flags) & (MF_SOLID | MF_SPAWNCEILING)) // solid and hanging
+    //     // invert everything, then both bits should be clear
+    //     && m_tmthing->z + m_tmthing->height <= thing->z) // head height <= base
+    //     // top of thing trying to move under the body <= bottom of body
+    // {
+    //     tmceilingz = thing->z; // pretend ceiling height is at body's base
+    //     return true;
+    // }
+
+    // killough 3/16/98: Allow non-solid moving objects to move through solid
+    // ones, by allowing the moving thing (m_tmthing) to move if it's non-solid,
+    // despite another solid thing being in the way.
+    // killough 4/11/98: Treat no-clipping things as not blocking
+    // ...but not in demo_compatibility mode
+
+    // e6y
+    // Correction of wrong return value with demo_compatibility.
+    // There is no more synch on http://www.doomworld.com/sda/dwdemo/w303-115.zip
+    // (with correction in setMobjInfoValue)
+    // TODO prboom_comp
+    // if (m_game->hasDemoCompatibility() && !prboom_comp[PC_TREAT_NO_CLIPPING_THINGS_AS_NOT_BLOCKING].state)
+    //     return !(thing->flags & MF_SOLID);
+    // else
+        return !((thing->flags & MF_SOLID && !(thing->flags & MF_NOCLIP))
+            && (m_tmThing->flags & MF_SOLID || m_game->hasDemoCompatibility()));
+
+    // return !(thing->flags & MF_SOLID);   // old code -- killough
+}
+
+bool Map::ITCheckLine(Linedef& ld) {
+    bool rail = false;
+
+    if (m_tmBbox.m_box[BOXRIGHT] <= ld.m_bbox.m_box[BOXLEFT]
+    || m_tmBbox.m_box[BOXLEFT] >= ld.m_bbox.m_box[BOXRIGHT]
+    || m_tmBbox.m_box[BOXTOP] <= ld.m_bbox.m_box[BOXBOTTOM]
+    || m_tmBbox.m_box[BOXBOTTOM] >= ld.m_bbox.m_box[BOXTOP] )
+        return true; // didn't hit it
+
+    if (m_game->m_mapFormat->boxOnLineSide(m_tmBbox, ld) != -1)
+        return true; // didn't hit it
+
+    // A line has been hit
+
+    // The moving thing's destination position will cross the given line.
+    // If this should not be allowed, return false.
+    // If the line is special, keep track of it
+    // to process later if the move is proven ok.
+    // NOTE: specials are NOT sorted by order,
+    // so two special lines that are only 8 pixels apart
+    // could be crossed in either order.
+
+    // killough 7/24/98: allow player to move out of 1s wall, to prevent sticking
+    if (!ld.backsector) // one sided line
+    {
+        if (m_game->isHeretic())
+        {
+        if (m_tmThing->flags & MF_MISSILE)
+        {                       // Missiles can trigger impact specials
+            if (ld.special)
+            {
+                m_specHits.push_back(&ld);
+            }
+        }
+        }
+        else if (m_game->m_mapFormat->hexen)
+        {
+        if (m_tmThing->flags2 & MF2_BLASTED)
+        {
+            m_tmThing->dealDamage(nullptr, nullptr, m_tmThing->info->m_mass >> 5);
+        }
+        // TODO check for special
+        // CheckForPushSpecial(ld, 0, m_tmthing);
+        // CheckForDamageSpecial(ld, m_tmthing);
+        }
+        m_blockLine = &ld;
+        return m_tmUnstuck && !untouched(ld) &&
+            Fixed::mul(m_tmX-m_tmThing->x,ld.dy) > Fixed::mul(m_tmY-m_tmThing->y,ld.dx);
+    }
+
+    // killough 8/10/98: allow bouncing objects to pass through as missiles
+    if (!(m_tmThing->flags & (MF_MISSILE | MF_BOUNCES)) ||
+        ld.flags & (ML_BLOCKPROJECTILES | ML_BLOCKEVERYTHING))
+    {
+        if (ld.flags & ML_JUMPOVER)
+        {
+        rail = true;
+        }
+        else
+        {
+        // explicitly blocking everything
+        // or blocking player
+        // or blocking projectile
+        if (
+            ld.flags & ML_BLOCKING ||
+            (m_game->isMBF21() && dyn_cast<Player>(m_tmThing) && ld.flags & ML_BLOCKPLAYERS) ||
+            m_tmThing->flags & (MF_MISSILE | MF_BOUNCES)
+        )
+        {
+            if (m_game->m_mapFormat->hexen)
+            {
+            if (m_tmThing->flags2 & MF2_BLASTED)
+            {
+                m_tmThing->dealDamage(nullptr, nullptr, m_tmThing->info->m_mass >> 5);
+            }
+            // TODO check for special
+            // CheckForPushSpecial(ld, 0, m_tmthing);
+            // CheckForDamageSpecial(ld, m_tmthing);
+            }
+            return m_tmUnstuck && !untouched(ld);  // killough 8/1/98: allow escape
+        }
+
+        // killough 8/9/98: monster-blockers don't affect friends
+        if (
+            !(m_tmThing->flags & MF_FRIEND || dyn_cast<Player>(m_tmThing)) &&
+            (
+            ld.flags & ML_BLOCKMONSTERS ||
+            (m_game->isMBF21() && ld.flags & ML_BLOCKLANDMONSTERS && !(m_tmThing->flags & MF_FLOAT)) ||
+            (ld.flags & ML_BLOCKFLOATERS && m_tmThing->flags & MF_FLOAT)
+            ) &&
+            (!m_game->isHeretic() || m_tmThing->type != HERETIC_MT_POD)
+        )
+        {
+            if (m_tmThing->flags2 & MF2_BLASTED)
+            {
+                m_tmThing->dealDamage(nullptr, nullptr, m_tmThing->info->m_mass >> 5);
+            }
+            return false; // block monsters only
+        }
+        }
+    }
+
+    // defines a 'window' from one sector to another across this line
+
+    lineOpening(ld, m_tmThing);
+
+    if (rail && m_lineOpening.m_bottom == m_tmFloorZ)
+    {
+        m_lineOpening.m_bottom += (32 << FRACBITS);
+    }
+
+    // adjust floor & ceiling heights
+
+    if (m_lineOpening.m_top < m_tmCeilingZ)
+    {
+        m_tmCeilingZ = m_lineOpening.m_top;
+        m_ceilingLine = &ld;
+        m_blockLine = &ld;
+    }
+
+    if (m_lineOpening.m_bottom > m_tmFloorZ)
+    {
+        m_tmFloorZ = m_lineOpening.m_bottom;
+        m_floorLine = &ld;          // killough 8/1/98: remember floor linedef
+        m_blockLine = &ld;
+    }
+
+    if (m_lineOpening.m_lowfloor < m_tmDropoffZ)
+        m_tmDropoffZ = m_lineOpening.m_lowfloor;
+
+    // if contacted a special line, add it to the list
+    if (ld.special) {
+        m_specHits.push_back(&ld);
+    }
+
+    return true;
+}
+
+bool Map::blockLinesIterator(int x, int y, std::function<bool(Linedef&)> func) {
     if (x<0 || y<0 || x>=m_blockmap.m_columns || y>=m_blockmap.m_rows) {
         return true;
     }
 
     size_t idx = y * m_blockmap.m_columns + x;
 
-    if(game.m_mapFormat->polyobjs) {}
+    if(m_game->m_mapFormat->polyobjs) {}
 
     auto& list = m_blockmap.m_blocklist.at(idx);
     size_t i = 0;
-    // if ((!game.hasDemoCompatibility() && !game.isMBF21()) || (game.isMBF21() && skipblstart)) {
+    // if ((!m_game->hasDemoCompatibility() && !m_game->isMBF21()) || (m_game->isMBF21() && skipblstart)) {
     //     i++;
     // }
     for(; i < list.size(); i++) {
         Linedef& line = m_linedefs[i];
-        if(line.validcount == m_validcount) continue;
-        line.validcount = m_validcount;
-        if(!func(game, line)) return false;
+        if(line.validcount == m_validCount) continue;
+        line.validcount = m_validCount;
+        if(!func(line)) return false;
     }
     return true;
 }
 
-bool Map::blockLineIterator2(Game& game, int x, int y, std::function<bool(Game& game, Linedef&)> func) {
+bool Map::blockLinesIterator2(int x, int y, std::function<bool(Linedef&)> func) {
     if (x<0 || y<0 || x>=m_blockmap.m_columns || y>=m_blockmap.m_rows) {
         return true;
     }
 
     size_t idx = y * m_blockmap.m_columns + x;
 
-    if(game.m_mapFormat->polyobjs) {}
+    if(m_game->m_mapFormat->polyobjs) {}
 
     auto& list = m_blockmap.m_blocklist.at(idx);
     size_t i = 0;
-    // if ((!game.hasDemoCompatibility() && !game.isMBF21()) || (game.isMBF21() && skipblstart)) {
+    // if ((!m_game->hasDemoCompatibility() && !m_game->isMBF21()) || (m_game->isMBF21() && skipblstart)) {
     //     i++;
     // }
     for(; i < list.size(); i++) {
         Linedef& line = m_linedefs[i];
-        if(line.validcount2 == m_validcount2) continue;
-        line.validcount2 = m_validcount2;
-        if(!func(game, line)) return false;
+        if(line.validcount2 == m_validCount2) continue;
+        line.validcount2 = m_validCount2;
+        if(!func(line)) return false;
+    }
+    return true;
+}
+
+bool Map::blockThingsIterator( int x, int y, std::function<bool(Mobj*)> func) {
+    if (!(x<0 || y<0 || x>=m_blockmap.m_columns || y>=m_blockmap.m_rows)) {
+        for (auto& mobj : m_blockmap.m_mobjs[y*m_blockmap.m_columns+x]) {
+            if (!func(mobj)) return false;
+        }
     }
     return true;
 }
@@ -226,27 +845,27 @@ void Map::addSecnode(Sector* sector, Mobj* mobj) {
     }
 }
 
-void Map::createSecnodeList(Game& game, Mobj* thing, Fixed x, Fixed y) {
-    m_tmthing = thing;
-    m_tmx = x;
-    m_tmy = y;
+void Map::createSecnodeList(Mobj* thing, Fixed x, Fixed y) {
+    m_tmThing = thing;
+    m_tmX = x;
+    m_tmY = y;
 
-    m_tmbbox.m_box[BOXTOP]  = y + m_tmthing->radius;
-    m_tmbbox.m_box[BOXBOTTOM] = y - m_tmthing->radius;
-    m_tmbbox.m_box[BOXRIGHT]  = x + m_tmthing->radius;
-    m_tmbbox.m_box[BOXLEFT]   = x - m_tmthing->radius;
+    m_tmBbox.m_box[BOXTOP]  = y + m_tmThing->radius;
+    m_tmBbox.m_box[BOXBOTTOM] = y - m_tmThing->radius;
+    m_tmBbox.m_box[BOXRIGHT]  = x + m_tmThing->radius;
+    m_tmBbox.m_box[BOXLEFT]   = x - m_tmThing->radius;
 
-    m_validcount2++; // used to make sure we only process a line once
+    m_validCount2++; // used to make sure we only process a line once
 
-    int xl = Map::getSafeBlockX(m_tmbbox.m_box[BOXLEFT] - m_blockmap.m_xOrigin);
-    int xh = Map::getSafeBlockX(m_tmbbox.m_box[BOXRIGHT] - m_blockmap.m_xOrigin);
-    int yl = Map::getSafeBlockY(m_tmbbox.m_box[BOXBOTTOM] - m_blockmap.m_yOrigin);
-    int yh = Map::getSafeBlockY(m_tmbbox.m_box[BOXTOP] - m_blockmap.m_yOrigin);
+    int xl = Map::getSafeBlockX(m_tmBbox.m_box[BOXLEFT] - m_blockmap.m_xOrigin);
+    int xh = Map::getSafeBlockX(m_tmBbox.m_box[BOXRIGHT] - m_blockmap.m_xOrigin);
+    int yl = Map::getSafeBlockY(m_tmBbox.m_box[BOXBOTTOM] - m_blockmap.m_yOrigin);
+    int yh = Map::getSafeBlockY(m_tmBbox.m_box[BOXTOP] - m_blockmap.m_yOrigin);
 
     for (int bx=xl ; bx<=xh ; bx++) {
         for (int by=yl ; by<=yh ; by++) {
-            blockLineIterator2(game, bx,by, [&](Game& game, Linedef& linedef) {
-                return PITGetSectors(game, linedef);
+            blockLinesIterator2(bx,by, [&](Linedef& linedef) {
+                return ITGetSectors(linedef);
             });
         }
     }
@@ -345,6 +964,1015 @@ void Map::initSubsectorLines() {
         line.validcount = 0;
         line.validcount2 = 0;
     }
+}
+
+bool Map::checkPosition(Mobj* thing, Fixed x, Fixed y) {
+    Player* thingPlayer = dyn_cast<Player>(thing);
+    
+    m_tmThing = thing;
+    m_tmFlags = thing->flags;
+
+    m_tmX = x;
+    m_tmY = y;
+
+    m_tmBbox.m_box[BOXTOP] = y + m_tmThing->radius;
+    m_tmBbox.m_box[BOXBOTTOM] = y - m_tmThing->radius;
+    m_tmBbox.m_box[BOXRIGHT] = x + m_tmThing->radius;
+    m_tmBbox.m_box[BOXLEFT] = x - m_tmThing->radius;
+
+    Sector* newsec = m_game->pointInSector(x,y);
+    m_floorLine = m_blockLine = m_ceilingLine = nullptr; // killough 8/1/98
+
+    // Whether object can get out of a sticky situation:
+    m_tmUnstuck = thingPlayer &&          /* only players */
+        m_game->getPlayerID(thingPlayer) != -1 &&       /* not voodoo dolls */
+        m_game->hasMBFFeatures(); /* not under old demos */
+
+    // The base floor / ceiling is from the sector
+    // that contains the point.
+    // Any contacted lines the step closer together
+    // will adjust them.
+
+    m_tmFloorZ = m_tmDropoffZ = newsec->floorheight;
+    m_tmCeilingZ = newsec->ceilingheight;
+    m_tmFloorpic = newsec->floorpic;
+    m_validCount++;
+    m_specHits.clear();
+
+    if (m_tmFlags & MF_NOCLIP && (!m_game->isHexen() || !(m_tmFlags & MF_SKULLFLY))) {
+        return true;
+    }
+
+    // Check things first, possibly picking things up.
+    // The bounding box is extended by MAXRADIUS
+    // because mobj_ts are grouped into mapblocks
+    // based on their origin point, and can overlap
+    // into adjacent blocks by up to MAXRADIUS units.
+
+    int xl = getSafeBlockX(m_tmBbox.m_box[BOXLEFT] - m_blockmap.m_xOrigin - MAXRADIUS);
+    int xh = getSafeBlockX(m_tmBbox.m_box[BOXRIGHT] - m_blockmap.m_xOrigin + MAXRADIUS);
+    int yl = getSafeBlockY(m_tmBbox.m_box[BOXBOTTOM] - m_blockmap.m_yOrigin - MAXRADIUS);
+    int yh = getSafeBlockY(m_tmBbox.m_box[BOXTOP] - m_blockmap.m_yOrigin + MAXRADIUS);
+
+    m_blockingMobj = nullptr;
+
+    for (int bx=xl ; bx<=xh ; bx++) {
+        for (int by=yl ; by<=yh ; by++) {
+            if (!blockThingsIterator(bx,by,[&](Mobj* mobj) { return ITCheckThing(mobj); } )) {
+                return false;
+            }
+        }
+    }
+
+    if (m_game->isHexen() && m_tmFlags & MF_NOCLIP) {
+        return true;
+    }
+
+    m_blockingMobj = nullptr;
+
+    // check lines
+
+    xl = getSafeBlockX(m_tmBbox.m_box[BOXLEFT] - m_blockmap.m_xOrigin);
+    xh = getSafeBlockX(m_tmBbox.m_box[BOXRIGHT] - m_blockmap.m_xOrigin);
+    yl = getSafeBlockY(m_tmBbox.m_box[BOXBOTTOM] - m_blockmap.m_yOrigin);
+    yh = getSafeBlockY(m_tmBbox.m_box[BOXTOP] - m_blockmap.m_yOrigin);
+
+    // Fixes a vanilla bug where this is incremented in the wrong place
+    // Prevents edge cases where lines aren't checked when they should be
+    if (m_game->isMBF21()) {
+        m_validCount++;
+    }
+
+    for (int bx=xl ; bx<=xh ; bx++) {
+        for (int by=yl ; by<=yh ; by++) {
+            if (!blockLinesIterator(bx,by, [&](Linedef& line) { return ITCheckLine(line); })) {
+                return false; // doesn't fit
+            }
+        }
+    }
+
+    return true;
+}
+
+int Map::untouched(Linedef& line) {
+    Fixed x, y;
+    BoundingBox tmbbox;
+
+    return
+        (tmbbox.m_box[BOXRIGHT] = (x=m_tmThing->x)+m_tmThing->radius) <= line.m_bbox.m_box[BOXLEFT] ||
+        (tmbbox.m_box[BOXLEFT] = x-m_tmThing->radius) >= line.m_bbox.m_box[BOXRIGHT] ||
+        (tmbbox.m_box[BOXTOP] = (y=m_tmThing->y)+m_tmThing->radius) <= line.m_bbox.m_box[BOXBOTTOM] ||
+        (tmbbox.m_box[BOXBOTTOM] = y-m_tmThing->radius) >= line.m_bbox.m_box[BOXTOP] ||
+        m_game->m_mapFormat->boxOnLineSide(tmbbox, line) != -1;
+}
+
+bool Map::tryMove(Mobj* thing, Fixed x, Fixed y, bool dropoff) {
+    Player* thingPlayer = dyn_cast<Player>(thing);
+
+    // TODO player trail
+    // if (map_trail_mode == map_trail_mode_include_collisions &&
+    //     thing->player && thing->player->mo == thing)
+    // {
+    //     AM_updatePlayerTrail(x, y);
+    // }
+
+    // TODO hexen
+    // if (hexen) return Hexen_P_TryMove(thing, x, y);
+
+    m_fellDown = m_floatOk = false;               // killough 11/98
+
+    if (!checkPosition(thing, x, y))
+    {                           // Solid wall or thing
+        if (m_game->isHeretic() || !m_blockingMobj || dyn_cast<Player>(m_blockingMobj) || !thingPlayer) {
+            m_game->m_mapFormat->checkImpact(thing);
+        }
+        return false;
+    }
+
+    if (!(thing->flags & MF_NOCLIP))
+    {
+        if (thing->flags & MF_FLY)
+        {
+        // When flying, slide up or down blocking lines until the actor
+        // is not blocked.
+        if (thing->z+thing->height > m_tmCeilingZ)
+        {
+            thing->momz = -8*FRACUNIT;
+            return false;
+        }
+        else if (thing->z < m_tmFloorZ && m_tmFloorZ-m_tmDropoffZ > 24*FRACUNIT)
+        {
+            thing->momz = 8*FRACUNIT;
+            return false;
+        }
+        }
+        // killough 7/26/98: reformatted slightly
+        // killough 8/1/98: Possibly allow escape if otherwise stuck
+
+        if (
+        m_tmCeilingZ - m_tmFloorZ < thing->height ||     // doesn't fit
+        // mobj must lower to fit
+        (
+            m_floatOk = true,
+            !(thing->flags & MF_TELEPORT) &&
+            m_tmCeilingZ - thing->z < thing->height &&
+            !(thing->flags & MF_FLY) &&
+            !(thing->flags2 & MF2_FLY)
+        )
+        )
+        {
+        m_game->m_mapFormat->checkImpact(thing);
+        return m_tmUnstuck
+            && !(m_ceilingLine && untouched(*m_ceilingLine))
+            && !(m_floorLine && untouched(*m_floorLine));
+        }
+
+        if (thing->flags2 & MF2_FLY)
+        {
+        if (thing->z + thing->height > m_tmCeilingZ)
+        {
+            thing->momz = -8 * FRACUNIT;
+            m_game->m_mapFormat->checkImpact(thing);
+            return false;
+        }
+        else if (thing->z < m_tmFloorZ
+                && m_tmFloorZ - m_tmDropoffZ > 24 * FRACUNIT)
+        {
+            thing->momz = 8 * FRACUNIT;
+            m_game->m_mapFormat->checkImpact(thing);
+            return false;
+        }
+        }
+
+        if (
+        !(thing->flags & MF_TELEPORT) &&
+        (!m_game->isHeretic() || thing->type != HERETIC_MT_MNTRFX2) &&
+        m_tmFloorZ - thing->z > 24*FRACUNIT
+        )
+        {
+        // dsda_WatchLedgeImpact(thing, m_tmFloorZ);
+
+        m_game->m_mapFormat->checkImpact(thing);
+        return m_tmUnstuck
+            && !(m_ceilingLine && untouched(*m_ceilingLine))
+            && !(m_floorLine && untouched(*m_floorLine));
+        }
+
+        if (m_game->isHeretic() && m_tmFloorZ > thing->z)
+        {
+            m_game->m_mapFormat->checkImpact(thing);
+        }
+
+        /* killough 3/15/98: Allow certain objects to drop off
+        * killough 7/24/98, 8/1/98:
+        * Prevent monsters from getting stuck hanging off ledges
+        * killough 10/98: Allow dropoffs in controlled circumstances
+        * killough 11/98: Improve symmetry of clipping on stairs
+        */
+        // TODO comp / prboom_comp
+        // if (!(thing->flags & (MF_DROPOFF|MF_FLOAT)))
+        // {
+        // bool ledgeblock = comp[comp_ledgeblock] &&
+        //                         !(mbf21 && thing->intflags & MIF_SCROLLING);
+
+        // if (comp[comp_dropoff] || ledgeblock)
+        // {
+        //     // e6y
+        //     // Fix demosync bug in mbf compatibility mode
+        //     // There is no more desync on v2-2822.lmp/vrack2.wad
+        //     // -force_no_dropoff command-line switch is for mbf_compatibility demos
+        //     // recorded with prboom 2.2.2 - 2.4.7
+        //     // Links:
+        //     // http://competn.doom2.net/pub/sda/t-z/v2-2822.zip
+        //     // http://www.doomworld.com/idgames/index.php?id=11138
+        //     if (
+        //     (
+        //         ledgeblock ||
+        //         !dropoff ||
+        //         (
+        //         !prboom_comp[PC_NO_DROPOFF].state &&
+        //         mbf_features &&
+        //         compatibility_level <= prboom_2_compatibility
+        //         )
+        //     ) &&
+        //     (tmfloorz - tmdropoffz > 24*FRACUNIT)
+        //     )
+        //     return false;                      // don't stand over a dropoff
+        // }
+        // else
+        //     if (!dropoff || (dropoff==2 &&  // large jump down (e.g. dogs)
+        //         (tmfloorz-tmdropoffz > 128*FRACUNIT ||
+        //         !thing->target || thing->target->z >tmdropoffz)))
+        //     {
+        //         if (!monkeys || !mbf_features ?
+        //             tmfloorz - tmdropoffz > 24*FRACUNIT :
+        //             thing->floorz  - tmfloorz > 24*FRACUNIT ||
+        //             thing->dropoffz - tmdropoffz > 24*FRACUNIT)
+        //         return false;
+        //     }
+        //     else
+        //     { /* dropoff allowed -- check for whether it fell more than 24 */
+        //     felldown = !(thing->flags & MF_NOGRAVITY) && thing->z - tmfloorz > 24*FRACUNIT;
+        //     }
+        // }
+
+        if (thing->flags & MF_BOUNCES &&    // killough 8/13/98
+                !(thing->flags & (MF_MISSILE|MF_NOGRAVITY)) &&
+                !thing->isSentient() && m_tmFloorZ - thing->z > 16*FRACUNIT) {
+            return false; // too big a step up for bouncers under gravity
+        }
+
+        // killough 11/98: prevent falling objects from going up too many steps
+        if (thing->intflags & MIF_FALLING && m_tmFloorZ - thing->z >
+            Fixed::mul(thing->momx, thing->momx) + Fixed::mul(thing->momy, thing->momy)) {
+            return false;
+        }
+    }
+
+    // the move is ok,
+    // so unlink from the old position and link into the new position
+
+    thing->unlinkFromPosition();
+
+    Fixed oldx = thing->x;
+    Fixed oldy = thing->y;
+    thing->floorz = m_tmFloorZ;
+    thing->ceilingz = m_tmCeilingZ;
+    thing->dropoffz = m_tmDropoffZ;      // killough 11/98: keep track of dropoffs
+    thing->x = x;
+    thing->y = y;
+
+    thing->linkFromPosition();
+
+    // TODO getthingfloortype
+    // if (thing->flags2 & MF2_FOOTCLIP
+    //     && P_GetThingFloorType(thing) != FLOOR_SOLID)
+    // {
+    //     thing->flags2 |= MF2_FEETARECLIPPED;
+    // }
+    // else if (thing->flags2 & MF2_FEETARECLIPPED)
+    // {
+    //     thing->flags2 &= ~MF2_FEETARECLIPPED;
+    // }
+
+    // TODO map trail
+    // if (map_trail_mode == map_trail_mode_ignore_collisions &&
+    //     thing->player && thing->player->mo == thing)
+    // {
+    //     AM_updatePlayerTrail(x, y);
+    // }
+
+    // if any special lines were hit, do the effect
+
+    if (!(thing->flags & (MF_TELEPORT | MF_NOCLIP)))
+    {
+        m_game->m_mapFormat->iterateSpechit(thing, oldx, oldy);
+    }
+
+    return true;
+}
+
+void Map::lineOpening(Linedef& linedef, const Mobj* actor) {
+    if (linedef.sidenum[1] == NO_INDEX) {      // single sided line
+        m_lineOpening.m_range = 0;
+        return;
+    }
+
+    m_lineOpening.m_frontsector = linedef.frontsector;
+    m_lineOpening.m_backsector = linedef.backsector;
+
+    if (m_lineOpening.m_frontsector->ceilingheight < m_lineOpening.m_backsector->ceilingheight) {
+        m_lineOpening.m_top = m_lineOpening.m_frontsector->ceilingheight;
+    }
+    else {
+        m_lineOpening.m_top = m_lineOpening.m_backsector->ceilingheight;
+    }
+
+    if (m_lineOpening.m_frontsector->floorheight > m_lineOpening.m_backsector->floorheight) {
+        m_lineOpening.m_bottom = m_lineOpening.m_frontsector->floorheight;
+        m_lineOpening.m_lowfloor = m_lineOpening.m_backsector->floorheight;
+        m_tmFloorpic = m_lineOpening.m_frontsector->floorpic;
+    }
+    else {
+        m_lineOpening.m_bottom = m_lineOpening.m_backsector->floorheight;
+        m_lineOpening.m_lowfloor = m_lineOpening.m_frontsector->floorheight;
+        m_tmFloorpic = m_lineOpening.m_backsector->floorpic;
+    }
+
+    m_lineOpening.m_abovemidtex = false;
+    m_lineOpening.m_touchmidtex = false;
+
+    if (actor && linedef.frontsector && linedef.backsector && linedef.flags & ML_3DMIDTEX) {
+        lineOpening3dMidtex(linedef, actor);
+    }
+
+    m_lineOpening.m_range = m_lineOpening.m_top - m_lineOpening.m_bottom;
+}
+
+void Map::lineOpening3dMidtex(Linedef& line, const Mobj* actor) {
+    if (line.flags & ML_3DMIDTEXIMPASSIBLE && actor->flags & (MF_MISSILE | MF_BOUNCES)){
+        return;
+    }
+
+    Fixed bottom3d, top3d;
+
+    if (!getMidTexturePosition(line, 0, top3d, bottom3d)) {
+        return;
+    }
+
+    if (actor->z + actor->height / 2 < (top3d + bottom3d) / 2) {
+        m_lineOpening.m_top = bottom3d;
+    }
+    else {
+        if (top3d > m_lineOpening.m_bottom) {
+            m_lineOpening.m_bottom = top3d;
+            m_lineOpening.m_abovemidtex = true;
+        }
+        m_lineOpening.m_touchmidtex = (abs(actor->z - top3d) < 24 * FRACUNIT);
+    }
+}
+
+bool Map::getMidTexturePosition(const Linedef& line, int sideno, Fixed& top, Fixed& bottom) {
+    if (line.sidenum[0] == NO_INDEX || line.sidenum[1] == NO_INDEX) {
+        return false;
+    }
+
+    auto& side = m_sidedefs[line.sidenum[0]];
+
+    if (!side.midtexture) {
+        return false;
+    }
+
+    auto mid = side.midtexture;
+
+    if (line.flags & ML_DONTPEGBOTTOM) {
+        bottom = side.rowoffset + side.rowoffset_mid +
+                    std::max(line.frontsector->floorheight, line.backsector->floorheight);
+        top = bottom + mid->getHeight();
+    }
+    else {
+        top = side.rowoffset + side.rowoffset_mid +
+                std::min(line.frontsector->ceilingheight, line.backsector->ceilingheight);
+        bottom = top - mid->getHeight();
+    }
+
+    return true;
+}
+
+Fixed Map::interceptVector(const Divline& v2, const Divline& v1) {
+    if (m_game->m_compLevel < prboom_4_compatibility) {
+        return interceptVector2(v2, v1);
+    }
+    else {
+        /* cph - This was introduced at prboom_4_compatibility - no precision/overflow problems */
+        int64_t den = (int64_t)v1.m_dy * v2.m_dx - (int64_t)v1.m_dx * v2.m_dy;
+        den >>= 16;
+        if (!den) {
+            return 0;
+        }
+        return (Fixed)(((int64_t)(v1.m_x - v2.m_x) * v1.m_dy - (int64_t)(v1.m_y - v2.m_y) * v1.m_dx) / den);
+    }
+}
+
+Fixed Map::interceptVector2(const Divline& v2, const Divline& v1) {
+    Fixed den;
+    return (den = Fixed::mul(v1.m_dy>>8, v2.m_dx) - Fixed::mul(v1.m_dx>>8, v2.m_dy)) ?
+        Fixed::div(Fixed::mul((v1.m_x - v2.m_x)>>8, v1.m_dy) +
+                Fixed::mul((v2.m_y - v1.m_y)>>8, v1.m_dx), den) : Fixed(0);
+}
+
+bool Map::ITAddLineIntercepts(Linedef& ld) {
+    int s1, s2;
+
+    // avoid precision problems with two routines
+    if (m_trace.m_dx >  FRACUNIT*16 || m_trace.m_dy >  FRACUNIT*16 ||
+        m_trace.m_dx < -FRACUNIT*16 || m_trace.m_dy < -FRACUNIT*16) {
+        s1 = m_game->m_mapFormat->pointOnDivlineSide(ld.v1->m_x, ld.v1->m_y, m_trace);
+        s2 = m_game->m_mapFormat->pointOnDivlineSide(ld.v2->m_x, ld.v2->m_y, m_trace);
+    }
+    else {
+        s1 = m_game->m_mapFormat->pointOnLineSide(m_trace.m_x, m_trace.m_y, ld);
+        s2 = m_game->m_mapFormat->pointOnLineSide(m_trace.m_x+m_trace.m_dx, m_trace.m_y+m_trace.m_dy, ld);
+    }
+
+    if (s1 == s2)
+        return true;        // line isn't crossed
+
+    // hit the line
+    Divline dl(ld);
+
+    Fixed frac = interceptVector(m_trace, dl);
+
+    if (frac < 0) {
+        return true;        // behind source
+    }
+
+    Intercept intercept;
+    intercept.m_frac = frac;
+    intercept.m_isaline = true;
+    intercept.m_d.line = &ld;
+    m_intercepts.push_back(intercept);
+    // TODO overrun ?
+    // InterceptsOverrun(intercept_p - intercepts, intercept_p);//e6y
+
+    return true;  // continue
+}
+
+bool Map::ITAddThingIntercepts(Mobj* thing) {
+    Fixed x1, y1;
+    Fixed x2, y2;
+    
+    // check a corner to corner crossection for hit
+    if ((m_trace.m_dx ^ m_trace.m_dy) > 0) {
+        x1 = thing->x - thing->radius;
+        y1 = thing->y + thing->radius;
+        x2 = thing->x + thing->radius;
+        y2 = thing->y - thing->radius;
+    }
+    else {
+        x1 = thing->x - thing->radius;
+        y1 = thing->y - thing->radius;
+        x2 = thing->x + thing->radius;
+        y2 = thing->y + thing->radius;
+    }
+
+    int s1 = m_game->m_mapFormat->pointOnDivlineSide(x1, y1, m_trace);
+    int s2 = m_game->m_mapFormat->pointOnDivlineSide(x2, y2, m_trace);
+
+    if (s1 == s2) {
+        return true;                // line isn't crossed
+    }
+
+    Divline dl;
+    dl.m_x = x1;
+    dl.m_y = y1;
+    dl.m_dx = x2-x1;
+    dl.m_dy = y2-y1;
+
+    Fixed frac = interceptVector(m_trace, dl);
+
+    if (frac < 0) {
+        return true;                // behind source
+    }
+
+    Intercept intercept;
+    intercept.m_frac = frac;
+    intercept.m_isaline = false;
+    intercept.m_d.thing = thing;
+    m_intercepts.push_back(intercept);
+
+    // TODO overrun ?
+    // InterceptsOverrun(intercept_p - intercepts, intercept_p);//e6y
+
+    return true;          // keep going
+}
+
+bool Map::traverseIntercepts(std::function<bool(Intercept&)> func, Fixed maxFrac) {
+    Intercept* in = nullptr;
+    int count = m_intercepts.size();
+    while (count--)
+    {
+        Fixed dist = INT_MAX;
+        for (auto& inter : m_intercepts) {
+            if (inter.m_frac < dist) dist = (in=&inter)->m_frac;
+        }
+        if (dist > maxFrac) {
+            return true;    // checked everything in range
+        }
+        if (!func(*in)) {
+            return false;           // don't bother going farther
+        }
+        in->m_frac = INT_MAX;
+    }
+    return true;                  // everything was traversed
+}
+
+bool Map::PTRSlideTraverse(Intercept& in) {
+    if (!in.m_isaline) {
+        // I_Error ("PTR_SlideTraverse: not a line?");
+        throw std::runtime_error("Not a line?");
+    }
+
+    Linedef* li = in.m_d.line;
+
+    auto isBlocking = [&]() {
+        // the line does block movement,
+        // see if it is closer than best so far
+        if (in.m_frac < m_bestSlideFrac) {
+            m_bestSlideFrac = in.m_frac;
+            m_bestSlideLine = li;
+        }
+
+        return false; // stop
+    };
+
+    if (!(li->flags & ML_TWOSIDED)) {
+        if (m_game->m_mapFormat->pointOnLineSide(m_slideMo->x, m_slideMo->y, *li)) {
+            return true; // don't hit the back side
+        }
+        return isBlocking();
+    }
+
+    // defines a 'window' from one sector to another across a line
+
+    lineOpening(*li, m_slideMo);
+
+    if (m_lineOpening.m_range < m_slideMo->height) {
+        return isBlocking();  // doesn't fit
+    }
+
+    if (m_lineOpening.m_top - m_slideMo->z < m_slideMo->height) {
+        return isBlocking();  // mobj is too high
+    }
+
+    if (m_lineOpening.m_bottom - m_slideMo->z > 24*FRACUNIT ) {
+        return isBlocking();  // too big a step up
+    }
+
+    // this line doesn't block movement
+    return true;
+}
+
+bool Map::pathTraverse(Fixed x1, Fixed y1, Fixed x2, Fixed y2, int flags, std::function<bool(Intercept&)> fn) {
+    // TODO dsda int config
+	// if (dsda_IntConfig(dsda_config_map_traces))
+	// {
+	// 	amlinetraces[cur_amlinetrace].x1 = x1;
+	// 	amlinetraces[cur_amlinetrace].x2 = x2;
+	// 	amlinetraces[cur_amlinetrace].y1 = y1;
+	// 	amlinetraces[cur_amlinetrace].y2 = y2;
+	// 	amlinetraces[cur_amlinetrace].when = leveltime;
+	// 	cur_amlinetrace = (cur_amlinetrace + 1) % NUMAMLINETRACES;
+	// }
+
+    m_validCount++;
+    // intercept_p = intercepts;
+
+    if (!((x1-m_blockmap.m_xOrigin)&(MAPBLOCKSIZE-1)))
+        x1 += FRACUNIT;     // don't side exactly on a line
+
+    if (!((y1-m_blockmap.m_yOrigin)&(MAPBLOCKSIZE-1)))
+        y1 += FRACUNIT;     // don't side exactly on a line
+
+    m_trace.m_x = x1;
+    m_trace.m_y = y1;
+    m_trace.m_dx = x2 - x1;
+    m_trace.m_dy = y2 - y1;
+
+    Fixed xt1, yt1;
+    Fixed xt2, yt2;
+    Fixed xstep, ystep;
+    Fixed partial;
+    Fixed xintercept, yintercept;
+    int     mapx, mapy;
+    int     mapx1, mapy1;
+    int     mapxstep, mapystep;
+    int     count;
+
+    // TODO default comperr
+    // if (comperr(comperr_blockmap))
+    // {
+    //     int64_t _x1, _x2, _y1, _y2;
+
+    //     _x1 = (int64_t)x1 - bmaporgx;
+    //     _y1 = (int64_t)y1 - bmaporgy;
+    //     xt1 = (int)(_x1>>MAPBLOCKSHIFT);
+    //     yt1 = (int)(_y1>>MAPBLOCKSHIFT);
+
+    //     mapx1 = (int)(_x1>>MAPBTOFRAC);
+    //     mapy1 = (int)(_y1>>MAPBTOFRAC);
+
+    //     _x2 = (int64_t)x2 - bmaporgx;
+    //     _y2 = (int64_t)y2 - bmaporgy;
+    //     xt2 = (int)(_x2>>MAPBLOCKSHIFT);
+    //     yt2 = (int)(_y2>>MAPBLOCKSHIFT);
+
+    //     x1 -= bmaporgx;
+    //     y1 -= bmaporgy;
+    //     x2 -= bmaporgx;
+    //     y2 -= bmaporgy;
+    // }
+    // else
+    // {
+        x1 -= m_blockmap.m_xOrigin;
+        y1 -= m_blockmap.m_yOrigin;
+        xt1 = x1>>MAPBLOCKSHIFT;
+        yt1 = y1>>MAPBLOCKSHIFT;
+
+        mapx1 = x1>>MAPBTOFRAC;
+        mapy1 = y1>>MAPBTOFRAC;
+
+        x2 -= m_blockmap.m_xOrigin;
+        y2 -= m_blockmap.m_yOrigin;
+        xt2 = x2>>MAPBLOCKSHIFT;
+        yt2 = y2>>MAPBLOCKSHIFT;
+    // }
+
+    if (xt2 > xt1) {
+        mapxstep = 1;
+        partial = FRACUNIT - (mapx1&(FRACUNIT-1));
+        ystep = Fixed::div(y2-y1,std::abs(x2-x1));
+    }
+    else if (xt2 < xt1) {
+        mapxstep = -1;
+        partial = mapx1&(FRACUNIT-1);
+        ystep = Fixed::div(y2-y1,std::abs(x2-x1));
+    }
+    else {
+        mapxstep = 0;
+        partial = FRACUNIT;
+        ystep = 256*FRACUNIT;
+    }
+
+    yintercept = mapy1 + Fixed::mul(partial, ystep);
+
+    if (yt2 > yt1) {
+        mapystep = 1;
+        partial = FRACUNIT - (mapy1&(FRACUNIT-1));
+        xstep = Fixed::div(x2-x1,std::abs(y2-y1));
+    }
+    else if (yt2 < yt1) {
+        mapystep = -1;
+        partial = mapy1&(FRACUNIT-1);
+        xstep = Fixed::div(x2-x1,std::abs(y2-y1));
+    }
+    else {
+        mapystep = 0;
+        partial = FRACUNIT;
+        xstep = 256*FRACUNIT;
+    }
+
+    xintercept = mapx1 + Fixed::mul(partial, xstep);
+
+    // Step through map blocks.
+    // Count is present to prevent a round off error
+    // from skipping the break.
+
+    mapx = xt1;
+    mapy = yt1;
+
+    for (count = 0; count < 64; count++) {
+        if (flags & PT_ADDLINES && !blockLinesIterator(mapx, mapy, [&](Linedef& line) { return ITAddLineIntercepts(line); } )) {
+            return false; // early out
+        }
+
+        if (flags & PT_ADDTHINGS && !blockThingsIterator(mapx, mapy, [&](Mobj* thing) { return ITAddThingIntercepts(thing); } )) {
+            return false; // early out
+        }
+
+        if (mapx == xt2 && mapy == yt2) {
+            break;
+        }
+
+        if ((yintercept >> FRACBITS) == mapy) {
+            yintercept += ystep;
+            mapx += mapxstep;
+        }
+        else if ((xintercept >> FRACBITS) == mapx) {
+            xintercept += xstep;
+            mapy += mapystep;
+        }
+    }
+
+    // go through the sorted list
+    return traverseIntercepts(fn, FRACUNIT);
+}
+
+void Map::hitSlideLine(Linedef& ld) {
+    // Under icy conditions, if the angle of approach to the wall     //   V
+    // is more than 45 degrees, then you'll bounce and lose half
+    // your momentum. If less than 45 degrees, you'll slide along
+    // the wall. 45 is arbitrary and is believable.
+
+    // Check for the special cases of horz or vert walls.
+
+    /* killough 10/98: only bounce if hit hard (prevents wobbling)
+    * cph - DEMOSYNC - should only affect players in Boom demos? */
+
+    bool icyFloor = false;
+
+    //e6y
+    if (m_game->hasMBFFeatures() /*|| prboom_comp[PC_PRBOOM_FRICTION].state TODO prboom comp */) {
+        icyFloor =
+            approxDistance(m_tmXMove, m_tmYMove) > 4*FRACUNIT &&
+            m_game->m_variableFriction &&  // killough 8/28/98: calc friction on demand
+            m_slideMo->z <= m_slideMo->floorz &&
+            m_slideMo->getFriction(nullptr) > ORIG_FRICTION;
+    }
+    else {
+        Player* slidePlayer = dyn_cast<Player>(m_slideMo);
+        icyFloor = !m_game->hasCompatibility() &&
+                m_game->m_variableFriction &&
+                slidePlayer &&
+                slidePlayer->m_onGround &&
+                m_slideMo->friction > ORIG_FRICTION;
+    }
+
+    if (ld.slopetype == ST_HORIZONTAL) {
+        if (icyFloor && (std::abs(m_tmYMove) > std::abs(m_tmXMove))) {
+            m_tmXMove.m_value /= 2; // absorb half the momentum
+            m_tmYMove = -m_tmYMove/2;
+            // S_StartMobjSound(slidemo,sfx_oof); TODO start mobj sound // oooff!
+        }
+        else {
+            m_tmYMove = 0; // no more movement in the Y direction
+        }
+        return;
+    }
+
+    if (ld.slopetype == ST_VERTICAL)
+    {
+        if (icyFloor && (std::abs(m_tmXMove) > std::abs(m_tmYMove))) {
+            m_tmXMove = -m_tmXMove/2; // absorb half the momentum
+            m_tmYMove.m_value /= 2;
+            // S_StartMobjSound(slidemo,sfx_oof); // oooff!  TODO start mobj sound                    //   ^
+        }                                                               //   |
+        else {                                                          // phares
+            m_tmXMove = 0; // no more movement in the X direction
+        }
+        return;
+    }
+
+    // The wall is angled. Bounce if the angle of approach is         // phares
+    // less than 45 degrees.                                          // phares
+
+    int side = m_game->m_mapFormat->pointOnLineSide(m_slideMo->x, m_slideMo->y, ld);
+
+    Angle lineangle = m_game->pointToAngle2(0, 0, ld.dx, ld.dy);
+    if (side == 1)
+        lineangle.m_value += ANG180;
+    Angle moveangle = m_game->pointToAngle2(0, 0, m_tmXMove, m_tmYMove);
+
+    // killough 3/2/98:
+    // The moveangle+=10 breaks v1.9 demo compatibility in
+    // some demos, so it needs demo_compatibility switch.
+
+    if (!m_game->hasDemoCompatibility()) {
+        moveangle.m_value += 10; // prevents sudden path reversal due to // phares
+                        // rounding error                               //   |
+                                                                        //   V
+    }
+    Angle deltaangle = moveangle-lineangle;
+    Fixed movelen = approxDistance(m_tmXMove, m_tmYMove);
+    if (icyFloor && (deltaangle > ANG45) && (deltaangle < ANG90+ANG45)) {
+        moveangle = lineangle - deltaangle;
+        movelen.m_value /= 2; // absorb
+        // S_StartMobjSound(slidemo,sfx_oof); // oooff! TODO start mobj sound
+        moveangle.m_value >>= ANGLETOFINESHIFT;
+        m_tmXMove = Fixed::mul(movelen, m_game->m_fineCosine[moveangle]);
+        m_tmYMove = Fixed::mul(movelen, m_game->m_fineSine[moveangle]);
+    }                                                                 //   ^
+    else                                                              //   |
+    {                                                                 // phares
+        if (deltaangle > ANG180) {
+            deltaangle.m_value += ANG180;
+        }
+
+        lineangle.m_value >>= ANGLETOFINESHIFT;
+        deltaangle.m_value >>= ANGLETOFINESHIFT;
+        Fixed newlen = Fixed::mul(movelen, m_game->m_fineCosine[deltaangle]);
+        m_tmXMove = Fixed::mul(newlen, m_game->m_fineCosine[lineangle]);
+        m_tmYMove = Fixed::mul(newlen, m_game->m_fineSine[lineangle]);
+    }                                                                 // phares
+}
+
+void Map::slideMove(Mobj* mo) {
+    int hitcount = 3;
+
+    m_slideMo = mo; // the object that's sliding
+
+    do {
+        Fixed leadx, leady, trailx, traily;
+
+        if (!--hitcount) {
+            goto stairstep;   // don't loop forever
+        }
+
+        // trace along the three leading corners
+
+        if (mo->momx > 0) {
+            leadx = mo->x + mo->radius, trailx = mo->x - mo->radius;
+        }
+        else {
+            leadx = mo->x - mo->radius, trailx = mo->x + mo->radius;
+        }
+
+        if (mo->momy > 0) {
+            leady = mo->y + mo->radius, traily = mo->y - mo->radius;
+        }
+        else {
+            leady = mo->y - mo->radius, traily = mo->y + mo->radius;
+        }
+
+        m_bestSlideFrac = FRACUNIT+1;
+
+        pathTraverse(leadx, leady, leadx+mo->momx, leady+mo->momy,
+                    PT_ADDLINES, [&](Intercept& in) { return PTRSlideTraverse(in); });
+        pathTraverse(trailx, leady, trailx+mo->momx, leady+mo->momy,
+                    PT_ADDLINES, [&](Intercept& in) { return PTRSlideTraverse(in); });
+        pathTraverse(leadx, traily, leadx+mo->momx, traily+mo->momy,
+                    PT_ADDLINES, [&](Intercept& in) { return PTRSlideTraverse(in); });
+
+        // move up to the wall
+
+        if (m_bestSlideFrac == FRACUNIT+1)
+        {
+            // the move must have hit the middle, so stairstep
+
+            stairstep: 
+                /* killough 3/15/98: Allow objects to drop off ledges
+                *
+                * phares 5/4/98: kill momentum if you can't move at all
+                * This eliminates player bobbing if pressed against a wall
+                * while on ice.
+                *
+                * killough 10/98: keep buggy code around for old Boom demos
+                *
+                * cph 2000/09//23: buggy code was only in Boom v2.01
+                */
+
+                if (!tryMove(mo, mo->x, mo->y + mo->momy, true)) {
+                    if (!tryMove(mo, mo->x + mo->momx, mo->y, true)) {
+                        if (m_game->m_compLevel == boom_201_compatibility) {
+                            mo->momx = mo->momy = 0;
+                        }
+                    }
+                }
+
+                break;
+        }
+
+        // fudge a bit to make sure it doesn't hit
+
+        if ((m_bestSlideFrac -= 0x800) > 0) {
+            Fixed newx = Fixed::mul(mo->momx, m_bestSlideFrac);
+            Fixed newy = Fixed::mul(mo->momy, m_bestSlideFrac);
+
+            // killough 3/15/98: Allow objects to drop off ledges
+
+            if (!tryMove(mo, mo->x+newx, mo->y+newy, true)) {
+                goto stairstep;
+            }
+        }
+
+        // Now continue along the wall.
+        // First calculate remainder.
+
+        m_bestSlideFrac = FRACUNIT-(m_bestSlideFrac+0x800);
+
+        if (m_bestSlideFrac > FRACUNIT) {
+            m_bestSlideFrac = FRACUNIT;
+        }
+
+        if (m_bestSlideFrac <= 0) {
+            break;
+        }
+
+        m_tmXMove = Fixed::mul(mo->momx, m_bestSlideFrac);
+        m_tmYMove = Fixed::mul(mo->momy, m_bestSlideFrac);
+
+        hitSlideLine(*m_bestSlideLine); // clip the moves
+
+        mo->momx = m_tmXMove;
+        mo->momy = m_tmYMove;
+
+        Player* moPlayer = dyn_cast<Player>(mo);
+
+        /* killough 10/98: affect the bobbing the same way (but not voodoo dolls)
+        * cph - DEMOSYNC? */
+        if (!m_game->isRaven() && moPlayer && m_game->getPlayerID(moPlayer) != -1)
+        {
+        if (std::abs(moPlayer->momx) > std::abs(m_tmXMove))
+            moPlayer->momx = m_tmXMove;
+        if (std::abs(moPlayer->momy) > std::abs(m_tmYMove))
+            moPlayer->momy = m_tmYMove;
+        }
+    }  // killough 3/15/98: Allow objects to drop off ledges:
+    while (!tryMove(mo, mo->x+m_tmXMove, mo->y+m_tmYMove, true));
+}
+
+bool Map::PTRBounceTraverse(Intercept& in) {
+    if (!in.m_isaline) {
+        // I_Error("PTR_BounceTraverse: not a line?");
+        throw std::runtime_error("Not a line?");
+    }
+
+    Linedef* li = in.m_d.line;
+
+    auto bounceBlocking = [&]() {
+        // the line does block movement, see if it is closer than best so far
+        if (in.m_frac < m_bestSlideFrac) {
+            m_bestSlideFrac = in.m_frac;
+            m_bestSlideLine = li;
+        }
+        return false;               // stop
+    };
+
+    if (li->flags & ML_BLOCKEVERYTHING) {
+        return bounceBlocking();
+    }
+
+    if (!(li->flags & ML_TWOSIDED))
+    {
+        if (m_game->m_mapFormat->pointOnLineSide(m_slideMo->x, m_slideMo->y, *li)) {
+            return true;        // don't hit the back side
+        }
+        return bounceBlocking();
+    }
+
+    lineOpening(*li, m_slideMo);          // set open
+
+    if (m_lineOpening.m_range < m_slideMo->height) {
+        return bounceBlocking();    // doesn't fit
+    }
+
+    if (m_lineOpening.m_top - m_slideMo->z < m_slideMo->height)
+        return bounceBlocking();    // mobj is too high
+    return true;                // this line doesn't block movement
+}
+
+void Map::bounceWall(Mobj* mo) {
+    Fixed leadx, leady;
+
+    m_slideMo = mo;
+
+    //
+    // trace along the three leading corners
+    //
+    if (mo->momx > 0) {
+        leadx = mo->x + mo->radius;
+    }
+    else {
+        leadx = mo->x - mo->radius;
+    }
+    if (mo->momy > 0) {
+        leady = mo->y + mo->radius;
+    }
+    else {
+        leady = mo->y - mo->radius;
+    }
+    m_bestSlideFrac = FRACUNIT + 1;
+    pathTraverse(leadx, leady, leadx + mo->momx, leady + mo->momy,
+                   PT_ADDLINES, [&](Intercept& in) { return PTRBounceTraverse(in); } );
+
+    int side = m_game->m_mapFormat->pointOnLineSide(mo->x, mo->y, *m_bestSlideLine);
+    Angle lineangle = m_game->pointToAngle2(0, 0, m_bestSlideLine->dx, m_bestSlideLine->dy);
+    if (side == 1) {
+        lineangle.m_value += ANG180;
+    }
+    Angle moveangle = m_game->pointToAngle2(0, 0, mo->momx, mo->momy);
+    Angle deltaangle = (2 * lineangle) - moveangle;
+
+    lineangle.m_value >>= ANGLETOFINESHIFT;
+    deltaangle.m_value >>= ANGLETOFINESHIFT;
+
+    Fixed movelen = approxDistance(mo->momx, mo->momy);
+    movelen = Fixed::mul(movelen, 0.75 * FRACUNIT);       // friction
+    if (movelen < FRACUNIT) {
+        movelen = 2 * FRACUNIT;
+    }
+    mo->momx = Fixed::mul(movelen, m_game->m_fineCosine[deltaangle]);
+    mo->momy = Fixed::mul(movelen, m_game->m_fineSine[deltaangle]);
 }
 
 }

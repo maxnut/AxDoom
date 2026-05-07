@@ -1,4 +1,5 @@
 #include "player.hpp"
+#include "cast.hpp"
 #include "doom/game.hpp"
 
 namespace doom {
@@ -276,7 +277,7 @@ void Player::dealDamagePlayer(Mobj* inflictor, Mobj* source, int& damage) {
     //   P_AutoUseHealth(player, damage - health + 1);
     // }
 
-    attacker = std::static_pointer_cast<Mobj>(source->shared_from_this());
+    attacker = cast<Mobj>(source->shared_from_this());
     damagecount += damage;  // add damage after armor / invuln
 
     if (damagecount > 100) damagecount = 100;  // teleport stomp does 10k points...

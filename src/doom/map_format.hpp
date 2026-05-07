@@ -11,6 +11,7 @@ constexpr int VF_ZDOOM =   0x08;
 
 class MapFormat {
 public:
+    MapFormat(Game* game) : m_game(game) {}
     virtual ~MapFormat() = default;
 
     virtual void initSectorSpecial(Sector*, int) = 0;
@@ -40,9 +41,10 @@ public:
     virtual void buildMobjhingIdList(void) = 0;
     virtual void addMobjhingId(Mobj *, short) = 0;
     virtual void removeMobjhingId(Mobj *) = 0;
-    virtual void iteratspechit(Mobj*, Fixed, Fixed) = 0;
+    virtual void iterateSpechit(Mobj*, Fixed, Fixed) = 0;
     virtual int pointOnSide(Fixed, Fixed, const Node& node) = 0;
     virtual int pointOnLineSide(Fixed x, Fixed y, const Linedef& line) = 0;
+    virtual int pointOnDivlineSide(Fixed x, Fixed y, const Divline& line) = 0;
 
     int boxOnLineSide(BoundingBox& bbox, const Linedef& line);
 
@@ -67,11 +69,14 @@ public:
     int dn_polyspawn_hurt;
     int dn_polyspawn_end;
     int visibility;
+
+protected:
+    Game* m_game = nullptr;
 };
 
 class DoomMapFormat : public MapFormat {
 public:
-    DoomMapFormat();
+    DoomMapFormat(Game* game);
 
     void initSectorSpecial(Sector*, int) override {};
     // virtual void playerInSpecialSector(playerT*, Sector*) {};
@@ -80,14 +85,14 @@ public:
     void spawnFriction(Linedef*) override {};
     void spawnPusher(Linedef*) override {};
     void spawnExtra(Linedef*, int) override {};
-    void crossSpecialLine(Linedef *, int, Mobj *, bool) override {};
+    void crossSpecialLine(Linedef *, int, Mobj *, bool) override;
     void shootSpecialLine(Mobj *, Linedef *) override {};
     bool testActivateLine(Linedef *, Mobj *, int, LineActivation) override { return false; };
     bool executeLineSpecial(int, int *, Linedef *, int, Mobj *) override { return false; };
     void postProcessLineSpecial(Linedef *) override {};
     void postProcessSidedefSpecial(Sidedef *, const char*, const char*, const char*, Sector *, int) override {};
     void animateSurfaces(void) override {};
-    void checkImpact(Mobj *) override {};
+    void checkImpact(Mobj *) override {}; // nothing in doom
     void translateLineFlags(unsigned int *, LineActivation *) override {};
     void applySectorMovementSpecial(Mobj *, int) override {};
     // virtual void tVerticalDoor(vldoorT *) {};
@@ -100,9 +105,10 @@ public:
     void buildMobjhingIdList(void) override {};
     void addMobjhingId(Mobj *, short) override {};
     void removeMobjhingId(Mobj *) override {};
-    void iteratspechit(Mobj*, Fixed, Fixed) override {};
+    void iterateSpechit(Mobj*, Fixed, Fixed) override;
     int pointOnSide(Fixed, Fixed, const Node& node) override;
     int pointOnLineSide(Fixed x, Fixed y, const Linedef& line) override;
+    int pointOnDivlineSide(Fixed x, Fixed y, const Divline& line) override;
 };
 
 }

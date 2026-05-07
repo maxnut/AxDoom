@@ -1,6 +1,7 @@
 #include "map_types.hpp"
 #include "map.hpp"
 #include "unchanged/m_swap.hpp"
+#include "wad_manager.hpp"
 #include <cmath>
 
 namespace doom {
@@ -16,6 +17,8 @@ Sector::Sector(const wad::Sector& sector) {
     lightlevel = LittleShort(sector.m_lightLevel);
     special = LittleShort(sector.m_special);
     tag = LittleShort(sector.m_tag);
+    floorpic = WadManager::get()->getTexture(sector.m_floorTextureName);
+    ceilingpic = WadManager::get()->getTexture(sector.m_ceilingTextureName);
 }
 
 void Sector::addLine(Linedef* line) {
@@ -159,6 +162,10 @@ Sidedef::Sidedef(const wad::Sidedef& sidedef, Map& map) {
     //     sector_num = 0;
     //   }
     sector = &map.m_sectors[sector_num];
+
+    toptexture = WadManager::get()->getTexture(sidedef.m_upperTextureName);
+    midtexture = WadManager::get()->getTexture(sidedef.m_middleTextureName);
+    bottomtexture = WadManager::get()->getTexture(sidedef.m_lowerTextureName);
 }
 
 Blockmap::Blockmap(const wad::Blockmap& blockmap) {
@@ -350,6 +357,13 @@ Node::Node(const wad::Node& node, const Map& map) {
             bbox[j][k] = LittleShort(node.m_bbox[j][k])<<FRACBITS;
         }
     }
+}
+
+Divline::Divline(const Linedef& line) {
+    m_x = line.v1->m_x;
+    m_y = line.v1->m_y;
+    m_dx = line.dx;
+    m_dy = line.dy;
 }
 
 }

@@ -10,7 +10,7 @@ namespace doom {
 
 struct Specialval {
     int i;
-    Mobj* m;
+    std::shared_ptr<Mobj> m;
 };
 
 class Mobj : public Thinker {
@@ -25,10 +25,14 @@ public:
     bool isAlive() const;
     bool isSentient() const;
     bool isInfightingImmune(Mobj* source) const;
+    bool isProjectileImmune(Mobj* source) const;
+
+    int getFriction(int* frictionFactor);
+    bool setState(Statenum state);
     void linkFromPosition();
     void unlinkFromPosition();
-    bool setState(Statenum state);
     void dealDamage(Mobj* inflictor, Mobj* source, int damage);
+    void XYMovement();
 
 public:
     Fixed x, y, z;

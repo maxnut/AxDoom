@@ -15,7 +15,7 @@ void Game::loadMap(const wad::Map& map) {
     m_totalKills = 0;
     m_totalItems = 0;
     m_playerStarts.fill({});
-    m_map = Map(*this, map);
+    m_map = Map(this, map);
 
     m_mobjList.reserve(m_map.m_things.size());
 
@@ -32,10 +32,9 @@ void Game::loadMap(const wad::Map& map) {
 }
 
 DoomGame::DoomGame() {
-    m_mtPlayer = MT_PLAYER;
     m_mobjInfo.reserve(DOOM_NUMMOBJTYPES);
     m_mobjTypeZero = DOOM_MT_ZERO;
-    m_mapFormat = std::make_unique<DoomMapFormat>();
+    m_mapFormat = std::make_unique<DoomMapFormat>(this);
 
     m_states = std::span<State>(g_doomStates);
     m_spritenames = std::span<const char*>(g_doomSpritenames);
@@ -81,6 +80,8 @@ DoomGame::DoomGame() {
     m_wpChainsaw = wp_chainsaw;
     m_nullState = S_NULL;
     m_thrustFactor = 100;
+    m_skyFlatName = "F_SKY1";
+    m_mtPlayer = MT_PLAYER;
 
     initSpriteDefs();
 }

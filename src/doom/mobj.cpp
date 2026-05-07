@@ -1,6 +1,11 @@
 #include "mobj.hpp"
+#include "cast.hpp"
 #include "doom/game.hpp"
+#include "doom/info.hpp"
+#include "doom/linespecial.hpp"
+#include "doom/math.hpp"
 #include "doom/play/thinker.hpp"
+#include "wad_manager.hpp"
 #include <algorithm>
 #include <memory>
 #include <unordered_set>
@@ -40,6 +45,24 @@ bool Mobj::isInfightingImmune(Mobj* source) const {
     m_game->m_mobjInfo[type].m_infighting_group == m_game->m_mobjInfo[source->type].m_infighting_group;
 }
 
+bool Mobj::isProjectileImmune(Mobj* source) const {
+    return
+        ( // PG_GROUPLESS means no immunity, even to own species
+            m_game->m_mobjInfo[type].m_projectile_group != PG_GROUPLESS ||
+            this == source
+        ) &&
+        (
+            ( // target type has default behaviour, and things are the same type
+                m_game->m_mobjInfo[type].m_projectile_group == PG_DEFAULT &&
+                source->type == type
+            ) ||
+            ( // target type has special behaviour, and things have the same group
+                m_game->m_mobjInfo[type].m_projectile_group != PG_DEFAULT &&
+                m_game->m_mobjInfo[type].m_projectile_group == m_game->m_mobjInfo[source->type].m_projectile_group
+            )
+        );
+}
+
 void Mobj::unlinkFromPosition() {
     if (!(flags & MF_NOSECTOR)) {
         std::erase(subsector->sector->m_mobjs, this);
@@ -59,7 +82,7 @@ void Mobj::linkFromPosition() {
     if(!(flags & MF_NOSECTOR)) {
         ss->sector->m_mobjs.push_back(this);
 
-        m_game->m_map.createSecnodeList(*m_game, this, x, y);
+        m_game->m_map.createSecnodeList(this, x, y);
     }
 
     if(!(flags & MF_NOBLOCKMAP)) {
@@ -79,7 +102,7 @@ bool Mobj::setState(Statenum state) {
     while(true) {
         if(state == m_game->m_nullState) {
             this->state = nullptr;
-            m_game->m_playManager.removeMobj(std::static_pointer_cast<Mobj>(shared_from_this()));
+            m_game->m_playManager.removeMobj(cast<Mobj>(shared_from_this()));
             return false;
         }
 
@@ -156,14 +179,14 @@ void Mobj::kill(Mobj* source) {
     //     }
     // }
 
-    Player* sourcePlayer = source ? dynamic_cast<Player*>(source) : nullptr;
+    Player* sourcePlayer = source ? dyn_cast<Player>(source) : nullptr;
     if (sourcePlayer)
     {
         // count for intermission
         // if (flags & MF_COUNTKILL) {
         //     dsda_WatchKill(source->player, this);
         // }
-        if (auto player = dynamic_cast<Player*>(this)) {
+        if (auto player = dyn_cast<Player>(this)) {
             sourcePlayer->frags[m_game->getPlayerID(player)]++;
 
             // if (m_game->isHeretic() && this != source)
@@ -186,7 +209,7 @@ void Mobj::kill(Mobj* source) {
     //         }
     //         else if (!m_game->m_deathmatch) {
     //             if (lastenemy && lastenemy->health > 0) {
-    //                 if(auto lastPlayer = dynamic_cast<Player*>(lastenemy.get()))
+    //                 if(auto lastPlayer = dyn_cast<Player>(lastenemy.get()))
     //                 dsda_WatchKill(lastPlayer, target);
     //             }
     //             else {
@@ -382,8 +405,8 @@ void Mobj::dealDamage(Mobj* inflictor, Mobj* source, int damage) {
         return;
     }
 
-    Player* player = dynamic_cast<Player*>(this);
-    Player* sourcePlayer = source ? dynamic_cast<Player*>(source) : nullptr;
+    Player* player = dyn_cast<Player>(this);
+    Player* sourcePlayer = source ? dyn_cast<Player>(source) : nullptr;
 
     // hexen has a different order of checks
     if (m_game->isHexen())
@@ -690,9 +713,9 @@ void Mobj::dealDamage(Mobj* inflictor, Mobj* source, int damage) {
             }
             if (source && (source->type == HEXEN_MT_MINOTAUR)) {
                 // Minotaur's kills go to his master
-                Mobj* master = source->special1.m;
-                if (auto masterPlayer = dynamic_cast<Player*>(master)) {
-                    source = master;
+                auto& master = source->special1.m;
+                if (auto masterPlayer = dyn_cast<Player>(master)) {
+                    source = master.get();
                 }
             }
             if (sourcePlayer && (sourcePlayer->readyweapon == wp_fourth)) {
@@ -711,7 +734,7 @@ void Mobj::dealDamage(Mobj* inflictor, Mobj* source, int damage) {
         * so that a friend can tell who's hurting a player
         */
         if (player) {
-            target = std::static_pointer_cast<Mobj>(source->shared_from_this());
+            target = cast<Mobj>(source->shared_from_this());
         }
 
         /* killough 9/8/98:
@@ -804,7 +827,7 @@ void Mobj::dealDamage(Mobj* inflictor, Mobj* source, int damage) {
         * killough 9/9/98: cleaned up, made more consistent:
         */
 
-        Player* lastEnemyPlayer = dynamic_cast<Player*>(lastenemy.get());
+        Player* lastEnemyPlayer = dyn_cast<Player>(lastenemy.get());
 
         if (
         !lastenemy ||
@@ -818,7 +841,7 @@ void Mobj::dealDamage(Mobj* inflictor, Mobj* source, int damage) {
             lastenemy = target;
         }
 
-        target = std::static_pointer_cast<Mobj>(source->shared_from_this());       // killough 11/98
+        target = cast<Mobj>(source->shared_from_this());       // killough 11/98
         threshold = BASETHRESHOLD;
         if (state == &m_game->m_states[info->m_spawnstate]
             && info->m_seestate != m_game->m_nullState) {
@@ -830,6 +853,517 @@ void Mobj::dealDamage(Mobj* inflictor, Mobj* source, int damage) {
     * cph 2006/04/01 - implicitly this is only if mbf_features */
     if(!m_game->hasDemoCompatibility() && justhit && (target.get() == source || !target || !(flags & flags & MF_FRIEND))) {
         flags |= MF_JUSTHIT;    // fight back!
+    }
+}
+
+int Mobj::getFriction(int* frictionFactor) {
+    int friction = ORIG_FRICTION;
+    int movefactor = ORIG_FRICTION_FACTOR;
+
+    /* Assign the friction value to objects on the floor, non-floating,
+    * and clipped. Normally the object's friction value is kept at
+    * ORIG_FRICTION and this thinker changes it for icy or muddy floors.
+    *
+    * When the object is straddling sectors with the same
+    * floorheight that have different frictions, use the lowest
+    * friction value (muddy has precedence over icy).
+    */
+
+    Player* player = dyn_cast<Player>(this);
+
+    if (flags & MF_FLY) {
+        friction = FRICTION_FLY;
+    }
+    else {
+        if (
+            !(flags & (MF_NOCLIP | MF_NOGRAVITY)) &&
+            (m_game->hasMBFFeatures() || (player && !m_game->hasCompatibility())) &&
+            m_game->m_variableFriction
+        ) {
+            for (Sector* sec : m_touchingSectors) {
+                if (
+                    sec->flags & SECF_FRICTION &&
+                    (sec->friction < friction || friction == ORIG_FRICTION) &&
+                    (
+                        z <= sec->floorheight ||
+                        (
+                        sec->heightsec != -1 &&
+                        z <= m_game->m_map.m_sectors[sec->heightsec].floorheight &&
+                        m_game->hasMBFFeatures()
+                        )
+                    )
+                )
+                {
+                    friction = sec->friction;
+                    movefactor = sec->movefactor;
+                }
+            }
+        }
+    }
+
+    if (frictionFactor) {
+        *frictionFactor = movefactor;
+    }
+
+    return friction;
+}
+
+void Mobj::XYMovement() {
+    Player* player = nullptr;
+    Map& map = m_game->m_map;
+
+    Fixed xmove, ymove;
+    //e6y
+    Fixed   oldx,oldy; // phares 9/10/98: reducing bobbing/momentum on ice
+
+    // heretic
+    int special;
+
+    if (!(momx | momy)) // Any momentum?
+    {
+        if (flags & MF_SKULLFLY)
+        {
+            Statenum new_state;
+            // the skull slammed into something
+
+            flags &= ~MF_SKULLFLY;
+            momz = 0;
+
+            if (m_game->isRaven())
+                new_state = (Statenum)info->m_seestate;
+            else
+                new_state = (Statenum)info->m_spawnstate;
+
+            setState(new_state);
+        }
+        return;
+    }
+
+    special = subsector->sector->special;
+    // TODO apply sector movement special
+    m_game->m_mapFormat->applySectorMovementSpecial(this, special);
+
+    player = dyn_cast<Player>(this);
+    int playerId = player ? m_game->getPlayerID(player) : -1;
+
+    if (momx > MAXMOVE)
+        momx = MAXMOVE;
+    else if (momx < -MAXMOVE)
+        momx = -MAXMOVE;
+
+    if (momy > MAXMOVE)
+        momy = MAXMOVE;
+    else if (momy < -MAXMOVE)
+        momy = -MAXMOVE;
+
+    xmove = momx;
+    ymove = momy;
+
+    oldx = x; // phares 9/10/98: new code to reduce bobbing/momentum
+    oldy = y; // when on ice & up against wall. These will be compared
+                    // to your x,y values later to see if you were able to move
+
+    do
+    {
+        Fixed ptryx, ptryy;
+        Angle angle;
+
+        // killough 8/9/98: fix bug in original Doom source:
+        // Large negative displacements were never considered.
+        // This explains the tendency for Mancubus fireballs
+        // to pass through walls.
+        // CPhipps - compatibility optioned
+
+        if (xmove > MAXMOVE / 2 ||
+            ymove > MAXMOVE / 2 /*||
+            (!comp[comp_moveblock] && (xmove < -MAXMOVE/2 || ymove < -MAXMOVE/2)) TODO comp */) {
+            ptryx = x + xmove / 2;
+            ptryy = y + ymove / 2;
+            xmove.m_value >>= 1;
+            ymove.m_value >>= 1;
+        }
+        else {
+            ptryx = x + xmove;
+            ptryy = y + ymove;
+            xmove = ymove = 0;
+        }
+
+        // killough 3/15/98: Allow objects to drop off
+
+        if (!map.tryMove(this, ptryx, ptryy, true)) {
+            // blocked move
+
+            // killough 8/11/98: bouncing off walls
+            // killough 10/98:
+            // Add ability for objects other than players to bounce on ice
+
+            if (
+                !(flags & MF_MISSILE) &&
+                m_game->hasMBFFeatures() &&
+                (
+                flags & MF_BOUNCES ||
+                (
+                    !player &&
+                    map.m_blockLine &&
+                    m_game->m_variableFriction &&
+                    z <= floorz &&
+                    getFriction(nullptr) > ORIG_FRICTION
+                )
+                )
+            )
+            {
+                if (map.m_blockLine) {
+                    Fixed r = ((map.m_blockLine->dx >> FRACBITS) * momx +
+                                (map.m_blockLine->dy >> FRACBITS) * momy) /
+                                ((map.m_blockLine->dx >> FRACBITS)*(map.m_blockLine->dx >> FRACBITS)+
+                                (map.m_blockLine->dy >> FRACBITS)*(map.m_blockLine->dy >> FRACBITS));
+                    Fixed x = Fixed::mul(r, map.m_blockLine->dx);
+                    Fixed y = Fixed::mul(r, map.m_blockLine->dy);
+
+                    // reflect momentum away from wall
+
+                    momx = x*2 - momx;
+                    momy = y*2 - momy;
+
+                    // if under gravity, slow down in
+                    // direction perpendicular to wall.
+
+                    if (!(flags & MF_NOGRAVITY)) {
+                        momx = (momx + x)/2;
+                        momy = (momy + y)/2;
+                    }
+                }
+                else {
+                    momx = momy = 0;
+                }
+            }
+            else if (player || flags2 & MF2_SLIDE) { // try to slide along it
+                if (map.m_blockingMobj == nullptr || m_game->m_mapFormat->zdoom) {
+                    map.slideMove(this);
+                }
+                else {
+                    if (map.tryMove(this, x, ptryy, 0)) {
+                        momx = 0;
+                    }
+                    else if (map.tryMove(this, ptryx, y, 0)) {
+                        momy = 0;
+                    }
+                    else {
+                        momx = momy = 0;
+                    }
+                }
+            }
+            else if (flags & MF_MISSILE)
+            {
+                if (m_game->isHexen() && flags2 & MF2_FLOORBOUNCE) {
+                    Player* blockingPlayer = dyn_cast<Player>(map.m_blockingMobj);
+                    if (map.m_blockingMobj) {
+                        if ((map.m_blockingMobj->flags2 & MF2_REFLECTIVE) ||
+                                ((!blockingPlayer) &&
+                                (!(map.m_blockingMobj->flags & MF_COUNTKILL)))) {
+                            Fixed speed;
+
+                            angle = m_game->pointToAngle2(map.m_blockingMobj->x, map.m_blockingMobj->y, x, y) +
+                                    ANG1 * ((m_game->m_rng.random(pr_hexen) % 16) - 8);
+                            speed = approxDistance(momx, momy);
+                            speed = Fixed::mul(speed, 0.75 * FRACUNIT);
+                            angle = angle;
+                            angle.m_value >>= ANGLETOFINESHIFT;
+                            momx = Fixed::mul(speed, m_game->m_fineCosine[angle]);
+                            momy = Fixed::mul(speed, m_game->m_fineSine[angle]);
+                            // TODO start mobj sound
+                            // if (info->m_seesound)
+                            // {
+                            //     S_StartMobjSound(mo, info->m_seesound);
+                            // }
+                            return;
+                        }
+                        else
+                        { // Struck a player/creature
+                            // P_ExplodeMissile(mo); TODO explode missile
+                        }
+                    }
+                    else
+                    { // Struck a wall
+                        map.bounceWall(this);
+                        switch (type) {
+                            case HEXEN_MT_SORCBALL1:
+                            case HEXEN_MT_SORCBALL2:
+                            case HEXEN_MT_SORCBALL3:
+                            case HEXEN_MT_SORCFX1:
+                                break;
+                            default:
+                                // TODO start mobj sound
+                                // if (info->m_seesound) {
+                                    // S_StartMobjSound(mo, info->seesound);
+                                // }
+                                break;
+                        }
+                        return;
+                    }
+                }
+
+                if (map.m_blockingMobj && (map.m_blockingMobj->flags2 & MF2_REFLECTIVE)) {
+                    angle = m_game->pointToAngle2(map.m_blockingMobj->x,
+                                            map.m_blockingMobj->y, x, y);
+
+                    // Change angle for delflection/reflection
+                    switch (map.m_blockingMobj->type) {
+                        case HEXEN_MT_CENTAUR:
+                        case HEXEN_MT_CENTAURLEADER:
+                            if (abs((int) angle - (int) map.m_blockingMobj->angle) >> 24 > 45)
+                                goto explode;
+                            if (type == HEXEN_MT_HOLY_FX)
+                                goto explode;
+                            // Drop through to sorcerer full reflection
+                        case HEXEN_MT_SORCBOSS:
+                            // Deflection
+                            if (m_game->m_rng.random(pr_hexen) < 128) {
+                                angle.m_value += ANG45;
+                            }
+                            else {
+                                angle.m_value -= ANG45;
+                            }
+                            break;
+                        default:
+                            // Reflection
+                            angle.m_value += ANG1 * ((m_game->m_rng.random(pr_hexen) % 16) - 8);
+                        break;
+                    }
+
+                    // Reflect the missile along angle
+                    angle = angle;
+                    angle.m_value >>= ANGLETOFINESHIFT;
+                    momx = Fixed::mul(info->m_speed >> 1, m_game->m_fineCosine[angle]);
+                    momy = Fixed::mul(info->m_speed >> 1, m_game->m_fineSine[angle]);
+                    if (flags2 & MF2_SEEKERMISSILE) {
+                        special1.m = target;
+                    }
+                    target = cast<Mobj>(map.m_blockingMobj->shared_from_this());
+                    return;
+                }
+
+            explode:
+                // explode a missile
+                if (map.m_ceilingLine &&
+                    map.m_ceilingLine->backsector &&
+                    map.m_ceilingLine->backsector->ceilingpic == WadManager::get()->getTexture(m_game->m_skyFlatName)) { // TODO probably change this
+                    if (m_game->isRaven() && type == m_game->m_mtSkullPop) {
+                        momx = momy = 0;
+                        momz = -FRACUNIT;
+                        return;
+                    }
+                    else if (m_game->isHexen() && type == HEXEN_MT_HOLY_FX) {
+                        // TODO explode missile
+                        // P_ExplodeMissile(mo);
+                        return;
+                    }
+                    else if (m_game->hasDemoCompatibility() ||  // killough
+                            z > map.m_ceilingLine->backsector->ceilingheight) {
+                        // Hack to prevent missiles exploding
+                        // against the sky.
+                        // Does not handle sky floors.
+
+                        m_game->m_playManager.removeMobj(cast<Mobj>(shared_from_this()));
+                        return;
+                    }
+                }
+
+                // [RH] Don't explode on horizon lines.
+                if (m_game->m_mapFormat->zdoom && map.m_blockLine && map.m_blockLine->special == zl_line_horizon) {
+                    m_game->m_playManager.removeMobj(cast<Mobj>(shared_from_this()));
+                    return;
+                }
+
+                // TODO explode missile
+                // P_ExplodeMissile(mo);
+            }
+            else { // whatever else it is, it is now standing still in (x,y)
+                momx = momy = 0;
+            }
+        }
+    } while (xmove || ymove);
+
+    /* no friction for missiles or skulls ever, no friction when airborne */
+    if (flags & (MF_MISSILE | MF_SKULLFLY)) {
+        return;
+    }
+
+    // TODO mapinfo map info
+    // if (
+    //     z > floorz && !(flags2 & MF2_ONMOBJ) && !(flags & MF_FLY) &&
+    //     player && player && map_info.air_control > 256
+    // )
+    // {
+    //     momx = Fixed::mul(momx, map_info.air_friction);
+    //     momy = Fixed::mul(momy, map_info.air_friction);
+
+    //     player->momx = Fixed::mul(player->momx, map_info.air_friction);
+    //     player->momy = Fixed::mul(player->momy, map_info.air_friction);
+    //     return;
+    // }
+
+    if (z > floorz &&
+            !(flags & MF_FLY) &&
+            !(flags2 & MF2_FLY) &&
+            !(flags2 & MF2_ONMOBJ) &&
+            (!m_game->isHexen() || type != HEXEN_MT_BLASTEFFECT)) {
+        return;
+    }
+
+    /* killough 8/11/98: add bouncers
+    * killough 9/15/98: add objects falling off ledges
+    * killough 11/98: only include bouncers hanging off ledges
+    */
+    if (
+        (
+        (flags & MF_BOUNCES && z > dropoffz) ||
+        flags & MF_CORPSE ||
+        intflags & MIF_FALLING
+        ) &&
+        (
+        momx > FRACUNIT / 4 ||
+        momx < -FRACUNIT / 4 ||
+        momy > FRACUNIT / 4 ||
+        momy < -FRACUNIT / 4
+        ) &&
+        floorz != subsector->sector->floorheight
+    ) {
+        return;  // do not stop sliding if halfway off a step with some momentum
+    }
+
+    // killough 11/98:
+    // Stop voodoo dolls that have come to rest, despite any
+    // moving corresponding player, except in old demos:
+
+    if (
+        momx > -STOPSPEED && momx < STOPSPEED &&
+        momy > -STOPSPEED && momy < STOPSPEED &&
+        !(m_game->m_mapFormat->zdoom && intflags & MIF_SCROLLING) &&
+        (
+        !player ||
+        !(player->cmd.forwardmove | player->cmd.sidemove) ||
+        (
+            playerId == -1 &&
+            m_game->m_compLevel >= lxdoom_1_compatibility &&
+            (/*comp[comp_voodooscroller] || TODO comp */!(intflags & MIF_SCROLLING))
+        )
+        )
+    )
+    {
+        // if in a walking frame, stop moving
+
+        // killough 10/98:
+        // Don't affect main player when voodoo dolls stop, except in old demos:
+
+        if (player)
+        {
+            if (player->chickenTics) {
+                if ((unsigned)(player->state - m_game->m_states.data() - HERETIC_S_CHICPLAY_RUN1) < 4) {
+                    player->setState(HERETIC_S_CHICPLAY);
+                }
+            }
+            // TODO pclass
+            // else {
+            //     if ((unsigned)(player->state - m_game->m_states.data() - pclass[player->pclass].run_state) < 4)
+            //     {
+            //     if (m_game->isRaven() || player->mo == mo || compatibility_level >= lxdoom_1_compatibility)
+            //     {
+            //         P_SetMobjState(player->mo, pclass[player->pclass].normal_state);
+            //     }
+            //     }
+            // }
+        }
+
+        momx = momy = 0;
+
+        /* killough 10/98: kill any bobbing momentum too (except in voodoo dolls)
+        * cph - DEMOSYNC - needs compatibility check?
+        */
+        if (!m_game->isRaven() && player && playerId != -1) {
+            player->momx = player->momy = 0;
+        }
+    }
+    else
+    {
+        /* phares 3/17/98
+        *
+        * Friction will have been adjusted by friction thinkers for
+        * icy or muddy floors. Otherwise it was never touched and
+        * remained set at ORIG_FRICTION
+        *
+        * killough 8/28/98: removed inefficient thinker algorithm,
+        * instead using touching_sectorlist in P_GetFriction() to
+        * determine friction (and thus only when it is needed).
+        *
+        * killough 10/98: changed to work with new bobbing method.
+        * Reducing player momentum is no longer needed to reduce
+        * bobbing, so ice works much better now.
+        *
+        * cph - DEMOSYNC - need old code for Boom demos?
+        */
+
+        //e6y
+        if (m_game->m_compLevel <= boom_201_compatibility/* && !prboom_comp[PC_PRBOOM_FRICTION].state TODO prboom comp */)
+        {
+            if (flags2 & MF2_FLY && !(z <= floorz)
+                && !(flags2 & MF2_ONMOBJ)) {
+                momx = Fixed::mul(momx, FRICTION_FLY);
+                momy = Fixed::mul(momy, FRICTION_FLY);
+            }
+            else if (
+                // TODO get thing floor type
+                // hexen ? P_GetThingFloorType(mo) == FLOOR_ICE :
+                // heretic ? special == 15 :
+                false
+            ) {
+                momx = Fixed::mul(momx, FRICTION_LOW);
+                momy = Fixed::mul(momy, FRICTION_LOW);
+            }
+            else {
+                // phares 3/17/98
+                // Friction will have been adjusted by friction thinkers for icy
+                // or muddy floors. Otherwise it was never touched and
+                // remained set at ORIG_FRICTION
+                momx = Fixed::mul(momx, friction);
+                momy = Fixed::mul(momy, friction);
+            }
+
+            friction = ORIG_FRICTION; // reset to normal for next tic
+        }
+        else if (m_game->m_compLevel <= lxdoom_1_compatibility/* && !prboom_comp[PC_PRBOOM_FRICTION].state TODO prboom comp */) {
+            // phares 9/10/98: reduce bobbing/momentum when on ice & up against wall
+
+            if ((oldx == x) && (oldy == y)) // Did you go anywhere?
+            { // No. Use original friction. This allows you to not bob so much
+                // if you're on ice, but keeps enough momentum around to break free
+                // when you're mildly stuck in a wall.
+                momx = Fixed::mul(momx,ORIG_FRICTION);
+                momy = Fixed::mul(momy,ORIG_FRICTION);
+            }
+            else
+            { // Yes. Use stored friction.
+                momx = Fixed::mul(momx,friction);
+                momy = Fixed::mul(momy,friction);
+            }
+            friction = ORIG_FRICTION; // reset to normal for next tic
+        }
+        else {
+            Fixed friction = getFriction(nullptr);
+
+            momx = Fixed::mul(momx, friction);
+            momy = Fixed::mul(momy, friction);
+
+            /* killough 10/98: Always decrease player bobbing by ORIG_FRICTION.
+            * This prevents problems with bobbing on ice, where it was not being
+            * reduced fast enough, leading to all sorts of kludges being developed.
+            */
+
+            if (player && playerId != -1) {    /* Not voodoo dolls */
+                player->momx = Fixed::mul(player->momx, ORIG_FRICTION);
+                player->momy = Fixed::mul(player->momy, ORIG_FRICTION);
+            }
+        }
     }
 }
 

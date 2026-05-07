@@ -254,12 +254,15 @@ public:
     // zdoom
     int hazardcount;
     byte hazardinterval;
+
+    bool m_onGround = false;
 };
 
 struct PlayerInfo {
     PlayerClass m_class = PCLASS_NULL;
     bool m_inGame = false;
     Player* m_player = nullptr;
+    Mobj* m_mo = nullptr;
 };
 
 }

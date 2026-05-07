@@ -37,6 +37,7 @@ public:
     void playerReborn(int player);
     void initSpriteDefs();
     Subsector* pointInSubsector(Fixed x, Fixed y);
+    Sector* pointInSector(Fixed x, Fixed y) { return pointInSubsector(x, y)->sector; };
 
     bool allowIncompatibility() const { return !m_demoRecording && !m_demoPlayback; }
     bool hasCompatibility() const { return m_compLevel <= boom_compatibility_compatibility; }
@@ -82,7 +83,11 @@ public:
     Mission m_mission = Mission::doom;
     SkillInfo m_skillInfo;
     CompLevel m_compLevel;
-    MobjType m_mtPlayer;
+    MobjType m_mtPlayer = MT_NULL;
+    MobjType m_mtBloodSplatter = MT_NULL;
+    MobjType m_mtTfog = MT_NULL;
+    MobjType m_mtBlood = MT_NULL;
+    MobjType m_mtSkullPop = MT_NULL;
     int m_gameTic = 0;
     int m_boomBaseTic = 0;
     int m_trueBaseTic = 0;
@@ -112,6 +117,9 @@ public:
     int m_bfgCells = 40;
     int m_monstersInfight = 0;
     int m_thrustFactor;
+    int m_bloodSplatterShift;
+    int m_bloodSplatterWeight;
+    int m_variableFriction = 1;
     Fixed m_viewX, m_viewY, m_viewZ;
     doom::WeaponType m_wpPistol;
     doom::WeaponType m_wpFist;
@@ -136,6 +144,8 @@ public:
     int m_zmtTeleportDest2 = ZMT_UNDEFINED;
     int m_zmtTeleportDest3 = ZMT_UNDEFINED;
     int m_zmtAmbientSound = ZMT_UNDEFINED;
+
+    std::string m_skyFlatName;
 };
 
 class DoomGame : public Game {

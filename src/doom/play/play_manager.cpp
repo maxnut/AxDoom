@@ -1,4 +1,5 @@
 #include "play_manager.hpp"
+#include "cast.hpp"
 #include "doom/game.hpp"
 #include "doom/map_types.hpp"
 #include "doom/play/thinker.hpp"
@@ -387,6 +388,7 @@ void PlayManager::spawnPlayer(const Thing& mthing, int player) {
         pptr = spawnMobj<Player>(x,y,z, m_game->m_mtPlayer);
 
     m_game->m_playerInfo[player].m_player = pptr.get();
+    m_game->m_playerInfo[player].m_mo = pptr.get();
 
     m_game->playerReborn(player);
 
@@ -868,6 +870,35 @@ std::shared_ptr<Mobj> PlayManager::spawnMapThing(const Thing& mthing) {
     }
 
     return spawnIt();
+}
+
+void PlayManager::spawnBlood(Fixed x, Fixed y, Fixed z, int damage, Mobj* bleeder) {
+    // killough 5/5/98: remove dependence on order of evaluation:
+    int t = m_game->m_rng.random(pr_spawnblood);
+    z += (t - m_game->m_rng.random(pr_spawnblood))<<10;
+    auto th = spawnMobj(x,y,z, MT_BLOOD);
+    th->momz = FRACUNIT*2;
+    th->tics -= m_game->m_rng.random(pr_spawnblood)&3;
+    th->color = bleeder->info->m_bloodcolor;
+
+    if (th->tics < 1) {
+        th->tics = 1;
+    }
+
+    if (damage <= 12 && damage >= 9) {
+        th->setState(S_BLOOD2);
+    }
+    else if (damage < 9) {
+        th->setState(S_BLOOD3);
+    }
+}
+
+void PlayManager::bloodSplatter(Fixed x, Fixed y, Fixed z, Mobj* originator) {
+    auto mo = spawnMobj(x, y, z, m_game->m_mtBloodSplatter);
+    mo->target = cast<Mobj>(originator->shared_from_this());
+    mo->momx = m_game->m_rng.subRandom() << m_game->m_bloodSplatterShift;
+    mo->momy = m_game->m_rng.subRandom() << m_game->m_bloodSplatterShift;
+    mo->momz = FRACUNIT * m_game->m_bloodSplatterWeight;
 }
 
 }

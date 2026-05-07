@@ -1,5 +1,6 @@
 #pragma once
 
+#include "cast.hpp"
 #include "doom/manager.hpp"
 #include "doom/mobj.hpp"
 #include "thinker.hpp"
@@ -17,16 +18,18 @@ public:
     // P_Ticker
     void tick() override;
     
-    template<typename MobjT>
+    template<typename MobjT = Mobj>
     std::shared_ptr<MobjT> spawnMobj(Fixed x, Fixed y, Fixed z, MobjType type) {
         auto mobj = std::make_shared<MobjT>(m_game);
-        spawnMobj(std::static_pointer_cast<Mobj>(mobj), x, y, z, type);
+        spawnMobj(cast<Mobj>(mobj), x, y, z, type);
         return mobj;
     }
     void removeMobj(std::shared_ptr<Mobj> mobj);
 
     std::shared_ptr<Mobj> spawnMapThing(const Thing& thing);
 
+    void spawnBlood(Fixed x, Fixed y, Fixed z, int damage, Mobj* bleeder);
+    void bloodSplatter(Fixed x, Fixed y, Fixed z, Mobj* originator);
     void addThinker(std::shared_ptr<Thinker> thinker);
     void updateThinkerClass(std::shared_ptr<Thinker> thinker);
     void removeThinker(std::shared_ptr<Thinker> thinker);

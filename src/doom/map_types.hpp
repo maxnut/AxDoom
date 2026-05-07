@@ -4,6 +4,7 @@
 #include "doom/defs.hpp"
 #include "doom/angle.hpp"
 #include "doom/play/thinker.hpp"
+#include "engine/render/texture.hpp"
 #include "wad/types.hpp"
 
 namespace doom {
@@ -117,8 +118,8 @@ struct Sector {
     // killough 4/11/98: support for lightlevels coming from another sector
     int floorlightsec = -1, ceilinglightsec = -1;
 
-    // short floorpic;
-    // short ceilingpic;
+    std::shared_ptr<Texture> floorpic = nullptr;
+    std::shared_ptr<Texture> ceilingpic = nullptr;
     short lightlevel;
     short special;
     short tag;
@@ -171,9 +172,9 @@ struct Sidedef {
 
     Fixed textureoffset; // add this to the calculated texture column
     Fixed rowoffset;     // add this to the calculated texture top
-    short toptexture;      // Texture indices. We do not maintain names here.
-    short bottomtexture;
-    short midtexture;
+    std::shared_ptr<Texture> toptexture = nullptr;
+    std::shared_ptr<Texture> bottomtexture = nullptr;
+    std::shared_ptr<Texture> midtexture = nullptr;
     Sector* sector;      // Sector the SideDef is facing.
 
     // killough 4/4/98, 4/11/98: highest referencing special linedef's type,
@@ -465,5 +466,36 @@ struct Node {
 };
     
 using LineActication = unsigned short;
+
+struct LineOpening {
+    Fixed m_top;
+    Fixed m_bottom;
+    Fixed m_range;
+    Fixed m_lowfloor;
+    Sector* m_frontsector;
+    Sector* m_backsector;
+
+    bool m_touchmidtex;
+    bool m_abovemidtex;
+};
+
+struct Divline {
+    Divline() = default;
+    Divline(const Linedef& line);
+
+    Fixed m_x;
+    Fixed m_y;
+    Fixed m_dx;
+    Fixed m_dy;
+};
+
+struct Intercept {
+    Fixed m_frac;           /* along trace line */
+    bool m_isaline;
+    union {
+        Mobj *thing;
+        Linedef *line;
+    } m_d;
+};
 
 }

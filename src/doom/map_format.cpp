@@ -1,10 +1,11 @@
 #include "map_format.hpp"
 #include "doom/fixed.hpp"
 #include "doom/info.hpp"
+#include "doom/game.hpp"
 
 namespace doom {
 
-DoomMapFormat::DoomMapFormat() {
+DoomMapFormat::DoomMapFormat(Game* game) : MapFormat(game) {
     zdoom = false;
     hexen = false;
     polyobjs = false;
@@ -72,6 +73,30 @@ int DoomMapFormat::pointOnLineSide(Fixed x, Fixed y, const Linedef& line) {
         !line.dy ? y <= line.v1->m_y ? line.dx < 0 : line.dx > 0 :
         Fixed::mul(y-line.v1->m_y, line.dx>>FRACBITS) >=
         Fixed::mul(line.dy>>FRACBITS, x-line.v1->m_x);
+}
+
+void DoomMapFormat::iterateSpechit(Mobj* thing, Fixed oldx, Fixed oldy) {
+    auto& map = m_game->m_map;
+    for(auto& line : map.m_specHits) {
+        if (line->special) { // see if the line was crossed
+            int oldside = pointOnLineSide(oldx, oldy, *line);
+            if (oldside != pointOnLineSide(thing->x, thing->y, *line)) {
+                crossSpecialLine(line, oldside, thing, false);
+            }
+        }
+    }
+}
+
+void DoomMapFormat::crossSpecialLine(Linedef* line, int side, Mobj* thing, bool bossaction) {
+    // TODO cross special line
+}
+
+int DoomMapFormat::pointOnDivlineSide(Fixed x, Fixed y, const Divline& line) {
+    return
+        !line.m_dx ? x <= line.m_x ? line.m_dy > 0 : line.m_dy < 0 :
+        !line.m_dy ? y <= line.m_y ? line.m_dx < 0 : line.m_dx > 0 :
+        (line.m_dy^line.m_dx^(x -= line.m_x)^(y -= line.m_y)) < 0 ? (line.m_dy^x) < 0 :
+        Fixed::mul(y>>8, line.m_dx>>8) >= Fixed::mul(line.m_dy>>8, x>>8);
 }
 
 }
