@@ -33,6 +33,7 @@ public:
     void createSecnodeList(Mobj* thing, Fixed x, Fixed y);
     void slideMove(Mobj* mo);
     void bounceWall(Mobj* mo);
+    void applyTorque(Mobj* mo);
     bool blockLinesIterator(int x, int y, std::function<bool(Linedef&)> func);
     bool blockLinesIterator2(int x, int y, std::function<bool(Linedef&)> func);
     bool blockThingsIterator(int x, int y, std::function<bool(Mobj*)> func);
@@ -46,6 +47,7 @@ private:
     bool ITGetSectors(Linedef& ld);
     bool ITCheckLine(Linedef& ld);
     bool ITAddLineIntercepts(Linedef& ld);
+    bool ITApplyTorque(Linedef& ld);
     bool ITAddThingIntercepts(Mobj* thing);
     bool PTRSlideTraverse(Intercept& intercept);
     bool PTRBounceTraverse(Intercept& intercept);
@@ -78,7 +80,7 @@ public:
     bool m_floatOk, m_fellDown;
     int m_validCount = 1, m_validCount2 = 1;
     int m_tmFlags, m_tmUnstuck;
-    std::shared_ptr<Texture> m_tmFloorpic;
+    LumpTexture m_tmFloorpic;
     Mobj* m_tmThing = nullptr;
     Mobj* m_blockingMobj = nullptr;
     Mobj* m_slideMo = nullptr;

@@ -39,7 +39,7 @@ void PlayManager::addThinker(std::shared_ptr<Thinker> thinker) {
 void PlayManager::updateThinkerClass(std::shared_ptr<Thinker> thinker) {
     ThinkerClass tclass = th_misc;
     if(thinker->isMarkedForDeletion()) tclass = th_delete;
-    else if(auto mobj = std::dynamic_pointer_cast<Mobj>(thinker); mobj && mobj->health > 0 && mobj->flags & MF_COUNTKILL || mobj->type == MT_SKULL) {
+    else if(auto mobj = dyn_cast<Mobj>(thinker); mobj && mobj->health > 0 && mobj->flags & MF_COUNTKILL || mobj->type == MT_SKULL) {
         tclass = mobj->flags & MF_FRIEND ? th_friends : th_enemies;
     } 
 
@@ -428,7 +428,7 @@ void PlayManager::spawnPlayer(const Thing& mthing, int player) {
     pptr->prev_viewangle = pptr->angle;
 
     // pptr->mo            = mobj;
-    pptr->viewheight    = m_game->m_viewheight;
+    pptr->viewheight    = m_game->m_viewHeight;
 
     // setup gun psprite
 
@@ -895,7 +895,7 @@ void PlayManager::spawnBlood(Fixed x, Fixed y, Fixed z, int damage, Mobj* bleede
 
 void PlayManager::bloodSplatter(Fixed x, Fixed y, Fixed z, Mobj* originator) {
     auto mo = spawnMobj(x, y, z, m_game->m_mtBloodSplatter);
-    mo->target = cast<Mobj>(originator->shared_from_this());
+    mo->target = originator->ref();
     mo->momx = m_game->m_rng.subRandom() << m_game->m_bloodSplatterShift;
     mo->momy = m_game->m_rng.subRandom() << m_game->m_bloodSplatterShift;
     mo->momz = FRACUNIT * m_game->m_bloodSplatterWeight;

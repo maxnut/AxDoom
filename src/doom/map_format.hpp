@@ -80,7 +80,7 @@ public:
 
     void initSectorSpecial(Sector*, int) override {};
     // virtual void playerInSpecialSector(playerT*, Sector*) {};
-    bool mobjInSpecialSector(Mobj*) override { return false; };
+    bool mobjInSpecialSector(Mobj*) override;
     void spawnScroller(Linedef*, int) override {};
     void spawnFriction(Linedef*) override {};
     void spawnPusher(Linedef*) override {};

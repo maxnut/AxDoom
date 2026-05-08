@@ -1,0 +1,171 @@
+#pragma once
+
+#include "doom/defs.hpp"
+#include "doom/fixed.hpp"
+namespace doom {
+
+//      Define values for map objects
+constexpr int MO_TELEPORTMAN =  14;
+
+// p_floor
+
+constexpr int ELEVATORSPEED = (FRACUNIT*4);
+constexpr int FLOORSPEED =     FRACUNIT;
+
+// p_ceilng
+
+constexpr int CEILSPEED =   FRACUNIT;
+constexpr int CEILWAIT =    150;
+
+// p_doors
+
+constexpr int VDOORSPEED =  (FRACUNIT*2);
+constexpr int VDOORWAIT =   150;
+
+// p_plats
+
+constexpr int PLATWAIT =    3;
+constexpr int PLATSPEED =   FRACUNIT;
+
+// p_switch
+
+// 4 players, 4 buttons each at once, max.
+constexpr int MAXBUTTONS =  16;
+
+// 1 second, in ticks.
+constexpr int BUTTONTIME =  TICRATE;
+
+// p_lights
+
+constexpr int GLOWSPEED =       8;
+constexpr int STROBEBRIGHT =    5;
+constexpr int FASTDARK =        15;
+constexpr int SLOWDARK =        35;
+
+//jff 3/14/98 add bits and shifts for generalized sector types
+
+constexpr int DAMAGE_MASK =     0x60;
+constexpr int DAMAGE_SHIFT =    5;
+constexpr int SECRET_MASK =     0x80;
+constexpr int SECRET_SHIFT =    7;
+constexpr int FRICTION_MASK =   0x100;
+constexpr int FRICTION_SHIFT =  8;
+constexpr int PUSH_MASK =       0x200;
+constexpr int PUSH_SHIFT =      9;
+
+// reserved by boom spec - not implemented?
+// bit 10: suppress all sounds within the sector
+// bit 11: disable any sounds due to floor or ceiling motion by the sector
+
+// mbf21
+constexpr int DEATH_MASK = 0x1000; // bit 12
+constexpr int KILL_MONSTERS_MASK = 0x2000; // bit 13
+
+//jff 02/04/98 Define masks, shifts, for fields in
+// generalized linedef types
+
+constexpr int GenEnd =                0x8000;
+constexpr int GenFloorBase =          0x6000;
+constexpr int GenCeilingBase =        0x4000;
+constexpr int GenDoorBase =           0x3c00;
+constexpr int GenLockedBase =         0x3800;
+constexpr int GenLiftBase =           0x3400;
+constexpr int GenStairsBase =         0x3000;
+constexpr int GenCrusherBase =        0x2F80;
+
+constexpr int TriggerType =           0x0007;
+constexpr int TriggerTypeShift =      0;
+
+// define masks and shifts for the floor type fields
+
+constexpr int FloorCrush =            0x1000;
+constexpr int FloorChange =           0x0c00;
+constexpr int FloorTarget =           0x0380;
+constexpr int FloorDirection =        0x0040;
+constexpr int FloorModel =            0x0020;
+constexpr int FloorSpeed =            0x0018;
+
+constexpr int FloorCrushShift =           12;
+constexpr int FloorChangeShift =          10;
+constexpr int FloorTargetShift =           7;
+constexpr int FloorDirectionShift =        6;
+constexpr int FloorModelShift =            5;
+constexpr int FloorSpeedShift =            3;
+
+// define masks and shifts for the ceiling type fields
+
+constexpr int CeilingCrush =          0x1000;
+constexpr int CeilingChange =         0x0c00;
+constexpr int CeilingTarget =         0x0380;
+constexpr int CeilingDirection =      0x0040;
+constexpr int CeilingModel =          0x0020;
+constexpr int CeilingSpeed =          0x0018;
+
+constexpr int CeilingCrushShift =         12;
+constexpr int CeilingChangeShift =        10;
+constexpr int CeilingTargetShift =         7;
+constexpr int CeilingDirectionShift =      6;
+constexpr int CeilingModelShift =          5;
+constexpr int CeilingSpeedShift =          3;
+
+// define masks and shifts for the lift type fields
+
+constexpr int LiftTarget =            0x0300;
+constexpr int LiftDelay =             0x00c0;
+constexpr int LiftMonster =           0x0020;
+constexpr int LiftSpeed =             0x0018;
+
+constexpr int LiftTargetShift =            8;
+constexpr int LiftDelayShift =             6;
+constexpr int LiftMonsterShift =           5;
+constexpr int LiftSpeedShift =             3;
+
+// define masks and shifts for the stairs type fields
+
+constexpr int StairIgnore =           0x0200;
+constexpr int StairDirection =        0x0100;
+constexpr int StairStep =             0x00c0;
+constexpr int StairMonster =          0x0020;
+constexpr int StairSpeed =            0x0018;
+
+constexpr int StairIgnoreShift =           9;
+constexpr int StairDirectionShift =        8;
+constexpr int StairStepShift =             6;
+constexpr int StairMonsterShift =          5;
+constexpr int StairSpeedShift =            3;
+
+// define masks and shifts for the crusher type fields
+
+constexpr int CrusherSilent =         0x0040;
+constexpr int CrusherMonster =        0x0020;
+constexpr int CrusherSpeed =          0x0018;
+
+constexpr int CrusherSilentShift =         6;
+constexpr int CrusherMonsterShift =        5;
+constexpr int CrusherSpeedShift =          3;
+
+// define masks and shifts for the door type fields
+
+constexpr int DoorDelay =             0x0300;
+constexpr int DoorMonster =           0x0080;
+constexpr int DoorKind =              0x0060;
+constexpr int DoorSpeed =             0x0018;
+
+constexpr int DoorDelayShift =             8;
+constexpr int DoorMonsterShift =           7;
+constexpr int DoorKindShift =              5;
+constexpr int DoorSpeedShift =             3;
+
+// define masks and shifts for the locked door type fields
+
+constexpr int LockedNKeys =           0x0200;
+constexpr int LockedKey =             0x01c0;
+constexpr int LockedKind =            0x0020;
+constexpr int LockedSpeed =           0x0018;
+
+constexpr int LockedNKeysShift =           9;
+constexpr int LockedKeyShift =             6;
+constexpr int LockedKindShift =            5;
+constexpr int LockedSpeedShift =           3;
+
+}

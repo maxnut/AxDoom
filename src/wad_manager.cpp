@@ -75,13 +75,14 @@ const std::vector<SpriteEntry>& WadManager::getSprites() {
     return m_cachedSprites;
 }
 
-std::shared_ptr<Texture> WadManager::getTexture(const std::string& name) {
+LumpTexture WadManager::getTexture(const std::string& name) {
     assert(m_iwad);
 
     if(m_cachedTextures.count(name) > 0)
         return m_cachedTextures.at(name);
 
     std::vector<unsigned char> data;
+    wad::LumpEntry* lump = nullptr;
 	int width;
 	int height;
 
@@ -116,6 +117,7 @@ std::shared_ptr<Texture> WadManager::getTexture(const std::string& name) {
             width = texture.m_width;
             height = texture.m_height;
             data = wad->getTextureAsPixels(texture, *palette);
+            lump = wad->getLump(name);
 
             break;
         }
@@ -124,6 +126,7 @@ std::shared_ptr<Texture> WadManager::getTexture(const std::string& name) {
             width = texture.m_width;
             height = texture.m_height;
             data = wad->getTextureAsPixels(texture, *palette);
+            lump = wad->getLump(name);
 
             break;
         }
@@ -132,6 +135,7 @@ std::shared_ptr<Texture> WadManager::getTexture(const std::string& name) {
             width = patch.m_width;
             height = patch.m_height;
             data = wad->getPatchAsPixels(patch, *palette);
+            lump = wad->getLump(name);
 
             break;
         }
@@ -140,15 +144,17 @@ std::shared_ptr<Texture> WadManager::getTexture(const std::string& name) {
             width = 64;
             height = 64;
             data = wad->getFlatAsPixels(flat, *palette);
+            lump = wad->getLump(name);
 
             break;
         }
     }
 
     auto texture = App::get()->getAssetManager()->getTexture(data, width, height);
-    m_cachedTextures.insert({ name, texture });
+    LumpTexture entry = {lump, texture};
+    m_cachedTextures.insert({ name, entry });
 
-    return texture;
+    return entry;
 }
 
 void WadManager::clear() {

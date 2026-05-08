@@ -6,6 +6,7 @@
 #include "doom/play/thinker.hpp"
 #include "engine/render/texture.hpp"
 #include "wad/types.hpp"
+#include "wad_manager.hpp"
 
 namespace doom {
 
@@ -118,8 +119,8 @@ struct Sector {
     // killough 4/11/98: support for lightlevels coming from another sector
     int floorlightsec = -1, ceilinglightsec = -1;
 
-    std::shared_ptr<Texture> floorpic = nullptr;
-    std::shared_ptr<Texture> ceilingpic = nullptr;
+    LumpTexture floorpic;
+    LumpTexture ceilingpic;
     short lightlevel;
     short special;
     short tag;
@@ -172,9 +173,9 @@ struct Sidedef {
 
     Fixed textureoffset; // add this to the calculated texture column
     Fixed rowoffset;     // add this to the calculated texture top
-    std::shared_ptr<Texture> toptexture = nullptr;
-    std::shared_ptr<Texture> bottomtexture = nullptr;
-    std::shared_ptr<Texture> midtexture = nullptr;
+    LumpTexture toptexture;
+    LumpTexture bottomtexture;
+    LumpTexture midtexture;
     Sector* sector;      // Sector the SideDef is facing.
 
     // killough 4/4/98, 4/11/98: highest referencing special linedef's type,

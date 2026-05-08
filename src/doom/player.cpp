@@ -277,7 +277,7 @@ void Player::dealDamagePlayer(Mobj* inflictor, Mobj* source, int& damage) {
     //   P_AutoUseHealth(player, damage - health + 1);
     // }
 
-    attacker = cast<Mobj>(source->shared_from_this());
+    attacker = source->ref();
     damagecount += damage;  // add damage after armor / invuln
 
     if (damagecount > 100) damagecount = 100;  // teleport stomp does 10k points...

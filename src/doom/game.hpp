@@ -14,6 +14,8 @@
 
 #include <memory>
 #include <span>
+#include <string>
+#include <unordered_map>
 #include <vector>
 
 namespace doom {
@@ -50,6 +52,7 @@ public:
 
     int boomLogicTic() const { return m_gameTic - m_boomBaseTic; }
     int trueLogicTic() const { return m_gameTic - m_trueBaseTic; }
+    int getTerrainType(const std::string& flat) const;
     int getPlayerID(Player* player);
 
     // math
@@ -97,7 +100,7 @@ public:
     int m_totalLive = 0;
     int m_totalKills = 0;
     int m_totalItems = 0;
-    int m_viewheight = 41 * FRACUNIT;
+    int m_viewHeight = 41 * FRACUNIT;
     int m_consolePlayer = 0;
     int m_initialHealth = 100;
     int m_initialBullets = 50;
@@ -125,14 +128,14 @@ public:
     doom::WeaponType m_wpFist;
     doom::WeaponType m_wpChainsaw;
     Statenum m_nullState;
-    std::array<int, NUMAMMO> m_maxAmmo = {200, 50, 300, 50, 0, 0};
-    std::array<int, NUMAMMO> m_clipAmmo = { 10,  4,  20,  1, 0, 0};
     bool m_netGame = false;
     bool m_deathmatch = false;
     bool m_nomonsters = false;
     bool m_demoRecording = false;
     bool m_demoPlayback = false;
     bool m_monsterInfighting = true;
+    std::array<int, NUMAMMO> m_maxAmmo = {200, 50, 300, 50, 0, 0};
+    std::array<int, NUMAMMO> m_clipAmmo = { 10,  4,  20,  1, 0, 0};
 
     std::vector<Fixed> m_fineTangent;
     std::vector<Fixed> m_fineSine;
@@ -146,6 +149,9 @@ public:
     int m_zmtAmbientSound = ZMT_UNDEFINED;
 
     std::string m_skyFlatName;
+
+private:
+    std::unordered_map<std::string, int> m_terrainTypes;
 };
 
 class DoomGame : public Game {

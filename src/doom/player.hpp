@@ -119,6 +119,7 @@ constexpr int NUMINVENTORYSLOTS = HEXEN_NUMARTIFACTS;
 class Player : public Mobj {
 public:
     Player(Game* game) : Mobj(game) {}
+    Player(Player* reborn) : Mobj(*reborn) {}
 
     void kill(Mobj* source) override;
     void dealDamagePlayer(Mobj* inflictor, Mobj* source, int& damage);

@@ -54,9 +54,21 @@ void DoomLayer::onInit() {
 }
 
 void DoomLayer::update() {
-    m_game->m_playManager.tick();
-    
     auto& input = App::get()->getInput();
+
+    float forwardInput = input.isKeyHeld(Key::Up) - input.isKeyHeld(Key::Down);
+    float rightInput = input.isKeyHeld(Key::Right) - input.isKeyHeld(Key::Left);
+    bool upInput = input.isKeyPressed(Key::Enter);
+    
+    if(forwardInput || rightInput || upInput) {
+        for(auto& mobj : m_game->m_mobjList) {
+            mobj->momx = rightInput * doom::MAXMOVE / 10;
+            mobj->momy = forwardInput * doom::MAXMOVE / 10;
+            mobj->momz = upInput * doom::MAXMOVE / 5;
+        }
+    }
+
+    m_game->m_playManager.tick();
 
     if(m_canMove) {
         auto& tr = m_camera->getTransform();

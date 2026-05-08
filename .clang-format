@@ -1,0 +1,77 @@
+BasedOnStyle: LLVM
+Language: Cpp
+Standard: Latest
+
+# indentation
+UseTab: Never
+IndentWidth: 4
+TabWidth: 4
+ContinuationIndentWidth: 4
+
+# line width
+ColumnLimit: 120
+
+# braces (matches your code)
+BreakBeforeBraces: Attach
+
+BraceWrapping:
+  AfterClass: false
+  AfterControlStatement: Never
+  AfterEnum: false
+  AfterFunction: false
+  AfterNamespace: false
+  BeforeCatch: false
+  BeforeElse: false
+  SplitEmptyFunction: false
+  SplitEmptyRecord: false
+  SplitEmptyNamespace: false
+
+# short constructs
+AllowShortFunctionsOnASingleLine: Inline
+AllowShortBlocksOnASingleLine: Empty
+AllowShortIfStatementsOnASingleLine: Never
+AllowShortLoopsOnASingleLine: false
+
+# spacing
+SpaceBeforeParens: ControlStatements
+SpacesInParentheses: false
+SpacesInSquareBrackets: false
+SpacesInAngles: false
+SpaceBeforeAssignmentOperators: true
+
+# pointer / reference style
+PointerAlignment: Left
+ReferenceAlignment: Left
+
+# wrapping behavior
+BinPackArguments: false
+BinPackParameters: false
+
+# constructor formatting
+BreakConstructorInitializers: BeforeComma
+ConstructorInitializerIndentWidth: 4
+
+# includes
+SortIncludes: false
+IncludeBlocks: Preserve
+
+# alignment (you don't align columns)
+AlignConsecutiveAssignments: false
+AlignConsecutiveDeclarations: false
+AlignOperands: false
+AlignTrailingComments: false
+
+# namespaces / classes
+NamespaceIndentation: None
+AccessModifierOffset: -4
+IndentAccessModifiers: false
+
+# empty lines
+KeepEmptyLinesAtTheStartOfBlocks: false
+MaxEmptyLinesToKeep: 1
+
+# misc
+Cpp11BracedListStyle: true
+DerivePointerAlignment: false
+FixNamespaceComments: false
+ReflowComments: false

@@ -1,5 +1,6 @@
 #pragma once
 
+#include "cast.hpp"
 #include "doom/info.hpp"
 #include "doom/map_types.hpp"
 #include "doom/play/thinker.hpp"
@@ -19,20 +20,27 @@ public:
 
     virtual void kill(Mobj* source);
 
-    void think() override {}
+    void think() override;
 
+    Fixed getGravity() const;
     int getSpawnHealth() const;
+    int getFloorType() const;
     bool isAlive() const;
     bool isSentient() const;
     bool isInfightingImmune(Mobj* source) const;
     bool isProjectileImmune(Mobj* source) const;
 
     int getFriction(int* frictionFactor);
+    int hitFloor();
     bool setState(Statenum state);
     void linkFromPosition();
     void unlinkFromPosition();
     void dealDamage(Mobj* inflictor, Mobj* source, int damage);
     void XYMovement();
+    void ZMovement();
+    void floorBounceMissile();
+
+    std::shared_ptr<Mobj> ref() { return cast<Mobj>(shared_from_this()); }
 
 public:
     Fixed x, y, z;
@@ -51,15 +59,15 @@ public:
     Fixed height;
 
     // Momentums, used to update position.
-    Fixed             momx;
-    Fixed             momy;
-    Fixed             momz;
+    Fixed             momx = 0;
+    Fixed             momy = 0;
+    Fixed             momz = 0;
 
     // If == validcount, already checked.
     int                 validcount;
 
     MobjType          type;
-    MobjInfo*         info = nullptr;   // &mobjinfo[mobj->type]
+    MobjInfo*         info = (MobjInfo*)0x69;   // &mobjinfo[mobj->type]
 
     int                 tics;   // state tic counter
     State*            state = nullptr;

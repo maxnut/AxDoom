@@ -16,6 +16,10 @@ enum {
 
 class BoundingBox {
 public:
+    Fixed& operator[](size_t idx) {
+        return m_box[idx];
+    }
+
     void clear() {
         m_box[BOXTOP] = m_box[BOXRIGHT] = INT_MIN;
         m_box[BOXBOTTOM] = m_box[BOXLEFT] = INT_MAX;

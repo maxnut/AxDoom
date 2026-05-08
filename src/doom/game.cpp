@@ -2207,17 +2207,17 @@ void Game::playerReborn(int player) {
     // killough 3/10/98,3/21/98: preserve cheats across idclev
     {
         int cheats = p->cheats;
-        *p = Player(this);
+        *p = Player(p);
         p->cheats = cheats;
     }
 
-    m_playerInfo[player].m_player->frags = frags;
-    m_playerInfo[player].m_player->killcount = killcount;
-    m_playerInfo[player].m_player->itemcount = itemcount;
-    m_playerInfo[player].m_player->secretcount = secretcount;
-    m_playerInfo[player].m_player->maxkilldiscount = maxkilldiscount; //e6y
-    m_playerInfo[player].m_player->worldTimer = worldTimer;
-    // m_playerInfo[player].m_player->pclass = PlayerClass[player];
+    p->frags = frags;
+    p->killcount = killcount;
+    p->itemcount = itemcount;
+    p->secretcount = secretcount;
+    p->maxkilldiscount = maxkilldiscount; //e6y
+    p->worldTimer = worldTimer;
+    // p->pclass = PlayerClass[player];
 
     p->usedown = p->attackdown = true;  // don't do anything immediately
     p->playerstate = PST_LIVE;
@@ -2401,11 +2401,20 @@ void Game::initSpriteDefs() {
 }
 
 int Game::getPlayerID(Player* player) {
+    if(!player) return -1;
+
     for(int i = 0; i < m_playerInfo.size(); i++) {
         auto& p = m_playerInfo[i];
         if(p.m_player == player) return i;
     }
     return -1;
+}
+
+int Game::getTerrainType(const std::string& flat) const {
+    if(auto it = m_terrainTypes.find(flat); it != m_terrainTypes.end()) {
+        return it->second;
+    }
+    return 0;
 }
 
 }
