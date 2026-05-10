@@ -13,7 +13,7 @@ std::shared_ptr<Texture> MobjComponent::s_dummyTexture = nullptr;
 
 void MobjComponent::update() {
     auto& tr = getGameObject()->getTransform();
-    tr.setPosition({-m_mobj->x.toFloat(), m_mobj->z.toFloat(), m_mobj->y.toFloat()});
+    tr.setPosition({m_mobj->x.toFloat(), m_mobj->z.toFloat(), m_mobj->y.toFloat()});
     if(m_prevFrame != m_mobj->frame || m_prevNum != m_mobj->spritenum) {
         updateTexture();
     }
@@ -64,8 +64,8 @@ void MobjComponent::onAdd() {
         s_mesh->addVertex({ {  1.0f,  0.0f, 0.0f }, { 1.0f, 1.0f } });
         s_mesh->addVertex({ {  1.0f,  2.0f, 0.0f }, { 1.0f, 0.0f } });
         s_mesh->addVertex({ { -1.0f,  2.0f, 0.0f }, { 0.0f, 0.0f } });
-        s_mesh->addIndex(2); s_mesh->addIndex(1); s_mesh->addIndex(0);
-        s_mesh->addIndex(3); s_mesh->addIndex(2); s_mesh->addIndex(0);
+        s_mesh->addIndex(0); s_mesh->addIndex(1); s_mesh->addIndex(2);
+        s_mesh->addIndex(0); s_mesh->addIndex(2); s_mesh->addIndex(3);
         s_mesh->build(App::get()->getDeviceManager(), true);
     }
 

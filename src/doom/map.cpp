@@ -693,7 +693,7 @@ bool Map::blockLinesIterator(int x, int y, std::function<bool(Linedef&)> func) {
     //     i++;
     // }
     for (; i < list.size(); i++) {
-        Linedef& line = m_linedefs[i];
+        Linedef& line = m_linedefs[list[i]];
         if (line.validcount == m_validCount)
             continue;
         line.validcount = m_validCount;

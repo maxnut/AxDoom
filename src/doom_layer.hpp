@@ -1,6 +1,7 @@
 #pragma once
 
 #include "doom/game.hpp"
+#include "map_canvas.hpp"
 #include "mesher.hpp"
 #include "engine/core/layer.hpp"
 #include "engine/world/scene.hpp"
@@ -22,6 +23,7 @@ public:
 private:
 	Scene m_scene;
 	SceneRenderer m_sceneRenderer{SceneRenderer::Forward};
+	MapCanvas m_mapCanvas;
 	GameObject* m_camera = nullptr;
 	const wad::Map& m_map;
 	const Shape* m_selectedShape = nullptr;

@@ -68,7 +68,7 @@ namespace wad {
     }
 
     void Vertex::read(Reader& reader) {
-        m_xPosition = -reader.readShort();
+        m_xPosition = reader.readShort();
         m_yPosition = reader.readShort();
     }
 

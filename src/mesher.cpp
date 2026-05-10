@@ -7,6 +7,7 @@
 
 #include "glm/ext/vector_float2.hpp"
 
+#include <algorithm>
 #include <cstdint>
 #include <map>
 #include <optional>
@@ -551,6 +552,7 @@ std::shared_ptr<Mesh> Mesher::triangulatePolygon(std::vector<Vertex>& body, std:
 
     std::vector<uint32_t> indices = mapbox::earcut<uint32_t>(polygon);
     if(indices.empty()) return nullptr;
+    std::reverse(indices.begin(), indices.end());
 
     std::shared_ptr<Mesh> mesh = std::make_shared<Mesh>();
     mesh->setIndices(indices);
@@ -574,6 +576,7 @@ std::shared_ptr<Mesh> Mesher::triangulatePolygon(std::vector<Vertex>& body) {
 
     std::vector<uint32_t> indices = mapbox::earcut<uint32_t>(polygon);
     if(indices.empty()) return nullptr;
+    std::reverse(indices.begin(), indices.end());
     std::shared_ptr<Mesh> mesh = std::make_shared<Mesh>();
     mesh->setIndices(indices);
     mesh->setVertices(polygon[0]);

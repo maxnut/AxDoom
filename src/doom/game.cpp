@@ -5,7 +5,6 @@
 #include "doom/map_format.hpp"
 #include "wad_manager.hpp"
 #include <format>
-#include <iostream>
 #include <stdexcept>
 
 namespace doom {

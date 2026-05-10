@@ -56,15 +56,17 @@ void DoomLayer::onInit() {
 void DoomLayer::update() {
     auto& input = App::get()->getInput();
 
-    float forwardInput = input.isKeyHeld(Key::Up) - input.isKeyHeld(Key::Down);
-    float rightInput = input.isKeyHeld(Key::Right) - input.isKeyHeld(Key::Left);
-    bool upInput = input.isKeyPressed(Key::Enter);
-    
-    if(forwardInput || rightInput || upInput) {
-        for(auto& mobj : m_game->m_mobjList) {
-            mobj->momx = rightInput * doom::MAXMOVE / 10;
-            mobj->momy = forwardInput * doom::MAXMOVE / 10;
-            mobj->momz = upInput * doom::MAXMOVE / 5;
+    {
+        float forwardInput = input.isKeyHeld(Key::Up) - input.isKeyHeld(Key::Down);
+        float rightInput = input.isKeyHeld(Key::Right) - input.isKeyHeld(Key::Left);
+        bool upInput = input.isKeyPressed(Key::Enter);
+        
+        if(forwardInput || rightInput || upInput) {
+            for(auto& mobj : m_game->m_mobjList) {
+                mobj->momx = rightInput * doom::MAXMOVE / 3;
+                mobj->momy = forwardInput * doom::MAXMOVE / 3;
+                mobj->momz = upInput * doom::MAXMOVE / 3;
+            }
         }
     }
 
@@ -73,7 +75,7 @@ void DoomLayer::update() {
     if(m_canMove) {
         auto& tr = m_camera->getTransform();
         auto euler = tr.getEulerAngles();
-        euler += glm::vec3(input.getMouseDelta().y, -input.getMouseDelta().x, 0) * m_cameraSens;
+        euler += glm::vec3(-input.getMouseDelta().y, input.getMouseDelta().x, 0) * m_cameraSens;
         tr.setEulerAngles(euler);
 
         float forwardInput = input.isKeyHeld(Key::W) - input.isKeyHeld(Key::S);
@@ -187,6 +189,8 @@ void DoomLayer::gui() {
         auto window = App::get()->getWindow();
         if(ImGui::Button("Toggle Fullscreen")) window->setFullscreen(!window->isFullscreen());
         ImGui::End();
+
+        m_mapCanvas.draw(m_game.get(), {m_camera->getTransform().getPosition().x, m_camera->getTransform().getPosition().z});
     }
 
     ImGui::Begin("Viewport");
