@@ -2,6 +2,8 @@
 
 #include <imgui.h>
 
+class ShapeNew;
+
 // Forward declarations from your engine
 namespace doom {
     class Game;
@@ -13,7 +15,7 @@ namespace doom {
 
 class MapCanvas {
 public:
-    void draw(doom::Game* game, ImVec2 playerPos, const char* title = "Doom Map");
+    void draw(doom::Game* game, ImVec2 playerPos, const ShapeNew* shape = nullptr, const char* title = "Doom Map");
     
 private:
     void handleInput(const ImVec2& canvasPos,
@@ -31,6 +33,8 @@ private:
                       doom::Game* game,
                       const ImVec2& canvasPos,
                       const ImVec2& canvasSize);
+
+    void drawShape(ImDrawList* drawList, const ShapeNew* shape, doom::Game* game, const ImVec2& canvasPos, const ImVec2& canvasSize);
 
     void drawMobjs(ImDrawList* drawList,
                    doom::Game* game,

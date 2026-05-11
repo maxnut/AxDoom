@@ -11,7 +11,6 @@
 #include <cstdint>
 #include <map>
 #include <optional>
-#include <unordered_set>
 
 Mesher::Mesher(const wad::Map& map) : m_map(map) {
     auto assetManager = App::get()->getAssetManager();
@@ -101,6 +100,8 @@ std::vector<GroundResult> Mesher::generateGround() {
     for(int secIdx = 0; secIdx < m_map.m_sectors.size(); secIdx++) {
 
         auto shapes = detectShapes(secIdx);
+
+        auto shapesNew = detectShapesNew(secIdx);
 
         if(shapes.size() == 0)
             continue;
@@ -780,3 +781,69 @@ glm::vec4 Mesher::shapeAABB(const Shape& shape) {
 //         }
 //     }
 // }
+
+
+Mesher::Graph Mesher::buildGraph(int sectorIdx) {
+    Graph graph;
+
+    auto linedefs = getSectorLinedefs(sectorIdx);
+
+    for(const wad::Linedef* line : linedefs) {
+        graph[line->m_startVertex].push_back(line->m_endVertex);
+        graph[line->m_endVertex].push_back(line->m_startVertex);
+    }
+
+    return graph;
+}
+
+std::vector<ShapeNew> Mesher::detectShapesNew(int sectorIdx) {
+    Graph graph = buildGraph(sectorIdx);
+    std::unordered_set<uint16_t> vertexSet;
+    for(auto& pair : graph) vertexSet.insert(pair.first);
+
+    std::unordered_set<ShapeNew> set;
+    while(!vertexSet.empty()) {
+        auto it = vertexSet.begin();
+        uint16_t polled = *it;
+        vertexSet.erase(it);
+        std::vector<ShapeNew> detected;
+        std::unordered_set<uint16_t> visited;
+        detectShapesRecursive(graph, detected, visited, polled, 0xFFFF);
+        for(auto& shape : detected) {
+            std::sort(shape.m_vertices.begin(), shape.m_vertices.end());
+            set.insert(shape);
+            for(uint16_t vertex : shape.m_vertices) vertexSet.erase(vertex);
+        }
+    }
+    std::vector<ShapeNew> ret;
+    ret.reserve(set.size());
+    for (auto it = set.begin(); it != set.end(); ) {
+        ret.push_back(std::move(set.extract(it++).value()));
+    }
+    return ret;
+}
+
+uint16_t Mesher::detectShapesRecursive(const Graph& graph, std::vector<ShapeNew>& shapes, std::unordered_set<uint16_t> visited, uint16_t current, uint16_t previous) {
+    if(visited.contains(current)) {
+        shapes.emplace_back();
+        return current; // enter walkback mode
+    }
+    visited.insert(current);
+
+    uint16_t walkback = 0xFFFF;
+
+    auto& connections = graph.at(current);
+    for(uint16_t connection : connections) {
+        if(connection == previous) continue;
+
+        walkback = detectShapesRecursive(graph, shapes, visited, connection, current);
+
+        if(walkback != 0xFFFF) {
+            shapes.back().m_vertices.push_back(current);
+            if(current != walkback) break;
+        }
+    }
+
+    visited.erase(current);
+    return walkback;
+}

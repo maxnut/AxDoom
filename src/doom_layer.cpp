@@ -32,7 +32,8 @@ void DoomLayer::onInit() {
     Mesher mesher(m_map);
 
     for(size_t i = 0; i < m_map.m_sectors.size(); i++) {
-        m_shapes.push_back(mesher.detectShapes(i));
+        // m_shapes.push_back(mesher.detectShapes(i));
+        m_shapesNew.push_back(mesher.detectShapesNew(i));
     }
     
     std::vector<WallResult> walls = mesher.generateWalls();
@@ -190,7 +191,7 @@ void DoomLayer::gui() {
         if(ImGui::Button("Toggle Fullscreen")) window->setFullscreen(!window->isFullscreen());
         ImGui::End();
 
-        m_mapCanvas.draw(m_game.get(), {m_camera->getTransform().getPosition().x, m_camera->getTransform().getPosition().z});
+        m_mapCanvas.draw(m_game.get(), {m_camera->getTransform().getPosition().x, m_camera->getTransform().getPosition().z}, m_selectedShapeNew);
     }
 
     ImGui::Begin("Viewport");
@@ -203,28 +204,25 @@ void DoomLayer::gui() {
     ImGui::Image(m_sceneRenderer.getOutput().Get(), viewportSize);
     ImGui::End();
 
-    // ImGui::Begin("Shape Selector");
+    ImGui::Begin("Shape Selector");
 
-    // if(ImGui::TreeNode("Shapes")) {
-    //     for(size_t i = 0; i < m_shapes.size(); i++) {
-    //         const auto& shapes = m_shapes[i];
-    //         if(ImGui::TreeNode(std::to_string(i).c_str())) {
-    //             for(size_t j = 0; j < shapes.size(); j++) {
-    //                 if(ImGui::TreeNode((std::to_string(j) + " " + std::to_string(i)).c_str())) {
-    //                     if(ImGui::IsItemClicked()) {
-    //                         m_selectedShape = &m_shapes[i][j];
-    //                     }
-    //                     ImGui::TreePop();
-    //                 }
-    //             }
-    //             ImGui::TreePop();
-    //         }
-    //     }
-    //     ImGui::TreePop();
-    // }
+    if(ImGui::TreeNode("Shapes")) {
+        for(size_t i = 0; i < m_shapesNew.size(); i++) {
+            const auto& shapes = m_shapesNew[i];
+            if(ImGui::TreeNode(std::to_string(i).c_str())) {
+                for(size_t j = 0; j < shapes.size(); j++) {
+                    if(ImGui::TreeNode((std::to_string(j) + " " + std::to_string(i)).c_str())) {
+                        if(ImGui::IsItemClicked()) {
+                            m_selectedShapeNew = &m_shapesNew[i][j];
+                        }
+                        ImGui::TreePop();
+                    }
+                }
+                ImGui::TreePop();
+            }
+        }
+        ImGui::TreePop();
+    }
 
-    // if(m_selectedShape)
-    //     canvas(*m_selectedShape, m_map);
-
-    // ImGui::End();
+    ImGui::End();
 }

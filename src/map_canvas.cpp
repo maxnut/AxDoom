@@ -1,5 +1,6 @@
 #include "map_canvas.hpp"
 #include "doom/game.hpp"
+#include "mesher.hpp"
 
 #include <memory>
 #include <algorithm>
@@ -7,10 +8,11 @@
 
 using namespace doom;
 
-void MapCanvas::draw(Game* game, ImVec2 playerPos, const char* title) {
+void MapCanvas::draw(Game* game, ImVec2 playerPos, const ShapeNew* shape, const char* title) {
     if (!game)
         return;
 
+    {
     ImGui::Begin(title);
 
     ImVec2 canvasSize = ImGui::GetContentRegionAvail();
@@ -51,6 +53,41 @@ void MapCanvas::draw(Game* game, ImVec2 playerPos, const char* title) {
     drawMobjs(drawList, game, playerPos, canvasPos, canvasSize);
 
     ImGui::End();
+    }
+
+    {
+    ImGui::Begin("Shape");
+    ImVec2 canvasSize = ImGui::GetContentRegionAvail();
+
+    if (canvasSize.x < 50.0f) canvasSize.x = 50.0f;
+    if (canvasSize.y < 50.0f) canvasSize.y = 50.0f;
+
+    ImVec2 canvasPos = ImGui::GetCursorScreenPos();
+
+    ImDrawList* drawList = ImGui::GetWindowDrawList();
+
+    // Canvas background
+    drawList->AddRectFilled(
+        canvasPos,
+        ImVec2(canvasPos.x + canvasSize.x, canvasPos.y + canvasSize.y),
+        IM_COL32(30, 30, 30, 255)
+    );
+
+    drawList->AddRect(
+        canvasPos,
+        ImVec2(canvasPos.x + canvasSize.x, canvasPos.y + canvasSize.y),
+        IM_COL32(255, 255, 255, 255)
+    );
+
+    // Invisible button so we can interact with the canvas
+    ImGui::InvisibleButton("map_canvas", canvasSize);
+
+    bool hovered = ImGui::IsItemHovered();
+
+    handleInput(canvasPos, canvasSize, hovered);
+    if(shape) drawShape(drawList, shape, game, canvasPos, canvasSize);
+    ImGui::End();
+    }
 }
 
 void MapCanvas::handleInput(const ImVec2& canvasPos,
@@ -249,4 +286,33 @@ ImVec2 MapCanvas::screenToWorld(const ImVec2& screen,
         (screen.x - centerX - m_pan.x) / zoom,
         -(screen.y - centerY - m_pan.y) / zoom
     );
+}
+
+void MapCanvas::drawShape(ImDrawList* drawList, const ShapeNew* shape, doom::Game* game, const ImVec2& canvasPos, const ImVec2& canvasSize) {
+    auto& map = game->m_map;
+    for(int i = -1; i < (int)shape->m_vertices.size() - 1; i++) {
+        doom::Vertex start = i == -1 ? map.m_vertices[shape->m_vertices.back()] : map.m_vertices[shape->m_vertices[i]];
+        doom::Vertex end = map.m_vertices[shape->m_vertices[i+1]];
+
+        ImVec2 p1 = worldToScreen(
+            start.m_x.toFloat(),
+            start.m_y.toFloat(),
+            canvasPos,
+            canvasSize
+        );
+
+        ImVec2 p2 = worldToScreen(
+            end.m_x.toFloat(),
+            end.m_y.toFloat(),
+            canvasPos,
+            canvasSize
+        );
+
+        drawList->AddLine(
+            p1,
+            p2,
+            IM_COL32(220, 220, 220, 255),
+            1.0f
+        );
+    }
 }

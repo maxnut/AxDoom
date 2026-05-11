@@ -5,6 +5,7 @@
 #include "glm/ext/vector_float4.hpp"
 #include "wad/wad.hpp"
 #include <earcut/earcut.hpp>
+#include <unordered_set>
 
 namespace mapbox {
 namespace util {
@@ -29,6 +30,22 @@ struct Shape {
     std::vector<wad::Linedef> m_linedefs;
 };
 
+struct ShapeNew {
+    bool operator==(const ShapeNew& other) const { return m_vertices == other.m_vertices; }
+
+    std::vector<uint16_t> m_vertices;
+};
+
+template<> struct std::hash<ShapeNew> {
+    std::size_t operator()(ShapeNew const& s) const noexcept {
+        size_t seed = 0;
+        for(uint16_t vertex : s.m_vertices) {
+            nvrhi::hash_combine(seed, vertex);
+        }
+        return seed;
+    }
+};
+
 struct WallResult {
     std::shared_ptr<Mesh> m_mesh = nullptr;
     std::shared_ptr<Material> m_material = nullptr;
@@ -43,6 +60,8 @@ struct GroundResult {
 
 class Mesher {
 public:
+    using Graph = std::unordered_map<uint16_t, std::vector<uint16_t>>;
+
     enum WallType {
         MIDDLE,
         UPPER,
@@ -55,6 +74,7 @@ public:
     std::vector<GroundResult> generateGround();
     std::vector<Shape> detectShapes(int sectorIdx);
     glm::vec4 shapeAABB(const Shape& shape);
+    std::vector<ShapeNew> detectShapesNew(int sectorIdx);
 
 private:
     std::vector<WallResult> wallsFromLinedef(const wad::Linedef& linedef);
@@ -81,6 +101,9 @@ private:
     int windingNumber(const Shape& poly, const wad::Vertex& point); 
     bool isPointInPolygon(const Shape& poly, const wad::Vertex& point);
     bool isShapeInside(const Shape& A, const Shape& B, const glm::vec4& aabb);
+
+    Graph buildGraph(int sectorIdx);
+    uint16_t detectShapesRecursive(const Graph& graph, std::vector<ShapeNew>& shapes, std::unordered_set<uint16_t> visited, uint16_t current, uint16_t previous);
     
 private:
     const wad::Map& m_map;

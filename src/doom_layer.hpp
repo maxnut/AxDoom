@@ -26,14 +26,16 @@ private:
 	MapCanvas m_mapCanvas;
 	GameObject* m_camera = nullptr;
 	const wad::Map& m_map;
-	const Shape* m_selectedShape = nullptr;
+	// const Shape* m_selectedShape = nullptr;
+	const ShapeNew* m_selectedShapeNew = nullptr;
 
 	float m_cameraSpeed = 600.f;
 	float m_cameraSens = 0.1f;
 	bool m_canMove = false;
 	glm::vec2 m_viewportSize = {0, 0};
     
-	std::vector<std::vector<Shape>> m_shapes;
+	// std::vector<std::vector<Shape>> m_shapes;
+	std::vector<std::vector<ShapeNew>> m_shapesNew;
 	
 	std::unique_ptr<doom::Game> m_game = nullptr;
 };
