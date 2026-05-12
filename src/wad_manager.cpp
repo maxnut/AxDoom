@@ -86,8 +86,8 @@ LumpTexture WadManager::getTexture(const std::string& name) {
 
     std::vector<unsigned char> data;
     wad::LumpEntry* lump = nullptr;
-	int width;
-	int height;
+	int width = -1;
+	int height = -1;
 
 	std::string nameUpper = name;
 

@@ -30,10 +30,6 @@ void DoomLayer::onInit() {
 
     Mesher mesher(m_map);
 
-    // for(size_t i = 0; i < m_map.m_sectors.size(); i++) {
-    //     m_shapes.push_back(mesher.detectShapesNew(i));
-    // }
-    
     std::vector<WallResult> walls = mesher.generateWalls();
     std::vector<GroundResult> ground = mesher.generateGroundNew();
 
@@ -139,33 +135,39 @@ void DoomLayer::gui() {
     ImGui::Begin("Shape Selector");
 
     if (ImGui::TreeNode("Shapes")) {
+
         for (size_t i = 0; i < m_shapes.size(); ++i) {
             auto& shapes = m_shapes[i];
 
-            std::string groupLabel = "Group " + std::to_string(i);
+            std::string groupLabel = std::format("Group {} ({} shapes)", i, shapes.size());
 
             if (ImGui::TreeNode(groupLabel.c_str())) {
 
-                for (size_t j = 0; j < shapes.size(); ++j) {
-                    auto* shape = &m_shapes[i][j];
+                ImGuiListClipper clipper;
+                clipper.Begin(static_cast<int>(shapes.size()));
 
-                    bool selected = (m_selectedShape == shape);
+                while (clipper.Step()) {
+                    for (int j = clipper.DisplayStart; j < clipper.DisplayEnd; ++j) {
 
-                    std::string label =
-                        "Shape " + std::to_string(j);
+                        auto* shape = &shapes[j];
 
-                    ImGuiTreeNodeFlags flags =
-                        ImGuiTreeNodeFlags_Leaf |
-                        ImGuiTreeNodeFlags_NoTreePushOnOpen |
-                        ImGuiTreeNodeFlags_Selected;
+                        bool selected = (m_selectedShape == shape);
 
-                    if (!selected)
-                        flags &= ~ImGuiTreeNodeFlags_Selected;
+                        std::string label =
+                            "Shape " + std::to_string(j);
 
-                    ImGui::TreeNodeEx(label.c_str(), flags);
+                        ImGuiTreeNodeFlags flags =
+                            ImGuiTreeNodeFlags_Leaf |
+                            ImGuiTreeNodeFlags_NoTreePushOnOpen;
 
-                    if (ImGui::IsItemClicked()) {
-                        m_selectedShape = shape;
+                        if (selected)
+                            flags |= ImGuiTreeNodeFlags_Selected;
+
+                        ImGui::TreeNodeEx(label.c_str(), flags);
+
+                        if (ImGui::IsItemClicked()) {
+                            m_selectedShape = shape;
+                        }
                     }
                 }
 

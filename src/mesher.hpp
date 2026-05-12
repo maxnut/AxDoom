@@ -59,6 +59,7 @@ struct ShapeNew {
 
     std::vector<uint16_t> m_vertices;
     glm::vec4 m_aabb{0.f};
+    bool m_useless = false;
 };
 
 template<> struct std::hash<ShapeNew> {
@@ -91,9 +92,14 @@ struct GroundResult {
     bool m_ceiling;
 };
 
+struct GraphNode {
+    uint16_t m_vertex;
+    const wad::Linedef* m_linedef;
+};
+
 class Mesher {
 public:
-    using Graph = std::unordered_map<uint16_t, std::vector<uint16_t>>;
+    using Graph = std::unordered_map<uint16_t, std::vector<GraphNode>>;
 
     enum WallType {
         MIDDLE,

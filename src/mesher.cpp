@@ -379,8 +379,8 @@ Mesher::Graph Mesher::buildGraph(int sectorIdx) {
     auto linedefs = getSectorLinedefsExcludeInner(sectorIdx);
 
     for(const wad::Linedef* line : linedefs) {
-        graph[line->m_startVertex].push_back(line->m_endVertex);
-        graph[line->m_endVertex].push_back(line->m_startVertex);
+        graph[line->m_startVertex].push_back({line->m_endVertex, line});
+        graph[line->m_endVertex].push_back({line->m_startVertex, line});
     }
 
     return graph;
@@ -433,7 +433,7 @@ std::vector<ShapeNew> Mesher::detectShapesNew(int sectorIdx)
                 continue;
             }
 
-            uint16_t next = connections[frame.nextIndex++];
+            uint16_t next = connections[frame.nextIndex++].m_vertex;
             
             if (next == frame.parent)
                 continue;
@@ -463,6 +463,49 @@ std::vector<ShapeNew> Mesher::detectShapesNew(int sectorIdx)
 
     for (auto it = uniqueShapes.begin(); it != uniqueShapes.end(); ) {
         ShapeNew sha = std::move(uniqueShapes.extract(it++).value());
+        for(int i = -1; i < (int)sha.m_vertices.size() - 1; i++) {
+            uint16_t start = i == -1 ? sha.m_vertices.back() : sha.m_vertices[i];
+            uint16_t end = sha.m_vertices[i+1];
+            const wad::Linedef* culprit = nullptr;
+
+            for(GraphNode& node : graph.at(start)) {
+                if(node.m_vertex != end) continue;
+                culprit = node.m_linedef;
+                break;
+            }
+
+            assert(culprit);
+
+            const wad::Vertex& v1 = m_map.m_vertices[culprit->m_startVertex];
+            const wad::Vertex& v2 = m_map.m_vertices[culprit->m_endVertex];
+            glm::vec2 mid = {(v1.m_xPosition + v2.m_xPosition) * 0.5f,(v1.m_yPosition + v2.m_yPosition) * 0.5f};
+            glm::vec2 edge = {v2.m_xPosition - v1.m_xPosition,v2.m_yPosition - v1.m_yPosition};
+            float len = std::sqrt(edge.x * edge.x + edge.y * edge.y);
+            glm::vec2 dir = {edge.x / len,edge.y / len};
+            glm::vec2 rightNormal = {dir.y,-dir.x};
+            glm::vec2 leftNormal = {-dir.y,dir.x};
+            constexpr float eps = 1.0f;
+            glm::vec2 rightProbe = {mid.x + rightNormal.x * eps,mid.y + rightNormal.y * eps};
+            glm::vec2 leftProbe = {mid.x + leftNormal.x * eps,mid.y + leftNormal.y * eps};
+
+            uint16_t sidedef = 0xFFFF;
+
+            if(sha.containsPoint(rightProbe, m_map)) {
+                sidedef = culprit->m_frontSidedef;
+            }
+            else if(sha.containsPoint(leftProbe, m_map)) {
+                sidedef = culprit->m_backSidedef;
+            }
+            else {
+                assert(false && "Should be unreachable");
+            }
+
+            if(m_map.m_sidedefs[sidedef].m_sectorNumber != sectorIdx) {
+                sha.m_useless = true;
+                break;
+            }
+        }
+
         sha.m_aabb = {std::numeric_limits<float>::max(), std::numeric_limits<float>::max(), -std::numeric_limits<float>::max(), -std::numeric_limits<float>::max()};
 
         for(uint16_t vertex : sha.m_vertices) {
@@ -503,6 +546,7 @@ std::vector<std::shared_ptr<ShapeNewTreeNode>> Mesher::buildTrees(std::vector<Sh
 
             nodeShape1->m_children.push_back(nodeShape2);
             nodeShape2->m_parent = nodeShape1.get();
+            shape1.m_useless = shape2.m_useless;
         }
     }
 

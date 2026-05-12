@@ -65,7 +65,7 @@ void MapCanvas::handleInput(const ImVec2& canvasPos,
         if (io.MouseWheel != 0.0f) {
             float oldZoom = m_zoom;
 
-            m_zoom *= (io.MouseWheel > 0.0f) ? 1.1f : 0.9f;
+            m_zoom *= (io.MouseWheel > 0.0f) ? 1.05f : 0.95f;
 
             m_zoom = std::clamp(m_zoom, 0.001f, 10.0f);
 
@@ -249,7 +249,7 @@ ImVec2 MapCanvas::screenToWorld(const ImVec2& screen,
 
     return ImVec2(
         (screen.x - centerX - m_pan.x) / zoom,
-        -(screen.y - centerY - m_pan.y) / zoom
+        (screen.y - centerY - m_pan.y) / zoom
     );
 }
 
