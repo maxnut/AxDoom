@@ -30,15 +30,19 @@ void DoomLayer::onInit() {
 
     Mesher mesher(m_map);
 
-    std::vector<WallResult> walls = mesher.generateWalls();
-    std::vector<GroundResult> ground = mesher.generateGroundNew();
-
-    for(const auto& meshRes : ground) {
-        auto staticMesh = m_scene.addGameObject();
-        auto meshRenderer = staticMesh->addComponent<MeshRenderer>();
-        meshRenderer->setMesh(meshRes.m_mesh);
-        meshRenderer->setMaterial(meshRes.m_material);
+    for(size_t i = 0; i < m_map.m_sectors.size(); i++) {
+        m_shapes.push_back(mesher.detectShapesNew(i));
     }
+
+    std::vector<WallResult> walls = mesher.generateWalls();
+    // std::vector<GroundResult> ground = mesher.generateGroundNew();
+
+    // for(const auto& meshRes : ground) {
+    //     auto staticMesh = m_scene.addGameObject();
+    //     auto meshRenderer = staticMesh->addComponent<MeshRenderer>();
+    //     meshRenderer->setMesh(meshRes.m_mesh);
+    //     meshRenderer->setMaterial(meshRes.m_material);
+    // }
 
     for(const auto& meshRes : walls) {
         auto staticMesh = m_scene.addGameObject();

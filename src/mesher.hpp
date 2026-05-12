@@ -128,6 +128,7 @@ private:
 
     Graph buildGraph(int sectorIdx);
     std::vector<std::shared_ptr<ShapeNewTreeNode>> buildTrees(std::vector<ShapeNew>& shapes);
+    void determineUselessShapes(std::vector<ShapeNew>& shapes, Graph& graph, int sectorIdx);
     void buildShapesWithHoles(std::shared_ptr<ShapeNewTreeNode>& tree, std::vector<std::pair<const ShapeNew*, std::vector<const ShapeNew*>>>& res);
     std::shared_ptr<Mesh> triangulateShapeNew(const ShapeNew* shape, const std::vector<const ShapeNew*>& holes);
     
