@@ -2,7 +2,6 @@
 #include "doom/game.hpp"
 #include "mesher.hpp"
 
-#include <memory>
 #include <algorithm>
 #include <cmath>
 
@@ -12,7 +11,6 @@ void MapCanvas::draw(Game* game, ImVec2 playerPos, const ShapeNew* shape, const 
     if (!game)
         return;
 
-    {
     ImGui::Begin(title);
 
     ImVec2 canvasSize = ImGui::GetContentRegionAvail();
@@ -50,44 +48,11 @@ void MapCanvas::draw(Game* game, ImVec2 playerPos, const ShapeNew* shape, const 
 
     drawLinedefs(drawList, game, canvasPos, canvasSize);
 
+    if(shape) drawShape(drawList, shape, game, canvasPos, canvasSize);
+
     drawMobjs(drawList, game, playerPos, canvasPos, canvasSize);
 
     ImGui::End();
-    }
-
-    {
-    ImGui::Begin("Shape");
-    ImVec2 canvasSize = ImGui::GetContentRegionAvail();
-
-    if (canvasSize.x < 50.0f) canvasSize.x = 50.0f;
-    if (canvasSize.y < 50.0f) canvasSize.y = 50.0f;
-
-    ImVec2 canvasPos = ImGui::GetCursorScreenPos();
-
-    ImDrawList* drawList = ImGui::GetWindowDrawList();
-
-    // Canvas background
-    drawList->AddRectFilled(
-        canvasPos,
-        ImVec2(canvasPos.x + canvasSize.x, canvasPos.y + canvasSize.y),
-        IM_COL32(30, 30, 30, 255)
-    );
-
-    drawList->AddRect(
-        canvasPos,
-        ImVec2(canvasPos.x + canvasSize.x, canvasPos.y + canvasSize.y),
-        IM_COL32(255, 255, 255, 255)
-    );
-
-    // Invisible button so we can interact with the canvas
-    ImGui::InvisibleButton("map_canvas", canvasSize);
-
-    bool hovered = ImGui::IsItemHovered();
-
-    handleInput(canvasPos, canvasSize, hovered);
-    if(shape) drawShape(drawList, shape, game, canvasPos, canvasSize);
-    ImGui::End();
-    }
 }
 
 void MapCanvas::handleInput(const ImVec2& canvasPos,
@@ -234,7 +199,7 @@ void MapCanvas::drawMobjs(ImDrawList* drawList,
         drawList->AddCircleFilled(
             pos,
             4.0f,
-            IM_COL32(255, 80, 80, 255)
+            IM_COL32(70, 80, 255, 255)
         );
     }
 
@@ -311,8 +276,20 @@ void MapCanvas::drawShape(ImDrawList* drawList, const ShapeNew* shape, doom::Gam
         drawList->AddLine(
             p1,
             p2,
-            IM_COL32(220, 220, 220, 255),
-            1.0f
+            IM_COL32(10, 220, 10, 255),
+            2.0f
         );
+    }
+
+    for(uint16_t vertex : shape->m_vertices) {
+        doom::Vertex v = map.m_vertices[vertex];
+        ImVec2 p = worldToScreen(
+            v.m_x.toFloat(),
+            v.m_y.toFloat(),
+            canvasPos,
+            canvasSize
+        );
+        drawList->AddCircleFilled(p, 4.f, IM_COL32(220, 100, 30, 255));
+        drawList->AddText({p.x + 7.f, p.y + 7.f}, IM_COL32(220, 100, 30, 255), std::to_string(vertex).c_str());
     }
 }

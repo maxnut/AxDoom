@@ -1,7 +1,6 @@
 #include "select_layer.hpp"
 #include "doom_layer.hpp"
 #include "wad_manager.hpp"
-// #include "DoomLayer.h"
 #include "engine/core/app.hpp"
 #include "pfd/portable-file-dialogs.h"
 
@@ -30,7 +29,7 @@ void SelectLayer::gui() {
 
     if(ImGui::Button("Ti setuppo")) {
         WadManager::get()->loadIWAD("Doom2.wad");
-        WadManager::get()->loadPWAD("MAP01.wad");
+        WadManager::get()->loadPWAD("sunlust.wad");
     }
 
     if(ImGui::Button("Clear"))

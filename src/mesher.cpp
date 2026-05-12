@@ -4,13 +4,14 @@
 #include "wad_manager.hpp"
 #include "wad/types.hpp"
 #include "engine/core/app.hpp"
-
 #include "glm/ext/vector_float2.hpp"
 
 #include <algorithm>
 #include <cstdint>
 #include <map>
 #include <optional>
+#include <unordered_map>
+#include <unordered_set>
 
 Mesher::Mesher(const wad::Map& map) : m_map(map) {
     auto assetManager = App::get()->getAssetManager();
@@ -18,61 +19,11 @@ Mesher::Mesher(const wad::Map& map) : m_map(map) {
     m_ps = assetManager->getShader("shader.hlsl", "PSMain", ShaderType::Pixel, ShaderLanguage::HLSL);
 }
 
-bool pointInsideAABB(glm::vec2 min, glm::vec2 max, const wad::Vertex& point) {
-    return point.m_xPosition > min.x
-        && point.m_xPosition < max.x
-        && point.m_yPosition > min.y
-        && point.m_yPosition < max.y;
-}
-
-bool Mesher::isPointInPolygon(const Shape& poly, const wad::Vertex& point) {
-    const auto& verts = m_map.m_vertices;
-    int crossings = 0;
-
-    for (const auto& line : poly.m_linedefs) {
-        const wad::Vertex& v0 = verts[line.m_startVertex];
-        const wad::Vertex& v1 = verts[line.m_endVertex];
-
-        float x0 = v0.m_xPosition, y0 = v0.m_yPosition;
-        float x1 = v1.m_xPosition, y1 = v1.m_yPosition;
-        float px = point.m_xPosition, py = point.m_yPosition;
-
-        // Check if the ray crosses this edge
-        bool cond1 = (y0 > py) != (y1 > py); // y between edge y-range
-        if (cond1) {
-            float atX = (x1 - x0) * (py - y0) / (y1 - y0 + 1e-9f) + x0; // avoid div by 0
-            if (px < atX) {
-                ++crossings;
-            }
-        }
-    }
-
-    return (crossings % 2) == 1;
-}
-
-bool Mesher::isShapeInside(const Shape& A, const Shape& B, const glm::vec4& aabb) {
-    wad::Vertex center;
-    std::unordered_set<int> uniqueVertices;
-    for (const wad::Linedef& v : B.m_linedefs) {
-        uniqueVertices.insert(v.m_startVertex);
-        uniqueVertices.insert(v.m_endVertex);
-    }
-    double xSum = 0.0;
-    double ySum = 0.0;
-
-    for (int index : uniqueVertices) {
-        xSum += m_map.m_vertices[index].m_xPosition;
-        ySum += m_map.m_vertices[index].m_yPosition;
-    }
-    xSum /= uniqueVertices.size();
-    ySum /= uniqueVertices.size();
-
-    center.m_xPosition = (int16_t)xSum;
-    center.m_yPosition = (int16_t)ySum;
-    if(!pointInsideAABB({aabb.x, aabb.y}, {aabb.z, aabb.w}, center))
-        return false;
-
-    return isPointInPolygon(A, center);
+bool pointInsideAABB(const glm::vec4& aabb, const glm::vec2& point) {
+    return point.x > aabb.x
+        && point.x < aabb.z
+        && point.y > aabb.y
+        && point.y < aabb.w;
 }
 
 std::vector<WallResult> Mesher::generateWalls() {
@@ -86,83 +37,6 @@ std::vector<WallResult> Mesher::generateWalls() {
     }
 
     return optimizeWalls(meshes);
-}
-
-std::vector<GroundResult> Mesher::generateGround() {
-    std::vector<GroundResult> meshes;
-
-    int size = m_map.m_sectors.size();
-
-    // for(int secIdx = 0; secIdx < size; secIdx++) {
-    //     subdivideSector(secIdx);
-    // }
-
-    for(int secIdx = 0; secIdx < m_map.m_sectors.size(); secIdx++) {
-
-        auto shapes = detectShapes(secIdx);
-
-        auto shapesNew = detectShapesNew(secIdx);
-
-        if(shapes.size() == 0)
-            continue;
-
-        std::vector<std::vector<Vertex>> holes;
-
-        for(const auto& shape : shapes) {
-            std::vector<Vertex> vertices = getLindefesAsVertices(shape.m_linedefs);
-            holes.push_back(vertices);
-        }
-
-        std::vector<uint32_t> removeFromHoles;
-
-        int biggestShapeIndex;
-        glm::vec4 biggestShape = determineBiggestShape(biggestShapeIndex, shapes);
-
-        for(int i = 0; i < shapes.size(); i++) {
-            if(i == biggestShapeIndex)
-                continue;
-
-            if(isShapeInside(shapes[biggestShapeIndex], shapes[i], biggestShape))
-                continue;
-
-            std::vector<Vertex> floorVertices = holes.at(i);
-            removeFromHoles.push_back(i);
-
-            if(floorVertices.size() < 3) continue;
-
-            auto pair = makeGroundResult(triangulatePolygon(floorVertices), secIdx);
-            meshes.push_back(pair.first);
-            meshes.push_back(pair.second);
-        }
-
-        std::vector<Vertex> floorVertices = holes.at(biggestShapeIndex);
-        removeFromHoles.push_back(biggestShapeIndex);
-
-        for(int i : removeFromHoles)
-            holes[i].clear();
-
-        holes.erase(holes.begin() + biggestShapeIndex);
-
-        if(holes.size() > 0) {
-            auto mesh = triangulatePolygon(floorVertices, holes);
-            if(mesh) {
-                auto pair = makeGroundResult(mesh, secIdx);
-                meshes.push_back(pair.first);
-                meshes.push_back(pair.second);
-            }
-        }
-        else {
-            auto mesh = triangulatePolygon(floorVertices);
-            if(mesh) {
-                auto pair = makeGroundResult(mesh, secIdx);
-                meshes.push_back(pair.first);
-                meshes.push_back(pair.second);
-            }
-        }
-    }
-
-    return optimizeGround(meshes);
-    //return meshes;
 }
 
 WallResult Mesher::wallFromHeight(float floorHeight, float ceilingHeight, const wad::Vertex& start, const wad::Vertex& end, glm::vec2 texRes,
@@ -392,205 +266,6 @@ std::vector<WallResult> Mesher::wallsFromLinedef(const wad::Linedef& linedef) {
     return meshes;
 }
 
-std::vector<Shape> Mesher::detectShapes(int sectorIdx) {
-    std::vector<Shape> shapes;
-    std::unordered_set<const wad::Linedef*> analyzedLinedefs;
-
-    size_t orderCount = 0;
-
-    const wad::Linedef* currentLinedef = nullptr;
-    int16_t currentVertexIdx = -1;
-
-    std::vector<const wad::Linedef*> sectorLinedefs = getSectorLinedefs(sectorIdx);
-
-    while(orderCount < sectorLinedefs.size()) {
-        bool hasBeenAnalyzed = true;
-
-        for(const wad::Linedef* linedef : sectorLinedefs) {
-            if(linedef->m_frontSidedef != 0xFFFF && linedef->m_backSidedef != 0xFFFF
-                && m_map.m_sidedefs[linedef->m_frontSidedef].m_sectorNumber == m_map.m_sidedefs[linedef->m_backSidedef].m_sectorNumber) {
-                continue;
-            }
-            if(!analyzedLinedefs.contains(linedef)) {
-                currentLinedef = linedef;
-                hasBeenAnalyzed = false;
-                break;
-            }
-        }
-
-        if(hasBeenAnalyzed) break;
-
-        Shape shape;
-        std::unordered_set<const wad::Linedef*> shapeLinedefContains;
-
-        currentVertexIdx = currentLinedef->m_endVertex;
-
-        while(true) {
-            shapeLinedefContains.insert(currentLinedef);
-            shape.m_linedefs.push_back(*currentLinedef);
-            analyzedLinedefs.insert(currentLinedef);
-
-            size_t previousOrderCount = orderCount;
-
-            for(const wad::Linedef* linedef : sectorLinedefs) {
-                if(shapeLinedefContains.contains(linedef))
-                    continue;
-
-                if(linedef->m_frontSidedef != 0xFFFF && linedef->m_backSidedef != 0xFFFF
-                    && m_map.m_sidedefs[linedef->m_frontSidedef].m_sectorNumber == m_map.m_sidedefs[linedef->m_backSidedef].m_sectorNumber) {
-                    continue;
-                }
-
-                if(linedef->m_startVertex == currentVertexIdx || linedef->m_endVertex == currentVertexIdx) {
-                    currentLinedef = linedef;
-                    currentVertexIdx = (linedef->m_startVertex == currentVertexIdx) ? linedef->m_endVertex : linedef->m_startVertex;
-                    orderCount++;
-                    break;
-                }
-            }
-
-            if(previousOrderCount == orderCount) break;
-        }
-
-        if(shape.m_linedefs.size() < 3) {
-            std::cout << "Shape has less than 3 lines: " << shape.m_linedefs.size() << "\n";
-        }
-
-        shapes.push_back(shape);
-    }
-
-    return shapes;
-}
-
-std::vector<const wad::Linedef*> Mesher::getSectorLinedefs(int sectorIdx) {
-    std::vector<const wad::Linedef*> linedefs;
-
-    for(const wad::Linedef& linedef : m_map.m_linedefs) {
-        if(isLinedefInSector(linedef, sectorIdx))
-            linedefs.push_back(&linedef);
-    }
-
-    return linedefs;
-}
-
-bool Mesher::isLinedefInSector(const wad::Linedef& linedef, int sectorIdx) {
-    if(linedef.m_frontSidedef != 0xFFFF) {
-        const wad::Sidedef& front = m_map.m_sidedefs[linedef.m_frontSidedef];
-        if(front.m_sectorNumber == sectorIdx) return true;
-    }
-    if(linedef.m_backSidedef == 0xFFFF) return false;
-
-    const wad::Sidedef& back = m_map.m_sidedefs[linedef.m_backSidedef];
-
-    if(back.m_sectorNumber == sectorIdx) return true;
-    return false;
-}
-
-glm::vec4 Mesher::determineBiggestShape(int& outBiggestIndex, std::vector<Shape>& shapes) {
-    float biggestArea = -std::numeric_limits<float>::max();
-    int biggestAABBIndex = 0;
-
-    glm::vec2 aabbMin = {std::numeric_limits<float>::max(), std::numeric_limits<float>::max()};
-    glm::vec2 aabbMax = {-std::numeric_limits<float>::max(), -std::numeric_limits<float>::max()};
-
-    for(int i = 0; i < shapes.size(); i++) {
-        const auto& shape = shapes[i];
-
-        glm::vec2 vtxMin = {std::numeric_limits<float>::max(), std::numeric_limits<float>::max()};
-        glm::vec2 vtxMax = {-std::numeric_limits<float>::max(), -std::numeric_limits<float>::max()};
-
-        for(const wad::Linedef& linedef : shape.m_linedefs) {
-            const wad::Vertex& start = m_map.m_vertices[linedef.m_startVertex];
-            const wad::Vertex& end = m_map.m_vertices[linedef.m_endVertex];
-
-            vtxMin = glm::min(vtxMin, glm::vec2(start.m_xPosition, start.m_yPosition));
-            vtxMax = glm::max(vtxMax, glm::vec2(end.m_xPosition, end.m_yPosition));
-        }
-
-        float area = (vtxMax.x - vtxMin.x) * (vtxMax.y - vtxMin.y);
-
-        if(area > biggestArea) {
-            biggestArea = area;
-            biggestAABBIndex = i;
-            aabbMin = vtxMin;
-            aabbMax = vtxMax;
-        }
-    }
-
-    outBiggestIndex = biggestAABBIndex;
-    return glm::vec4(aabbMin.x, aabbMin.y, aabbMax.x, aabbMax.y);
-}
-
-
-std::vector<Vertex> Mesher::getLindefesAsVertices(std::vector<wad::Linedef> linedefs) {
-    std::unordered_set<Vertex> verticesContains;
-    std::vector<Vertex> vertices;
-
-    for(const wad::Linedef& linedef : linedefs) {
-        const wad::Vertex& start = m_map.m_vertices[linedef.m_startVertex];
-        const wad::Vertex& end = m_map.m_vertices[linedef.m_endVertex];
-
-        Vertex v1({start.m_xPosition, 0, start.m_yPosition}, {0, 0});
-        Vertex v2({end.m_xPosition, 0, end.m_yPosition}, {0, 0});
-
-        if(!verticesContains.contains(v1)) { vertices.push_back(v1); verticesContains.insert(v1); }
-        if(!verticesContains.contains(v2)) { vertices.push_back(v2); verticesContains.insert(v2); }
-    }
-
-    return vertices;
-}
-
-std::shared_ptr<Mesh> Mesher::triangulatePolygon(std::vector<Vertex>& body, std::vector<std::vector<Vertex>>& holes) {
-    std::vector<std::vector<Vertex>> polygon;
-
-    polygon.push_back(body);
-
-    for(auto& hole : holes) {
-        if(hole.size() == 0) continue;
-
-        polygon.push_back(hole);
-    }
-
-    std::vector<uint32_t> indices = mapbox::earcut<uint32_t>(polygon);
-    if(indices.empty()) return nullptr;
-    std::reverse(indices.begin(), indices.end());
-
-    std::shared_ptr<Mesh> mesh = std::make_shared<Mesh>();
-    mesh->setIndices(indices);
-
-    for(auto& poly : polygon) {
-        mesh->getVertices().insert(mesh->getVertices().end(), poly.begin(), poly.end());
-    }
-
-    for(Vertex& vert : mesh->getVertices())
-        vert.m_texCoord = {vert.m_position.x / 64.f, vert.m_position.z / 64.f};
-
-    mesh->build(App::get()->getDeviceManager(), true);
-
-    return mesh;
-}
-
-std::shared_ptr<Mesh> Mesher::triangulatePolygon(std::vector<Vertex>& body) {
-    std::vector<std::vector<Vertex>> polygon;
-
-    polygon.push_back(body);
-
-    std::vector<uint32_t> indices = mapbox::earcut<uint32_t>(polygon);
-    if(indices.empty()) return nullptr;
-    std::reverse(indices.begin(), indices.end());
-    std::shared_ptr<Mesh> mesh = std::make_shared<Mesh>();
-    mesh->setIndices(indices);
-    mesh->setVertices(polygon[0]);
-
-    for(Vertex& vert : mesh->getVertices())
-        vert.m_texCoord = {vert.m_position.x / 64.f, vert.m_position.z / 64.f};
-
-    mesh->build(App::get()->getDeviceManager(), true);
-
-    return mesh;
-}
-
-
 std::pair<GroundResult, GroundResult> Mesher::makeGroundResult(std::shared_ptr<Mesh> meshFloor, int sectorIdx) {
     GroundResult resultFloor;
     resultFloor.m_ceiling = false;
@@ -698,95 +373,10 @@ std::vector<GroundResult> Mesher::optimizeGround(std::vector<GroundResult> resul
     return out;
 }
 
-glm::vec4 Mesher::shapeAABB(const Shape& shape) {
-
-    glm::vec2 aabbMin = {std::numeric_limits<float>::max(), std::numeric_limits<float>::max()};
-    glm::vec2 aabbMax = {-std::numeric_limits<float>::max(), -std::numeric_limits<float>::max()};
-
-    for(const wad::Linedef& linedef : shape.m_linedefs) {
-        const wad::Vertex& start = m_map.m_vertices[linedef.m_startVertex];
-        const wad::Vertex& end = m_map.m_vertices[linedef.m_endVertex];
-
-        aabbMin.x = glm::min(aabbMin.x, (float)glm::min(start.m_xPosition, end.m_xPosition));
-        aabbMin.y = glm::min(aabbMin.y, (float)glm::min(start.m_yPosition, end.m_yPosition));
-
-        aabbMax.x = glm::max(aabbMax.x, (float)glm::max(start.m_xPosition, end.m_xPosition));
-        aabbMax.y = glm::max(aabbMax.y, (float)glm::max(start.m_yPosition, end.m_yPosition));
-    }
-
-    return {aabbMin.x, aabbMin.y, aabbMax.x, aabbMax.y};
-}
-
-// void Mesher::subdivideSector(int sectorID) {
-
-//     struct Parent {
-//         Shape* self;
-//         std::vector<Shape*> children;
-//     };
-
-//     std::vector<Parent> parents;
-
-//     auto shapes = detectShapes(sectorID);
-//     for(auto& shape : shapes) {
-//         Parent p;
-//         p.self = &shape;
-//         parents.push_back(p);
-//     }
-
-//     for(auto& parent : parents) {
-//         auto aabb = shapeAABB(*parent.self);
-
-//         for(auto& shape : shapes) {
-//             if(&shape == parent.self) continue;
-
-//             bool inside = isShapeInside(*parent.self, shape, aabb);
-//             for(wad::Linedef& linedef : shape.m_linedefs) {
-//                 const wad::Vertex& start = m_map.m_vertices[linedef.m_startVertex];
-//                 const wad::Vertex& end = m_map.m_vertices[linedef.m_endVertex];
-
-//                 if(inside) {
-//                     parent.children.push_back(&shape);
-//                     break;
-//                 }
-//             }
-//         }
-//     }
-
-//     parents.erase(std::remove_if(
-//     parents.begin(), parents.end(),
-//     [](const Parent& x) { 
-//         return x.children.size() == 0;
-//     }), parents.end());
-
-//     std::function<void(Shape*, int)> replace = [&](Shape* shape, int sector) {
-//         for(auto& line : shape->m_linedefs) {
-//             if(m_map.m_sidedefs[line.m_frontSidedef].m_sectorNumber == sectorID) {
-//                 m_map.m_sidedefs[line.m_frontSidedef].m_sectorNumber = sector;
-//             }
-
-//             if(line.m_backSidedef != 0xFFFF && m_map.m_sidedefs[line.m_backSidedef].m_sectorNumber == sectorID) {
-//                 m_map.m_sidedefs[line.m_backSidedef].m_sectorNumber = sector;
-//             }
-//         }
-//     };
-
-//     for(auto& parent : parents) {
-//         wad::Sector& s = m_map.m_sectors[sectorID];
-//         m_map.m_sectors.push_back(s);
-
-//         replace(parent.self, m_map.m_sectors.size() - 1);
-        
-//         for(auto& child : parent.children) {
-//             replace(child, m_map.m_sectors.size() - 1);
-//         }
-//     }
-// }
-
-
 Mesher::Graph Mesher::buildGraph(int sectorIdx) {
     Graph graph;
 
-    auto linedefs = getSectorLinedefs(sectorIdx);
+    auto linedefs = getSectorLinedefsExcludeInner(sectorIdx);
 
     for(const wad::Linedef* line : linedefs) {
         graph[line->m_startVertex].push_back(line->m_endVertex);
@@ -796,54 +386,272 @@ Mesher::Graph Mesher::buildGraph(int sectorIdx) {
     return graph;
 }
 
-std::vector<ShapeNew> Mesher::detectShapesNew(int sectorIdx) {
-    Graph graph = buildGraph(sectorIdx);
-    std::unordered_set<uint16_t> vertexSet;
-    for(auto& pair : graph) vertexSet.insert(pair.first);
+struct DFSFrame {
+    uint16_t current;
+    uint16_t parent;
+    size_t nextIndex;
+};
 
-    std::unordered_set<ShapeNew> set;
-    while(!vertexSet.empty()) {
-        auto it = vertexSet.begin();
-        uint16_t polled = *it;
-        vertexSet.erase(it);
+std::vector<ShapeNew> Mesher::detectShapesNew(int sectorIdx)
+{
+    Graph graph = buildGraph(sectorIdx);
+
+    std::unordered_set<ShapeNew> uniqueShapes;
+    std::unordered_set<uint16_t> processedRoots;
+
+    for (const auto& [startVertex, _] : graph) {
+        if (processedRoots.contains(startVertex))
+            continue;
+
         std::vector<ShapeNew> detected;
-        std::unordered_set<uint16_t> visited;
-        detectShapesRecursive(graph, detected, visited, polled, 0xFFFF);
-        for(auto& shape : detected) {
-            std::sort(shape.m_vertices.begin(), shape.m_vertices.end());
-            set.insert(shape);
-            for(uint16_t vertex : shape.m_vertices) vertexSet.erase(vertex);
+
+        std::vector<DFSFrame> stack;
+        std::vector<uint16_t> path;
+
+        std::unordered_map<uint16_t, size_t> pathIndices;
+
+        stack.push_back({ startVertex, 0xFFFF, 0 });
+
+        while (!stack.empty()) {
+            DFSFrame& frame = stack.back();
+            uint16_t current = frame.current;
+
+            // first visit
+            if (frame.nextIndex == 0) {
+                pathIndices[current] = path.size();
+                path.push_back(current);
+            }
+
+            const auto& connections = graph.at(current);
+
+            // finished node
+            if (frame.nextIndex >= connections.size())
+            {
+                pathIndices.erase(current);
+                path.pop_back();
+                stack.pop_back();
+                continue;
+            }
+
+            uint16_t next = connections[frame.nextIndex++];
+            
+            if (next == frame.parent)
+                continue;
+
+            // cycle found
+            auto it = pathIndices.find(next);
+            if (it != pathIndices.end()) {
+                ShapeNew shape;
+
+                size_t cycleStart = it->second;
+
+                for (size_t i = cycleStart; i < path.size(); ++i)
+                    shape.m_vertices.push_back(path[i]);
+
+                uniqueShapes.insert(std::move(shape));
+                continue;
+            }
+
+            stack.push_back({ next, current, 0 });
+        }
+
+        processedRoots.insert(startVertex);
+    }
+
+    std::vector<ShapeNew> result;
+    result.reserve(uniqueShapes.size());
+
+    for (auto it = uniqueShapes.begin(); it != uniqueShapes.end(); ) {
+        ShapeNew sha = std::move(uniqueShapes.extract(it++).value());
+        sha.m_aabb = {std::numeric_limits<float>::max(), std::numeric_limits<float>::max(), -std::numeric_limits<float>::max(), -std::numeric_limits<float>::max()};
+
+        for(uint16_t vertex : sha.m_vertices) {
+            const wad::Vertex& vert = m_map.m_vertices[vertex];
+
+            sha.m_aabb.x = glm::min(sha.m_aabb.x, (float)vert.m_xPosition);
+            sha.m_aabb.y = glm::min(sha.m_aabb.y, (float)vert.m_yPosition);
+
+            sha.m_aabb.z = glm::max(sha.m_aabb.z, (float)vert.m_xPosition);
+            sha.m_aabb.w = glm::max(sha.m_aabb.w, (float)vert.m_yPosition);
+        }
+
+        result.push_back(sha);
+    }
+
+    return result;
+}
+
+std::vector<std::shared_ptr<ShapeNewTreeNode>> Mesher::buildTrees(std::vector<ShapeNew>& shapes) {
+    std::unordered_map<const ShapeNew*, std::shared_ptr<ShapeNewTreeNode>> map;
+
+    for(size_t i = 0; i < shapes.size(); i++) {
+        const ShapeNew* ptr = &shapes[i];
+        auto tree = std::make_shared<ShapeNewTreeNode>(ptr);
+        map[ptr] = tree;
+    }
+
+    std::sort(shapes.begin(), shapes.end(), [](auto& shape1, auto& shape2) { return shape1.size() < shape2.size(); });
+
+    for(size_t i = 1; i < shapes.size(); i++) {
+        auto& shape1 = shapes[i];
+        for(int64_t j = i-1; j >= 0; j--) {
+            auto& shape2 = shapes[j];
+            auto nodeShape2 = map[&shape2];
+            if(nodeShape2->m_parent) continue;
+            if(!shape1.contains(shape2, m_map)) continue;
+            auto nodeShape1 = map[&shape1];
+
+            nodeShape1->m_children.push_back(nodeShape2);
+            nodeShape2->m_parent = nodeShape1.get();
         }
     }
-    std::vector<ShapeNew> ret;
-    ret.reserve(set.size());
-    for (auto it = set.begin(); it != set.end(); ) {
-        ret.push_back(std::move(set.extract(it++).value()));
+
+    std::vector<std::shared_ptr<ShapeNewTreeNode>> roots;
+    for(auto& pair : map) {
+        if(pair.second->m_parent != nullptr) continue;
+        roots.push_back(pair.second);
+    }
+
+    return roots;
+}
+
+std::vector<GroundResult> Mesher::generateGroundNew() {
+    std::vector<GroundResult> meshes;
+
+    int size = m_map.m_sectors.size();
+
+    for(int secIdx = 0; secIdx < m_map.m_sectors.size(); secIdx++) {
+        std::vector<ShapeNew> shapes = detectShapesNew(secIdx);
+        auto trees = buildTrees(shapes);
+        for(auto& tree : trees) {
+            std::vector<std::pair<const ShapeNew*, std::vector<const ShapeNew*>>> pairs;
+            buildShapesWithHoles(tree, pairs);
+            for(auto& shapeWithHoles : pairs) {
+                auto pair = makeGroundResult(triangulateShapeNew(shapeWithHoles.first, shapeWithHoles.second), secIdx);
+                meshes.push_back(pair.first);
+                meshes.push_back(pair.second);
+            }
+        }
+    }
+
+    return optimizeGround(meshes);
+}
+
+void Mesher::buildShapesWithHoles(std::shared_ptr<ShapeNewTreeNode>& tree, std::vector<std::pair<const ShapeNew*, std::vector<const ShapeNew*>>>& res) {
+    std::pair<const ShapeNew*, std::vector<const ShapeNew*>> pair;
+    pair.first = tree->m_shape;
+
+    for(auto& child : tree->m_children) {
+        pair.second.push_back(child->m_shape);
+        for(auto& child2 : child->m_children) {
+            buildShapesWithHoles(child2, res);
+        }
+    }
+
+    res.push_back(std::move(pair));
+}
+
+bool ShapeNew::contains(const ShapeNew& other, const wad::Map& map) const {
+    if(
+        !pointInsideAABB(m_aabb, {other.aabbLeft(), other.aabbBottom()}) ||
+        !pointInsideAABB(m_aabb, {other.aabbLeft(), other.aabbTop()}) ||
+        !pointInsideAABB(m_aabb, {other.aabbRight(), other.aabbBottom()}) ||
+        !pointInsideAABB(m_aabb, {other.aabbRight(), other.aabbTop()})
+    ) {
+        return false;
+    }
+
+    for(uint16_t vertex : other.m_vertices) {
+        const wad::Vertex& vert = map.m_vertices[vertex];
+        if(!containsPoint({vert.m_xPosition, vert.m_yPosition}, map)) return false;
+    }
+    return true;
+}
+
+bool ShapeNew::containsPoint(const glm::vec2& point, const wad::Map& map) const {
+    int crossings = 0;
+
+    for(int i = -1; i < (int)m_vertices.size() - 1; i++) {
+        const wad::Vertex& start = i == -1 ? map.m_vertices[m_vertices.back()] : map.m_vertices[m_vertices[i]];
+        const wad::Vertex& end = map.m_vertices[m_vertices[i+1]];
+        float x0 = start.m_xPosition, y0 = start.m_yPosition;
+        float x1 = end.m_xPosition, y1 = end.m_yPosition;
+        float px = point.x, py = point.y;
+
+        // Check if the ray crosses this edge
+        bool cond1 = (y0 > py) != (y1 > py); // y between edge y-range
+        if (cond1) {
+            float atX = (x1 - x0) * (py - y0) / (y1 - y0 + 1e-9f) + x0; // avoid div by 0
+            if (px < atX) {
+                ++crossings;
+            }
+        }
+    }
+    return (crossings % 2) == 1;
+}
+
+std::vector<Vertex> ShapeNew::getVertices(const wad::Map& map) const {
+    std::vector<Vertex> ret;
+    for(uint16_t vertex : m_vertices) {
+        auto& vert = map.m_vertices[vertex];
+        ret.emplace_back(Vertex{{vert.m_xPosition, 0, vert.m_yPosition}});
     }
     return ret;
 }
 
-uint16_t Mesher::detectShapesRecursive(const Graph& graph, std::vector<ShapeNew>& shapes, std::unordered_set<uint16_t> visited, uint16_t current, uint16_t previous) {
-    if(visited.contains(current)) {
-        shapes.emplace_back();
-        return current; // enter walkback mode
+std::vector<const wad::Linedef*> Mesher::getSectorLinedefsExcludeInner(int sectorIdx) {
+    std::vector<const wad::Linedef*> linedefs;
+
+    for(const wad::Linedef& linedef : m_map.m_linedefs) {
+        if(isLinedefInSectorExcludeInner(linedef, sectorIdx))
+            linedefs.push_back(&linedef);
     }
-    visited.insert(current);
 
-    uint16_t walkback = 0xFFFF;
+    return linedefs;
+}
 
-    auto& connections = graph.at(current);
-    for(uint16_t connection : connections) {
-        if(connection == previous) continue;
-
-        walkback = detectShapesRecursive(graph, shapes, visited, connection, current);
-
-        if(walkback != 0xFFFF) {
-            shapes.back().m_vertices.push_back(current);
-            if(current != walkback) break;
+bool Mesher::isLinedefInSectorExcludeInner(const wad::Linedef& linedef, int sectorIdx) {
+    if(linedef.m_frontSidedef != 0xFFFF) {
+        const wad::Sidedef& front = m_map.m_sidedefs[linedef.m_frontSidedef];
+        if(front.m_sectorNumber == sectorIdx) {
+            if(linedef.m_backSidedef == 0xFFFF) return true;
+            const wad::Sidedef& back = m_map.m_sidedefs[linedef.m_backSidedef];
+            if(back.m_sectorNumber == sectorIdx) return false; // don't return lines that have both sides as the sector. basically they're useless linedefs
+            return true;
         }
     }
+    if(linedef.m_backSidedef == 0xFFFF) return false;
 
-    visited.erase(current);
-    return walkback;
+    const wad::Sidedef& back = m_map.m_sidedefs[linedef.m_backSidedef];
+
+    if(back.m_sectorNumber == sectorIdx) return true;
+    return false;
+}
+
+std::shared_ptr<Mesh> Mesher::triangulateShapeNew(const ShapeNew* shape, const std::vector<const ShapeNew*>& holes) {
+    std::vector<std::vector<Vertex>> polygon;
+
+    polygon.push_back(shape->getVertices(m_map));
+
+    for(auto& hole : holes) {
+        polygon.push_back(hole->getVertices(m_map));
+    }
+
+    std::vector<uint32_t> indices = mapbox::earcut<uint32_t>(polygon);
+    if(indices.empty()) return nullptr;
+    std::reverse(indices.begin(), indices.end());
+
+    std::shared_ptr<Mesh> mesh = std::make_shared<Mesh>();
+    mesh->setIndices(indices);
+
+    for(auto& poly : polygon) {
+        mesh->getVertices().insert(mesh->getVertices().end(), poly.begin(), poly.end());
+    }
+
+    for(Vertex& vert : mesh->getVertices())
+        vert.m_texCoord = {vert.m_position.x / 64.f, vert.m_position.z / 64.f};
+
+    mesh->build(App::get()->getDeviceManager(), true);
+
+    return mesh;
 }

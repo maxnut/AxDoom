@@ -4,8 +4,8 @@
 #include "engine/render/mesh.hpp"
 #include "glm/ext/vector_float4.hpp"
 #include "wad/wad.hpp"
+#include <algorithm>
 #include <earcut/earcut.hpp>
-#include <unordered_set>
 
 namespace mapbox {
 namespace util {
@@ -26,24 +26,57 @@ struct nth<1, Vertex> {
 } // namespace util
 } // namespace mapbox
 
-struct Shape {
-    std::vector<wad::Linedef> m_linedefs;
-};
-
 struct ShapeNew {
-    bool operator==(const ShapeNew& other) const { return m_vertices == other.m_vertices; }
+    bool operator==(const ShapeNew& other) const {
+        auto copy = m_vertices;
+        std::sort(copy.begin(), copy.end());
+        auto copy2 = other.m_vertices;
+        std::sort(copy2.begin(), copy2.end());
+        return copy == copy2;
+    }
+    
+    bool sharesAnyVertices(const ShapeNew& other) {
+        for(uint16_t first : m_vertices) {
+            for(uint16_t second : other.m_vertices) {
+                if(first == second) return true;
+            }
+        }
+        return false;
+    }
+
+    bool contains(const ShapeNew& other, const wad::Map& map) const;
+    bool containsPoint(const glm::vec2& point, const wad::Map& map) const;
+
+    float aabbLeft() const { return m_aabb.x; }
+    float aabbRight() const { return m_aabb.z; }
+    float aabbBottom() const { return m_aabb.y; }
+    float aabbTop() const { return m_aabb.w; }
+    
+    // TODO probably not always correct, but hopefully good enough
+    float size() const { return (aabbRight() - aabbLeft()) * (aabbTop() - aabbBottom()); }
+
+    std::vector<Vertex> getVertices(const wad::Map& map) const;
 
     std::vector<uint16_t> m_vertices;
+    glm::vec4 m_aabb{0.f};
 };
 
 template<> struct std::hash<ShapeNew> {
     std::size_t operator()(ShapeNew const& s) const noexcept {
         size_t seed = 0;
-        for(uint16_t vertex : s.m_vertices) {
+        auto copy = s.m_vertices;
+        std::sort(copy.begin(), copy.end());
+        for(uint16_t vertex : copy) {
             nvrhi::hash_combine(seed, vertex);
         }
         return seed;
     }
+};
+
+struct ShapeNewTreeNode {
+    const ShapeNew* m_shape = nullptr;
+    ShapeNewTreeNode* m_parent = nullptr;
+    std::vector<std::shared_ptr<ShapeNewTreeNode>> m_children;
 };
 
 struct WallResult {
@@ -71,9 +104,7 @@ public:
     
     Mesher(const wad::Map& map);
     std::vector<WallResult> generateWalls();
-    std::vector<GroundResult> generateGround();
-    std::vector<Shape> detectShapes(int sectorIdx);
-    glm::vec4 shapeAABB(const Shape& shape);
+    std::vector<GroundResult> generateGroundNew();
     std::vector<ShapeNew> detectShapesNew(int sectorIdx);
 
 private:
@@ -85,26 +116,18 @@ private:
     void assignMaterial(WallResult& res, std::shared_ptr<Texture> tex);
     void assignMaterial(GroundResult& res, std::shared_ptr<Texture> tex);
 
-    std::vector<const wad::Linedef*> getSectorLinedefs(int sectorIdx);
-    bool isLinedefInSector(const wad::Linedef& linedef, int sectorIdx);
-
-    glm::vec4 determineBiggestShape(int& outBiggestIndex, std::vector<Shape>& shapes);
-    std::vector<Vertex> getLindefesAsVertices(std::vector<wad::Linedef> linedefs);
-
-    std::shared_ptr<Mesh> triangulatePolygon(std::vector<Vertex>& body, std::vector<std::vector<Vertex>>& holes);
-    std::shared_ptr<Mesh> triangulatePolygon(std::vector<Vertex>& body);
-
     std::pair<GroundResult, GroundResult> makeGroundResult(std::shared_ptr<Mesh> meshFloor, int sectorIdx);
     std::vector<WallResult> optimizeWalls(std::vector<WallResult> meshes);
     std::vector<GroundResult> optimizeGround(std::vector<GroundResult> results);
-    // void subdivideSector(int sectorId);
-    int windingNumber(const Shape& poly, const wad::Vertex& point); 
-    bool isPointInPolygon(const Shape& poly, const wad::Vertex& point);
-    bool isShapeInside(const Shape& A, const Shape& B, const glm::vec4& aabb);
 
     Graph buildGraph(int sectorIdx);
-    uint16_t detectShapesRecursive(const Graph& graph, std::vector<ShapeNew>& shapes, std::unordered_set<uint16_t> visited, uint16_t current, uint16_t previous);
+    std::vector<std::shared_ptr<ShapeNewTreeNode>> buildTrees(std::vector<ShapeNew>& shapes);
+    void buildShapesWithHoles(std::shared_ptr<ShapeNewTreeNode>& tree, std::vector<std::pair<const ShapeNew*, std::vector<const ShapeNew*>>>& res);
+    std::shared_ptr<Mesh> triangulateShapeNew(const ShapeNew* shape, const std::vector<const ShapeNew*>& holes);
     
+    std::vector<const wad::Linedef*> getSectorLinedefsExcludeInner(int sectorIdx);
+    bool isLinedefInSectorExcludeInner(const wad::Linedef& linedef, int sectorIdx);
+
 private:
     const wad::Map& m_map;
     std::unordered_map<Texture*, std::shared_ptr<Material>> m_cachedMaterials; 
