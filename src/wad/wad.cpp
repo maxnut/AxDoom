@@ -1,6 +1,7 @@
 #include "wad.hpp"
 #include "util.hpp"
 
+#include <cstring>
 #include <optional>
 
 namespace wad {
@@ -35,43 +36,57 @@ namespace wad {
             auto& lumpEntry = m_directoryFastAccess[i];
             m_reader.seek(lumpEntry.m_pos);
 
-            if((lumpEntry.m_name.starts_with("MAP") && lumpEntry.m_name != "MAPINFO") || (lumpEntry.m_name.size() == 4 && lumpEntry.m_name.at(0) == 'E' && lumpEntry.m_name.at(2) == 'M')) {
-                if(currentMap)
-                    m_maps.push_back(currentMap.value());
-                
-                currentMap = Map(lumpEntry.m_name);
+            // markers
+            if(lumpEntry.m_size == 0) {
+                if((lumpEntry.m_name.starts_with("MAP") && lumpEntry.m_name != "MAPINFO") || (lumpEntry.m_name.size() == 4 && lumpEntry.m_name.at(0) == 'E' && lumpEntry.m_name.at(2) == 'M')) {
+                    if(currentMap)
+                        m_maps.push_back(currentMap.value());
+                    
+                    currentMap = Map(lumpEntry.m_name);
+                    currentMap->m_lump = &lumpEntry;
+                }
+                else if(lumpEntry.m_name == "S_START") {
+                    isSprites = true;
+                }
+                else if(lumpEntry.m_name == "S_END") {
+                    isSprites = false;
+                }
             }
 
-            if(lumpEntry.m_size == 0) continue;
-
             if(lumpEntry.m_name.starts_with("THINGS")) {
+                currentMap->m_thingsLump = &lumpEntry;
                 addLumpToArray<Thing>(10, currentMap->m_things, lumpEntry);
             }
             else if(lumpEntry.m_name.starts_with("LINEDEFS")) {
+                currentMap->m_linedefsLump = &lumpEntry;
                 addLumpToArray<Linedef>(14, currentMap->m_linedefs, lumpEntry);
             }
             else if(lumpEntry.m_name.starts_with("SIDEDEFS")) {
+                currentMap->m_sidedefsLump = &lumpEntry;
                 addLumpToArray<Sidedef>(30, currentMap->m_sidedefs, lumpEntry);
             }
             else if(lumpEntry.m_name.starts_with("VERTEXES")) {
+                currentMap->m_verticesLump = &lumpEntry;
                 addLumpToArray<Vertex>(4, currentMap->m_vertices, lumpEntry);
             }
             else if(lumpEntry.m_name.starts_with("SEGS")) {
-                addLumpToArray<Seg>(12, currentMap->m_segs, lumpEntry);
+                currentMap->m_segsLump = &lumpEntry;
             }
             else if(lumpEntry.m_name.starts_with("SSECTORS")) {
-                addLumpToArray<Subsector>(4, currentMap->m_subsectors, lumpEntry);
+                currentMap->m_subsectorsLump = &lumpEntry;
             }
             else if(lumpEntry.m_name.starts_with("NODES")) {
-                addLumpToArray<Node>(28, currentMap->m_nodes, lumpEntry);
+                currentMap->m_nodesLump = &lumpEntry;
             }
             else if(lumpEntry.m_name.starts_with("SECTORS")) {
+                currentMap->m_sectorsLump = &lumpEntry;
                 addLumpToArray<Sector>(26, currentMap->m_sectors, lumpEntry);
             }
             else if(lumpEntry.m_name.starts_with("PLAYPAL")) {
                 addLumpToArray<Playpal>(768, m_palettes, lumpEntry);
             }
             else if(lumpEntry.m_name == "BLOCKMAP") {
+                currentMap->m_blockmapLump = &lumpEntry;
                 currentMap->m_blockmap.read(m_reader, lumpEntry.m_size);
             }
             else if(lumpEntry.m_name == "PNAMES") {
@@ -82,12 +97,6 @@ namespace wad {
             }
             else if(lumpEntry.m_name == "TEXTURE2") {
                 m_texture2 = TextureX(m_reader);
-            }
-            else if(lumpEntry.m_name == "S_START") {
-                isSprites = true;
-            }
-            else if(lumpEntry.m_name == "S_END") {
-                isSprites = false;
             }
             else { //manually check types
                 if(Patch::checkValid(lumpEntry, m_reader)) {
@@ -104,6 +113,10 @@ namespace wad {
 
         if(currentMap) {
             m_maps.push_back(currentMap.value());
+        }
+
+        for(auto& map : m_maps) {
+            determineNodeVersion(map);
         }
 
         for(size_t idx : spriteLumpIdx) {
@@ -228,6 +241,52 @@ namespace wad {
         }
 
         return pixels;
+    }
+
+    void Wad::determineNodeVersion(Map& map) {
+        map.m_nodeVersion = NodeVersion::DefaultBspNodes;
+
+        if(checkForIdentifier(map.m_subsectorsLump, "ZGL") || checkForIdentifier(map.m_subsectorsLump, "XGL")) {
+            map.m_zNodesLump = map.m_subsectorsLump;
+        }
+
+        if(checkForIdentifier(map.m_zNodesLump, "XGLN")) {
+            map.m_nodeVersion = NodeVersion::ZDoomXGLNNodes;
+        }
+        else if(checkForIdentifier(map.m_zNodesLump, "ZGLN")) {
+            map.m_nodeVersion = NodeVersion::ZDoomZGLNNodes;
+        }
+        else if(checkForIdentifier(map.m_zNodesLump, "ZGL2")) {
+            map.m_nodeVersion = NodeVersion::ZDoomZGL2Nodes;
+        }
+        else if(checkForIdentifier(map.m_zNodesLump, "XGL2")) {
+            map.m_nodeVersion = NodeVersion::ZDoomXGL2Nodes;
+        }
+        else if(checkForIdentifier(map.m_zNodesLump, "ZGL3")) {
+            map.m_nodeVersion = NodeVersion::ZDoomZGL3Nodes;
+        }
+        else if(checkForIdentifier(map.m_zNodesLump, "XGL3")) {
+            map.m_nodeVersion = NodeVersion::ZDoomXGL3Nodes;
+        }
+        else if(checkForIdentifier(map.m_nodesLump, "XNOD")) {
+            map.m_nodeVersion = NodeVersion::ZDoomXNODNodes;
+        }
+        else if(checkForIdentifier(map.m_nodesLump, "ZNOD")) {
+            map.m_nodeVersion = NodeVersion::ZDoomZNODNodes;
+        }
+        else if(checkForIdentifier(map.m_nodesLump, "xNd4\0\0\0\0")) {
+            map.m_nodeVersion = NodeVersion::DeepBspV4Nodes;
+        }
+    }
+
+    bool Wad::checkForIdentifier(LumpEntry* lump, const std::string& id) {
+        if(!lump) return false;
+        std::streamoff org = m_reader.position();
+        m_reader.seek(lump->m_pos);
+        auto comp = m_reader.readBytes(id.size());
+        bool res = std::memcmp(id.data(), comp.data(), id.size()) == 0;
+        m_reader.seek(org);
+        return res;
     }
 
 }

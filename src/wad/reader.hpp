@@ -23,10 +23,8 @@ namespace wad {
 
         template<std::size_t N>
         std::array<char, N> readString() {
-            auto id = readBytes(N);
-            
             std::array<char, N> result;
-            std::copy(id.begin(), id.end(), result.begin());
+            readBytes(result.data(), N);
             return result;
         }
 

@@ -7,6 +7,21 @@
 
 namespace wad
 {
+    enum class NodeVersion {
+        Unknown = -1,
+        DefaultBspNodes,
+        DeepBspV4Nodes,
+        ZDoomXNODNodes,
+        ZDoomZNODNodes,
+        ZDoomXGLNNodes,
+        ZDoomZGLNNodes,
+        ZDoomXGL2Nodes,
+        ZDoomZGL2Nodes,
+        ZDoomXGL3Nodes,
+        ZDoomZGL3Nodes,
+        Count
+    };
+
     struct Map {
         std::string m_id;
 
@@ -19,6 +34,21 @@ namespace wad
         std::vector<Node> m_nodes;
         std::vector<Sector> m_sectors;
         Blockmap m_blockmap;
+        NodeVersion m_nodeVersion = NodeVersion::Unknown;
+
+        LumpEntry* m_lump = nullptr;
+        LumpEntry* m_thingsLump = nullptr;
+        LumpEntry* m_linedefsLump = nullptr;
+        LumpEntry* m_sidedefsLump = nullptr;
+        LumpEntry* m_verticesLump = nullptr;
+        LumpEntry* m_segsLump = nullptr;
+        LumpEntry* m_subsectorsLump = nullptr;
+        LumpEntry* m_nodesLump = nullptr;
+        LumpEntry* m_sectorsLump = nullptr;
+        LumpEntry* m_rejectLump = nullptr;
+        LumpEntry* m_blockmapLump = nullptr;
+        LumpEntry* m_behaviorLump = nullptr;
+        LumpEntry* m_zNodesLump = nullptr;
 
         Map(const std::string& id) : m_id(id) {}
         Map() = default;
@@ -57,6 +87,9 @@ namespace wad
 
         template <typename T>
         void addLumpToArray(size_t lumpSize, std::vector<T>& array, LumpEntry& lumpEntry);
+
+        void determineNodeVersion(Map& map);
+        bool checkForIdentifier(LumpEntry* lump, const std::string& id);
 
     private:
         Header m_header;

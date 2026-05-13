@@ -57,14 +57,14 @@ namespace wad {
     };
 
     struct Linedef : public Type {
-        uint16_t m_startVertex;
-        uint16_t m_endVertex;
+        uint64_t m_startVertex;
+        uint64_t m_endVertex;
         int16_t m_flags;
         int16_t m_type;
         int16_t m_sectorTag;
-        uint16_t m_frontSidedef;
-        
-        uint16_t m_backSidedef;
+        uint64_t m_frontSidedef;
+        uint64_t m_backSidedef;
+
         Linedef() = default;
         Linedef(Reader& reader);
         void read(Reader& reader) override;
@@ -77,7 +77,7 @@ namespace wad {
         std::string m_upperTextureName;
         std::string m_lowerTextureName;
         std::string m_middleTextureName;
-        int16_t m_sectorNumber;
+        int64_t m_sectorNumber;
 
         Sidedef() = default;
         Sidedef(Reader& reader);
@@ -96,10 +96,10 @@ namespace wad {
     };
 
     struct Seg : public Type {
-        int16_t m_startVertex;
-        int16_t m_endVertex;
+        int64_t m_startVertex;
+        int64_t m_endVertex;
         int16_t m_angle;
-        int16_t m_linedef;
+        int64_t m_linedef;
         int16_t m_direction;
         int16_t m_offset;
 
@@ -110,8 +110,8 @@ namespace wad {
     };
 
     struct Subsector : public Type {
-        int16_t m_numSeg;
-        int16_t m_firstSeg;
+        int64_t m_numSeg;
+        int64_t m_firstSeg;
 
         Subsector() = default;
         Subsector(Reader& reader);
@@ -125,7 +125,7 @@ namespace wad {
         int16_t m_xPartitionChange;
         int16_t m_yPartitionChange;
         std::array<std::array<int16_t, 4>, 2> m_bbox;
-        std::array<int16_t, 2> m_children;
+        std::array<int64_t, 2> m_children;
 
         Node() = default;
         Node(Reader& reader);
