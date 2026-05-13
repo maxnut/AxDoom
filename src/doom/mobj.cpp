@@ -7,6 +7,8 @@
 #include "doom/play/thinker.hpp"
 #include "wad_manager.hpp"
 #include <algorithm>
+#include <format>
+#include <iostream>
 #include <memory>
 #include <unordered_set>
 
@@ -70,7 +72,13 @@ void Mobj::unlinkFromPosition() {
 
 void Mobj::linkFromPosition() {
     Subsector* ss = subsector = m_game->pointInSubsector(x, y);
-    assert(ss);
+
+    if(!ss) {
+        std::cout << std::format("Mobj can't find subsector! {} {}\n", x.toFloat(), y.toFloat());
+        m_game->pointInSubsector(x, y);
+        markForDeletion();
+        return;
+    }
     if (!(flags & MF_NOSECTOR)) {
         ss->sector->m_mobjs.push_back(this);
 

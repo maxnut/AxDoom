@@ -19,6 +19,7 @@ namespace wad {
         uint16_t readUShort();
         uint8_t readByte();
         std::vector<char> readBytes(size_t count);
+        void readBytes(char* out, size_t count);
 
         template<std::size_t N>
         std::array<char, N> readString() {

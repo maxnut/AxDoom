@@ -71,6 +71,10 @@ namespace wad {
         return result;
     }
 
+    void Reader::readBytes(char* out, size_t count) {
+        m_file.read(out, count);
+    }
+
     void Reader::seek(std::streamoff offset) {
         m_file.clear();
         m_file.seekg(offset, std::ios::beg);

@@ -4,361 +4,372 @@
 
 namespace wad {
 
-    Header::Header(Reader& reader) {
-        read(reader);
+Header::Header(Reader& reader) {
+    read(reader);
+}
+
+void Header::read(Reader& reader) {
+    m_identification = arrayToString(reader.readString<4>());
+    m_numLumps = reader.readInt();
+    m_directoryOffset = reader.readInt();
+}
+
+LumpEntry::LumpEntry(Reader& reader) {
+    read(reader);
+}
+
+void LumpEntry::read(Reader& reader) {
+    m_pos = reader.readInt();
+    m_size = reader.readInt();
+    m_name = arrayToString(reader.readString<8>());
+}
+
+Thing::Thing(Reader& reader) {
+    read(reader);
+}
+
+void Thing::read(Reader& reader) {
+    m_xPosition = reader.readShort();
+    m_yPosition = reader.readShort();
+    m_angle = reader.readShort();
+    m_type = reader.readShort();
+    m_flags = reader.readShort();
+}
+
+Linedef::Linedef(Reader& reader) {
+    read(reader);
+}
+
+void Linedef::read(Reader& reader) {
+    m_startVertex = reader.readUShort();
+    m_endVertex = reader.readUShort();
+    m_flags = reader.readShort();
+    m_type = reader.readShort();
+    m_sectorTag = reader.readShort();
+    m_frontSidedef = reader.readUShort();
+    m_backSidedef = reader.readUShort();
+}
+
+Sidedef::Sidedef(Reader& reader) {
+    read(reader);
+}
+
+void Sidedef::read(Reader& reader) {
+    m_xOffset = reader.readShort();
+    m_yOffset = reader.readShort();
+    m_upperTextureName = arrayToString(reader.readString<8>());
+    m_lowerTextureName = arrayToString(reader.readString<8>());
+    m_middleTextureName = arrayToString(reader.readString<8>());
+    m_sectorNumber = reader.readShort();
+}
+
+Vertex::Vertex(Reader& reader) {
+    read(reader);
+}
+
+void Vertex::read(Reader& reader) {
+    m_xPosition = reader.readShort();
+    m_yPosition = reader.readShort();
+}
+
+Seg::Seg(Reader& reader) {
+    read(reader);
+}
+
+void Seg::read(Reader& reader) {
+    m_startVertex = reader.readShort();
+    m_endVertex = reader.readShort();
+    m_angle = reader.readShort();
+    m_linedef = reader.readShort();
+    m_direction = reader.readShort();
+    m_offset = reader.readShort();
+}
+
+Subsector::Subsector(Reader& reader) {
+    read(reader);
+}
+
+void Subsector::read(Reader& reader) {
+    m_numSeg = reader.readShort();
+    m_firstSeg = reader.readShort();
+}
+
+Node::Node(Reader& reader) {
+    read(reader);
+}
+
+void Node::read(Reader& reader) {
+    m_xPartitionStart = reader.readShort();
+    m_yPartitionStart = reader.readShort();
+    m_xPartitionChange = reader.readShort();
+    m_yPartitionChange = reader.readShort();
+
+    for (int i = 0; i < 4; ++i)
+        m_bbox[0][i] = reader.readShort();
+
+    for (int i = 0; i < 4; ++i)
+        m_bbox[1][i] = reader.readShort();
+
+    m_children[0] = reader.readShort();
+    m_children[1] = reader.readShort();
+}
+
+Sector::Sector(Reader& reader) {
+    read(reader);
+}
+
+void Sector::read(Reader& reader) {
+    m_floorHeight = reader.readShort();
+    m_ceilingHeight = reader.readShort();
+    m_floorTextureName = arrayToString(reader.readString<8>());
+    m_ceilingTextureName = arrayToString(reader.readString<8>());
+    m_lightLevel = reader.readShort();
+    m_special = reader.readShort();
+    m_tag = reader.readShort();
+}
+
+//todo blockmap
+
+Color::Color(Reader& reader) {
+    read(reader);
+}
+
+void Color::read(Reader& reader) {
+    m_red = reader.readByte();
+    m_green = reader.readByte();
+    m_blue = reader.readByte();
+}
+
+Playpal::Playpal(Reader& reader) {
+    read(reader);
+}
+
+void Playpal::read(Reader& reader) {
+    for (int i = 0; i < 256; i++) {
+        m_color[i].read(reader);
+    }
+}
+
+Post::Post(Reader& reader) {
+    read(reader);
+}
+
+void Post::read(Reader& reader) {
+    m_topDelta = reader.readByte();
+    if (m_topDelta == 0xFF)
+        return;
+
+    uint8_t len = reader.readByte();
+
+    reader.readByte(); //unused
+
+    m_paletteIndices.reserve(len);
+    for (int i = 0; i < len; i++) {
+        m_paletteIndices.push_back(reader.readByte());
     }
 
-    void Header::read(Reader& reader) {
-        m_identification = arrayToString(reader.readString<4>());
-        m_numLumps = reader.readInt();
-        m_directoryOffset = reader.readInt();
+    reader.readByte(); //unused
+}
+
+Patch::Patch(Reader& reader) {
+    read(reader);
+}
+
+void Patch::read(Reader& reader) {
+    const std::streampos patchPos = reader.position();
+
+    m_width = reader.readUShort();
+    m_height = reader.readUShort();
+    m_leftOffset = reader.readShort();
+    m_topOffset = reader.readShort();
+
+    m_posts.resize(m_width);
+
+    for (auto& p : m_posts) {
+        p.reserve(m_height);
     }
 
-    LumpEntry::LumpEntry(Reader& reader) {
-        read(reader);
-    }
+    std::vector<uint32_t> offsets;
+    offsets.reserve(m_width);
 
-    void LumpEntry::read(Reader& reader) {
-        m_pos = reader.readInt();
-        m_size = reader.readInt();
-        m_name = arrayToString(reader.readString<8>());
-    }
+    for (uint16_t i = 0; i < m_width; i++)
+        offsets.push_back(reader.readUInt());
 
-    Thing::Thing(Reader& reader) {
-        read(reader);
-    }
+    uint16_t i = 0;
 
-    void Thing::read(Reader& reader) {
-        m_xPosition = reader.readShort();
-        m_yPosition = reader.readShort();
-        m_angle = reader.readShort();
-        m_type = reader.readShort();
-        m_flags = reader.readShort();
-    }
+    for (uint32_t offset : offsets) {
+        reader.seek(patchPos + (std::streamoff)offset);
 
-    Linedef::Linedef(Reader& reader) {
-        read(reader);
-    }
+        while (true) {
+            Post post(reader);
 
-    void Linedef::read(Reader& reader) {
-        m_startVertex = reader.readUShort();
-        m_endVertex = reader.readUShort();
-        m_flags = reader.readShort();
-        m_type = reader.readShort();
-        m_sectorTag = reader.readShort();
-        m_frontSidedef = reader.readUShort();
-        m_backSidedef = reader.readUShort();
-    }
-
-    Sidedef::Sidedef(Reader& reader) {
-        read(reader);
-    }
-
-    void Sidedef::read(Reader& reader) {
-        m_xOffset = reader.readShort();
-        m_yOffset = reader.readShort();
-        m_upperTextureName = arrayToString(reader.readString<8>());
-        m_lowerTextureName = arrayToString(reader.readString<8>());
-        m_middleTextureName = arrayToString(reader.readString<8>());
-        m_sectorNumber = reader.readShort();
-    }
-
-    Vertex::Vertex(Reader& reader) {
-        read(reader);
-    }
-
-    void Vertex::read(Reader& reader) {
-        m_xPosition = reader.readShort();
-        m_yPosition = reader.readShort();
-    }
-
-    Seg::Seg(Reader& reader) {
-        read(reader);
-    }
-
-    void Seg::read(Reader& reader) {
-        m_startVertex = reader.readShort();
-        m_endVertex = reader.readShort();
-        m_angle = reader.readShort();
-        m_linedef = reader.readShort();
-        m_direction = reader.readShort();
-        m_offset = reader.readShort();
-    }
-
-    Subsector::Subsector(Reader& reader) {
-        read(reader);
-    }
-
-    void Subsector::read(Reader& reader) {
-        m_numSeg = reader.readShort();
-        m_firstSeg = reader.readShort();
-    }
-
-    Node::Node(Reader& reader) {
-        read(reader);
-    }
-
-    void Node::read(Reader& reader) {
-        m_xPartitionStart = reader.readShort();
-        m_yPartitionStart = reader.readShort();
-        m_xPartitionChange = reader.readShort();
-        m_yPartitionChange = reader.readShort();
-
-        for(int i = 0; i < 4; ++i)
-            m_bbox[0][i] = reader.readShort();
-
-        for(int i = 0; i < 4; ++i)
-            m_bbox[1][i] = reader.readShort();
-        
-        m_children[0] = reader.readShort();
-        m_children[1] = reader.readShort();
-    }
-
-    Sector::Sector(Reader& reader) {
-        read(reader);
-    }
-
-    void Sector::read(Reader& reader) {
-        m_floorHeight = reader.readShort();
-        m_ceilingHeight = reader.readShort();
-        m_floorTextureName = arrayToString(reader.readString<8>());
-        m_ceilingTextureName = arrayToString(reader.readString<8>());
-        m_lightLevel = reader.readShort();
-        m_special = reader.readShort();
-        m_tag = reader.readShort();
-    }
-
-    //todo blockmap
-
-    Color::Color(Reader& reader) {
-        read(reader);
-    }
-
-    void Color::read(Reader& reader) {
-        m_red = reader.readByte();
-        m_green = reader.readByte();
-        m_blue = reader.readByte();
-    }
-
-    Playpal::Playpal(Reader& reader) {
-        read(reader);
-    }
-
-    void Playpal::read(Reader& reader) {
-        for(int i = 0; i < 256; i++) {
-            m_color[i].read(reader);
-        }
-    }
-
-    Post::Post(Reader& reader) {
-        read(reader);
-    }
-
-    void Post::read(Reader& reader) {
-        m_topDelta = reader.readByte();
-        if(m_topDelta == 0xFF)
-            return;
-        
-        uint8_t len = reader.readByte();
-
-        reader.readByte(); //unused
-
-        m_paletteIndices.reserve(len);
-        for(int i = 0; i < len; i++) {
-            m_paletteIndices.push_back(reader.readByte());
-        }
-
-        reader.readByte(); //unused
-    }
-
-    Patch::Patch(Reader& reader) {
-        read(reader);
-    }
-
-    void Patch::read(Reader& reader) {
-        const std::streampos patchPos = reader.position();
-
-        m_width = reader.readUShort();
-        m_height = reader.readUShort();
-        m_leftOffset = reader.readShort();
-        m_topOffset = reader.readShort();
-
-        m_posts.resize(m_width);
-
-        for (auto& p : m_posts) {
-            p.reserve(m_height);
-        }
-
-        std::vector<uint32_t> offsets;
-        offsets.reserve(m_width);
-
-        for(uint16_t i = 0; i < m_width; i++)
-            offsets.push_back(reader.readUInt());
-
-        uint16_t i = 0;
-
-        for(uint32_t offset : offsets) {
-            reader.seek(patchPos + (std::streamoff)offset);
-
-            while(true) {
-                Post post(reader);
-                
-                if(post.m_topDelta != 0xFF) {
-                    m_posts[i].push_back(std::move(post));
-                }
-                else break;
-            }
-
-            i++;
-        }
-    }
-
-    bool Patch::checkValid(LumpEntry& lump, Reader& reader) {
-        auto initialPosition = reader.position();
-
-        if(lump.m_size <= 8) {
-            reader.seek(initialPosition);
-            return false;
+            if (post.m_topDelta != 0xFF) {
+                m_posts[i].push_back(std::move(post));
+            } else
+                break;
         }
 
-        reader.seek(lump.m_pos);
+        i++;
+    }
+}
 
-        uint16_t width = reader.readUShort();
-        uint16_t height = reader.readUShort();
-        int16_t leftOffset = reader.readShort();
-        int16_t topOffset = reader.readShort();
+bool Patch::checkValid(LumpEntry& lump, Reader& reader) {
+    auto initialPosition = reader.position();
 
-        if(height <= 0 || height >= 4096 || width <= 0 || width >= 4096 || topOffset <= -2000 || topOffset >= 2000 || leftOffset <= -2000 || leftOffset >= 2000)
-        {
-            reader.seek(initialPosition);
-            return false;
-        }
-
-        if(lump.m_size < 8 + width * sizeof(uint32_t)) {
-            reader.seek(initialPosition);
-            return false;
-        }
-        
-        for(uint16_t i = 0; i < width; i++) {
-            uint32_t offset = reader.readUInt();
-
-            if(offset > lump.m_size || offset < 8) {
-                reader.seek(initialPosition);
-                return false;
-            }
-        }
-
-        int numpixels  = (height + 2 + height % 2) / 2;
-		int maxcolsize = sizeof(uint32_t) + (numpixels * 5) + 1;
-		if (lump.m_size > (8 + (width * maxcolsize)))
-		{
-			reader.seek(initialPosition);
-            return false;
-		}
-
+    if (lump.m_size <= 8) {
         reader.seek(initialPosition);
-        return true;
-    }
-    
-    PatchNames::PatchNames(Reader& reader) {
-        read(reader);
+        return false;
     }
 
-    void PatchNames::read(Reader& reader) {
-        int len = reader.readInt();
-        for(int i = 0; i < len; i++) {
-            m_patches.push_back(arrayToString(reader.readString<8>()));
+    reader.seek(lump.m_pos);
+
+    uint16_t width = reader.readUShort();
+    uint16_t height = reader.readUShort();
+    int16_t leftOffset = reader.readShort();
+    int16_t topOffset = reader.readShort();
+
+    if (height <= 0 || height >= 4096 || width <= 0 || width >= 4096 || topOffset <= -2000 || topOffset >= 2000 ||
+        leftOffset <= -2000 || leftOffset >= 2000) {
+        reader.seek(initialPosition);
+        return false;
+    }
+
+    if (lump.m_size < 8 + width * sizeof(uint32_t)) {
+        reader.seek(initialPosition);
+        return false;
+    }
+
+    for (uint16_t i = 0; i < width; i++) {
+        uint32_t offset = reader.readUInt();
+
+        if (offset > lump.m_size || offset < 8) {
+            reader.seek(initialPosition);
+            return false;
         }
     }
 
-    MapPatch::MapPatch(Reader& reader) {
-        read(reader);
+    int numpixels = (height + 2 + height % 2) / 2;
+    int maxcolsize = sizeof(uint32_t) + (numpixels * 5) + 1;
+    if (lump.m_size > (8 + (width * maxcolsize))) {
+        reader.seek(initialPosition);
+        return false;
     }
 
-    void MapPatch::read(Reader& reader) {
-        m_xOrigin = reader.readShort();
-        m_yOrigin = reader.readShort();
-        m_patchIndex = reader.readShort();
+    reader.seek(initialPosition);
+    return true;
+}
 
-        reader.readShort(); //unused
-        reader.readShort(); //unused
+PatchNames::PatchNames(Reader& reader) {
+    read(reader);
+}
+
+void PatchNames::read(Reader& reader) {
+    int len = reader.readInt();
+    for (int i = 0; i < len; i++) {
+        m_patches.push_back(arrayToString(reader.readString<8>()));
     }
+}
 
-    MapTexture::MapTexture(Reader& reader) {
-        read(reader);
+MapPatch::MapPatch(Reader& reader) {
+    read(reader);
+}
+
+void MapPatch::read(Reader& reader) {
+    m_xOrigin = reader.readShort();
+    m_yOrigin = reader.readShort();
+    m_patchIndex = reader.readShort();
+
+    reader.readShort(); //unused
+    reader.readShort(); //unused
+}
+
+MapTexture::MapTexture(Reader& reader) {
+    read(reader);
+}
+
+void MapTexture::read(Reader& reader) {
+    m_name = arrayToString(reader.readString<8>());
+    m_masked = reader.readInt();
+    m_width = reader.readShort();
+    m_height = reader.readShort();
+    reader.readInt(); //unused
+
+    uint16_t count = reader.readShort();
+    for (uint16_t i = 0; i < count; i++) {
+        m_patches.push_back(MapPatch(reader));
     }
+}
 
-    void MapTexture::read(Reader& reader) {
-        m_name = arrayToString(reader.readString<8>());
-        m_masked = reader.readInt();
-        m_width = reader.readShort();
-        m_height = reader.readShort();
-        reader.readInt(); //unused
+TextureX::TextureX(Reader& reader) {
+    read(reader);
+}
 
-        uint16_t count = reader.readShort();
-        for(uint16_t i = 0; i < count; i++) {
-            m_patches.push_back(MapPatch(reader));
-        }
+void TextureX::read(Reader& reader) {
+    std::streamoff beg = reader.position();
+
+    int numTextures = reader.readInt();
+
+    std::vector<int> offsets;
+    offsets.reserve(numTextures);
+
+    for (int i = 0; i < numTextures; i++)
+        offsets.push_back(reader.readInt());
+
+    for (int offset : offsets) {
+        reader.seek(beg + offset);
+        MapTexture mapTexture(reader);
+        m_textures.insert({mapTexture.m_name, mapTexture});
     }
+}
 
-    TextureX::TextureX(Reader& reader) {
-        read(reader);
+Flat::Flat(Reader& reader) {
+    read(reader);
+}
+
+void Flat::read(Reader& reader) {
+    m_paletteIndices = reader.readTypeArray<uint8_t, 4096>();
+}
+
+bool Flat::checkValid(LumpEntry& lump, Reader& reader) {
+    return lump.m_size == 4096;
+}
+
+void Blockmap::read(Reader& reader, size_t lumpSize) {
+    std::streamoff beg = reader.position();
+
+    m_xOrigin = reader.readShort();
+    m_yOrigin = reader.readShort();
+    m_columns = reader.readShort();
+    m_rows = reader.readShort();
+
+    const size_t count = m_columns * m_rows;
+
+    size_t subtract = 8 + count * 2;
+
+    std::vector<uint16_t> offsets(count);
+    for (size_t i = 0; i < count; i++) {
+        offsets[i] = reader.readShort() - (subtract/2);
     }
+    lumpSize -= subtract;
 
-    void TextureX::read(Reader& reader) {
-        std::streamoff beg = reader.position();
+    const std::streamoff current = reader.position();
+    const size_t remaining = lumpSize; // or lumpSize - consumed
 
-        int numTextures = reader.readInt();
+    m_lumpData.resize(remaining / 2);
+    reader.readBytes(reinterpret_cast<char*>(m_lumpData.data()), remaining);
 
-        std::vector<int> offsets; 
-        offsets.reserve(numTextures);
+    m_blocklist.resize(count);
 
-        for(int i = 0; i < numTextures; i++)
-            offsets.push_back(reader.readInt());
+    for (size_t i = 0; i < count; i++) {
+        const int16_t* ptr = m_lumpData.data() + offsets[i];
 
-        for(int offset : offsets) {
-            reader.seek(beg + offset);
-            MapTexture mapTexture(reader);
-            m_textures.insert({mapTexture.m_name, mapTexture});
-        }
+        const int16_t* start = ptr;
+
+        while (*ptr != -1)
+            ++ptr;
+
+        m_blocklist[i] = {start, static_cast<uint16_t>(ptr - start)};
     }
+}
 
-    Flat::Flat(Reader& reader) {
-        read(reader);
-    }
-
-    void Flat::read(Reader& reader) {
-        m_paletteIndices = reader.readTypeArray<uint8_t, 4096>();
-    }
-
-    bool Flat::checkValid(LumpEntry& lump, Reader& reader) {
-        return lump.m_size == 4096;
-    }
-
-    void Blockmap::read(Reader& reader) {
-        std::streamoff beg = reader.position();
-
-        m_xOrigin = reader.readShort();
-        m_yOrigin = reader.readShort();
-        m_columns = reader.readShort();
-        m_rows = reader.readShort();
-
-        size_t count = m_columns * m_rows;
-        std::vector<int> offsets;
-        offsets.reserve(count);
-        m_blocklist.resize(count);
-        for(size_t i = 0; i < count; i++) {
-            offsets.push_back(reader.readShort() * 2);
-        }
-
-        for(size_t i = 0; i < offsets.size(); i++) {
-            int offset = offsets[i];
-            reader.seek(beg + offset);
-            while(true) {
-                int16_t line = reader.readShort();
-                if(line == -1) break;
-                m_blocklist[i].push_back(line);
-            }
-        }
-    }
 }

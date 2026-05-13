@@ -70,7 +70,7 @@ namespace wad {
                 addLumpToArray<Playpal>(768, m_palettes, lumpEntry);
             }
             else if(lumpEntry.m_name == "BLOCKMAP") {
-                currentMap->m_blockmap.read(m_reader);
+                currentMap->m_blockmap.read(m_reader, lumpEntry.m_size);
             }
             else if(lumpEntry.m_name == "PNAMES") {
                 m_patchNames = PatchNames(m_reader);

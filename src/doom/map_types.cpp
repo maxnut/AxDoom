@@ -175,8 +175,9 @@ Blockmap::Blockmap(const wad::Blockmap& blockmap) {
     m_rows = (long)(LittleShort(blockmap.m_rows)) & 0xffff;
     m_blocklist.resize(m_columns * m_rows);
     for(size_t i = 0; i < blockmap.m_blocklist.size(); i++) {
-        for(size_t j = 0; j < blockmap.m_blocklist[i].size(); j++) {
-            m_blocklist[i].push_back((int)blockmap.m_blocklist[i][j]);
+        m_blocklist[i].reserve(blockmap.m_blocklist[i].m_count);
+        for(size_t j = 0; j < blockmap.m_blocklist[i].m_count; j++) {
+            m_blocklist[i].push_back((int)blockmap.m_blocklist[i].m_lines[j]);
         }
     }
     m_mobjs.resize(m_columns * m_rows);

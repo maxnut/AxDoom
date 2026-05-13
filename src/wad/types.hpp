@@ -248,15 +248,20 @@ namespace wad {
         static bool checkValid(LumpEntry& lump, Reader& reader);
     };
 
-    struct Blockmap : public Type {
+    struct Blockmap {
+        struct BlockEntry {
+            const int16_t* m_lines = nullptr;
+            size_t m_count = 0;
+        };
+
         int16_t m_xOrigin;
         int16_t m_yOrigin;
         int16_t m_columns;
         int16_t m_rows;
-        std::vector<std::vector<int16_t>> m_blocklist;
+        std::vector<BlockEntry> m_blocklist;
+        std::vector<int16_t> m_lumpData;
         
-        void read(Reader& reader) override;
-        void print() override {};
+        void read(Reader& reader, size_t lumpSize);
     };
 
 }

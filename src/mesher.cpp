@@ -105,8 +105,6 @@ WallResult Mesher::wallFromHeight(float floorHeight, float ceilingHeight, const 
     mesh->addIndex(3);
     mesh->addIndex(2);
 
-    mesh->build(App::get()->getDeviceManager(), true);
-
     return {mesh};
 }
 
@@ -278,7 +276,6 @@ std::pair<GroundResult, GroundResult> Mesher::makeGroundResult(std::shared_ptr<M
     auto meshCeiling = std::make_shared<Mesh>();
     meshCeiling->setVertices(meshFloor->getVertices());
     meshCeiling->getIndices().insert(meshCeiling->getIndices().end(), meshFloor->getIndices().rbegin(), meshFloor->getIndices().rend());
-    meshCeiling->build(App::get()->getDeviceManager(), true);
     resultCeiling.m_mesh = meshCeiling;
 
     const wad::Sector& sector = m_map.m_sectors[sectorIdx];
@@ -535,7 +532,12 @@ std::vector<GroundResult> Mesher::generateGroundNew() {
             std::vector<std::pair<const Shape*, std::vector<const Shape*>>> pairs;
             buildShapesWithHoles(tree, pairs);
             for(auto& shapeWithHoles : pairs) {
-                auto pair = makeGroundResult(triangulateShapeNew(shapeWithHoles.first, shapeWithHoles.second), secIdx);
+                auto mesh = triangulateShapeNew(shapeWithHoles.first, shapeWithHoles.second);
+                if(!mesh) {
+                    std::cout << "Failed to trianglulate shape!" << std::endl;
+                    continue;
+                }
+                auto pair = makeGroundResult(mesh, secIdx);
                 meshes.push_back(pair.first);
                 meshes.push_back(pair.second);
             }
@@ -682,7 +684,7 @@ std::shared_ptr<Mesh> Mesher::triangulateShapeNew(const Shape* shape, const std:
     std::reverse(indices.begin(), indices.end());
 
     std::shared_ptr<Mesh> mesh = std::make_shared<Mesh>();
-    mesh->setIndices(indices);
+    mesh->setIndices(std::move(indices));
 
     for(auto& poly : polygon) {
         mesh->getVertices().insert(mesh->getVertices().end(), poly.begin(), poly.end());
@@ -690,8 +692,6 @@ std::shared_ptr<Mesh> Mesher::triangulateShapeNew(const Shape* shape, const std:
 
     for(Vertex& vert : mesh->getVertices())
         vert.m_texCoord = {vert.m_position.x / 64.f, vert.m_position.z / 64.f};
-
-    mesh->build(App::get()->getDeviceManager(), true);
 
     return mesh;
 }
@@ -749,6 +749,16 @@ void Mesher::determineUselessShapes(std::vector<Shape>& shapes, Graph& graph, in
     std::sort(shapes.begin(), shapes.end(), [](auto& shape1, auto& shape2) { return std::abs(shape1.m_area) < std::abs(shape2.m_area); });
 
     for(auto& shape : shapes) {
+        if(shape.m_vertices.size() < 3) {
+            shape.m_kind = Shape::Kind::Useless;
+            std::cout << std::format("Shape has less than 3 vertices! Sector: {}\n", sectorIdx);
+            for(uint16_t vertex : shape.m_vertices) {
+                const wad::Vertex& v = m_map.m_vertices[vertex];
+                std::cout << std::format("{} {}, ", v.m_xPosition, v.m_yPosition);
+            }
+            std::cout << std::endl;
+            continue;
+        }
         // bool allUseless = true;
         // for(int i = -1; i < (int)shape.m_vertices.size() - 1; i++) {
         //     uint16_t from = i == -1 ? shape.m_vertices.back() : shape.m_vertices[i];
@@ -774,7 +784,7 @@ void Mesher::determineUselessShapes(std::vector<Shape>& shapes, Graph& graph, in
                 interior = sameDirection ? culprit->m_frontSidedef : culprit->m_backSidedef;
             }
 
-            if(interior == 0xFFFF && m_map.m_sidedefs[interior].m_sectorNumber != sectorIdx) {
+            if(interior == 0xFFFF || m_map.m_sidedefs[interior].m_sectorNumber != sectorIdx) {
                 shape.m_kind = Shape::Kind::Hole;
             }
 
