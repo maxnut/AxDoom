@@ -13,7 +13,7 @@ DoomLayer::DoomLayer(const wad::Map& map) : m_map(map) {}
 
 void DoomLayer::onInit() {
     m_game = std::make_unique<doom::DoomGame>();
-    m_game->loadMap(m_map);
+    // m_game->loadMap(m_map);
     auto deviceManager = App::get()->getDeviceManager();
 
     m_camera = m_scene.addGameObject();

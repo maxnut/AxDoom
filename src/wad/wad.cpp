@@ -42,6 +42,8 @@ namespace wad {
                 currentMap = Map(lumpEntry.m_name);
             }
 
+            if(lumpEntry.m_size == 0) continue;
+
             if(lumpEntry.m_name.starts_with("THINGS")) {
                 addLumpToArray<Thing>(10, currentMap->m_things, lumpEntry);
             }
