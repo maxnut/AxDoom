@@ -6,6 +6,7 @@
 #include "wad/wad.hpp"
 #include <algorithm>
 #include <earcut/earcut.hpp>
+#include <unordered_map>
 
 namespace mapbox {
 namespace util {
@@ -26,16 +27,25 @@ struct nth<1, Vertex> {
 } // namespace util
 } // namespace mapbox
 
-struct ShapeNew {
-    bool operator==(const ShapeNew& other) const {
+struct Shape {
+    enum class Kind {
+        Shape,
+        Hole,
+        Useless
+    };
+
+    bool operator==(const Shape& other) const {
+        if(std::abs(m_area) != std::abs(other.m_area)) return false;
+        if(m_aabb != other.m_aabb) return false;
+
         auto copy = m_vertices;
         std::sort(copy.begin(), copy.end());
         auto copy2 = other.m_vertices;
         std::sort(copy2.begin(), copy2.end());
         return copy == copy2;
     }
-    
-    bool sharesAnyVertices(const ShapeNew& other) {
+
+    bool sharesAnyVertices(const Shape& other) {
         for(uint16_t first : m_vertices) {
             for(uint16_t second : other.m_vertices) {
                 if(first == second) return true;
@@ -44,26 +54,24 @@ struct ShapeNew {
         return false;
     }
 
-    bool contains(const ShapeNew& other, const wad::Map& map) const;
+    bool contains(const Shape& other, const wad::Map& map) const;
     bool containsPoint(const glm::vec2& point, const wad::Map& map) const;
 
     float aabbLeft() const { return m_aabb.x; }
     float aabbRight() const { return m_aabb.z; }
     float aabbBottom() const { return m_aabb.y; }
     float aabbTop() const { return m_aabb.w; }
-    
-    // TODO probably not always correct, but hopefully good enough
-    float size() const { return (aabbRight() - aabbLeft()) * (aabbTop() - aabbBottom()); }
 
     std::vector<Vertex> getVertices(const wad::Map& map) const;
 
     std::vector<uint16_t> m_vertices;
     glm::vec4 m_aabb{0.f};
-    bool m_useless = false;
+    Kind m_kind = Kind::Shape;
+    float m_area = 0.f;
 };
 
-template<> struct std::hash<ShapeNew> {
-    std::size_t operator()(ShapeNew const& s) const noexcept {
+template<> struct std::hash<Shape> {
+    std::size_t operator()(Shape const& s) const noexcept {
         size_t seed = 0;
         auto copy = s.m_vertices;
         std::sort(copy.begin(), copy.end());
@@ -75,7 +83,7 @@ template<> struct std::hash<ShapeNew> {
 };
 
 struct ShapeNewTreeNode {
-    const ShapeNew* m_shape = nullptr;
+    const Shape* m_shape = nullptr;
     ShapeNewTreeNode* m_parent = nullptr;
     std::vector<std::shared_ptr<ShapeNewTreeNode>> m_children;
 };
@@ -92,15 +100,21 @@ struct GroundResult {
     bool m_ceiling;
 };
 
-struct GraphNode {
-    uint16_t m_vertex;
-    const wad::Linedef* m_linedef;
+struct HalfEdge {
+    uint16_t m_from, m_to;
+    size_t m_twin = -1, m_next = -1;
+    float m_angle;
+    const wad::Linedef* m_linedef = nullptr;
+    bool m_visited = false;
+};
+
+struct Graph {
+    std::vector<HalfEdge> m_list;
+    std::unordered_map<uint16_t, std::vector<size_t>> m_mapping;
 };
 
 class Mesher {
 public:
-    using Graph = std::unordered_map<uint16_t, std::vector<GraphNode>>;
-
     enum WallType {
         MIDDLE,
         UPPER,
@@ -111,7 +125,7 @@ public:
     Mesher(const wad::Map& map);
     std::vector<WallResult> generateWalls();
     std::vector<GroundResult> generateGroundNew();
-    std::vector<ShapeNew> detectShapesNew(int sectorIdx);
+    std::vector<Shape> detectShapesNew(int sectorIdx);
 
 private:
     std::vector<WallResult> wallsFromLinedef(const wad::Linedef& linedef);
@@ -127,13 +141,17 @@ private:
     std::vector<GroundResult> optimizeGround(std::vector<GroundResult> results);
 
     Graph buildGraph(int sectorIdx);
-    std::vector<std::shared_ptr<ShapeNewTreeNode>> buildTrees(std::vector<ShapeNew>& shapes);
-    void determineUselessShapes(std::vector<ShapeNew>& shapes, Graph& graph, int sectorIdx);
-    void buildShapesWithHoles(std::shared_ptr<ShapeNewTreeNode>& tree, std::vector<std::pair<const ShapeNew*, std::vector<const ShapeNew*>>>& res);
-    std::shared_ptr<Mesh> triangulateShapeNew(const ShapeNew* shape, const std::vector<const ShapeNew*>& holes);
+    std::vector<std::shared_ptr<ShapeNewTreeNode>> buildTrees(std::vector<Shape>& shapes);
+    void determineUselessShapes(std::vector<Shape>& shapes, Graph& graph, int sectorIdx);
+    void buildShapesWithHoles(std::shared_ptr<ShapeNewTreeNode>& tree, std::vector<std::pair<const Shape*, std::vector<const Shape*>>>& res);
+    std::shared_ptr<Mesh> triangulateShapeNew(const Shape* shape, const std::vector<const Shape*>& holes);
     
     std::vector<const wad::Linedef*> getSectorLinedefsExcludeInner(int sectorIdx);
     bool isLinedefInSectorExcludeInner(const wad::Linedef& linedef, int sectorIdx);
+    const wad::Sector* pointInSector(float x, float y) const;
+    bool pointOnSide(float x, float y, const wad::Node& node) const;
+    const wad::Subsector* pointInSubsector(float x, float y) const;
+    bool pointInsideSubsectorPolygon(float x, float y, const wad::Subsector& subsector) const;
 
 private:
     const wad::Map& m_map;

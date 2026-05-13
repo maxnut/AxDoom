@@ -1,5 +1,7 @@
 #include "mesher.hpp"
+#include "glm/common.hpp"
 #include "glm/geometric.hpp"
+#include "glm/trigonometric.hpp"
 #include "nvrhi/nvrhi.h"
 #include "wad_manager.hpp"
 #include "wad/types.hpp"
@@ -373,127 +375,130 @@ std::vector<GroundResult> Mesher::optimizeGround(std::vector<GroundResult> resul
     return out;
 }
 
-Mesher::Graph Mesher::buildGraph(int sectorIdx) {
+Graph Mesher::buildGraph(int sectorIdx) {
     Graph graph;
 
     auto linedefs = getSectorLinedefsExcludeInner(sectorIdx);
 
     for(const wad::Linedef* line : linedefs) {
-        graph[line->m_startVertex].push_back({line->m_endVertex, line});
-        graph[line->m_endVertex].push_back({line->m_startVertex, line});
+        graph.m_list.emplace_back();
+        graph.m_list.emplace_back();
+        HalfEdge& ha = graph.m_list[graph.m_list.size()-2]; ha.m_linedef = line;
+        HalfEdge& hb = graph.m_list[graph.m_list.size()-1]; hb.m_linedef = line;
+        {
+            const wad::Vertex& a = m_map.m_vertices[line->m_startVertex];
+            const wad::Vertex& b = m_map.m_vertices[line->m_endVertex];
+            float dx = b.m_xPosition - a.m_xPosition;
+            float dy = b.m_yPosition - a.m_yPosition;
+            float angle = glm::degrees(atan2f(dy, dx));
+            ha.m_angle = angle;
+            ha.m_from = line->m_startVertex;
+            ha.m_to = line->m_endVertex;
+            graph.m_mapping[line->m_startVertex].push_back(graph.m_list.size() - 2);
+        }
+        {
+            const wad::Vertex& a = m_map.m_vertices[line->m_endVertex];
+            const wad::Vertex& b = m_map.m_vertices[line->m_startVertex];
+            float dx = b.m_xPosition - a.m_xPosition;
+            float dy = b.m_yPosition - a.m_yPosition;
+            float angle = glm::degrees(atan2f(dy, dx));
+            hb.m_angle = angle;
+            hb.m_from = line->m_endVertex;
+            hb.m_to = line->m_startVertex;
+            graph.m_mapping[line->m_endVertex].push_back(graph.m_list.size() - 1);
+        }
+
+        ha.m_twin = graph.m_list.size() - 1;
+        hb.m_twin = graph.m_list.size() - 2;
+    }
+
+    for(auto& pair : graph.m_mapping) {
+        std::sort(pair.second.begin(), pair.second.end(), [&](size_t first, size_t second) { return graph.m_list[first].m_angle < graph.m_list[second].m_angle; });
     }
 
     return graph;
 }
 
-struct DFSFrame {
-    uint16_t current;
-    uint16_t parent;
-    size_t nextIndex;
-};
-
-std::vector<ShapeNew> Mesher::detectShapesNew(int sectorIdx)
+std::vector<Shape> Mesher::detectShapesNew(int sectorIdx)
 {
     Graph graph = buildGraph(sectorIdx);
 
-    std::unordered_set<ShapeNew> uniqueShapes;
-    std::unordered_set<uint16_t> processedRoots;
-
-    for (const auto& [startVertex, _] : graph) {
-        if (processedRoots.contains(startVertex))
-            continue;
-
-        std::vector<ShapeNew> detected;
-
-        std::vector<DFSFrame> stack;
-        std::vector<uint16_t> path;
-
-        std::unordered_map<uint16_t, size_t> pathIndices;
-
-        stack.push_back({ startVertex, 0xFFFF, 0 });
-
-        while (!stack.empty()) {
-            DFSFrame& frame = stack.back();
-            uint16_t current = frame.current;
-
-            // first visit
-            if (frame.nextIndex == 0) {
-                pathIndices[current] = path.size();
-                path.push_back(current);
-            }
-
-            const auto& connections = graph.at(current);
-
-            // finished node
-            if (frame.nextIndex >= connections.size())
-            {
-                pathIndices.erase(current);
-                path.pop_back();
-                stack.pop_back();
-                continue;
-            }
-
-            uint16_t next = connections[frame.nextIndex++].m_vertex;
-            
-            if (next == frame.parent)
-                continue;
-
-            // cycle found
-            auto it = pathIndices.find(next);
-            if (it != pathIndices.end()) {
-                ShapeNew shape;
-
-                size_t cycleStart = it->second;
-
-                for (size_t i = cycleStart; i < path.size(); ++i)
-                    shape.m_vertices.push_back(path[i]);
-
-                uniqueShapes.insert(std::move(shape));
-                continue;
-            }
-
-            stack.push_back({ next, current, 0 });
+    for(auto& he : graph.m_list) {
+        uint16_t vertex = he.m_to;
+        auto& outgoing = graph.m_mapping[vertex];
+        for(size_t i = 0; i < outgoing.size(); i++) {
+            if(outgoing[i] != he.m_twin) continue;
+            he.m_next = outgoing[(i+1)%outgoing.size()];
+            break;
         }
-
-        processedRoots.insert(startVertex);
     }
 
-    std::vector<ShapeNew> result;
-    result.reserve(uniqueShapes.size());
+    std::unordered_set<Shape> set;
 
-    for (auto it = uniqueShapes.begin(); it != uniqueShapes.end(); ) {
-        ShapeNew sha = std::move(uniqueShapes.extract(it++).value());
+    for(auto& he : graph.m_list) {
+        if(he.m_visited) continue;
+        Shape shape;
+        HalfEdge* current = &he;
+        do {
+            current->m_visited = true;
+            shape.m_vertices.push_back(current->m_from);
+            current = &graph.m_list[current->m_next];
+        }
+        while(current != &he);
 
-        sha.m_aabb = {std::numeric_limits<float>::max(), std::numeric_limits<float>::max(), -std::numeric_limits<float>::max(), -std::numeric_limits<float>::max()};
+        shape.m_aabb = {std::numeric_limits<float>::max(), std::numeric_limits<float>::max(), -std::numeric_limits<float>::max(), -std::numeric_limits<float>::max()};
+        float area = 0.0f;
 
-        for(uint16_t vertex : sha.m_vertices) {
-            const wad::Vertex& vert = m_map.m_vertices[vertex];
+        for (size_t i = 0; i < shape.m_vertices.size(); ++i)
+        {
+            const wad::Vertex& a =
+                m_map.m_vertices[shape.m_vertices[i]];
 
-            sha.m_aabb.x = glm::min(sha.m_aabb.x, (float)vert.m_xPosition);
-            sha.m_aabb.y = glm::min(sha.m_aabb.y, (float)vert.m_yPosition);
+            const wad::Vertex& b =
+                m_map.m_vertices[
+                    shape.m_vertices[
+                        (i + 1) % shape.m_vertices.size()
+                    ]
+                ];
 
-            sha.m_aabb.z = glm::max(sha.m_aabb.z, (float)vert.m_xPosition);
-            sha.m_aabb.w = glm::max(sha.m_aabb.w, (float)vert.m_yPosition);
+            area +=
+                (float)a.m_xPosition * (float)b.m_yPosition -
+                (float)b.m_xPosition * (float)a.m_yPosition;
+
+            shape.m_aabb.x = glm::min(shape.m_aabb.x, (float)a.m_xPosition);
+            shape.m_aabb.y = glm::min(shape.m_aabb.y, (float)a.m_yPosition);
+
+            shape.m_aabb.z = glm::max(shape.m_aabb.z, (float)a.m_xPosition);
+            shape.m_aabb.w = glm::max(shape.m_aabb.w, (float)a.m_yPosition);
         }
 
-        result.push_back(sha);
+        area *= 0.5f;
+        shape.m_area = area;
+
+        set.insert(std::move(shape));
     }
 
-    determineUselessShapes(result, graph, sectorIdx);
+    std::vector<Shape> faces;
+    faces.reserve(set.size());
+    for (auto it = set.begin(); it != set.end(); ) {
+        faces.push_back(std::move(set.extract(it++).value()));
+    }
 
-    return result;
+    determineUselessShapes(faces, graph, sectorIdx);
+
+    return faces;
 }
 
-std::vector<std::shared_ptr<ShapeNewTreeNode>> Mesher::buildTrees(std::vector<ShapeNew>& shapes) {
-    std::unordered_map<const ShapeNew*, std::shared_ptr<ShapeNewTreeNode>> map;
+std::vector<std::shared_ptr<ShapeNewTreeNode>> Mesher::buildTrees(std::vector<Shape>& shapes) {
+    std::unordered_map<const Shape*, std::shared_ptr<ShapeNewTreeNode>> map;
 
     for(size_t i = 0; i < shapes.size(); i++) {
-        const ShapeNew* ptr = &shapes[i];
+        const Shape* ptr = &shapes[i];
         auto tree = std::make_shared<ShapeNewTreeNode>(ptr);
         map[ptr] = tree;
     }
 
-    std::sort(shapes.begin(), shapes.end(), [](auto& shape1, auto& shape2) { return shape1.size() < shape2.size(); });
+    std::sort(shapes.begin(), shapes.end(), [](auto& shape1, auto& shape2) { return std::abs(shape1.m_area) < std::abs(shape2.m_area); });
 
     for(size_t i = 1; i < shapes.size(); i++) {
         auto& shape1 = shapes[i];
@@ -506,7 +511,6 @@ std::vector<std::shared_ptr<ShapeNewTreeNode>> Mesher::buildTrees(std::vector<Sh
 
             nodeShape1->m_children.push_back(nodeShape2);
             nodeShape2->m_parent = nodeShape1.get();
-            shape1.m_useless = shape2.m_useless;
         }
     }
 
@@ -525,10 +529,10 @@ std::vector<GroundResult> Mesher::generateGroundNew() {
     int size = m_map.m_sectors.size();
 
     for(int secIdx = 0; secIdx < m_map.m_sectors.size(); secIdx++) {
-        std::vector<ShapeNew> shapes = detectShapesNew(secIdx);
+        std::vector<Shape> shapes = detectShapesNew(secIdx);
         auto trees = buildTrees(shapes);
         for(auto& tree : trees) {
-            std::vector<std::pair<const ShapeNew*, std::vector<const ShapeNew*>>> pairs;
+            std::vector<std::pair<const Shape*, std::vector<const Shape*>>> pairs;
             buildShapesWithHoles(tree, pairs);
             for(auto& shapeWithHoles : pairs) {
                 auto pair = makeGroundResult(triangulateShapeNew(shapeWithHoles.first, shapeWithHoles.second), secIdx);
@@ -541,8 +545,8 @@ std::vector<GroundResult> Mesher::generateGroundNew() {
     return optimizeGround(meshes);
 }
 
-void Mesher::buildShapesWithHoles(std::shared_ptr<ShapeNewTreeNode>& tree, std::vector<std::pair<const ShapeNew*, std::vector<const ShapeNew*>>>& res) {
-    std::pair<const ShapeNew*, std::vector<const ShapeNew*>> pair;
+void Mesher::buildShapesWithHoles(std::shared_ptr<ShapeNewTreeNode>& tree, std::vector<std::pair<const Shape*, std::vector<const Shape*>>>& res) {
+    std::pair<const Shape*, std::vector<const Shape*>> pair;
     pair.first = tree->m_shape;
 
     for(auto& child : tree->m_children) {
@@ -555,7 +559,9 @@ void Mesher::buildShapesWithHoles(std::shared_ptr<ShapeNewTreeNode>& tree, std::
     res.push_back(std::move(pair));
 }
 
-bool ShapeNew::contains(const ShapeNew& other, const wad::Map& map) const {
+bool Shape::contains(const Shape& other, const wad::Map& map) const {
+    if(std::abs(other.m_area) > std::abs(m_area)) return false;
+
     if(
         !pointInsideAABB(m_aabb, {other.aabbLeft(), other.aabbBottom()}) ||
         !pointInsideAABB(m_aabb, {other.aabbLeft(), other.aabbTop()}) ||
@@ -572,7 +578,7 @@ bool ShapeNew::contains(const ShapeNew& other, const wad::Map& map) const {
     return true;
 }
 
-bool ShapeNew::containsPoint(const glm::vec2& point, const wad::Map& map) const {
+bool Shape::containsPoint(const glm::vec2& point, const wad::Map& map) const {
     constexpr float EPS = 1e-6f;
 
     auto pointOnSegment = [&](float px, float py,
@@ -624,7 +630,7 @@ bool ShapeNew::containsPoint(const glm::vec2& point, const wad::Map& map) const 
     return inside;
 }
 
-std::vector<Vertex> ShapeNew::getVertices(const wad::Map& map) const {
+std::vector<Vertex> Shape::getVertices(const wad::Map& map) const {
     std::vector<Vertex> ret;
     for(uint16_t vertex : m_vertices) {
         auto& vert = map.m_vertices[vertex];
@@ -662,7 +668,7 @@ bool Mesher::isLinedefInSectorExcludeInner(const wad::Linedef& linedef, int sect
     return false;
 }
 
-std::shared_ptr<Mesh> Mesher::triangulateShapeNew(const ShapeNew* shape, const std::vector<const ShapeNew*>& holes) {
+std::shared_ptr<Mesh> Mesher::triangulateShapeNew(const Shape* shape, const std::vector<const Shape*>& holes) {
     std::vector<std::vector<Vertex>> polygon;
 
     polygon.push_back(shape->getVertices(m_map));
@@ -690,63 +696,105 @@ std::shared_ptr<Mesh> Mesher::triangulateShapeNew(const ShapeNew* shape, const s
     return mesh;
 }
 
-void Mesher::determineUselessShapes(std::vector<ShapeNew>& shapes, Graph& graph, int sectorIdx) {
-    for(auto& shape : shapes) {
-        for(int i = -1; i < (int)shape.m_vertices.size() - 1; i++) {
-            uint16_t start = i == -1 ? shape.m_vertices.back() : shape.m_vertices[i];
-            uint16_t end = shape.m_vertices[i+1];
-            const wad::Linedef* culprit = nullptr;
+void Mesher::determineUselessShapes(std::vector<Shape>& shapes, Graph& graph, int sectorIdx) {
+    // for(auto& shape : shapes) {
+    //     bool allUseless = true;
+    //     for(int i = -1; i < (int)shape.m_vertices.size() - 1; i++) {
+    //         uint16_t start = i == -1 ? shape.m_vertices.back() : shape.m_vertices[i];
+    //         uint16_t end = shape.m_vertices[i+1];
+    //         // uint16_t start = shape.m_vertices.back();
+    //         // uint16_t end = shape.m_vertices.front();
+    //         const wad::Linedef* culprit = nullptr;
 
-            for(GraphNode& node : graph.at(start)) {
-                if(node.m_vertex != end) continue;
-                culprit = node.m_linedef;
+    //         for(size_t idx : graph.m_mapping.at(start)) {
+    //             auto& node = graph.m_list[idx];
+    //             if(node.m_to != end) continue;
+    //             culprit = node.m_linedef;
+    //             break;
+    //         }
+
+    //         assert(culprit);
+
+    //         const wad::Vertex& v1 = m_map.m_vertices[culprit->m_startVertex];
+    //         const wad::Vertex& v2 = m_map.m_vertices[culprit->m_endVertex];
+    //         glm::vec2 mid = {(v1.m_xPosition + v2.m_xPosition) * 0.5f,(v1.m_yPosition + v2.m_yPosition) * 0.5f};
+    //         glm::vec2 edge = {v2.m_xPosition - v1.m_xPosition,v2.m_yPosition - v1.m_yPosition};
+    //         float len = std::sqrt(edge.x * edge.x + edge.y * edge.y);
+    //         glm::vec2 dir = {edge.x / len,edge.y / len};
+    //         glm::vec2 rightNormal = {dir.y,-dir.x};
+    //         glm::vec2 leftNormal = {-dir.y,dir.x};
+    //         constexpr float eps = 0.1f;
+    //         glm::vec2 rightProbe = {mid.x + rightNormal.x * eps,mid.y + rightNormal.y * eps};
+    //         glm::vec2 leftProbe = {mid.x + leftNormal.x * eps,mid.y + leftNormal.y * eps};
+
+    //         uint16_t sidedef = 0xFFFF;
+
+    //         if(shape.containsPoint(rightProbe, m_map)) {
+    //             sidedef = culprit->m_frontSidedef;
+    //         }
+    //         else if(shape.containsPoint(leftProbe, m_map)) {
+    //             sidedef = culprit->m_backSidedef;
+    //         }
+    //         else {
+    //             assert(false && "Should be unreachable");
+    //         }
+
+    //         if(sidedef != 0xFFFF && m_map.m_sidedefs[sidedef].m_sectorNumber == sectorIdx) {
+    //             allUseless = false;
+    //             break;
+    //         }
+    //     }
+    //     if(allUseless) shape.m_kind = Shape::Kind::Hole;
+    // }
+    std::sort(shapes.begin(), shapes.end(), [](auto& shape1, auto& shape2) { return std::abs(shape1.m_area) < std::abs(shape2.m_area); });
+
+    for(auto& shape : shapes) {
+        // bool allUseless = true;
+        // for(int i = -1; i < (int)shape.m_vertices.size() - 1; i++) {
+        //     uint16_t from = i == -1 ? shape.m_vertices.back() : shape.m_vertices[i];
+        //     uint16_t to = shape.m_vertices[i+1];
+            uint16_t from = shape.m_vertices.back();
+            uint16_t to = shape.m_vertices.front();
+            const wad::Linedef* culprit = nullptr;
+            for(size_t idx : graph.m_mapping.at(from)) {
+                const HalfEdge& edge = graph.m_list[idx];
+                if(edge.m_to != to) continue;
+                culprit = edge.m_linedef;
                 break;
             }
-
             assert(culprit);
+            bool sameDirection = from == culprit->m_startVertex;
+            bool ccw = shape.m_area > 0;
 
-            const wad::Vertex& v1 = m_map.m_vertices[culprit->m_startVertex];
-            const wad::Vertex& v2 = m_map.m_vertices[culprit->m_endVertex];
-            glm::vec2 mid = {(v1.m_xPosition + v2.m_xPosition) * 0.5f,(v1.m_yPosition + v2.m_yPosition) * 0.5f};
-            glm::vec2 edge = {v2.m_xPosition - v1.m_xPosition,v2.m_yPosition - v1.m_yPosition};
-            float len = std::sqrt(edge.x * edge.x + edge.y * edge.y);
-            glm::vec2 dir = {edge.x / len,edge.y / len};
-            glm::vec2 rightNormal = {dir.y,-dir.x};
-            glm::vec2 leftNormal = {-dir.y,dir.x};
-            constexpr float eps = 1.0f;
-            glm::vec2 rightProbe = {mid.x + rightNormal.x * eps,mid.y + rightNormal.y * eps};
-            glm::vec2 leftProbe = {mid.x + leftNormal.x * eps,mid.y + leftNormal.y * eps};
-
-            uint16_t sidedef = 0xFFFF;
-
-            if(shape.containsPoint(rightProbe, m_map)) {
-                sidedef = culprit->m_frontSidedef;
-            }
-            else if(shape.containsPoint(leftProbe, m_map)) {
-                sidedef = culprit->m_backSidedef;
+            uint16_t interior = 0;
+            if(ccw) {
+                interior = sameDirection ? culprit->m_backSidedef : culprit->m_frontSidedef;
             }
             else {
-                assert(false && "Should be unreachable");
+                interior = sameDirection ? culprit->m_frontSidedef : culprit->m_backSidedef;
             }
 
-            if(sidedef == 0xFFFF || m_map.m_sidedefs[sidedef].m_sectorNumber != sectorIdx) {
-                shape.m_useless = true;
-                break;
+            if(interior == 0xFFFF && m_map.m_sidedefs[interior].m_sectorNumber != sectorIdx) {
+                shape.m_kind = Shape::Kind::Hole;
             }
+
+            // if(interior != 0xFFFF && m_map.m_sidedefs[interior].m_sectorNumber == sectorIdx) {
+            //     allUseless = false;
+            //     break;
+            // }
+        // }
+        // if(allUseless) shape.m_kind = Shape::Kind::Hole;
+    }
+
+    for(size_t i = 1; i < shapes.size(); i++) {
+        auto& shape1 = shapes[i];
+        if(shape1.m_kind != Shape::Kind::Shape) continue;
+        for(int64_t j = i-1; j >= 0; j--) {
+            auto& shape2 = shapes[j];
+            if(shape2.m_kind != Shape::Kind::Shape || !shape1.sharesAnyVertices(shape2)) continue;
+            shape2.m_kind = Shape::Kind::Useless;
         }
     }
 
-    std::sort(shapes.begin(), shapes.end(), [](auto& shape1, auto& shape2) { return shape1.size() < shape2.size(); });
-
-    // for(size_t i = 1; i < shapes.size(); i++) {
-    //     auto& shape1 = shapes[i];
-    //     if(shape1.m_useless) continue;
-    //     for(int64_t j = i-1; j >= 0; j--) {
-    //         auto& shape2 = shapes[j];
-    //         if(!shape2.m_useless || !shape1.contains(shape2, m_map)) continue;
-    //         shape1.m_useless = true;
-    //     }
-    // }
-
-    // std::erase_if(shapes, [](const ShapeNew& shape){ return shape.m_useless; });
+    std::erase_if(shapes, [](const Shape& shape){ return shape.m_kind == Shape::Kind::Useless; });
 }

@@ -30,19 +30,19 @@ void DoomLayer::onInit() {
 
     Mesher mesher(m_map);
 
-    for(size_t i = 0; i < m_map.m_sectors.size(); i++) {
-        m_shapes.push_back(mesher.detectShapesNew(i));
-    }
+    // for(size_t i = 0; i < m_map.m_sectors.size(); i++) {
+    //     m_shapes.push_back(mesher.detectShapesNew(i));
+    // }
 
     std::vector<WallResult> walls = mesher.generateWalls();
-    // std::vector<GroundResult> ground = mesher.generateGroundNew();
+    std::vector<GroundResult> ground = mesher.generateGroundNew();
 
-    // for(const auto& meshRes : ground) {
-    //     auto staticMesh = m_scene.addGameObject();
-    //     auto meshRenderer = staticMesh->addComponent<MeshRenderer>();
-    //     meshRenderer->setMesh(meshRes.m_mesh);
-    //     meshRenderer->setMaterial(meshRes.m_material);
-    // }
+    for(const auto& meshRes : ground) {
+        auto staticMesh = m_scene.addGameObject();
+        auto meshRenderer = staticMesh->addComponent<MeshRenderer>();
+        meshRenderer->setMesh(meshRes.m_mesh);
+        meshRenderer->setMaterial(meshRes.m_material);
+    }
 
     for(const auto& meshRes : walls) {
         auto staticMesh = m_scene.addGameObject();
@@ -124,7 +124,7 @@ void DoomLayer::gui() {
         ImGui::End();
     }
 
-    m_mapCanvas.draw(m_game.get(), {m_camera->getTransform().getPosition().x, m_camera->getTransform().getPosition().z}, m_selectedShape);
+    m_mapCanvas.draw(m_game.get(), {m_camera->getTransform().getPosition().x, m_camera->getTransform().getPosition().z});
 
     ImGui::Begin("Viewport");
     ImVec2 viewportSize = ImGui::GetContentRegionAvail();
@@ -145,7 +145,11 @@ void DoomLayer::gui() {
 
             std::string groupLabel = std::format("Group {} ({} shapes)", i, shapes.size());
 
-            if (ImGui::TreeNode(groupLabel.c_str())) {
+            bool treeNodeOpen = ImGui::TreeNode(groupLabel.c_str());
+            if(ImGui::IsItemHovered() && shapes.size() < 100) {
+                for(auto& shape : shapes) m_mapCanvas.addShapeToDraw(&shape);
+            }
+            if(treeNodeOpen) {
 
                 ImGuiListClipper clipper;
                 clipper.Begin(static_cast<int>(shapes.size()));
@@ -164,8 +168,10 @@ void DoomLayer::gui() {
                             ImGuiTreeNodeFlags_Leaf |
                             ImGuiTreeNodeFlags_NoTreePushOnOpen;
 
-                        if (selected)
+                        if (selected) {
                             flags |= ImGuiTreeNodeFlags_Selected;
+                            m_mapCanvas.addShapeToDraw(shape);
+                        }
 
                         ImGui::TreeNodeEx(label.c_str(), flags);
 

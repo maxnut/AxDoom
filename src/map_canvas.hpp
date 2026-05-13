@@ -1,8 +1,9 @@
 #pragma once
 
 #include <imgui.h>
+#include <vector>
 
-class ShapeNew;
+class Shape;
 
 // Forward declarations from your engine
 namespace doom {
@@ -15,7 +16,8 @@ namespace doom {
 
 class MapCanvas {
 public:
-    void draw(doom::Game* game, ImVec2 playerPos, const ShapeNew* shape = nullptr, const char* title = "Doom Map");
+    void addShapeToDraw(const Shape* shape) { m_shapeDrawList.push_back(shape); }
+    void draw(doom::Game* game, ImVec2 playerPos, const char* title = "Doom Map");
     
 private:
     void handleInput(const ImVec2& canvasPos,
@@ -34,7 +36,7 @@ private:
                       const ImVec2& canvasPos,
                       const ImVec2& canvasSize);
 
-    void drawShape(ImDrawList* drawList, const ShapeNew* shape, doom::Game* game, const ImVec2& canvasPos, const ImVec2& canvasSize);
+    void drawShape(ImDrawList* drawList, const Shape* shape, doom::Game* game, const ImVec2& canvasPos, const ImVec2& canvasSize);
 
     void drawMobjs(ImDrawList* drawList,
                    doom::Game* game,
@@ -60,5 +62,7 @@ private:
     float m_maxX = 0.0f;
     float m_minY = 0.0f;
     float m_maxY = 0.0f;
+
+    std::vector<const Shape*> m_shapeDrawList;
 
 };

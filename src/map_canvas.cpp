@@ -7,7 +7,7 @@
 
 using namespace doom;
 
-void MapCanvas::draw(Game* game, ImVec2 playerPos, const ShapeNew* shape, const char* title) {
+void MapCanvas::draw(Game* game, ImVec2 playerPos, const char* title) {
     if (!game)
         return;
 
@@ -48,11 +48,13 @@ void MapCanvas::draw(Game* game, ImVec2 playerPos, const ShapeNew* shape, const 
 
     drawLinedefs(drawList, game, canvasPos, canvasSize);
 
-    if(shape) drawShape(drawList, shape, game, canvasPos, canvasSize);
+    for(const Shape* shape : m_shapeDrawList) drawShape(drawList, shape, game, canvasPos, canvasSize);
 
     drawMobjs(drawList, game, playerPos, canvasPos, canvasSize);
 
     ImGui::End();
+
+    m_shapeDrawList.clear();
 }
 
 void MapCanvas::handleInput(const ImVec2& canvasPos,
@@ -253,7 +255,7 @@ ImVec2 MapCanvas::screenToWorld(const ImVec2& screen,
     );
 }
 
-void MapCanvas::drawShape(ImDrawList* drawList, const ShapeNew* shape, doom::Game* game, const ImVec2& canvasPos, const ImVec2& canvasSize) {
+void MapCanvas::drawShape(ImDrawList* drawList, const Shape* shape, doom::Game* game, const ImVec2& canvasPos, const ImVec2& canvasSize) {
     auto& map = game->m_map;
     for(int i = -1; i < (int)shape->m_vertices.size() - 1; i++) {
         doom::Vertex start = i == -1 ? map.m_vertices[shape->m_vertices.back()] : map.m_vertices[shape->m_vertices[i]];
@@ -273,10 +275,14 @@ void MapCanvas::drawShape(ImDrawList* drawList, const ShapeNew* shape, doom::Gam
             canvasSize
         );
 
+        ImU32 col = shape->m_kind == Shape::Kind::Hole ? IM_COL32(200, 200, 0, 255) :
+            shape->m_kind == Shape::Kind::Useless ? IM_COL32(255, 0, 0, 255) :
+            IM_COL32(10, 220, 10, 255);
+
         drawList->AddLine(
             p1,
             p2,
-            IM_COL32(10, 220, 10, 255),
+            col,
             2.0f
         );
     }
