@@ -1,292 +1,508 @@
 #include "wad.hpp"
-#include "util.hpp"
+#include "wad/types.hpp"
+#include "zlib/zlib.h"
 
+#include <cassert>
 #include <cstring>
+#include <iostream>
 #include <optional>
+#include <sstream>
 
 namespace wad {
 
-    template <typename T>
-    void Wad::addLumpToArray(size_t lumpSize, std::vector<T>& array, LumpEntry& lumpEntry) {
-        const size_t number = lumpEntry.m_size / lumpSize; 
+template <typename T> void Wad::addLumpToArray(size_t lumpEntrySize, std::vector<T>& array, size_t size) {
+    const size_t number = size / lumpEntrySize;
+    array.reserve(number);
+    for (size_t i = 0; i < number; i++) {
+        array.push_back(T(m_reader));
+    }
+}
 
-        for (size_t i = 0; i < number; i++) {
-            array.push_back(T(m_reader));
-        }
+template <typename T>
+void Wad::addLumpToArray(size_t lumpEntrySize, std::vector<T>& array, size_t size, std::function<void(T&)> readFn) {
+    const size_t number = size / lumpEntrySize;
+    array.reserve(number);
+    for (size_t i = 0; i < number; i++) {
+        readFn(array.emplace_back());
+    }
+}
+
+Wad::Wad(const std::string& path)
+    : m_reader(path) {
+    m_header = Header(m_reader);
+
+    m_reader.seek(m_header.m_directoryOffset);
+
+    for (int i = 0; i < m_header.m_numLumps; i++) {
+        LumpEntry entry(m_reader);
+        addLump(entry.m_name, entry);
     }
 
-    Wad::Wad(const std::string& path) {
-        m_reader = Reader(path);
+    std::optional<Map> currentMap;
+    std::vector<size_t> spriteLumpIdx;
 
-        m_header = Header(m_reader);
+    bool isSprites = false;
 
-        m_reader.seek(m_header.m_directoryOffset);
+    for (size_t i = 0; i < m_directoryFastAccess.size(); i++) {
+        auto& lumpEntry = m_directoryFastAccess[i];
+        m_reader.seek(lumpEntry.m_pos);
 
-        for (int i = 0; i < m_header.m_numLumps; i++) {
-            LumpEntry entry(m_reader);
-            addLump(entry.m_name, entry);
-        }
+        // markers
+        if (lumpEntry.m_size == 0) {
+            if ((lumpEntry.m_name.starts_with("MAP") && lumpEntry.m_name != "MAPINFO") ||
+                (lumpEntry.m_name.size() == 4 && lumpEntry.m_name.at(0) == 'E' && lumpEntry.m_name.at(2) == 'M')) {
+                if (currentMap)
+                    m_maps.push_back(currentMap.value());
 
-        std::optional<Map> currentMap;
-        std::vector<size_t> spriteLumpIdx;
-
-        bool isSprites = false;
-
-        for(size_t i = 0; i < m_directoryFastAccess.size(); i++) {
-            auto& lumpEntry = m_directoryFastAccess[i];
-            m_reader.seek(lumpEntry.m_pos);
-
-            // markers
-            if(lumpEntry.m_size == 0) {
-                if((lumpEntry.m_name.starts_with("MAP") && lumpEntry.m_name != "MAPINFO") || (lumpEntry.m_name.size() == 4 && lumpEntry.m_name.at(0) == 'E' && lumpEntry.m_name.at(2) == 'M')) {
-                    if(currentMap)
-                        m_maps.push_back(currentMap.value());
-                    
-                    currentMap = Map(lumpEntry.m_name);
-                    currentMap->m_lump = &lumpEntry;
-                }
-                else if(lumpEntry.m_name == "S_START") {
-                    isSprites = true;
-                }
-                else if(lumpEntry.m_name == "S_END") {
-                    isSprites = false;
-                }
-            }
-
-            if(lumpEntry.m_name.starts_with("THINGS")) {
-                currentMap->m_thingsLump = &lumpEntry;
-                addLumpToArray<Thing>(10, currentMap->m_things, lumpEntry);
-            }
-            else if(lumpEntry.m_name.starts_with("LINEDEFS")) {
-                currentMap->m_linedefsLump = &lumpEntry;
-                addLumpToArray<Linedef>(14, currentMap->m_linedefs, lumpEntry);
-            }
-            else if(lumpEntry.m_name.starts_with("SIDEDEFS")) {
-                currentMap->m_sidedefsLump = &lumpEntry;
-                addLumpToArray<Sidedef>(30, currentMap->m_sidedefs, lumpEntry);
-            }
-            else if(lumpEntry.m_name.starts_with("VERTEXES")) {
-                currentMap->m_verticesLump = &lumpEntry;
-                addLumpToArray<Vertex>(4, currentMap->m_vertices, lumpEntry);
-            }
-            else if(lumpEntry.m_name.starts_with("SEGS")) {
-                currentMap->m_segsLump = &lumpEntry;
-            }
-            else if(lumpEntry.m_name.starts_with("SSECTORS")) {
-                currentMap->m_subsectorsLump = &lumpEntry;
-            }
-            else if(lumpEntry.m_name.starts_with("NODES")) {
-                currentMap->m_nodesLump = &lumpEntry;
-            }
-            else if(lumpEntry.m_name.starts_with("SECTORS")) {
-                currentMap->m_sectorsLump = &lumpEntry;
-                addLumpToArray<Sector>(26, currentMap->m_sectors, lumpEntry);
-            }
-            else if(lumpEntry.m_name.starts_with("PLAYPAL")) {
-                addLumpToArray<Playpal>(768, m_palettes, lumpEntry);
-            }
-            else if(lumpEntry.m_name == "BLOCKMAP") {
-                currentMap->m_blockmapLump = &lumpEntry;
-                currentMap->m_blockmap.read(m_reader, lumpEntry.m_size);
-            }
-            else if(lumpEntry.m_name == "PNAMES") {
-                m_patchNames = PatchNames(m_reader);
-            }
-            else if(lumpEntry.m_name == "TEXTURE1") {
-                m_texture1 = TextureX(m_reader);
-            }
-            else if(lumpEntry.m_name == "TEXTURE2") {
-                m_texture2 = TextureX(m_reader);
-            }
-            else { //manually check types
-                if(Patch::checkValid(lumpEntry, m_reader)) {
-                    Patch patch(m_reader);
-                    m_patches.insert({lumpEntry.m_name, patch});
-                    if(isSprites) spriteLumpIdx.push_back(i);
-                }
-                else if(Flat::checkValid(lumpEntry, m_reader)) {
-                    Flat flat(m_reader);
-                    m_flats.insert({lumpEntry.m_name, flat});
-                }
+                currentMap = Map(lumpEntry.m_name);
+                currentMap->m_lump = &lumpEntry;
+            } else if (lumpEntry.m_name == "S_START") {
+                isSprites = true;
+            } else if (lumpEntry.m_name == "S_END") {
+                isSprites = false;
             }
         }
 
-        if(currentMap) {
-            m_maps.push_back(currentMap.value());
-        }
-
-        for(auto& map : m_maps) {
-            determineNodeVersion(map);
-        }
-
-        for(size_t idx : spriteLumpIdx) {
-            auto& lump = m_directoryFastAccess[idx];
-            m_sprites.push_back({&lump, &m_patches[lump.m_name]});
-        }
-
-        for(const std::string& patchName : m_patchNames.m_patches) {
-            if(m_patches.contains(patchName))
-                continue;
-
-            LumpEntry* patchLump = getLump(patchName);
-
-            if(patchLump && patchLump->m_pos > 0 && Patch::checkValid(*patchLump, m_reader)) {
-                m_reader.seek(patchLump->m_pos);
-
+        if (lumpEntry.m_name.starts_with("THINGS")) {
+            currentMap->m_thingsLump = &lumpEntry;
+        } else if (lumpEntry.m_name.starts_with("LINEDEFS")) {
+            currentMap->m_linedefsLump = &lumpEntry;
+        } else if (lumpEntry.m_name.starts_with("SIDEDEFS")) {
+            currentMap->m_sidedefsLump = &lumpEntry;
+        } else if (lumpEntry.m_name.starts_with("VERTEXES")) {
+            currentMap->m_verticesLump = &lumpEntry;
+        } else if (lumpEntry.m_name.starts_with("SEGS")) {
+            currentMap->m_segsLump = &lumpEntry;
+        } else if (lumpEntry.m_name.starts_with("SSECTORS")) {
+            currentMap->m_subsectorsLump = &lumpEntry;
+        } else if (lumpEntry.m_name.starts_with("NODES")) {
+            currentMap->m_nodesLump = &lumpEntry;
+        } else if (lumpEntry.m_name.starts_with("SECTORS")) {
+            currentMap->m_sectorsLump = &lumpEntry;
+        } else if (lumpEntry.m_name.starts_with("PLAYPAL")) {
+            addLumpToArray<Playpal>(768, m_palettes, lumpEntry.m_size);
+        } else if (lumpEntry.m_name == "BLOCKMAP") {
+            currentMap->m_blockmapLump = &lumpEntry;
+        } else if (lumpEntry.m_name == "PNAMES") {
+            m_patchNames = PatchNames(m_reader);
+        } else if (lumpEntry.m_name == "TEXTURE1") {
+            m_texture1 = TextureX(m_reader);
+        } else if (lumpEntry.m_name == "TEXTURE2") {
+            m_texture2 = TextureX(m_reader);
+        } else { //manually check types
+            if (Patch::checkValid(lumpEntry, m_reader)) {
                 Patch patch(m_reader);
-                m_patches.insert({patchName, patch});
+                m_patches.insert({lumpEntry.m_name, patch});
+                if (isSprites)
+                    spriteLumpIdx.push_back(i);
+            } else if (Flat::checkValid(lumpEntry, m_reader)) {
+                Flat flat(m_reader);
+                m_flats.insert({lumpEntry.m_name, flat});
             }
         }
     }
 
-    void Wad::addLump(const std::string& name, LumpEntry& entry) {
-        std::string newName = name;
-
-        if(m_directory.find(newName) != m_directory.end()) {
-            if(m_foundCount.find(name) == m_foundCount.end())
-                m_foundCount[name] = 0;
-            
-            m_foundCount[name]++;
-            newName = name + "_" + std::to_string(m_foundCount[name]);
-        }
-
-        m_directoryFastAccess.push_back(entry);
-        m_directory[newName] = m_directoryFastAccess.back();
+    if (currentMap) {
+        m_maps.push_back(currentMap.value());
     }
 
-    std::vector<unsigned char> Wad::getPatchAsPixels(Patch& patch, const Playpal& palette) {
-        const int channels = 4;
+    for (auto& map : m_maps) {
+        determineNodeVersion(map);
+    }
 
-        std::vector<unsigned char> pixels;
-        pixels.resize(patch.m_width * patch.m_height * channels, 0);
+    for (size_t idx : spriteLumpIdx) {
+        auto& lump = m_directoryFastAccess[idx];
+        m_sprites.push_back({&lump, &m_patches[lump.m_name]});
+    }
 
-        for(int x = 0; x < patch.m_width; x++) {
-            for(Post& p : patch.m_posts.at(x)) {
-                for(int y = 0; y < p.m_paletteIndices.size(); y++) {
-                    int yOffsetted = p.m_topDelta + y;
+    for (const std::string& patchName : m_patchNames.m_patches) {
+        if (m_patches.contains(patchName))
+            continue;
 
-                    int index = p.m_paletteIndices.at(y);
-                    Color c = palette.m_color.at(index);
-                    int dataIndex = (yOffsetted * patch.m_width + x) * channels;
+        LumpEntry* patchLump = getLump(patchName);
 
-                    pixels[dataIndex] = c.m_red;
-                    pixels[dataIndex + 1] = c.m_green;
-                    pixels[dataIndex + 2] = c.m_blue;
-                    pixels[dataIndex + 3] = 255;
-                }
+        if (patchLump && patchLump->m_pos > 0 && Patch::checkValid(*patchLump, m_reader)) {
+            m_reader.seek(patchLump->m_pos);
+
+            Patch patch(m_reader);
+            m_patches.insert({patchName, patch});
+        }
+    }
+}
+
+void Wad::addLump(const std::string& name, LumpEntry& entry) {
+    std::string newName = name;
+
+    if (m_directory.find(newName) != m_directory.end()) {
+        if (m_foundCount.find(name) == m_foundCount.end())
+            m_foundCount[name] = 0;
+
+        m_foundCount[name]++;
+        newName = name + "_" + std::to_string(m_foundCount[name]);
+    }
+
+    m_directoryFastAccess.push_back(entry);
+    m_directory[newName] = m_directoryFastAccess.back();
+}
+
+std::vector<unsigned char> Wad::getPatchAsPixels(Patch& patch, const Playpal& palette) {
+    const int channels = 4;
+
+    std::vector<unsigned char> pixels;
+    pixels.resize(patch.m_width * patch.m_height * channels, 0);
+
+    for (int x = 0; x < patch.m_width; x++) {
+        for (Post& p : patch.m_posts.at(x)) {
+            for (int y = 0; y < p.m_paletteIndices.size(); y++) {
+                int yOffsetted = p.m_topDelta + y;
+
+                int index = p.m_paletteIndices.at(y);
+                Color c = palette.m_color.at(index);
+                int dataIndex = (yOffsetted * patch.m_width + x) * channels;
+
+                pixels[dataIndex] = c.m_red;
+                pixels[dataIndex + 1] = c.m_green;
+                pixels[dataIndex + 2] = c.m_blue;
+                pixels[dataIndex + 3] = 255;
             }
         }
-
-        return pixels;
     }
 
-    std::vector<unsigned char> Wad::getTextureAsPixels(MapTexture& texture, const Playpal& palette) {
-        const int channels = 4;
+    return pixels;
+}
 
-        std::vector<unsigned char> pixels;
-        pixels.resize(texture.m_width * texture.m_height * channels, 0);
+std::vector<unsigned char> Wad::getTextureAsPixels(MapTexture& texture, const Playpal& palette) {
+    const int channels = 4;
 
-        for(MapPatch& mappatch : texture.m_patches) {
-            const std::string& patchName = m_patchNames.m_patches.at(mappatch.m_patchIndex);
+    std::vector<unsigned char> pixels;
+    pixels.resize(texture.m_width * texture.m_height * channels, 0);
 
-            if(!m_patches.contains(patchName))
-                continue;
+    for (MapPatch& mappatch : texture.m_patches) {
+        const std::string& patchName = m_patchNames.m_patches.at(mappatch.m_patchIndex);
 
-            Patch& patch = m_patches.at(patchName);
-            std::vector<unsigned char> patchPixels = getPatchAsPixels(patch, palette);
+        if (!m_patches.contains(patchName))
+            continue;
 
-            for(int x = 0; x < patch.m_width; x++) {
-                for(int y = 0; y < patch.m_height; y++) {
-                    int pixelX = mappatch.m_xOrigin + x;
-                    int pixelY = mappatch.m_yOrigin + y;
+        Patch& patch = m_patches.at(patchName);
+        std::vector<unsigned char> patchPixels = getPatchAsPixels(patch, palette);
 
-                    if(pixelX < 0 || pixelX >= texture.m_width || pixelY < 0 || pixelY >= texture.m_height)
-                        continue;
+        for (int x = 0; x < patch.m_width; x++) {
+            for (int y = 0; y < patch.m_height; y++) {
+                int pixelX = mappatch.m_xOrigin + x;
+                int pixelY = mappatch.m_yOrigin + y;
 
-                    int textureIndex = (pixelY * texture.m_width + pixelX) * channels;
+                if (pixelX < 0 || pixelX >= texture.m_width || pixelY < 0 || pixelY >= texture.m_height)
+                    continue;
 
-                    int flippedY = patch.m_height - 1 - y;
-                    int patchIndex = (flippedY * patch.m_width + x) * channels;
+                int textureIndex = (pixelY * texture.m_width + pixelX) * channels;
 
-                    pixels[textureIndex] = patchPixels.at(patchIndex);
-                    pixels[textureIndex + 1] = patchPixels.at(patchIndex + 1);
-                    pixels[textureIndex + 2] = patchPixels.at(patchIndex + 2);
-                    pixels[textureIndex + 3] = patchPixels.at(patchIndex + 3);
-                }
+                int flippedY = patch.m_height - 1 - y;
+                int patchIndex = (flippedY * patch.m_width + x) * channels;
+
+                pixels[textureIndex] = patchPixels.at(patchIndex);
+                pixels[textureIndex + 1] = patchPixels.at(patchIndex + 1);
+                pixels[textureIndex + 2] = patchPixels.at(patchIndex + 2);
+                pixels[textureIndex + 3] = patchPixels.at(patchIndex + 3);
             }
         }
-
-        return pixels;
     }
 
-    std::vector<unsigned char> Wad::getFlatAsPixels(Flat& flat, const Playpal& palette) {
-        const int channels = 4;
-        const int w = 64, h = 64;
+    return pixels;
+}
 
-        std::vector<unsigned char> pixels;
-        pixels.resize(64 * w * channels, 0);
+std::vector<unsigned char> Wad::getFlatAsPixels(Flat& flat, const Playpal& palette) {
+    const int channels = 4;
+    const int w = 64, h = 64;
 
-        for(int x = 0; x < w; x++) {
-            for(int y = 0; y < h; y++) {
-                int paletteIdx = y * w + x;
-                int idx = paletteIdx * channels;
+    std::vector<unsigned char> pixels;
+    pixels.resize(64 * w * channels, 0);
 
-                Color c = palette.m_color.at(flat.m_paletteIndices.at(paletteIdx));
+    for (int x = 0; x < w; x++) {
+        for (int y = 0; y < h; y++) {
+            int paletteIdx = y * w + x;
+            int idx = paletteIdx * channels;
 
-                pixels[idx] = c.m_red;
-                pixels[idx + 1] = c.m_green;
-                pixels[idx + 2] = c.m_blue;
-                pixels[idx + 3] = 255;
+            Color c = palette.m_color.at(flat.m_paletteIndices.at(paletteIdx));
+
+            pixels[idx] = c.m_red;
+            pixels[idx + 1] = c.m_green;
+            pixels[idx + 2] = c.m_blue;
+            pixels[idx + 3] = 255;
+        }
+    }
+
+    return pixels;
+}
+
+void Wad::determineNodeVersion(Map& map) {
+    map.m_nodeVersion = NodeVersion::DefaultBspNodes;
+
+    if (checkForIdentifier(map.m_subsectorsLump, "ZGL") || checkForIdentifier(map.m_subsectorsLump, "XGL")) {
+        map.m_zNodesLump = map.m_subsectorsLump;
+    }
+
+    if (checkForIdentifier(map.m_zNodesLump, "XGLN")) {
+        map.m_nodeVersion = NodeVersion::ZDoomXGLNNodes;
+    } else if (checkForIdentifier(map.m_zNodesLump, "ZGLN")) {
+        map.m_nodeVersion = NodeVersion::ZDoomZGLNNodes;
+    } else if (checkForIdentifier(map.m_zNodesLump, "ZGL2")) {
+        map.m_nodeVersion = NodeVersion::ZDoomZGL2Nodes;
+    } else if (checkForIdentifier(map.m_zNodesLump, "XGL2")) {
+        map.m_nodeVersion = NodeVersion::ZDoomXGL2Nodes;
+    } else if (checkForIdentifier(map.m_zNodesLump, "ZGL3")) {
+        map.m_nodeVersion = NodeVersion::ZDoomZGL3Nodes;
+    } else if (checkForIdentifier(map.m_zNodesLump, "XGL3")) {
+        map.m_nodeVersion = NodeVersion::ZDoomXGL3Nodes;
+    } else if (checkForIdentifier(map.m_nodesLump, "XNOD")) {
+        map.m_nodeVersion = NodeVersion::ZDoomXNODNodes;
+    } else if (checkForIdentifier(map.m_nodesLump, "ZNOD")) {
+        map.m_nodeVersion = NodeVersion::ZDoomZNODNodes;
+    } else if (checkForIdentifier(map.m_nodesLump, "xNd4\0\0\0\0")) {
+        map.m_nodeVersion = NodeVersion::DeepBspV4Nodes;
+    }
+}
+
+bool Wad::checkForIdentifier(LumpEntry* lump, const std::string& id) {
+    if (!lump)
+        return false;
+    std::streamoff org = m_reader.position();
+    m_reader.seek(lump->m_pos);
+    auto comp = m_reader.readBytes(id.size());
+    bool res = std::memcmp(id.data(), comp.data(), id.size()) == 0;
+    m_reader.seek(org);
+    return res;
+}
+
+static int inflateMemoryWithHint(
+    unsigned char* in, int64_t inLength, unsigned char** out, int64_t* outLength, int64_t outLengthHint) {
+    /* ret value */
+    int err = Z_OK;
+
+    int64_t bufferSize = outLengthHint;
+    *out = (unsigned char*)malloc(bufferSize);
+
+    z_stream d_stream; /* decompression stream */
+    d_stream.zalloc = (alloc_func)0;
+    d_stream.zfree = (free_func)0;
+    d_stream.opaque = (voidpf)0;
+
+    d_stream.next_in = in;
+    d_stream.avail_in = static_cast<unsigned int>(inLength);
+    d_stream.next_out = *out;
+    d_stream.avail_out = static_cast<unsigned int>(bufferSize);
+
+    /* window size to hold 256k */
+    if ((err = inflateInit2(&d_stream, 15 + 32)) != Z_OK)
+        return err;
+
+    for (;;) {
+        err = inflate(&d_stream, Z_NO_FLUSH);
+
+        if (err == Z_STREAM_END) {
+            break;
+        }
+
+        switch (err) {
+        case Z_NEED_DICT:
+            err = Z_DATA_ERROR;
+        case Z_DATA_ERROR:
+        case Z_MEM_ERROR:
+            inflateEnd(&d_stream);
+            return err;
+        }
+
+        static constexpr size_t BUFFER_INC_FACTOR = 2;
+
+        // not enough memory ?
+        if (err != Z_STREAM_END) {
+            *out = (unsigned char*)realloc(*out, bufferSize * BUFFER_INC_FACTOR);
+
+            /* not enough memory, ouch */
+            if (!*out) {
+                inflateEnd(&d_stream);
+                return Z_MEM_ERROR;
+            }
+
+            d_stream.next_out = *out + bufferSize;
+            d_stream.avail_out = static_cast<unsigned int>(bufferSize);
+            bufferSize *= BUFFER_INC_FACTOR;
+        }
+    }
+
+    *outLength = bufferSize - d_stream.avail_out;
+    err = inflateEnd(&d_stream);
+    return err;
+}
+
+static int64_t inflateMemoryWithHint(unsigned char* in, int64_t inLength, unsigned char** out, int64_t outLengthHint) {
+    int64_t outLength = 0;
+    int err = inflateMemoryWithHint(in, inLength, out, &outLength, outLengthHint);
+
+    if (err != Z_OK || *out == nullptr) {
+        if (err == Z_MEM_ERROR) {
+            std::cout << "Out of memory while decompressing map data!";
+        } else if (err == Z_VERSION_ERROR) {
+            std::cout << "Incompatible zlib version!";
+        } else if (err == Z_DATA_ERROR) {
+            std::cout << "Incorrect zlib compressed data!";
+        } else {
+            std::cout << "Unknown error while decompressing map data! " << err;
+        }
+
+        if (*out) {
+            free(*out);
+            *out = nullptr;
+        }
+        outLength = 0;
+    }
+
+    return outLength;
+}
+
+static int64_t inflateMemory(unsigned char* in, int64_t inLength, unsigned char** out) {
+    return inflateMemoryWithHint(in, inLength, out, (size_t)256 * (size_t)1024);
+}
+
+void Wad::loadZNodes(Map& map, LumpEntry* lump, int glnodes) {
+    m_reader.seek(lump->m_pos + 4);
+    std::stringstream ss(std::ios::in | std::ios::out | std::ios::binary);
+
+    if (map.m_nodeVersion == NodeVersion::ZDoomZNODNodes || map.m_nodeVersion == NodeVersion::ZDoomZGLNNodes ||
+        map.m_nodeVersion == NodeVersion::ZDoomZGL2Nodes || map.m_nodeVersion == NodeVersion::ZDoomZGL3Nodes) {
+        std::vector<char> data = m_reader.readBytes(lump->m_size - 4);
+        unsigned char* a = nullptr;
+        int64_t len = inflateMemory((unsigned char*)data.data(), data.size(), &a);
+        ss.write((char*)a, len);
+    } else {
+        std::vector<char> data = m_reader.readBytes(lump->m_size - 4);
+        ss.write(data.data(), data.size());
+    }
+
+    Reader memoryReader(ss);
+    uint32_t originalVertices = memoryReader.readUInt();
+    uint32_t newVertices = memoryReader.readUInt();
+
+    map.m_vertices.resize(originalVertices + newVertices);
+
+    for (size_t i = 0; i < newVertices; i++) {
+        wad::Vertex& vert = map.m_vertices[i + originalVertices];
+        vert.m_xPosition = memoryReader.readInt();
+        vert.m_yPosition = memoryReader.readInt();
+    }
+
+    uint32_t numSubs = memoryReader.readUInt();
+    map.m_subsectors.resize(numSubs);
+    int curSeg = 0;
+    for (size_t i = 0; i < map.m_subsectors.size(); i++) {
+        wad::Subsector& sub = map.m_subsectors[i];
+        sub.m_firstSeg = curSeg;
+        sub.readZNode(memoryReader);
+        curSeg += sub.m_numSeg;
+    }
+
+    uint32_t numSeg = memoryReader.readUInt();
+
+    assert(numSeg == curSeg);
+
+    map.m_segs.resize(numSeg);
+
+    if (glnodes == 0) {
+        for (size_t i = 0; i < numSeg; i++) {
+            wad::Seg& seg = map.m_segs[i];
+            seg.readZNode(memoryReader);
+        }
+    } else {
+        for (size_t i = 0; i < map.m_subsectors.size(); i++) {
+            for (size_t j = 0; j < map.m_subsectors[i].m_numSeg; j++) {
+                wad::Seg& seg = map.m_segs[map.m_subsectors[i].m_firstSeg + j];
+                if (glnodes < 2)
+                    seg.readZNode(memoryReader);
+                else
+                    seg.readZNode2(memoryReader);
+                seg.m_subsectorOpt = i;
             }
         }
-
-        return pixels;
     }
 
-    void Wad::determineNodeVersion(Map& map) {
-        map.m_nodeVersion = NodeVersion::DefaultBspNodes;
-
-        if(checkForIdentifier(map.m_subsectorsLump, "ZGL") || checkForIdentifier(map.m_subsectorsLump, "XGL")) {
-            map.m_zNodesLump = map.m_subsectorsLump;
-        }
-
-        if(checkForIdentifier(map.m_zNodesLump, "XGLN")) {
-            map.m_nodeVersion = NodeVersion::ZDoomXGLNNodes;
-        }
-        else if(checkForIdentifier(map.m_zNodesLump, "ZGLN")) {
-            map.m_nodeVersion = NodeVersion::ZDoomZGLNNodes;
-        }
-        else if(checkForIdentifier(map.m_zNodesLump, "ZGL2")) {
-            map.m_nodeVersion = NodeVersion::ZDoomZGL2Nodes;
-        }
-        else if(checkForIdentifier(map.m_zNodesLump, "XGL2")) {
-            map.m_nodeVersion = NodeVersion::ZDoomXGL2Nodes;
-        }
-        else if(checkForIdentifier(map.m_zNodesLump, "ZGL3")) {
-            map.m_nodeVersion = NodeVersion::ZDoomZGL3Nodes;
-        }
-        else if(checkForIdentifier(map.m_zNodesLump, "XGL3")) {
-            map.m_nodeVersion = NodeVersion::ZDoomXGL3Nodes;
-        }
-        else if(checkForIdentifier(map.m_nodesLump, "XNOD")) {
-            map.m_nodeVersion = NodeVersion::ZDoomXNODNodes;
-        }
-        else if(checkForIdentifier(map.m_nodesLump, "ZNOD")) {
-            map.m_nodeVersion = NodeVersion::ZDoomZNODNodes;
-        }
-        else if(checkForIdentifier(map.m_nodesLump, "xNd4\0\0\0\0")) {
-            map.m_nodeVersion = NodeVersion::DeepBspV4Nodes;
-        }
+    uint32_t numNodes = memoryReader.readUInt();
+    map.m_nodes.resize(numNodes);
+    for (size_t i = 0; i < numNodes; i++) {
+        map.m_nodes[i].readZNode(memoryReader, glnodes);
     }
+}
 
-    bool Wad::checkForIdentifier(LumpEntry* lump, const std::string& id) {
-        if(!lump) return false;
-        std::streamoff org = m_reader.position();
-        m_reader.seek(lump->m_pos);
-        auto comp = m_reader.readBytes(id.size());
-        bool res = std::memcmp(id.data(), comp.data(), id.size()) == 0;
-        m_reader.seek(org);
-        return res;
+void Wad::loadMap(Map& map) {
+    m_reader.seek(map.m_thingsLump->m_pos);
+    addLumpToArray<Thing>(10, map.m_things, map.m_thingsLump->m_size);
+    m_reader.seek(map.m_linedefsLump->m_pos);
+    addLumpToArray<Linedef>(14, map.m_linedefs, map.m_linedefsLump->m_size);
+    m_reader.seek(map.m_sidedefsLump->m_pos);
+    addLumpToArray<Sidedef>(30, map.m_sidedefs, map.m_sidedefsLump->m_size);
+    m_reader.seek(map.m_verticesLump->m_pos);
+    addLumpToArray<Vertex>(4, map.m_vertices, map.m_verticesLump->m_size);
+    m_reader.seek(map.m_sectorsLump->m_pos);
+    addLumpToArray<Sector>(26, map.m_sectors, map.m_sectorsLump->m_size);
+    m_reader.seek(map.m_blockmapLump->m_pos);
+    map.m_blockmap.read(m_reader, map.m_blockmapLump->m_size);
+    switch (map.m_nodeVersion) {
+    case NodeVersion::DefaultBspNodes: {
+        m_reader.seek(map.m_subsectorsLump->m_pos);
+        addLumpToArray<Subsector>(
+            4, map.m_subsectors, map.m_subsectorsLump->m_size, [&](Subsector& e) { e.readDefault(m_reader); });
+        m_reader.seek(map.m_nodesLump->m_pos);
+        addLumpToArray<Node>(28, map.m_nodes, map.m_nodesLump->m_size, [&](Node& e) { e.readDefault(m_reader); });
+        m_reader.seek(map.m_segsLump->m_pos);
+        addLumpToArray<Seg>(12, map.m_segs, map.m_segsLump->m_size, [&](Seg& e) { e.readDefault(m_reader); });
+        break;
     }
+    case NodeVersion::DeepBspV4Nodes: {
+        m_reader.seek(map.m_subsectorsLump->m_pos + 8);
+        addLumpToArray<Subsector>(
+            6, map.m_subsectors, map.m_subsectorsLump->m_size, [&](Subsector& e) { e.readV4(m_reader); });
+        m_reader.seek(map.m_nodesLump->m_pos + 8);
+        addLumpToArray<Node>(32, map.m_nodes, map.m_nodesLump->m_size, [&](Node& e) { e.readV4(m_reader); });
+        m_reader.seek(map.m_segsLump->m_pos);
+        addLumpToArray<Seg>(16, map.m_segs, map.m_segsLump->m_size, [&](Seg& e) { e.readV4(m_reader); });
+        break;
+    }
+    case NodeVersion::ZDoomXNODNodes:
+    case NodeVersion::ZDoomZNODNodes: {
+        loadZNodes(map, map.m_nodesLump, 0);
+        break;
+    }
+    case NodeVersion::ZDoomXGLNNodes:
+    case NodeVersion::ZDoomZGLNNodes: {
+        loadZNodes(map, map.m_zNodesLump, 1);
+        break;
+    }
+    case NodeVersion::ZDoomXGL2Nodes:
+    case NodeVersion::ZDoomZGL2Nodes: {
+        loadZNodes(map, map.m_zNodesLump, 2);
+        break;
+    }
+    case NodeVersion::ZDoomXGL3Nodes:
+    case NodeVersion::ZDoomZGL3Nodes: {
+        loadZNodes(map, map.m_zNodesLump, 3);
+        break;
+    }
+    case NodeVersion::Unknown:
+    case NodeVersion::Count:
+        break;
+    }
+    map.m_loaded = true;
+}
+
+void Wad::unloadMap(Map& map) {
+    map.m_things.clear();
+    map.m_linedefs.clear();
+    map.m_sidedefs.clear();
+    map.m_vertices.clear();
+    map.m_sectors.clear();
+    map.m_blockmap = Blockmap{};
+    map.m_subsectors.clear();
+    map.m_nodes.clear();
+    map.m_segs.clear();
+    map.m_loaded = false;
+}
 
 }

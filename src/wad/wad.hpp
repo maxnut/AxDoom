@@ -3,111 +3,140 @@
 #include "reader.hpp"
 #include "types.hpp"
 
+#include <functional>
 #include <unordered_map>
 
-namespace wad
-{
-    enum class NodeVersion {
-        Unknown = -1,
-        DefaultBspNodes,
-        DeepBspV4Nodes,
-        ZDoomXNODNodes,
-        ZDoomZNODNodes,
-        ZDoomXGLNNodes,
-        ZDoomZGLNNodes,
-        ZDoomXGL2Nodes,
-        ZDoomZGL2Nodes,
-        ZDoomXGL3Nodes,
-        ZDoomZGL3Nodes,
-        Count
-    };
+namespace wad {
+enum class NodeVersion {
+    Unknown = -1,
+    DefaultBspNodes,
+    DeepBspV4Nodes,
+    ZDoomXNODNodes,
+    ZDoomZNODNodes,
+    ZDoomXGLNNodes,
+    ZDoomZGLNNodes,
+    ZDoomXGL2Nodes,
+    ZDoomZGL2Nodes,
+    ZDoomXGL3Nodes,
+    ZDoomZGL3Nodes,
+    Count
+};
 
-    struct Map {
-        std::string m_id;
+class Map {
+public:
+    Map(const std::string& id)
+        : m_id(id) {}
+    Map() = default;
 
-        std::vector<Thing> m_things;
-        std::vector<Linedef> m_linedefs;
-        std::vector<Sidedef> m_sidedefs;
-        std::vector<Vertex> m_vertices;
-        std::vector<Seg> m_segs;
-        std::vector<Subsector> m_subsectors;
-        std::vector<Node> m_nodes;
-        std::vector<Sector> m_sectors;
-        Blockmap m_blockmap;
-        NodeVersion m_nodeVersion = NodeVersion::Unknown;
+    bool isLoaded() const { return m_loaded; }
+    const std::string& getId() const { return m_id; }
+    const std::vector<Thing>& getThings() const { return m_things; }
+    const std::vector<Linedef>& getLinedefs() const { return m_linedefs; }
+    const std::vector<Sidedef>& getSidedefs() const { return m_sidedefs; }
+    const std::vector<Vertex>& getVertices() const { return m_vertices; }
+    const std::vector<Seg>& getSegs() const { return m_segs; }
+    const std::vector<Subsector>& getSubsectors() const { return m_subsectors; }
+    const std::vector<Node>& getNodes() const { return m_nodes; }
+    const std::vector<Sector>& getSectors() const { return m_sectors; }
+    const Blockmap& getBlockmap() const { return m_blockmap; }
+    NodeVersion getNodeVersion() const { return m_nodeVersion; }
 
-        LumpEntry* m_lump = nullptr;
-        LumpEntry* m_thingsLump = nullptr;
-        LumpEntry* m_linedefsLump = nullptr;
-        LumpEntry* m_sidedefsLump = nullptr;
-        LumpEntry* m_verticesLump = nullptr;
-        LumpEntry* m_segsLump = nullptr;
-        LumpEntry* m_subsectorsLump = nullptr;
-        LumpEntry* m_nodesLump = nullptr;
-        LumpEntry* m_sectorsLump = nullptr;
-        LumpEntry* m_rejectLump = nullptr;
-        LumpEntry* m_blockmapLump = nullptr;
-        LumpEntry* m_behaviorLump = nullptr;
-        LumpEntry* m_zNodesLump = nullptr;
+private:
+    std::string m_id;
 
-        Map(const std::string& id) : m_id(id) {}
-        Map() = default;
-    };
+    std::vector<Thing> m_things;
+    std::vector<Linedef> m_linedefs;
+    std::vector<Sidedef> m_sidedefs;
+    std::vector<Vertex> m_vertices;
+    std::vector<Seg> m_segs;
+    std::vector<Subsector> m_subsectors;
+    std::vector<Node> m_nodes;
+    std::vector<Sector> m_sectors;
+    Blockmap m_blockmap;
+    NodeVersion m_nodeVersion = NodeVersion::Unknown;
 
-    class Wad
-    {
-    public:
-        Wad(const std::string& path);
-        Wad() = default;
+private:
+    bool m_loaded = false;
 
-        Header getHeader() const { return m_header; }
-        PatchNames getPatchNames() const { return m_patchNames; }
-        TextureX getTexture1() const { return m_texture1; }
-        TextureX getTexture2() const { return m_texture2; }
+    LumpEntry* m_lump = nullptr;
+    LumpEntry* m_thingsLump = nullptr;
+    LumpEntry* m_linedefsLump = nullptr;
+    LumpEntry* m_sidedefsLump = nullptr;
+    LumpEntry* m_verticesLump = nullptr;
+    LumpEntry* m_segsLump = nullptr;
+    LumpEntry* m_subsectorsLump = nullptr;
+    LumpEntry* m_nodesLump = nullptr;
+    LumpEntry* m_sectorsLump = nullptr;
+    LumpEntry* m_rejectLump = nullptr;
+    LumpEntry* m_blockmapLump = nullptr;
+    LumpEntry* m_behaviorLump = nullptr;
+    LumpEntry* m_zNodesLump = nullptr;
 
-        const std::vector<LumpEntry>& getDirectory() const { return m_directoryFastAccess; }
-        const std::vector<Map>& getMaps() const { return m_maps; }
-        const std::vector<Playpal>& getPalettes() const { return m_palettes; }
-        const std::unordered_map<std::string, Patch>& getPatches() const { return m_patches; }
-        const std::unordered_map<std::string, Flat>& getFlats() const { return m_flats; }
-        const std::vector<std::pair<LumpEntry*, Patch*>>& getSprites() const { return m_sprites; }
+friend class Wad;
+};
 
-        LumpEntry* getLump(const std::string& name) { 
-            if(m_directory.find(name) == m_directory.end()) return nullptr;
-            return &m_directory.at(name); 
-        }
+class Wad {
+public:
+    Wad(const std::string& path);
+    Wad(const Wad&) = delete;
+    Wad& operator=(const Wad&) = delete;
+    Wad(Wad&&) = default;
+    Wad& operator=(Wad&&) = delete;
 
-        std::vector<unsigned char> getPatchAsPixels(Patch& patch, const Playpal& palette);
-        std::vector<unsigned char> getTextureAsPixels(MapTexture& texture, const Playpal& palette);
-        std::vector<unsigned char> getFlatAsPixels(Flat& flat, const Playpal& palette);
+    void loadMap(Map& map);
+    void unloadMap(Map& map);
 
-    private:
+    Header getHeader() const { return m_header; }
+    PatchNames getPatchNames() const { return m_patchNames; }
+    TextureX getTexture1() const { return m_texture1; }
+    TextureX getTexture2() const { return m_texture2; }
 
-        void addLump(const std::string& name, LumpEntry& lump);
+    const std::vector<LumpEntry>& getDirectory() const { return m_directoryFastAccess; }
+    std::vector<Map>& getMaps() { return m_maps; }
+    const std::vector<Playpal>& getPalettes() const { return m_palettes; }
+    const std::unordered_map<std::string, Patch>& getPatches() const { return m_patches; }
+    const std::unordered_map<std::string, Flat>& getFlats() const { return m_flats; }
+    const std::vector<std::pair<LumpEntry*, Patch*>>& getSprites() const { return m_sprites; }
 
-        template <typename T>
-        void addLumpToArray(size_t lumpSize, std::vector<T>& array, LumpEntry& lumpEntry);
+    LumpEntry* getLump(const std::string& name) {
+        if (m_directory.find(name) == m_directory.end())
+            return nullptr;
+        return &m_directory.at(name);
+    }
 
-        void determineNodeVersion(Map& map);
-        bool checkForIdentifier(LumpEntry* lump, const std::string& id);
+    std::vector<unsigned char> getPatchAsPixels(Patch& patch, const Playpal& palette);
+    std::vector<unsigned char> getTextureAsPixels(MapTexture& texture, const Playpal& palette);
+    std::vector<unsigned char> getFlatAsPixels(Flat& flat, const Playpal& palette);
 
-    private:
-        Header m_header;
-        std::unordered_map<std::string, LumpEntry> m_directory;
-        std::vector<LumpEntry> m_directoryFastAccess;
+private:
+    void addLump(const std::string& name, LumpEntry& lump);
 
-        //lumps
-        std::vector<Map> m_maps;
-        std::vector<Playpal> m_palettes;
-        std::vector<std::pair<LumpEntry*, Patch*>> m_sprites;
-        std::unordered_map<std::string, Patch> m_patches;
-        std::unordered_map<std::string, Flat> m_flats;
-        std::unordered_map<std::string, size_t> m_foundCount;
-        
-        PatchNames m_patchNames;
-        TextureX m_texture1;
-        TextureX m_texture2;
+    template <typename T> void addLumpToArray(size_t lumpEntrySize, std::vector<T>& array, size_t size);
 
-        Reader m_reader;
-    };
+    template <typename T>
+    void addLumpToArray(size_t lumpEntrySize, std::vector<T>& array, size_t size, std::function<void(T&)> readFn);
+
+    void determineNodeVersion(Map& map);
+    void loadZNodes(Map& map, LumpEntry* lump, int glnodes);
+    bool checkForIdentifier(LumpEntry* lump, const std::string& id);
+
+private:
+    Header m_header;
+    std::unordered_map<std::string, LumpEntry> m_directory;
+    std::vector<LumpEntry> m_directoryFastAccess;
+
+    //lumps
+    std::vector<Map> m_maps;
+    std::vector<Playpal> m_palettes;
+    std::vector<std::pair<LumpEntry*, Patch*>> m_sprites;
+    std::unordered_map<std::string, Patch> m_patches;
+    std::unordered_map<std::string, Flat> m_flats;
+    std::unordered_map<std::string, size_t> m_foundCount;
+
+    PatchNames m_patchNames;
+    TextureX m_texture1;
+    TextureX m_texture2;
+
+    Reader m_reader;
+};
 }

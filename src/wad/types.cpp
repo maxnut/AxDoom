@@ -72,33 +72,53 @@ void Vertex::read(Reader& reader) {
     m_yPosition = reader.readShort();
 }
 
-Seg::Seg(Reader& reader) {
-    read(reader);
-}
-
-void Seg::read(Reader& reader) {
-    m_startVertex = reader.readShort();
-    m_endVertex = reader.readShort();
+void Seg::readDefault(Reader& reader) {
+    m_startVertex = reader.readUShort();
+    m_endVertex = reader.readUShort();
     m_angle = reader.readShort();
-    m_linedef = reader.readShort();
+    m_linedef = reader.readUShort();
     m_direction = reader.readShort();
     m_offset = reader.readShort();
 }
 
-Subsector::Subsector(Reader& reader) {
-    read(reader);
+void Seg::readV4(Reader& reader) {
+    m_startVertex = reader.readInt();
+    m_endVertex = reader.readInt();
+    m_angle = reader.readUShort();
+    m_linedef = reader.readUShort();
+    m_direction = reader.readShort();
+    m_offset = reader.readUShort();
 }
 
-void Subsector::read(Reader& reader) {
-    m_numSeg = reader.readShort();
-    m_firstSeg = reader.readShort();
+void Seg::readZNode(Reader& reader) {
+    m_startVertex = reader.readUInt();
+    m_endVertex = reader.readUInt();
+    m_linedef = reader.readUShort();
+    m_direction = reader.readByte();
 }
 
-Node::Node(Reader& reader) {
-    read(reader);
+void Seg::readZNode2(Reader& reader) {
+    m_startVertex = reader.readUInt();
+    m_endVertex = reader.readUInt();
+    m_linedef = reader.readUInt();
+    m_direction = reader.readByte();
 }
 
-void Node::read(Reader& reader) {
+void Subsector::readDefault(Reader& reader) {
+    m_numSeg = reader.readUShort();
+    m_firstSeg = reader.readUShort();
+}
+
+void Subsector::readZNode(Reader& reader) {
+    m_numSeg = reader.readUInt();
+}
+
+void Subsector::readV4(Reader& reader) {
+    m_numSeg = reader.readUShort();
+    m_firstSeg = reader.readUInt();
+}
+
+void Node::readDefault(Reader& reader) {
     m_xPartitionStart = reader.readShort();
     m_yPartitionStart = reader.readShort();
     m_xPartitionChange = reader.readShort();
@@ -112,6 +132,46 @@ void Node::read(Reader& reader) {
 
     m_children[0] = reader.readShort();
     m_children[1] = reader.readShort();
+}
+
+void Node::readV4(Reader& reader) {
+    m_xPartitionStart = reader.readShort();
+    m_yPartitionStart = reader.readShort();
+    m_xPartitionChange = reader.readShort();
+    m_yPartitionChange = reader.readShort();
+
+    for (int i = 0; i < 4; ++i)
+        m_bbox[0][i] = reader.readShort();
+
+    for (int i = 0; i < 4; ++i)
+        m_bbox[1][i] = reader.readShort();
+
+    m_children[0] = reader.readInt();
+    m_children[1] = reader.readInt();
+}
+
+void Node::readZNode(Reader& reader, int glnode) {
+    if(glnode < 3) {
+        m_xPartitionStart = reader.readShort();
+        m_yPartitionStart = reader.readShort();
+        m_xPartitionChange = reader.readShort();
+        m_yPartitionChange = reader.readShort();
+    }
+    else {
+        m_xPartitionStart = reader.readInt();
+        m_yPartitionStart = reader.readInt();
+        m_xPartitionChange = reader.readInt();
+        m_yPartitionChange = reader.readInt();
+    }
+
+    for (int i = 0; i < 4; ++i)
+        m_bbox[0][i] = reader.readShort();
+
+    for (int i = 0; i < 4; ++i)
+        m_bbox[1][i] = reader.readShort();
+
+    m_children[0] = reader.readInt();
+    m_children[1] = reader.readInt();
 }
 
 Sector::Sector(Reader& reader) {

@@ -54,6 +54,7 @@ private:
     bool ITCheckThing(Mobj* thing);
     bool getMidTexturePosition(const Linedef& line, int sideno, Fixed& top, Fixed& bottom);
     bool traverseIntercepts(std::function<bool(Intercept&)> func, Fixed maxFrac);
+    void loadGLZSegs(Game* game, const wad::Map& map, int type);
     void addSecnode(Sector* sector, Mobj* mobj);
     void initSubsectorLines();
     void lineOpening(Linedef& linedef, const Mobj* actor);

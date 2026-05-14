@@ -30,8 +30,8 @@ public:
 
     bool hasMaps();
 
-    const wad::Map* getMap(int idx);
-    const std::vector<wad::Map>& getMaps();
+    void loadMap(wad::Map& map);
+    std::vector<wad::Map>& getMaps();
     const std::vector<SpriteEntry>& getSprites();
 
     LumpTexture getTexture(const std::string& name);

@@ -19,8 +19,11 @@ src
 include
 )
 
+find_package(ZLIB REQUIRED)
+
 target_link_libraries(doom-render
     hatta
+    ZLIB::ZLIB
 )
 
 install(TARGETS doom-render)

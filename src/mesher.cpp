@@ -31,7 +31,7 @@ bool pointInsideAABB(const glm::vec4& aabb, const glm::vec2& point) {
 std::vector<WallResult> Mesher::generateWalls() {
     std::vector<WallResult> meshes;
 
-    for (const wad::Linedef& linedef : m_map.m_linedefs) {
+    for (const wad::Linedef& linedef : m_map.getLinedefs()) {
         auto vec = wallsFromLinedef(linedef);
 
         for(const auto& mesh : vec)
@@ -139,8 +139,8 @@ void Mesher::assignMaterial(GroundResult& res, std::shared_ptr<Texture> tex) {
 std::vector<WallResult> Mesher::wallsFromLinedef(const wad::Linedef& linedef) {
     WadManager* manager = WadManager::get();
 
-    const wad::Vertex& start = m_map.m_vertices.at(linedef.m_startVertex);
-    const wad::Vertex& end = m_map.m_vertices.at(linedef.m_endVertex);
+    const wad::Vertex& start = m_map.getVertices().at(linedef.m_startVertex);
+    const wad::Vertex& end = m_map.getVertices().at(linedef.m_endVertex);
 
     std::optional<wad::Sidedef> frontSide = std::nullopt;
     std::optional<wad::Sidedef> backSide = std::nullopt;
@@ -148,12 +148,12 @@ std::vector<WallResult> Mesher::wallsFromLinedef(const wad::Linedef& linedef) {
     std::optional<wad::Sector> backSector = std::nullopt;
 
     if(linedef.m_frontSidedef != 0xFFFF) {
-        frontSide = m_map.m_sidedefs.at(linedef.m_frontSidedef);
-        frontSector = m_map.m_sectors.at(frontSide->m_sectorNumber);
+        frontSide = m_map.getSidedefs().at(linedef.m_frontSidedef);
+        frontSector = m_map.getSectors().at(frontSide->m_sectorNumber);
     }
     if(linedef.m_backSidedef != 0xFFFF) {
-        backSide = m_map.m_sidedefs.at(linedef.m_backSidedef);
-        backSector = m_map.m_sectors.at(backSide->m_sectorNumber);
+        backSide = m_map.getSidedefs().at(linedef.m_backSidedef);
+        backSector = m_map.getSectors().at(backSide->m_sectorNumber);
     }
 
     const bool upperUnpegged = linedef.m_flags & 0x0008;
@@ -278,7 +278,7 @@ std::pair<GroundResult, GroundResult> Mesher::makeGroundResult(std::shared_ptr<M
     meshCeiling->getIndices().insert(meshCeiling->getIndices().end(), meshFloor->getIndices().rbegin(), meshFloor->getIndices().rend());
     resultCeiling.m_mesh = meshCeiling;
 
-    const wad::Sector& sector = m_map.m_sectors[sectorIdx];
+    const wad::Sector& sector = m_map.getSectors()[sectorIdx];
 
     resultFloor.m_height = sector.m_floorHeight;
     resultCeiling.m_height = sector.m_ceilingHeight;
@@ -383,8 +383,8 @@ Graph Mesher::buildGraph(int sectorIdx) {
         HalfEdge& ha = graph.m_list[graph.m_list.size()-2]; ha.m_linedef = line;
         HalfEdge& hb = graph.m_list[graph.m_list.size()-1]; hb.m_linedef = line;
         {
-            const wad::Vertex& a = m_map.m_vertices[line->m_startVertex];
-            const wad::Vertex& b = m_map.m_vertices[line->m_endVertex];
+            const wad::Vertex& a = m_map.getVertices()[line->m_startVertex];
+            const wad::Vertex& b = m_map.getVertices()[line->m_endVertex];
             float dx = b.m_xPosition - a.m_xPosition;
             float dy = b.m_yPosition - a.m_yPosition;
             float angle = glm::degrees(atan2f(dy, dx));
@@ -394,8 +394,8 @@ Graph Mesher::buildGraph(int sectorIdx) {
             graph.m_mapping[line->m_startVertex].push_back(graph.m_list.size() - 2);
         }
         {
-            const wad::Vertex& a = m_map.m_vertices[line->m_endVertex];
-            const wad::Vertex& b = m_map.m_vertices[line->m_startVertex];
+            const wad::Vertex& a = m_map.getVertices()[line->m_endVertex];
+            const wad::Vertex& b = m_map.getVertices()[line->m_startVertex];
             float dx = b.m_xPosition - a.m_xPosition;
             float dy = b.m_yPosition - a.m_yPosition;
             float angle = glm::degrees(atan2f(dy, dx));
@@ -449,10 +449,10 @@ std::vector<Shape> Mesher::detectShapesNew(int sectorIdx)
         for (size_t i = 0; i < shape.m_vertices.size(); ++i)
         {
             const wad::Vertex& a =
-                m_map.m_vertices[shape.m_vertices[i]];
+                m_map.getVertices()[shape.m_vertices[i]];
 
             const wad::Vertex& b =
-                m_map.m_vertices[
+                m_map.getVertices()[
                     shape.m_vertices[
                         (i + 1) % shape.m_vertices.size()
                     ]
@@ -523,9 +523,9 @@ std::vector<std::shared_ptr<ShapeNewTreeNode>> Mesher::buildTrees(std::vector<Sh
 std::vector<GroundResult> Mesher::generateGroundNew() {
     std::vector<GroundResult> meshes;
 
-    int size = m_map.m_sectors.size();
+    int size = m_map.getSectors().size();
 
-    for(int secIdx = 0; secIdx < m_map.m_sectors.size(); secIdx++) {
+    for(int secIdx = 0; secIdx < m_map.getSectors().size(); secIdx++) {
         std::vector<Shape> shapes = detectShapesNew(secIdx);
         auto trees = buildTrees(shapes);
         for(auto& tree : trees) {
@@ -574,7 +574,7 @@ bool Shape::contains(const Shape& other, const wad::Map& map) const {
     }
 
     for(uint16_t vertex : other.m_vertices) {
-        const wad::Vertex& vert = map.m_vertices[vertex];
+        const wad::Vertex& vert = map.getVertices()[vertex];
         if(!containsPoint({vert.m_xPosition, vert.m_yPosition}, map)) return false;
     }
     return true;
@@ -605,8 +605,8 @@ bool Shape::containsPoint(const glm::vec2& point, const wad::Map& map) const {
     int count = (int)m_vertices.size();
 
     for (int i = 0, j = count - 1; i < count; j = i++) {
-        const wad::Vertex& va = map.m_vertices[m_vertices[j]];
-        const wad::Vertex& vb = map.m_vertices[m_vertices[i]];
+        const wad::Vertex& va = map.getVertices()[m_vertices[j]];
+        const wad::Vertex& vb = map.getVertices()[m_vertices[i]];
 
         float x0 = va.m_xPosition;
         float y0 = va.m_yPosition;
@@ -635,7 +635,7 @@ bool Shape::containsPoint(const glm::vec2& point, const wad::Map& map) const {
 std::vector<Vertex> Shape::getVertices(const wad::Map& map) const {
     std::vector<Vertex> ret;
     for(uint16_t vertex : m_vertices) {
-        auto& vert = map.m_vertices[vertex];
+        auto& vert = map.getVertices()[vertex];
         ret.emplace_back(Vertex{{vert.m_xPosition, 0, vert.m_yPosition}});
     }
     return ret;
@@ -644,7 +644,7 @@ std::vector<Vertex> Shape::getVertices(const wad::Map& map) const {
 std::vector<const wad::Linedef*> Mesher::getSectorLinedefsExcludeInner(int sectorIdx) {
     std::vector<const wad::Linedef*> linedefs;
 
-    for(const wad::Linedef& linedef : m_map.m_linedefs) {
+    for(const wad::Linedef& linedef : m_map.getLinedefs()) {
         if(isLinedefInSectorExcludeInner(linedef, sectorIdx))
             linedefs.push_back(&linedef);
     }
@@ -654,17 +654,17 @@ std::vector<const wad::Linedef*> Mesher::getSectorLinedefsExcludeInner(int secto
 
 bool Mesher::isLinedefInSectorExcludeInner(const wad::Linedef& linedef, int sectorIdx) {
     if(linedef.m_frontSidedef != 0xFFFF) {
-        const wad::Sidedef& front = m_map.m_sidedefs[linedef.m_frontSidedef];
+        const wad::Sidedef& front = m_map.getSidedefs()[linedef.m_frontSidedef];
         if(front.m_sectorNumber == sectorIdx) {
             if(linedef.m_backSidedef == 0xFFFF) return true;
-            const wad::Sidedef& back = m_map.m_sidedefs[linedef.m_backSidedef];
+            const wad::Sidedef& back = m_map.getSidedefs()[linedef.m_backSidedef];
             if(back.m_sectorNumber == sectorIdx) return false; // don't return lines that have both sides as the sector. basically they're useless linedefs
             return true;
         }
     }
     if(linedef.m_backSidedef == 0xFFFF) return false;
 
-    const wad::Sidedef& back = m_map.m_sidedefs[linedef.m_backSidedef];
+    const wad::Sidedef& back = m_map.getSidedefs()[linedef.m_backSidedef];
 
     if(back.m_sectorNumber == sectorIdx) return true;
     return false;
@@ -715,8 +715,8 @@ void Mesher::determineUselessShapes(std::vector<Shape>& shapes, Graph& graph, in
 
     //         assert(culprit);
 
-    //         const wad::Vertex& v1 = m_map.m_vertices[culprit->m_startVertex];
-    //         const wad::Vertex& v2 = m_map.m_vertices[culprit->m_endVertex];
+    //         const wad::Vertex& v1 = m_map.getVertices()[culprit->m_startVertex];
+    //         const wad::Vertex& v2 = m_map.getVertices()[culprit->m_endVertex];
     //         glm::vec2 mid = {(v1.m_xPosition + v2.m_xPosition) * 0.5f,(v1.m_yPosition + v2.m_yPosition) * 0.5f};
     //         glm::vec2 edge = {v2.m_xPosition - v1.m_xPosition,v2.m_yPosition - v1.m_yPosition};
     //         float len = std::sqrt(edge.x * edge.x + edge.y * edge.y);
@@ -753,7 +753,7 @@ void Mesher::determineUselessShapes(std::vector<Shape>& shapes, Graph& graph, in
             shape.m_kind = Shape::Kind::Useless;
             std::cout << std::format("Shape has less than 3 vertices! Sector: {}\n", sectorIdx);
             for(uint16_t vertex : shape.m_vertices) {
-                const wad::Vertex& v = m_map.m_vertices[vertex];
+                const wad::Vertex& v = m_map.getVertices()[vertex];
                 std::cout << std::format("{} {}, ", v.m_xPosition, v.m_yPosition);
             }
             std::cout << std::endl;
@@ -784,7 +784,7 @@ void Mesher::determineUselessShapes(std::vector<Shape>& shapes, Graph& graph, in
                 interior = sameDirection ? culprit->m_frontSidedef : culprit->m_backSidedef;
             }
 
-            if(interior == 0xFFFF || m_map.m_sidedefs[interior].m_sectorNumber != sectorIdx) {
+            if(interior == 0xFFFF || m_map.getSidedefs()[interior].m_sectorNumber != sectorIdx) {
                 shape.m_kind = Shape::Kind::Hole;
             }
 

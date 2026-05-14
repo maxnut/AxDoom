@@ -7,7 +7,7 @@
 
 void WadManager::loadIWAD(const std::string& path) {
     if(!std::filesystem::exists(path)) return;
-    m_iwad = wad::Wad(path);
+    m_iwad.emplace(path);
     m_cachedSprites.clear();
 }
 
@@ -27,21 +27,14 @@ bool WadManager::hasMaps() {
     return false;
 }
 
-const wad::Map* WadManager::getMap(int idx) {
-    assert(m_iwad);
-
-    if(m_pwads.size() > 0 && m_pwads.back().getMaps().size() > idx)
-        return &m_pwads.back().getMaps().at(idx);
-
-    if(m_iwad->getMaps().size() > idx)
-        return &m_iwad->getMaps().at(idx);
-
-    return nullptr;
-}
-
-const std::vector<wad::Map>& WadManager::getMaps() {
+std::vector<wad::Map>& WadManager::getMaps() {
     if(m_pwads.size() > 0) return m_pwads.back().getMaps();
     return m_iwad->getMaps();
+}
+
+void WadManager::loadMap(wad::Map& map) {
+    if(m_pwads.size() > 0) m_pwads.back().loadMap(map);
+    else m_iwad->loadMap(map);
 }
 
 const std::vector<SpriteEntry>& WadManager::getSprites() {

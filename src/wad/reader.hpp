@@ -2,46 +2,54 @@
 
 #include <cstdint>
 #include <fstream>
+#include <memory>
 #include <string>
 #include <vector>
 
 namespace wad {
 
-    class Reader {
-    public:
-        Reader() = default;
-        Reader(const std::string& path);
+class Reader {
+public:
+    Reader(std::istream& stream)
+        : m_stream(stream) {}
 
-        int32_t readInt();
-        int16_t readShort();
+    Reader(const std::string& path)
+        : m_ownedFile(std::make_unique<std::ifstream>(path, std::ios::binary)),
+          m_stream(*m_ownedFile) {}
 
-        uint32_t readUInt();
-        uint16_t readUShort();
-        uint8_t readByte();
-        std::vector<char> readBytes(size_t count);
-        void readBytes(char* out, size_t count);
+    int32_t readInt();
+    int16_t readShort();
 
-        template<std::size_t N>
-        std::array<char, N> readString() {
-            std::array<char, N> result;
-            readBytes(result.data(), N);
-            return result;
-        }
+    uint32_t readUInt();
+    uint16_t readUShort();
+    uint8_t readByte();
 
-        template<class T, std::size_t N>
-        std::array<T, N> readTypeArray() {
-            std::array<T, N> result;
+    std::vector<char> readBytes(size_t count);
+    void readBytes(char* out, size_t count);
 
-            m_file.read((char*)result.data(), N * sizeof(T));
+    template <std::size_t N>
+    std::array<char, N> readString() {
+        std::array<char, N> result;
+        readBytes(result.data(), N);
+        return result;
+    }
 
-            return result;
-        }
+    template <class T, std::size_t N>
+    std::array<T, N> readTypeArray() {
+        std::array<T, N> result;
 
-        void seek(std::streamoff offset);
-        std::streampos position();
+        m_stream.read(reinterpret_cast<char*>(result.data()),
+                      N * sizeof(T));
 
-    private:
-        std::ifstream m_file;
-    };
+        return result;
+    }
+
+    void seek(std::streamoff offset);
+    std::streampos position();
+
+private:
+    std::unique_ptr<std::ifstream> m_ownedFile;
+    std::istream& m_stream;
+};
 
 }

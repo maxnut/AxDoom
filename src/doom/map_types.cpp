@@ -2,23 +2,26 @@
 #include "map.hpp"
 #include "unchanged/m_swap.hpp"
 #include "wad_manager.hpp"
+#include "game.hpp"
 #include <cmath>
 
 namespace doom {
 
 Vertex::Vertex(const wad::Vertex& vertex) {
-    m_x = LittleShort(vertex.m_xPosition)<<FRACBITS;
-    m_y = LittleShort(vertex.m_yPosition)<<FRACBITS;
+    m_x = LittleShort(vertex.m_xPosition) << FRACBITS;
+    m_y = LittleShort(vertex.m_yPosition) << FRACBITS;
 }
 
 Sector::Sector(const wad::Sector& sector) {
-    floorheight = LittleShort(sector.m_floorHeight)<<FRACBITS;
-    ceilingheight = LittleShort(sector.m_ceilingHeight)<<FRACBITS;
+    floorheight = LittleShort(sector.m_floorHeight) << FRACBITS;
+    ceilingheight = LittleShort(sector.m_ceilingHeight) << FRACBITS;
     lightlevel = LittleShort(sector.m_lightLevel);
     special = LittleShort(sector.m_special);
     tag = LittleShort(sector.m_tag);
-    if(sector.m_floorTextureName != "-") floorpic = WadManager::get()->getTexture(sector.m_floorTextureName);
-    if(sector.m_ceilingTextureName != "-") ceilingpic = WadManager::get()->getTexture(sector.m_ceilingTextureName);
+    if (sector.m_floorTextureName != "-")
+        floorpic = WadManager::get()->getTexture(sector.m_floorTextureName);
+    if (sector.m_ceilingTextureName != "-")
+        ceilingpic = WadManager::get()->getTexture(sector.m_ceilingTextureName);
 }
 
 void Sector::addLine(Linedef* line) {
@@ -28,16 +31,16 @@ void Sector::addLine(Linedef* line) {
 }
 
 static float GetTexelDistance(int dx, int dy) {
-    float fx = (float)(dx)/FRACUNIT, fy = (float)(dy)/FRACUNIT;
-    return (float)((int)(0.5f + (float)std::sqrt(fx*fx + fy*fy)));
+    float fx = (float)(dx) / FRACUNIT, fy = (float)(dy) / FRACUNIT;
+    return (float)((int)(0.5f + (float)std::sqrt(fx * fx + fy * fy)));
 }
 
-static int GetOffset(Vertex *v1, Vertex *v2) {
+static int getOffset(Vertex* v1, Vertex* v2) {
     float a, b;
     int r;
     a = (float)(v1->m_x - v2->m_x) / (float)FRACUNIT;
     b = (float)(v1->m_y - v2->m_y) / (float)FRACUNIT;
-    r = (int)(std::sqrt(a*a+b*b) * (float)FRACUNIT);
+    r = (int)(std::sqrt(a * a + b * b) * (float)FRACUNIT);
     return r;
 }
 
@@ -55,8 +58,10 @@ Linedef::Linedef(const wad::Linedef& linedef, Map& map) {
     sidenum[0] = (unsigned short)LittleShort(linedef.m_frontSidedef);
     sidenum[1] = (unsigned short)LittleShort(linedef.m_backSidedef);
 
-    if ((unsigned short) -1 == sidenum[0]) sidenum[0] = -1;
-    if ((unsigned short) -1 == sidenum[1]) sidenum[1] = -1;
+    if ((unsigned short)-1 == sidenum[0])
+        sidenum[0] = -1;
+    if ((unsigned short)-1 == sidenum[1])
+        sidenum[1] = -1;
 
     // int filter;
     // if (mbf21) filter = (*flags & ML_RESERVED && comp[comp_reservedlineflag]) ? ML_VANILLA : ML_MBF21;
@@ -75,25 +80,19 @@ Linedef::Linedef(const wad::Linedef& linedef, Map& map) {
     // There is no more glitches on seams between identical textures.
     texel_length = GetTexelDistance(dx, dy);
 
-    slopetype = !dx ? ST_VERTICAL :
-        !dy ? ST_HORIZONTAL :
-        Fixed::div(dy, dx) > 0 ? ST_POSITIVE : ST_NEGATIVE;
+    slopetype = !dx ? ST_VERTICAL : !dy ? ST_HORIZONTAL : Fixed::div(dy, dx) > 0 ? ST_POSITIVE : ST_NEGATIVE;
 
     if (v1->m_x < v2->m_x) {
         m_bbox.m_box[BOXLEFT] = v1->m_x;
         m_bbox.m_box[BOXRIGHT] = v2->m_x;
-    }
-    else {
+    } else {
         m_bbox.m_box[BOXLEFT] = v2->m_x;
         m_bbox.m_box[BOXRIGHT] = v1->m_x;
     }
-    if (v1->m_y < v2->m_y)
-    {
+    if (v1->m_y < v2->m_y) {
         m_bbox.m_box[BOXBOTTOM] = v1->m_y;
         m_bbox.m_box[BOXTOP] = v2->m_y;
-    }
-    else
-    {
+    } else {
         m_bbox.m_box[BOXBOTTOM] = v2->m_y;
         m_bbox.m_box[BOXTOP] = v1->m_y;
     }
@@ -121,7 +120,7 @@ Linedef::Linedef(const wad::Linedef& linedef, Map& map) {
         // killough 11/98: fix common wad errors (missing sidedefs):
 
         if (sidenum[0] == NO_INDEX) {
-            sidenum[0] = 0;  // Substitute dummy sidedef for missing right side
+            sidenum[0] = 0; // Substitute dummy sidedef for missing right side
         }
 
         // if ((sidenum[1] == NO_INDEX) && (flags & ML_TWOSIDED)) {
@@ -147,8 +146,8 @@ Linedef::Linedef(const wad::Linedef& linedef, Map& map) {
 }
 
 Sidedef::Sidedef(const wad::Sidedef& sidedef, Map& map) {
-    textureoffset = LittleShort(sidedef.m_xOffset)<<FRACBITS;
-    rowoffset = LittleShort(sidedef.m_yOffset)<<FRACBITS;
+    textureoffset = LittleShort(sidedef.m_xOffset) << FRACBITS;
+    rowoffset = LittleShort(sidedef.m_yOffset) << FRACBITS;
     scalex_top = FRACUNIT;
     scaley_top = FRACUNIT;
     scalex_mid = FRACUNIT;
@@ -163,9 +162,12 @@ Sidedef::Sidedef(const wad::Sidedef& sidedef, Map& map) {
     //   }
     sector = &map.m_sectors[sector_num];
 
-    if(sidedef.m_upperTextureName != "-") toptexture = WadManager::get()->getTexture(sidedef.m_upperTextureName);
-    if(sidedef.m_middleTextureName != "-") midtexture = WadManager::get()->getTexture(sidedef.m_middleTextureName);
-    if(sidedef.m_lowerTextureName != "-") bottomtexture = WadManager::get()->getTexture(sidedef.m_lowerTextureName);
+    if (sidedef.m_upperTextureName != "-")
+        toptexture = WadManager::get()->getTexture(sidedef.m_upperTextureName);
+    if (sidedef.m_middleTextureName != "-")
+        midtexture = WadManager::get()->getTexture(sidedef.m_middleTextureName);
+    if (sidedef.m_lowerTextureName != "-")
+        bottomtexture = WadManager::get()->getTexture(sidedef.m_lowerTextureName);
 }
 
 Blockmap::Blockmap(const wad::Blockmap& blockmap) {
@@ -174,9 +176,9 @@ Blockmap::Blockmap(const wad::Blockmap& blockmap) {
     m_columns = (long)(LittleShort(blockmap.m_columns)) & 0xffff;
     m_rows = (long)(LittleShort(blockmap.m_rows)) & 0xffff;
     m_blocklist.resize(m_columns * m_rows);
-    for(size_t i = 0; i < blockmap.m_blocklist.size(); i++) {
+    for (size_t i = 0; i < blockmap.m_blocklist.size(); i++) {
         m_blocklist[i].reserve(blockmap.m_blocklist[i].m_count);
-        for(size_t j = 0; j < blockmap.m_blocklist[i].m_count; j++) {
+        for (size_t j = 0; j < blockmap.m_blocklist[i].m_count; j++) {
             m_blocklist[i].push_back((int)blockmap.m_blocklist[i].m_lines[j]);
         }
     }
@@ -201,17 +203,20 @@ Thing::Thing(const wad::Thing& thing) {
     health = FRACUNIT;
     alpha = 1.f;
 
-    if (options & MTF_EASY) options |= MTF_SKILL1 | MTF_SKILL2;
-    if (options & MTF_NORMAL) options |= MTF_SKILL3;
-    if (options & MTF_HARD) options |= MTF_SKILL4 | MTF_SKILL5;
+    if (options & MTF_EASY)
+        options |= MTF_SKILL1 | MTF_SKILL2;
+    if (options & MTF_NORMAL)
+        options |= MTF_SKILL3;
+    if (options & MTF_HARD)
+        options |= MTF_SKILL4 | MTF_SKILL5;
 }
 
 Subsector::Subsector(const wad::Subsector& subsec) {
-    numlines  = (unsigned short)LittleShort(subsec.m_numSeg);
+    numlines = (unsigned short)LittleShort(subsec.m_numSeg);
     firstline = (unsigned short)LittleShort(subsec.m_firstSeg);
 }
 
-Seg::Seg(const wad::Seg& seg, Map& map) {
+void Seg::initializeDefault(const wad::Seg& seg, Map& map) {
     unsigned short nv1 = (unsigned short)LittleShort(seg.m_startVertex);
     unsigned short nv2 = (unsigned short)LittleShort(seg.m_endVertex);
 
@@ -225,16 +230,16 @@ Seg::Seg(const wad::Seg& seg, Map& map) {
     // e6y: moved down, see below
     //length  = GetDistance(v2->x - v1->x, v2->y - v1->y);
 
-    angle = (LittleShort(seg.m_angle))<<16;
-    offset =(LittleShort(seg.m_offset))<<16;
+    angle = (LittleShort(seg.m_angle)) << 16;
+    offset = (LittleShort(seg.m_offset)) << 16;
     int nlinedef = (unsigned short)LittleShort(seg.m_linedef);
 
     //e6y: check for wrong indexes
-    // if ((unsigned)linedef >= (unsigned)numlines)
-    // {
-    // I_Error("P_LoadSegs: seg %d references a non-existent linedef %d",
-    //     i, (unsigned)linedef);
-    // }
+    if ((unsigned)nlinedef >= (unsigned)map.m_linedefs.size()) {
+        // I_Error("P_LoadSegs: seg %d references a non-existent linedef %d",
+        //     i, (unsigned)linedef);
+        abort();
+    }
 
     Linedef* ldef = &map.m_linedefs[nlinedef];
     linedef = ldef;
@@ -242,16 +247,16 @@ Seg::Seg(const wad::Seg& seg, Map& map) {
 
     //e6y: fix wrong side index
     if (nside != 0 && nside != 1) {
-    // lprintf(LO_DEBUG, "P_LoadSegs: seg %d contains wrong side index %d. Replaced with 1.\n", i, side);
+        // lprintf(LO_DEBUG, "P_LoadSegs: seg %d contains wrong side index %d. Replaced with 1.\n", i, side);
         nside = 1;
     }
 
     //e6y: check for wrong indexes
-    // if ((unsigned)ldef->sidenum[nside] >= (unsigned)numsides)
-    // {
-    // I_Error("P_LoadSegs: linedef %d for seg %d references a non-existent sidedef %d",
-    //     linedef, i, (unsigned)ldef->sidenum[side]);
-    // }
+    if ((unsigned)ldef->sidenum[nside] >= (unsigned)map.m_sidedefs.size()) {
+        // I_Error("P_LoadSegs: linedef %d for seg %d references a non-existent sidedef %d",
+        //     linedef, i, (unsigned)ldef->sidenum[side]);
+        abort();
+    }
 
     sidedef = &map.m_sidedefs[ldef->sidenum[nside]];
 
@@ -260,8 +265,7 @@ Seg::Seg(const wad::Seg& seg, Map& map) {
     * referencing the back of a 1S line */
     if (ldef->sidenum[nside] != NO_INDEX) {
         frontsector = map.m_sidedefs[ldef->sidenum[nside]].sector;
-    }
-    else {
+    } else {
         frontsector = 0;
         // lprintf(LO_DEBUG, "P_LoadSegs: front of seg %i has no sidedef\n", i);
     }
@@ -274,17 +278,15 @@ Seg::Seg(const wad::Seg& seg, Map& map) {
             // backsector = GetSectorAtNullAddress();
             static Sector nullsector;
             static bool init = false;
-            if(!init) {
+            if (!init) {
                 init = true;
                 nullsector.flags = NULL_SECTOR;
             }
             backsector = &nullsector;
-        }
-        else {
+        } else {
             backsector = map.m_sidedefs[sidenum].sector;
         }
-    }
-    else {
+    } else {
         backsector = 0;
     }
 
@@ -296,11 +298,11 @@ Seg::Seg(const wad::Seg& seg, Map& map) {
         // char str[200] =
         //     "P_LoadSegs: compatibility loss - seg %d references a non-existent vertex %d\n";
 
-        // if (demorecording)
-        // {
-        //     I_Error(strcat(str, "Demo recording on levels with invalid nodes is not allowed"),
-        //     i, (v1 >= numvertexes ? v1 : v2));
-        // }
+        if (map.m_game->m_demoRecording) {
+            //     I_Error(strcat(str, "Demo recording on levels with invalid nodes is not allowed"),
+            //     i, (v1 >= numvertexes ? v1 : v2));
+            abort();
+        }
 
         // if (v1 >= numvertexes)
         //     lprintf(LO_WARN, str, i, v1);
@@ -310,13 +312,11 @@ Seg::Seg(const wad::Seg& seg, Map& map) {
         if (sidedef == &map.m_sidedefs[linedef->sidenum[0]]) {
             v1 = map.m_linedefs[seg.m_linedef].v1;
             v2 = map.m_linedefs[seg.m_linedef].v2;
-        }
-        else {
+        } else {
             v1 = map.m_linedefs[seg.m_linedef].v2;
             v2 = map.m_linedefs[seg.m_linedef].v1;
         }
-    }
-    else {
+    } else {
         v1 = &map.m_vertices[nv1];
         v2 = &map.m_vertices[nv2];
     }
@@ -324,15 +324,156 @@ Seg::Seg(const wad::Seg& seg, Map& map) {
     // Recalculate seg offsets that are sometimes incorrect
     // with certain nodebuilders. Fixes among others, line 20365
     // of DV.wad, map 5
-    offset = GetOffset(v1, (seg.m_direction ? ldef->v2 : ldef->v1));
+    offset = getOffset(v1, (seg.m_direction ? ldef->v2 : ldef->v1));
+}
+
+void Seg::initializeV4(const wad::Seg& seg, Map& map) {
+    int v1 = LittleLong(seg.m_startVertex);
+    int v2 = LittleLong(seg.m_endVertex);
+    angle = (LittleShort(seg.m_angle)) << 16;
+    offset = (LittleShort(seg.m_offset)) << 16;
+    int linedef = (unsigned short)LittleShort(seg.m_linedef);
+
+    //e6y: check for wrong indexes
+    if ((unsigned)linedef >= (unsigned)map.m_linedefs.size()) {
+        //   I_Error("P_LoadSegs_V4: seg %d references a non-existent linedef %d",
+        //     i, (unsigned)linedef);
+        abort();
+    }
+
+    Linedef& ldef = map.m_linedefs[linedef];
+    this->linedef = &ldef;
+    int side = LittleShort(seg.m_direction);
+    //e6y: fix wrong side index
+    if (side != 0 && side != 1) {
+        //   lprintf(LO_DEBUG, "P_LoadSegs_V4: seg %d contains wrong side index %d. Replaced with 1.\n", i, side);
+        side = 1;
+    }
+
+    //e6y: check for wrong indexes
+    if ((unsigned)ldef.sidenum[side] >= (unsigned)map.m_sidedefs.size()) {
+        //     I_Error("P_LoadSegs_V4: linedef %d for seg %d references a non-existent sidedef %d",
+        //             linedef,
+        //             i,
+        //             (unsigned)ldef->sidenum[side]);
+        abort();
+    }
+
+    this->sidedef = &map.m_sidedefs[ldef.sidenum[side]];
+
+    /* cph 2006/09/30 - our frontsector can be the second side of the
+    * linedef, so must check for NO_INDEX in case we are incorrectly
+    * referencing the back of a 1S line */
+    if (ldef.sidenum[side] != NO_INDEX) {
+        frontsector = map.m_sidedefs[ldef.sidenum[side]].sector;
+    } else {
+        frontsector = nullptr;
+        // lprintf(LO_DEBUG, "P_LoadSegs_V4: front of seg %i has no sidedef\n", i);
+    }
+
+    if (ldef.flags & ML_TWOSIDED && ldef.sidenum[side ^ 1] != NO_INDEX)
+        backsector = map.m_sidedefs[ldef.sidenum[side ^ 1]].sector;
+    else
+        backsector = nullptr;
+
+    // e6y
+    // check and fix wrong references to non-existent vertexes
+    // see e1m9 @ NIVELES.WAD
+    // http://www.doomworld.com/idgames/index.php?id=12647
+    if (v1 >= map.m_vertices.size() || v2 >= map.m_vertices.size()) {
+        char str[200] = "P_LoadSegs_V4: compatibility loss - seg %d references a non-existent vertex %d\n";
+
+        if (map.m_game->m_demoRecording) {
+            // I_Error(strcat(str, "Demo recording on levels with invalid nodes is not allowed"),
+            //         i,
+            //         (v1 >= numvertexes ? v1 : v2));
+            abort();
+        }
+
+        // if (v1 >= numvertexes)
+        //     lprintf(LO_WARN, str, i, v1);
+        // if (v2 >= numvertexes)
+        //     lprintf(LO_WARN, str, i, v2);
+
+        if (sidedef == &map.m_sidedefs[this->linedef->sidenum[0]]) {
+            this->v1 = map.m_linedefs[seg.m_linedef].v1;
+            this->v2 = map.m_linedefs[seg.m_linedef].v2;
+        } else {
+            this->v1 = map.m_linedefs[seg.m_linedef].v2;
+            this->v2 = map.m_linedefs[seg.m_linedef].v1;
+        }
+    } else {
+        this->v1 = &map.m_vertices[v1];
+        this->v2 = &map.m_vertices[v2];
+    }
+
+    // Recalculate seg offsets that are sometimes incorrect
+    // with certain nodebuilders. Fixes among others, line 20365
+    // of DV.wad, map 5
+    offset = getOffset(this->v1, (seg.m_direction ? ldef.v2 : ldef.v1));
+}
+
+void Seg::initializeZNodes(const wad::Seg& seg, Map& map) {
+    unsigned int v1 = LittleLong(seg.m_startVertex);
+    unsigned int v2 = LittleLong(seg.m_endVertex);
+    unsigned int linedef = (unsigned short)LittleShort(seg.m_linedef);
+
+    //e6y: check for wrong indexes
+    if ((unsigned int)linedef >= (unsigned int)map.m_linedefs.size()) {
+        // I_Error("P_LoadZSegs: seg %d references a non-existent linedef %d", i, (unsigned)linedef);
+        abort();
+    }
+
+    Linedef& ldef = map.m_linedefs[linedef];
+    this->linedef = &ldef;
+    unsigned char side = seg.m_direction;
+
+    //e6y: fix wrong side index
+    if (side != 0 && side != 1) {
+        // lprintf(LO_DEBUG, "P_LoadZSegs: seg %d contains wrong side index %d. Replaced with 1.\n", i, side);
+        side = 1;
+    }
+
+    //e6y: check for wrong indexes
+    if ((unsigned)ldef.sidenum[side] >= (unsigned)map.m_sidedefs.size()) {
+        // I_Error("P_LoadZSegs: linedef %d for seg %d references a non-existent sidedef %d",
+        //         linedef,
+        //         i,
+        //         (unsigned)ldef.sidenum[side]);
+        abort();
+    }
+
+    this->sidedef = &map.m_sidedefs[ldef.sidenum[side]];
+
+    /* cph 2006/09/30 - our frontsector can be the second side of the
+    * linedef, so must check for NO_INDEX in case we are incorrectly
+    * referencing the back of a 1S line */
+    if (ldef.sidenum[side] != NO_INDEX) {
+        this->frontsector = map.m_sidedefs[ldef.sidenum[side]].sector;
+    } else {
+        this->frontsector = 0;
+        // lprintf(LO_DEBUG, "P_LoadZSegs: front of seg %i has no sidedef\n", i);
+    }
+
+    if ((ldef.flags & ML_TWOSIDED) && (ldef.sidenum[side ^ 1] != NO_INDEX))
+        this->backsector = map.m_sidedefs[ldef.sidenum[side ^ 1]].sector;
+    else
+        this->backsector = 0;
+
+    this->v1 = &map.m_vertices[v1];
+    this->v2 = &map.m_vertices[v2];
+
+    this->offset = getOffset(this->v1, (side ? ldef.v2 : ldef.v1));
+    this->angle = map.m_game->pointToAngle2(this->v1->m_x, this->v1->m_y, this->v2->m_x, this->v2->m_y);
+    //this->angle = (int)((float)atan2(this->v2->y - this->v1->y,this->v2->x - this->v1->x) * (ANG180 / M_PI));
 }
 
 Node::Node(const wad::Node& node, const Map& map) {
-    x = LittleShort(node.m_xPartitionStart)<<FRACBITS;
-    y = LittleShort(node.m_yPartitionStart)<<FRACBITS;
-    dx = LittleShort(node.m_xPartitionChange)<<FRACBITS;
-    dy = LittleShort(node.m_yPartitionChange)<<FRACBITS;
-    
+    x = LittleShort(node.m_xPartitionStart) << FRACBITS;
+    y = LittleShort(node.m_yPartitionStart) << FRACBITS;
+    dx = LittleShort(node.m_xPartitionChange) << FRACBITS;
+    dy = LittleShort(node.m_yPartitionChange) << FRACBITS;
+
     for (size_t j = 0; j < 2; j++) {
         // e6y: support for extended nodes
         children[j] = (unsigned short)LittleShort(node.m_children[j]);
@@ -340,13 +481,12 @@ Node::Node(const wad::Node& node, const Map& map) {
         // e6y: support for extended nodes
         if (children[j] == 0xFFFF) {
             children[j] = -1;
-        }
-        else if (children[j] & 0x8000) {
+        } else if (children[j] & 0x8000) {
             // Convert to extended type
             children[j] &= ~0x8000;
 
             // haleyjd 11/06/10: check for invalid subsector reference
-            if(children[j] >= map.m_subsectors.size()) {
+            if (children[j] >= map.m_subsectors.size()) {
                 // lprintf(LO_ERROR, "P_LoadNodes: BSP tree references invalid subsector %d.\n", children[j]);
                 children[j] = 0;
             }
@@ -355,7 +495,7 @@ Node::Node(const wad::Node& node, const Map& map) {
         }
 
         for (size_t k = 0; k < 4; k++) {
-            bbox[j][k] = LittleShort(node.m_bbox[j][k])<<FRACBITS;
+            bbox[j][k] = LittleShort(node.m_bbox[j][k]) << FRACBITS;
         }
     }
 }

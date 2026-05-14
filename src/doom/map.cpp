@@ -5,31 +5,42 @@
 #include "doom/math.hpp"
 #include "doom/play/map.hpp"
 #include "doom/game.hpp"
+#include "doom/unchanged/m_swap.hpp"
+#include "wad/wad.hpp"
 
 #include <algorithm>
 #include <stdexcept>
 
 namespace doom {
 
+static int getOffset(Vertex* v1, Vertex* v2) {
+    float a, b;
+    int r;
+    a = (float)(v1->m_x - v2->m_x) / (float)FRACUNIT;
+    b = (float)(v1->m_y - v2->m_y) / (float)FRACUNIT;
+    r = (int)(std::sqrt(a * a + b * b) * (float)FRACUNIT);
+    return r;
+}
+
 Map::Map(Game* game, const wad::Map& map)
-    : m_blockmap(map.m_blockmap)
+    : m_blockmap(map.getBlockmap())
     , m_game(game) {
-    m_vertices.reserve(map.m_vertices.size());
-    for (auto& wadVtx : map.m_vertices)
+    m_vertices.reserve(map.getVertices().size());
+    for (auto& wadVtx : map.getVertices())
         m_vertices.emplace_back(wadVtx);
 
-    m_sectors.reserve(map.m_sectors.size());
-    for (auto& wadSec : map.m_sectors)
+    m_sectors.reserve(map.getSectors().size());
+    for (auto& wadSec : map.getSectors())
         m_sectors.emplace_back(wadSec);
 
-    m_sidedefs.resize(map.m_sidedefs.size());
+    m_sidedefs.resize(map.getSidedefs().size());
 
-    m_linedefs.reserve(map.m_linedefs.size());
-    for (auto& wadLine : map.m_linedefs)
+    m_linedefs.reserve(map.getLinedefs().size());
+    for (auto& wadLine : map.getLinedefs())
         m_linedefs.emplace_back(wadLine, *this);
 
-    for (size_t i = 0; i < map.m_sidedefs.size(); i++) {
-        m_sidedefs[i] = Sidedef(map.m_sidedefs[i], *this);
+    for (size_t i = 0; i < map.getSidedefs().size(); i++) {
+        m_sidedefs[i] = Sidedef(map.getSidedefs()[i], *this);
     }
 
     for (auto& line : m_linedefs) {
@@ -37,24 +48,162 @@ Map::Map(Game* game, const wad::Map& map)
         line.backsector = line.sidenum[1] != NO_INDEX ? m_sidedefs[line.sidenum[1]].sector : 0;
     }
 
-    m_subsectors.reserve(map.m_subsectors.size());
-    for (auto& wadSubsector : map.m_subsectors)
+    m_subsectors.reserve(map.getSubsectors().size());
+    for (auto& wadSubsector : map.getSubsectors())
         m_subsectors.emplace_back(wadSubsector);
 
-    m_nodes.reserve(map.m_nodes.size());
-    for (auto& wadNode : map.m_nodes)
+    m_nodes.reserve(map.getNodes().size());
+    for (auto& wadNode : map.getNodes())
         m_nodes.emplace_back(wadNode, *this);
 
-    m_segs.reserve(map.m_segs.size());
-    for (auto& wadSeg : map.m_segs)
-        m_segs.emplace_back(wadSeg, *this);
+    m_segs.reserve(map.getSegs().size());
+    int glnodes = -1;
+    switch (map.getNodeVersion()) {
+    case wad::NodeVersion::DefaultBspNodes: {
+        for (auto& wadSeg : map.getSegs())
+            m_segs.emplace_back().initializeDefault(wadSeg, *this);
+        break;
+    }
+    case wad::NodeVersion::DeepBspV4Nodes: {
+        for (auto& wadSeg : map.getSegs())
+            m_segs.emplace_back().initializeV4(wadSeg, *this);
+        break;
+    }
+    case wad::NodeVersion::ZDoomXNODNodes:
+    case wad::NodeVersion::ZDoomZNODNodes: {
+        for (auto& wadSeg : map.getSegs())
+            m_segs.emplace_back().initializeZNodes(wadSeg, *this);
+        break;
+    }
+    case wad::NodeVersion::ZDoomXGLNNodes:
+    case wad::NodeVersion::ZDoomZGLNNodes: {
+        glnodes = 1;
+        break;
+    }
+    case wad::NodeVersion::ZDoomXGL2Nodes:
+    case wad::NodeVersion::ZDoomZGL2Nodes: {
+        glnodes = 2;
+        break;
+    }
+    case wad::NodeVersion::ZDoomXGL3Nodes:
+    case wad::NodeVersion::ZDoomZGL3Nodes: {
+        glnodes = 3;
+        break;
+    }
+    case wad::NodeVersion::Unknown:
+    case wad::NodeVersion::Count:
+        break;
+    }
+
+    if (glnodes != -1) {
+        loadGLZSegs(game, map, glnodes);
+    }
 
     groupLines();
     initSubsectorLines();
 
-    m_things.reserve(map.m_things.size());
-    for (auto& wadThing : map.m_things)
+    m_things.reserve(map.getThings().size());
+    for (auto& wadThing : map.getThings())
         m_things.emplace_back(wadThing);
+}
+
+void Map::loadGLZSegs(Game* game, const wad::Map& map, int type) {
+    m_segs.resize(map.getSegs().size());
+    for (size_t i = 0; i < m_subsectors.size(); ++i) {
+        for (size_t j = 0; j < m_subsectors[i].numlines; ++j) {
+            unsigned int v1;
+            // unsigned int partner;
+            unsigned int line;
+            unsigned char side;
+            Seg* seg;
+            const wad::Seg& ml = map.getSegs()[map.getSubsectors()[i].m_firstSeg + j];
+
+            if (type < 2) {
+                v1 = LittleLong(ml.m_startVertex);
+                // partner = LittleLong(ml.v2);
+                line = (unsigned short)LittleShort(ml.m_linedef);
+                side = ml.m_direction;
+
+                if (line == 0xffff)
+                    line = 0xffffffff;
+            } else {
+                v1 = LittleLong(ml.m_startVertex);
+                // partner = LittleLong(ml2->v2);
+                line = (unsigned int)LittleLong(ml.m_linedef);
+                side = ml.m_direction;
+            }
+
+            seg = &m_segs[m_subsectors[i].firstline + j];
+
+            seg->v1 = &m_vertices[v1];
+            if (j == 0) {
+                seg[m_subsectors[i].numlines - 1].v2 = seg->v1;
+            } else {
+                seg[-1].v2 = seg->v1;
+            }
+
+            if (line != 0xffffffff) {
+                Linedef* ldef;
+
+                if ((unsigned int)line >= (unsigned int)m_linedefs.size()) {
+                    // I_Error("P_LoadGLZSegs: seg %d, %d references a non-existent linedef %d", i, j, (unsigned int)line);
+                    abort();
+                }
+
+                ldef = &m_linedefs[line];
+                seg->linedef = ldef;
+
+                if (side != 0 && side != 1) {
+                    // I_Error("P_LoadGLZSegs: seg %d, %d references a non-existent side %d", i, j, (unsigned int)side);
+                    abort();
+                }
+
+                if ((unsigned)ldef->sidenum[side] >= (unsigned)m_sidedefs.size()) {
+                    // I_Error("P_LoadGLZSegs: linedef %d for seg %d, %d references a non-existent sidedef %d",
+                    //         line,
+                    //         i,
+                    //         j,
+                    //         (unsigned)ldef->sidenum[side]);
+                    abort();
+                }
+
+                seg->sidedef = &m_sidedefs[ldef->sidenum[side]];
+
+                /* cph 2006/09/30 - our frontsector can be the second side of the
+                * linedef, so must check for NO_INDEX in case we are incorrectly
+                * referencing the back of a 1S line */
+                if (ldef->sidenum[side] != NO_INDEX) {
+                    seg->frontsector = m_sidedefs[ldef->sidenum[side]].sector;
+                } else {
+                    seg->frontsector = 0;
+                    // lprintf(LO_DEBUG, "P_LoadGLZSegs: front of seg %d, %d has no sidedef\n", i, j);
+                }
+
+                if ((ldef->flags & ML_TWOSIDED) && (ldef->sidenum[side ^ 1] != NO_INDEX))
+                    seg->backsector = m_sidedefs[ldef->sidenum[side ^ 1]].sector;
+                else
+                    seg->backsector = 0;
+
+                seg->offset = getOffset(seg->v1, (side ? ldef->v2 : ldef->v1));
+            } else {
+                seg->angle = 0;
+                seg->offset = 0;
+                seg->linedef = NULL;
+                seg->sidedef = NULL;
+                seg->frontsector = m_segs[m_subsectors[i].firstline].frontsector;
+                seg->backsector = seg->frontsector;
+            }
+        }
+
+        // Need all vertices to be defined before setting angles
+        for (size_t j = 0; j < m_subsectors[i].numlines; ++j) {
+            Seg* seg = &m_segs[m_subsectors[i].firstline + j];
+
+            if (seg->linedef) {
+                seg->angle = game->pointToAngle2(seg->v1->m_x, seg->v1->m_y, seg->v2->m_x, seg->v2->m_y);
+            }
+        }
+    }
 }
 
 int Map::groupLines() {

@@ -4,46 +4,33 @@
 #include <cstdint>
 #include <string>
 #include <unordered_map>
-#include <utility>
 #include <vector>
 
 namespace wad {
 
     class Reader;
 
-    enum LumpType {
-        UNKNOWN,
-        PATCH
-    };
-
-    struct Type {
-        virtual void read(Reader& reader) = 0;
-        virtual void print() = 0;
-    };
-
-    struct Header : public Type {
+    struct Header {
         std::string m_identification;
         int32_t m_numLumps;
         int32_t m_directoryOffset;
 
         Header() = default;
         Header(Reader& reader);
-        void read(Reader& reader) override;
-        void print() override;
+        void read(Reader& reader);
     };
 
-    struct LumpEntry : public Type {
+    struct LumpEntry {
         int32_t m_pos;
         int32_t m_size;
         std::string m_name;
 
         LumpEntry() = default;
         LumpEntry(Reader& reader);
-        void read(Reader& reader) override;
-        void print() override;
+        void read(Reader& reader);
     };
 
-    struct Thing : public Type {
+    struct Thing {
         int16_t m_xPosition;
         int16_t m_yPosition;
         int16_t m_angle;
@@ -52,11 +39,10 @@ namespace wad {
 
         Thing() = default;
         Thing(Reader& reader);
-        void read(Reader& reader) override;
-        void print() override;
+        void read(Reader& reader);
     };
 
-    struct Linedef : public Type {
+    struct Linedef {
         uint64_t m_startVertex;
         uint64_t m_endVertex;
         int16_t m_flags;
@@ -67,11 +53,10 @@ namespace wad {
 
         Linedef() = default;
         Linedef(Reader& reader);
-        void read(Reader& reader) override;
-        void print() override;
+        void read(Reader& reader);
     };
 
-    struct Sidedef : public Type {
+    struct Sidedef {
         int16_t m_xOffset;
         int16_t m_yOffset;
         std::string m_upperTextureName;
@@ -81,59 +66,60 @@ namespace wad {
 
         Sidedef() = default;
         Sidedef(Reader& reader);
-        void read(Reader& reader) override;
-        void print() override;
+        void read(Reader& reader);
     };
 
-    struct Vertex : public Type {
+    struct Vertex {
         int16_t m_xPosition;
         int16_t m_yPosition;
 
         Vertex() = default;
         Vertex(Reader& reader);
-        void read(Reader& reader) override;
-        void print() override;
+        void read(Reader& reader);
     };
 
-    struct Seg : public Type {
+    struct Seg {
         int64_t m_startVertex;
         int64_t m_endVertex;
-        int16_t m_angle;
+        int16_t m_angle = 0;
         int64_t m_linedef;
         int16_t m_direction;
         int16_t m_offset;
+        
+        uint64_t m_subsectorOpt = -1; // only present in glzsegs
 
         Seg() = default;
-        Seg(Reader& reader);
-        void read(Reader& reader) override;
-        void print() override;
+        void readDefault(Reader& reader);
+        void readZNode(Reader& reader);
+        void readZNode2(Reader& reader);
+        void readV4(Reader& reader);
     };
 
-    struct Subsector : public Type {
+    struct Subsector {
         int64_t m_numSeg;
         int64_t m_firstSeg;
 
         Subsector() = default;
-        Subsector(Reader& reader);
-        void read(Reader& reader) override;
-        void print() override;
+        void readDefault(Reader& reader);
+        void readZNode(Reader& reader);
+        void readV4(Reader& reader);
     };
 
-    struct Node : public Type {
-        int16_t m_xPartitionStart;
-        int16_t m_yPartitionStart;
-        int16_t m_xPartitionChange;
-        int16_t m_yPartitionChange;
+    struct Node {
+        int64_t m_xPartitionStart;
+        int64_t m_yPartitionStart;
+        int64_t m_xPartitionChange;
+        int64_t m_yPartitionChange;
         std::array<std::array<int16_t, 4>, 2> m_bbox;
         std::array<int64_t, 2> m_children;
 
         Node() = default;
-        Node(Reader& reader);
-        void read(Reader& reader) override;
-        void print() override;
+        void readDefault(Reader& reader);
+        void readZNode(Reader& reader, int glnode);
+        void readV4(Reader& reader);
     };
 
-    struct Sector : public Type {
+    struct Sector {
         int16_t m_floorHeight;
         int16_t m_ceilingHeight;
         std::string m_floorTextureName;
@@ -144,43 +130,39 @@ namespace wad {
 
         Sector() = default;
         Sector(Reader& reader);
-        void read(Reader& reader) override;
-        void print() override;
+        void read(Reader& reader);
     };
 
-    struct Color : public Type {
+    struct Color {
         uint8_t m_red;
         uint8_t m_green;
         uint8_t m_blue;
 
         Color() = default;
         Color(Reader& reader);
-        void read(Reader& reader) override;
-        void print() override;
+        void read(Reader& reader);
     };
 
-    struct Playpal : public Type {
+    struct Playpal {
         std::array<Color, 256> m_color;
 
         Playpal() = default;
         Playpal(Reader& reader);
-        void read(Reader& reader) override;
-        void print() override;
+        void read(Reader& reader);
     };
 
     //https://doomwiki.org/wiki/Picture_format
 
-    struct Post : public Type {
+    struct Post {
         uint8_t m_topDelta;
         std::vector<uint8_t> m_paletteIndices;
 
         Post() = default;
         Post(Reader& reader);
-        void read(Reader& reader) override;
-        void print() override;
+        void read(Reader& reader);
     };
 
-    struct Patch : public Type {
+    struct Patch {
         uint16_t m_width;
         uint16_t m_height;
         int16_t m_leftOffset;
@@ -189,33 +171,30 @@ namespace wad {
 
         Patch() = default;
         Patch(Reader& reader);
-        void read(Reader& reader) override;
-        void print() override;
+        void read(Reader& reader);
 
         static bool checkValid(LumpEntry& lump, Reader& reader);
     };
 
-    struct PatchNames : public Type {
+    struct PatchNames {
         std::vector<std::string> m_patches;
 
         PatchNames() = default;
         PatchNames(Reader& reader);
-        void read(Reader& reader) override;
-        void print() override {};
+        void read(Reader& reader);
     };
 
-    struct MapPatch : public Type {
+    struct MapPatch {
         uint16_t m_xOrigin;
         uint16_t m_yOrigin;
         uint16_t m_patchIndex;
 
         MapPatch() = default;
         MapPatch(Reader& reader);
-        void read(Reader& reader) override;
-        void print() override {};
+        void read(Reader& reader);
     };
 
-    struct MapTexture : public Type {
+    struct MapTexture {
         std::string m_name;
         bool m_masked; //?
         uint16_t m_width;
@@ -224,26 +203,23 @@ namespace wad {
 
         MapTexture() = default;
         MapTexture(Reader& reader);
-        void read(Reader& reader) override;
-        void print() override {};
+        void read(Reader& reader);
     };
 
-    struct TextureX : public Type {
+    struct TextureX {
         std::unordered_map<std::string, MapTexture> m_textures;
 
         TextureX() = default;
         TextureX(Reader& reader);
-        void read(Reader& reader) override;
-        void print() override {};
+        void read(Reader& reader);
     };
 
-    struct Flat : public Type {
+    struct Flat {
         std::array<uint8_t, 4096> m_paletteIndices;
 
         Flat() = default;
         Flat(Reader& reader);
-        void read(Reader& reader) override;
-        void print() override {};
+        void read(Reader& reader);
 
         static bool checkValid(LumpEntry& lump, Reader& reader);
     };
