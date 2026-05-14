@@ -48,7 +48,9 @@ public:
     }
 
     Angle toAngle() const;
-    float toFloat() const;
+    float toFloat() const {
+        return (float)m_value * (1.f / 65536.f);
+    }
 
 public:
     int m_value;

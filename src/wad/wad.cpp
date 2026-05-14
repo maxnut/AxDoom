@@ -448,8 +448,10 @@ void Wad::loadMap(Map& map) {
     addLumpToArray<Vertex>(4, map.m_vertices, map.m_verticesLump->m_size);
     m_reader.seek(map.m_sectorsLump->m_pos);
     addLumpToArray<Sector>(26, map.m_sectors, map.m_sectorsLump->m_size);
-    m_reader.seek(map.m_blockmapLump->m_pos);
-    map.m_blockmap.read(m_reader, map.m_blockmapLump->m_size);
+    if(map.m_blockmapLump->m_size > 0) {
+        m_reader.seek(map.m_blockmapLump->m_pos);
+        map.m_blockmap.read(m_reader, map.m_blockmapLump->m_size);
+    }
     switch (map.m_nodeVersion) {
     case NodeVersion::DefaultBspNodes: {
         m_reader.seek(map.m_subsectorsLump->m_pos);

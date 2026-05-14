@@ -2,7 +2,6 @@
 #include "engine/core/app.hpp"
 #include "engine/world/components/mesh_renderer.hpp"
 #include "engine/world/game_object.hpp"
-#include "engine/utils.hpp"
 #include "nvrhi/nvrhi.h"
 #include "wad_manager.hpp"
 #include "doom/game.hpp"
@@ -50,6 +49,7 @@ void MobjComponent::updateTexture() {
 
     const SpriteEntry& entry = sprites[idx];
     m_material->replaceTexture(0, entry.m_texture->getHandle());
+    glm::vec2 sz{entry.m_texture->getWidth(), entry.m_texture->getHeight()};
     getGameObject()->getTransform().setScale({entry.m_texture->getWidth() / 2, entry.m_texture->getHeight() / 2, 1});
 }
 
@@ -78,8 +78,6 @@ void MobjComponent::onAdd() {
     meshRenderer->setMaterial(m_material);
     meshRenderer->setMesh(s_mesh);
 
-    static size_t tmp = 0;
-
     auto& tr = getGameObject()->getTransform();
-    tr.setScale({10, 10, 1});
+    tr.setScale({1, 1, 1});
 }
