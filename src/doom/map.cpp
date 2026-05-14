@@ -48,45 +48,65 @@ Map::Map(Game* game, const wad::Map& map)
         line.backsector = line.sidenum[1] != NO_INDEX ? m_sidedefs[line.sidenum[1]].sector : 0;
     }
 
+
+
     m_subsectors.reserve(map.getSubsectors().size());
-    for (auto& wadSubsector : map.getSubsectors())
-        m_subsectors.emplace_back(wadSubsector);
-
     m_nodes.reserve(map.getNodes().size());
-    for (auto& wadNode : map.getNodes())
-        m_nodes.emplace_back(wadNode, *this);
-
     m_segs.reserve(map.getSegs().size());
     int glnodes = -1;
     switch (map.getNodeVersion()) {
     case wad::NodeVersion::DefaultBspNodes: {
         for (auto& wadSeg : map.getSegs())
             m_segs.emplace_back().initializeDefault(wadSeg, *this);
+        for (auto& wadSubsector : map.getSubsectors())
+            m_subsectors.emplace_back().initializeDefault(wadSubsector, *this);
+        for (auto& wadNode : map.getNodes())
+            m_nodes.emplace_back().initializeDefault(wadNode, *this);
         break;
     }
     case wad::NodeVersion::DeepBspV4Nodes: {
         for (auto& wadSeg : map.getSegs())
             m_segs.emplace_back().initializeV4(wadSeg, *this);
+        for (auto& wadSubsector : map.getSubsectors())
+            m_subsectors.emplace_back().initializeV4(wadSubsector, *this);
+        for (auto& wadNode : map.getNodes())
+            m_nodes.emplace_back().initializeV4(wadNode, *this);
         break;
     }
     case wad::NodeVersion::ZDoomXNODNodes:
     case wad::NodeVersion::ZDoomZNODNodes: {
         for (auto& wadSeg : map.getSegs())
             m_segs.emplace_back().initializeZNodes(wadSeg, *this);
+        for (auto& wadSubsector : map.getSubsectors())
+            m_subsectors.emplace_back().initializeZNodes(wadSubsector, *this);
+        for (auto& wadNode : map.getNodes())
+            m_nodes.emplace_back().initializeZNodes(wadNode, *this);
         break;
     }
     case wad::NodeVersion::ZDoomXGLNNodes:
     case wad::NodeVersion::ZDoomZGLNNodes: {
+        for (auto& wadSubsector : map.getSubsectors())
+            m_subsectors.emplace_back().initializeZNodes(wadSubsector, *this);
+        for (auto& wadNode : map.getNodes())
+            m_nodes.emplace_back().initializeZNodes(wadNode, *this);
         glnodes = 1;
         break;
     }
     case wad::NodeVersion::ZDoomXGL2Nodes:
     case wad::NodeVersion::ZDoomZGL2Nodes: {
+        for (auto& wadSubsector : map.getSubsectors())
+            m_subsectors.emplace_back().initializeZNodes(wadSubsector, *this);
+        for (auto& wadNode : map.getNodes())
+            m_nodes.emplace_back().initializeZNodes(wadNode, *this);
         glnodes = 2;
         break;
     }
     case wad::NodeVersion::ZDoomXGL3Nodes:
     case wad::NodeVersion::ZDoomZGL3Nodes: {
+        for (auto& wadSubsector : map.getSubsectors())
+            m_subsectors.emplace_back().initializeZNodes(wadSubsector, *this);
+        for (auto& wadNode : map.getNodes())
+            m_nodes.emplace_back().initializeZNodes2(wadNode, *this);
         glnodes = 3;
         break;
     }

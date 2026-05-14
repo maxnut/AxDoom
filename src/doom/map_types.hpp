@@ -426,7 +426,9 @@ struct Thing {
 };
 
 struct Subsector {
-    Subsector(const wad::Subsector& subsec);
+    void initializeDefault(const wad::Subsector& seg, Map& map);
+    void initializeV4(const wad::Subsector& seg, Map& map);
+    void initializeZNodes(const wad::Subsector& seg, Map& map);
 
     Sector* sector = nullptr;
     int numlines;
@@ -462,7 +464,10 @@ struct Ssline {
 };
 
 struct Node {
-    Node(const wad::Node& node, const Map& map);
+    void initializeDefault(const wad::Node& node, Map& map);
+    void initializeV4(const wad::Node& node, Map& map);
+    void initializeZNodes(const wad::Node& node, Map& map);
+    void initializeZNodes2(const wad::Node& node, Map& map);
 
     Fixed x, y, dx, dy;
     Fixed bbox[2][4];

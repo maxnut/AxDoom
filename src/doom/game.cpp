@@ -5,6 +5,7 @@
 #include "doom/map_format.hpp"
 #include "wad_manager.hpp"
 #include <format>
+#include <iostream>
 #include <stdexcept>
 
 namespace doom {
@@ -2158,8 +2159,14 @@ Subsector* Game::pointInSubsector(Fixed x, Fixed y) {
         return &m_map.m_subsectors.front();
     }
 
+    size_t i = 0;
     while (!(nodenum & NF_SUBSECTOR)) {
         nodenum = m_map.m_nodes[nodenum].children[m_mapFormat->pointOnSide(x, y, m_map.m_nodes.at(nodenum))];
+        i++;
+        if(i > 10000) {
+            std::cout << nodenum << " ";
+            if(i > 10020) abort();
+        }
     }
     return &m_map.m_subsectors[nodenum & ~NF_SUBSECTOR];
 }

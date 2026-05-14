@@ -211,9 +211,20 @@ Thing::Thing(const wad::Thing& thing) {
         options |= MTF_SKILL4 | MTF_SKILL5;
 }
 
-Subsector::Subsector(const wad::Subsector& subsec) {
+void Subsector::initializeDefault(const wad::Subsector& subsec, Map& map) {
     numlines = (unsigned short)LittleShort(subsec.m_numSeg);
     firstline = (unsigned short)LittleShort(subsec.m_firstSeg);
+}
+
+void Subsector::initializeV4(const wad::Subsector& subsec, Map& map) {
+    // MB 2020-04-22: Fix endianess for DeePBSP V4 extended nodes
+    numlines = (unsigned short)LittleShort(subsec.m_numSeg);
+    firstline = LittleLong(subsec.m_firstSeg);
+}
+
+void Subsector::initializeZNodes(const wad::Subsector& subsec, Map& map) {
+    firstline = LittleLong(subsec.m_firstSeg);
+    numlines = LittleLong(subsec.m_numSeg);
 }
 
 void Seg::initializeDefault(const wad::Seg& seg, Map& map) {
@@ -468,7 +479,7 @@ void Seg::initializeZNodes(const wad::Seg& seg, Map& map) {
     //this->angle = (int)((float)atan2(this->v2->y - this->v1->y,this->v2->x - this->v1->x) * (ANG180 / M_PI));
 }
 
-Node::Node(const wad::Node& node, const Map& map) {
+void Node::initializeDefault(const wad::Node& node, Map& map) {
     x = LittleShort(node.m_xPartitionStart) << FRACBITS;
     y = LittleShort(node.m_yPartitionStart) << FRACBITS;
     dx = LittleShort(node.m_xPartitionChange) << FRACBITS;
@@ -496,6 +507,52 @@ Node::Node(const wad::Node& node, const Map& map) {
 
         for (size_t k = 0; k < 4; k++) {
             bbox[j][k] = LittleShort(node.m_bbox[j][k]) << FRACBITS;
+        }
+    }
+}
+
+void Node::initializeV4(const wad::Node& seg, Map& map) {
+    x = LittleShort(seg.m_xPartitionStart) << FRACBITS;
+    y = LittleShort(seg.m_yPartitionStart) << FRACBITS;
+    dx = LittleShort(seg.m_xPartitionChange) << FRACBITS;
+    dy = LittleShort(seg.m_yPartitionChange) << FRACBITS;
+
+    for (size_t j = 0; j < 2; j++) {
+        // MB 2020-04-22: Fix endianess for DeePBSP V4 extended nodes
+        children[j] = LittleLong(seg.m_children[j]);
+
+        for (size_t k = 0; k < 4; k++) {
+            bbox[j][k] = LittleShort(seg.m_bbox[j][k]) << FRACBITS;
+        }
+    }
+}
+
+void Node::initializeZNodes(const wad::Node& seg, Map& map) {
+    x = LittleShort(seg.m_xPartitionStart) << FRACBITS;
+    y = LittleShort(seg.m_yPartitionStart) << FRACBITS;
+    dx = LittleShort(seg.m_xPartitionChange) << FRACBITS;
+    dy = LittleShort(seg.m_yPartitionChange) << FRACBITS;
+
+    for (size_t j = 0; j < 2; j++) {
+        children[j] = LittleLong(seg.m_children[j]);
+
+        for (size_t k = 0; k < 4; k++) {
+            bbox[j][k] = LittleShort(seg.m_bbox[j][k]) << FRACBITS;
+        }
+    }
+}
+
+void Node::initializeZNodes2(const wad::Node& seg, Map& map) {
+    x = LittleLong(seg.m_xPartitionStart);
+    y = LittleLong(seg.m_yPartitionStart);
+    dx = LittleLong(seg.m_xPartitionChange);
+    dy = LittleLong(seg.m_yPartitionChange);
+
+    for (size_t j = 0; j < 2; j++) {
+        children[j] = LittleLong(seg.m_children[j]);
+
+        for (size_t k = 0; k < 4; k++) {
+            bbox[j][k] = LittleShort(seg.m_bbox[j][k]) << FRACBITS;
         }
     }
 }

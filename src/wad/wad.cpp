@@ -382,6 +382,10 @@ void Wad::loadZNodes(Map& map, LumpEntry* lump, int glnodes) {
     uint32_t originalVertices = memoryReader.readUInt();
     uint32_t newVertices = memoryReader.readUInt();
 
+    if(originalVertices != map.getVertices().size()) {
+        abort();
+    }
+
     map.m_vertices.resize(originalVertices + newVertices);
 
     for (size_t i = 0; i < newVertices; i++) {
@@ -402,7 +406,9 @@ void Wad::loadZNodes(Map& map, LumpEntry* lump, int glnodes) {
 
     uint32_t numSeg = memoryReader.readUInt();
 
-    assert(numSeg == curSeg);
+    if(numSeg != curSeg) {
+        abort();
+    }
 
     map.m_segs.resize(numSeg);
 

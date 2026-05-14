@@ -55,6 +55,10 @@ void DoomLayer::onInit() {
 void DoomLayer::update() {
     auto& input = App::get()->getInput();
 
+    float dt = App::get()->getDeltaTime();
+    m_doomAccumulator += dt;
+
+    while(m_doomAccumulator >= DOOM_DT)
     {
         float forwardInput = input.isKeyHeld(Key::Up) - input.isKeyHeld(Key::Down);
         float rightInput = input.isKeyHeld(Key::Right) - input.isKeyHeld(Key::Left);
@@ -67,9 +71,9 @@ void DoomLayer::update() {
                 mobj->momz = upInput * doom::MAXMOVE / 3;
             }
         }
+        m_game->m_playManager.tick();
+        m_doomAccumulator -= DOOM_DT;
     }
-
-    m_game->m_playManager.tick();
 
     if(m_canMove) {
         auto& tr = m_camera->getTransform();
@@ -124,7 +128,7 @@ void DoomLayer::gui() {
         ImGui::End();
     }
 
-    m_mapCanvas.draw(m_game.get(), {m_camera->getTransform().getPosition().x, m_camera->getTransform().getPosition().z});
+    // m_mapCanvas.draw(m_game.get(), {m_camera->getTransform().getPosition().x, m_camera->getTransform().getPosition().z});
 
     ImGui::Begin("Viewport");
     ImVec2 viewportSize = ImGui::GetContentRegionAvail();
@@ -136,57 +140,57 @@ void DoomLayer::gui() {
     ImGui::Image(m_sceneRenderer.getOutput().Get(), viewportSize);
     ImGui::End();
 
-    ImGui::Begin("Shape Selector");
+    // ImGui::Begin("Shape Selector");
 
-    if (ImGui::TreeNode("Shapes")) {
+    // if (ImGui::TreeNode("Shapes")) {
 
-        for (size_t i = 0; i < m_shapes.size(); ++i) {
-            auto& shapes = m_shapes[i];
+    //     for (size_t i = 0; i < m_shapes.size(); ++i) {
+    //         auto& shapes = m_shapes[i];
 
-            std::string groupLabel = std::format("Group {} ({} shapes)", i, shapes.size());
+    //         std::string groupLabel = std::format("Group {} ({} shapes)", i, shapes.size());
 
-            bool treeNodeOpen = ImGui::TreeNode(groupLabel.c_str());
-            if(ImGui::IsItemHovered() && shapes.size() < 100) {
-                for(auto& shape : shapes) m_mapCanvas.addShapeToDraw(&shape);
-            }
-            if(treeNodeOpen) {
+    //         bool treeNodeOpen = ImGui::TreeNode(groupLabel.c_str());
+    //         if(ImGui::IsItemHovered() && shapes.size() < 100) {
+    //             for(auto& shape : shapes) m_mapCanvas.addShapeToDraw(&shape);
+    //         }
+    //         if(treeNodeOpen) {
 
-                ImGuiListClipper clipper;
-                clipper.Begin(static_cast<int>(shapes.size()));
+    //             ImGuiListClipper clipper;
+    //             clipper.Begin(static_cast<int>(shapes.size()));
 
-                while (clipper.Step()) {
-                    for (int j = clipper.DisplayStart; j < clipper.DisplayEnd; ++j) {
+    //             while (clipper.Step()) {
+    //                 for (int j = clipper.DisplayStart; j < clipper.DisplayEnd; ++j) {
 
-                        auto* shape = &shapes[j];
+    //                     auto* shape = &shapes[j];
 
-                        bool selected = (m_selectedShape == shape);
+    //                     bool selected = (m_selectedShape == shape);
 
-                        std::string label =
-                            "Shape " + std::to_string(j);
+    //                     std::string label =
+    //                         "Shape " + std::to_string(j);
 
-                        ImGuiTreeNodeFlags flags =
-                            ImGuiTreeNodeFlags_Leaf |
-                            ImGuiTreeNodeFlags_NoTreePushOnOpen;
+    //                     ImGuiTreeNodeFlags flags =
+    //                         ImGuiTreeNodeFlags_Leaf |
+    //                         ImGuiTreeNodeFlags_NoTreePushOnOpen;
 
-                        if (selected) {
-                            flags |= ImGuiTreeNodeFlags_Selected;
-                            m_mapCanvas.addShapeToDraw(shape);
-                        }
+    //                     if (selected) {
+    //                         flags |= ImGuiTreeNodeFlags_Selected;
+    //                         m_mapCanvas.addShapeToDraw(shape);
+    //                     }
 
-                        ImGui::TreeNodeEx(label.c_str(), flags);
+    //                     ImGui::TreeNodeEx(label.c_str(), flags);
 
-                        if (ImGui::IsItemClicked()) {
-                            m_selectedShape = shape;
-                        }
-                    }
-                }
+    //                     if (ImGui::IsItemClicked()) {
+    //                         m_selectedShape = shape;
+    //                     }
+    //                 }
+    //             }
 
-                ImGui::TreePop();
-            }
-        }
+    //             ImGui::TreePop();
+    //         }
+    //     }
 
-        ImGui::TreePop();
-    }
+    //     ImGui::TreePop();
+    // }
 
-    ImGui::End();
+    // ImGui::End();
 }
