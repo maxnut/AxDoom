@@ -19,6 +19,9 @@ Mesher::Mesher(const wad::Map& map) : m_map(map) {
     auto assetManager = App::get()->getAssetManager();
     m_vs = assetManager->getShader("shader.hlsl", "VSMain", ShaderType::Vertex, ShaderLanguage::HLSL);
     m_ps = assetManager->getShader("shader.hlsl", "PSMain", ShaderType::Pixel, ShaderLanguage::HLSL);
+    m_material = std::make_shared<Material>(m_vs, m_ps);
+    m_texSlot = m_material->addTexture("t0");
+    m_samplerSlot = m_material->addSampler("s0");
 }
 
 bool pointInsideAABB(const glm::vec4& aabb, const glm::vec2& point) {
@@ -114,9 +117,9 @@ void Mesher::assignMaterial(WallResult& res, std::shared_ptr<Texture> tex) {
         return;
     }
 
-    std::shared_ptr<Material> material = std::make_shared<Material>(m_vs, m_ps);
-    material->addTextureWithSampler(0, tex->getHandle(), nvrhi::SamplerDesc().setAllFilters(false).setAllAddressModes(nvrhi::SamplerAddressMode::Wrap));
-    material->build();
+    std::shared_ptr<MaterialInstance> material = std::make_shared<MaterialInstance>(m_material);
+    material->setTexture(m_texSlot, tex);
+    material->setSampler(m_samplerSlot, nvrhi::SamplerDesc().setAllFilters(false).setAllAddressModes(nvrhi::SamplerAddressMode::Wrap));
     res.m_material = material;
 
     m_cachedMaterials[tex.get()] = material;
@@ -128,9 +131,8 @@ void Mesher::assignMaterial(GroundResult& res, std::shared_ptr<Texture> tex) {
         return;
     }
 
-    std::shared_ptr<Material> material = std::make_shared<Material>(m_vs, m_ps);
-    material->addTextureWithSampler(0, tex->getHandle(), nvrhi::SamplerDesc().setAllFilters(false).setAllAddressModes(nvrhi::SamplerAddressMode::Wrap));
-    material->build();
+    std::shared_ptr<MaterialInstance> material = std::make_shared<MaterialInstance>(m_material);
+    material->setTexture(m_texSlot, tex);
     res.m_material = material;
 
     m_cachedMaterials[tex.get()] = material;
@@ -297,7 +299,7 @@ std::pair<GroundResult, GroundResult> Mesher::makeGroundResult(std::shared_ptr<M
 std::vector<WallResult> Mesher::optimizeWalls(std::vector<WallResult> meshes) {
     std::vector<WallResult> out;
 
-    std::unordered_map<std::shared_ptr<Material>, std::vector<WallResult>> materialMeshes;
+    std::unordered_map<std::shared_ptr<MaterialInstance>, std::vector<WallResult>> materialMeshes;
 
     for(const auto& mesh : meshes) {
         materialMeshes[mesh.m_material].push_back(mesh);
@@ -334,7 +336,7 @@ std::vector<WallResult> Mesher::optimizeWalls(std::vector<WallResult> meshes) {
 std::vector<GroundResult> Mesher::optimizeGround(std::vector<GroundResult> results) {
     std::vector<GroundResult> out;
 
-    std::map<std::pair<Material*, bool>, std::vector<GroundResult>> groundMeshes;
+    std::map<std::pair<MaterialInstance*, bool>, std::vector<GroundResult>> groundMeshes;
 
     for(const auto& result : results) {
         groundMeshes[{result.m_material.get(), result.m_ceiling}].push_back(result);

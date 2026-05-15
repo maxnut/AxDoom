@@ -108,6 +108,11 @@ void DoomLayer::update() {
     }
 
     m_scene.update();
+
+    if(m_resizeRequested) {
+        m_camera->getComponent<CameraComponent>()->resize({m_viewportSize.x, m_viewportSize.y});
+        m_sceneRenderer.resize({m_viewportSize.x, m_viewportSize.y});
+    }
 }
 
 void DoomLayer::draw() {
@@ -132,12 +137,11 @@ void DoomLayer::gui() {
 
     ImGui::Begin("Viewport");
     ImVec2 viewportSize = ImGui::GetContentRegionAvail();
+    ImGui::Image(m_sceneRenderer.getOutput().Get(), viewportSize);
     if((viewportSize.x != m_viewportSize.x || viewportSize.y != m_viewportSize.y) && !ImGui::IsMouseDragging(ImGuiMouseButton_Left) && viewportSize.x > 0 && viewportSize.y > 0) {
         m_viewportSize = {viewportSize.x, viewportSize.y};
-        m_camera->getComponent<CameraComponent>()->resize({viewportSize.x, viewportSize.y});
-        m_sceneRenderer.resize({viewportSize.x, viewportSize.y});
+        m_resizeRequested = true;
     }
-    ImGui::Image(m_sceneRenderer.getOutput().Get(), viewportSize);
     ImGui::End();
 
     // ImGui::Begin("Shape Selector");

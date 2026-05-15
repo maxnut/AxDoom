@@ -33,6 +33,7 @@ private:
 	float m_doomAccumulator = 0.0f;
 	bool m_canMove = false;
 	glm::vec2 m_viewportSize = {0, 0};
+	bool m_resizeRequested = false;
     
 	std::vector<std::vector<Shape>> m_shapes;
 	

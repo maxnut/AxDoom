@@ -1,5 +1,6 @@
 #include "mobj_component.hpp"
 #include "engine/core/app.hpp"
+#include "engine/render/material.hpp"
 #include "engine/world/components/mesh_renderer.hpp"
 #include "engine/world/game_object.hpp"
 #include "nvrhi/nvrhi.h"
@@ -9,6 +10,9 @@
 
 std::shared_ptr<Mesh> MobjComponent::s_mesh = nullptr;
 std::shared_ptr<Texture> MobjComponent::s_dummyTexture = nullptr;
+std::shared_ptr<Material> MobjComponent::s_material = nullptr;
+uint32_t MobjComponent::s_texSlot = 0;
+uint32_t MobjComponent::s_samplerSlot = 0;
 
 void MobjComponent::update() {
     auto& tr = getGameObject()->getTransform();
@@ -48,8 +52,7 @@ void MobjComponent::updateTexture() {
     }
 
     const SpriteEntry& entry = sprites[idx];
-    m_material->replaceTexture(0, entry.m_texture->getHandle());
-    glm::vec2 sz{entry.m_texture->getWidth(), entry.m_texture->getHeight()};
+    m_material->setTexture(s_texSlot, entry.m_texture->getHandle());
     getGameObject()->getTransform().setScale({entry.m_texture->getWidth() / 2, entry.m_texture->getHeight() / 2, 1});
 }
 
@@ -69,12 +72,18 @@ void MobjComponent::onAdd() {
         s_mesh->build(App::get()->getDeviceManager(), true);
     }
 
+    if(!s_material) {
+        auto vs = App::get()->getAssetManager()->getShader("shader.hlsl", "VSMain", ShaderType::Vertex, ShaderLanguage::HLSL);
+        auto ps = App::get()->getAssetManager()->getShader("shader.hlsl", "PSMain", ShaderType::Pixel, ShaderLanguage::HLSL);
+        s_material = std::make_shared<Material>(vs, ps);
+        s_texSlot = s_material->addTexture("t0");
+        s_samplerSlot = s_material->addSampler("s0");
+    }
+
+    m_material = std::make_shared<MaterialInstance>(s_material);
+    m_material->setTexture(s_texSlot, s_dummyTexture);
+    m_material->setSampler(s_samplerSlot, nvrhi::SamplerDesc().setAllFilters(false).setAllAddressModes(nvrhi::SamplerAddressMode::Wrap));
     auto meshRenderer = getGameObject()->getComponent<MeshRenderer>();
-    auto vs = App::get()->getAssetManager()->getShader("shader.hlsl", "VSMain", ShaderType::Vertex, ShaderLanguage::HLSL);
-    auto ps = App::get()->getAssetManager()->getShader("shader.hlsl", "PSMain", ShaderType::Pixel, ShaderLanguage::HLSL);
-    m_material = std::make_shared<Material>(vs, ps);
-    m_material->addTextureWithSampler(0, s_dummyTexture, nvrhi::SamplerDesc().setAllFilters(false).setAllAddressModes(nvrhi::SamplerAddressMode::Wrap));
-    m_material->build();
     meshRenderer->setMaterial(m_material);
     meshRenderer->setMesh(s_mesh);
 
