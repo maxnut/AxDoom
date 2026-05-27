@@ -22,7 +22,7 @@ public:
 
 private:
 	Scene m_scene;
-	SceneRenderer m_sceneRenderer{SceneRenderer::Forward};
+	SceneRenderer m_sceneRenderer;
 	MapCanvas m_mapCanvas;
 	GameObject* m_camera = nullptr;
 	const wad::Map& m_map;

@@ -10,9 +10,8 @@
 
 std::shared_ptr<Mesh> MobjComponent::s_mesh = nullptr;
 std::shared_ptr<Texture> MobjComponent::s_dummyTexture = nullptr;
-std::shared_ptr<Material> MobjComponent::s_material = nullptr;
-uint32_t MobjComponent::s_texSlot = 0;
-uint32_t MobjComponent::s_samplerSlot = 0;
+std::shared_ptr<Shader> MobjComponent::s_vs = nullptr;
+std::shared_ptr<Shader> MobjComponent::s_ps = nullptr;
 
 void MobjComponent::update() {
     auto& tr = getGameObject()->getTransform();
@@ -52,7 +51,7 @@ void MobjComponent::updateTexture() {
     }
 
     const SpriteEntry& entry = sprites[idx];
-    m_material->setTexture(s_texSlot, entry.m_texture->getHandle());
+    m_material->setTexture(m_textureParameter, entry.m_texture);
     getGameObject()->getTransform().setScale({entry.m_texture->getWidth() / 2, entry.m_texture->getHeight() / 2, 1});
 }
 
@@ -69,20 +68,18 @@ void MobjComponent::onAdd() {
         s_mesh->addVertex({ { -1.0f,  2.0f, 0.0f }, { 0.0f, 0.0f } });
         s_mesh->addIndex(0); s_mesh->addIndex(1); s_mesh->addIndex(2);
         s_mesh->addIndex(0); s_mesh->addIndex(2); s_mesh->addIndex(3);
-        s_mesh->build(App::get()->getDeviceManager(), true);
+        s_mesh->build(true);
     }
 
-    if(!s_material) {
-        auto vs = App::get()->getAssetManager()->getShader("shader.hlsl", "VSMain", ShaderType::Vertex, ShaderLanguage::HLSL);
-        auto ps = App::get()->getAssetManager()->getShader("shader.hlsl", "PSMain", ShaderType::Pixel, ShaderLanguage::HLSL);
-        s_material = std::make_shared<Material>(vs, ps);
-        s_texSlot = s_material->addTexture("t0");
-        s_samplerSlot = s_material->addSampler("s0");
+    if(!s_vs || !s_ps) {
+        s_vs = App::get()->getAssetManager()->getShader("shader.hlsl", "VSMain", ShaderType::Vertex, ShaderLanguage::HLSL);
+        s_ps = App::get()->getAssetManager()->getShader("shader.hlsl", "PSMain", ShaderType::Pixel, ShaderLanguage::HLSL);
     }
 
-    m_material = std::make_shared<MaterialInstance>(s_material);
-    m_material->setTexture(s_texSlot, s_dummyTexture);
-    m_material->setSampler(s_samplerSlot, nvrhi::SamplerDesc().setAllFilters(false).setAllAddressModes(nvrhi::SamplerAddressMode::Wrap));
+    m_material = std::make_shared<Material>(s_vs, s_ps);
+    m_textureParameter = m_material->getParameter("g_texture");
+    m_material->setTexture(m_textureParameter, s_dummyTexture);
+    m_material->setSampler("g_sampler", nvrhi::SamplerDesc().setAllFilters(false).setAllAddressModes(nvrhi::SamplerAddressMode::Wrap));
     auto meshRenderer = getGameObject()->getComponent<MeshRenderer>();
     meshRenderer->setMaterial(m_material);
     meshRenderer->setMesh(s_mesh);

@@ -27,9 +27,14 @@ void SelectLayer::gui() {
             WadManager::get()->loadPWAD(pwad);
     }
 
-    if(ImGui::Button("Ti setuppo")) {
+    if(ImGui::Button("Ti setuppo sunlust")) {
         WadManager::get()->loadIWAD("Doom2.wad");
         WadManager::get()->loadPWAD("sunlust.wad");
+    }
+
+    if(ImGui::Button("Ti setuppo MAP01")) {
+        WadManager::get()->loadIWAD("Doom2.wad");
+        WadManager::get()->loadPWAD("MAP01.wad");
     }
 
     if(ImGui::Button("Clear"))

@@ -1,6 +1,6 @@
 #pragma once
 
-#include "engine/render/material_instance.hpp"
+#include "engine/render/material.hpp"
 #include "engine/render/mesh.hpp"
 #include "engine/render/texture.hpp"
 #include "glm/ext/vector_float4.hpp"
@@ -92,12 +92,12 @@ struct ShapeNewTreeNode {
 
 struct WallResult {
     std::shared_ptr<Mesh> m_mesh = nullptr;
-    std::shared_ptr<MaterialInstance> m_material = nullptr;
+    std::shared_ptr<Material> m_material = nullptr;
 };
 
 struct GroundResult {
     std::shared_ptr<Mesh> m_mesh = nullptr;
-    std::shared_ptr<MaterialInstance> m_material = nullptr;
+    std::shared_ptr<Material> m_material = nullptr;
     int m_height;
     bool m_ceiling;
 };
@@ -157,9 +157,7 @@ private:
 
 private:
     const wad::Map& m_map;
-    std::unordered_map<Texture*, std::shared_ptr<MaterialInstance>> m_cachedMaterials; 
+    std::unordered_map<Texture*, std::shared_ptr<Material>> m_cachedMaterials; 
     
     std::shared_ptr<Shader> m_vs = nullptr, m_ps = nullptr;
-    std::shared_ptr<Material> m_material = nullptr;
-    uint32_t m_texSlot = 0, m_samplerSlot = 0;
 };

@@ -2,7 +2,7 @@
 #include "engine/core/app.hpp"
 
 int main() {
-    App::setAPI(GraphicsAPI::Vulkan);
+    App::setup(GraphicsAPI::Vulkan, RenderMode::Forward);
     App* app = App::get();
     app->getWindow()->setTitle("doom-render");
     app->setCurrentLayer(std::make_unique<SelectLayer>());

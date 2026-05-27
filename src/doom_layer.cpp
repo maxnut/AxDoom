@@ -20,13 +20,13 @@ void DoomLayer::onInit() {
     auto cameraComponent = m_camera->addComponent<CameraComponent>();
     cameraComponent->resize(App::get()->getWindow()->getResolution());
 
-    for(auto& mobj : m_game->m_mobjList) {
-        GameObject* obj = m_scene.addGameObject();
-        obj->addComponent<MeshRenderer>();
-        auto comp = obj->addComponent<MobjComponent>();
-        comp->setMobj(mobj);
-        comp->setCamera(m_camera);
-    }
+    // for(auto& mobj : m_game->m_mobjList) {
+    //     GameObject* obj = m_scene.addGameObject();
+    //     obj->addComponent<MeshRenderer>();
+    //     auto comp = obj->addComponent<MobjComponent>();
+    //     comp->setMobj(mobj);
+    //     comp->setCamera(m_camera);
+    // }
 
     Mesher mesher(m_map);
 
