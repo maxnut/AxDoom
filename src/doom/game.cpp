@@ -10,6 +10,15 @@
 
 namespace doom {
 
+void Game::tick() {
+    m_ticCmdBuilder.responder();
+    m_ticCmdBuilder.buildTicCmd(
+        m_ticCmdBuilder.m_localCmds[m_consolePlayer][m_gameTic%BACKUPTICS]
+    );
+    m_playManager.tick();
+    m_gameTic++;
+}
+
 void Game::loadMap(const wad::Map& map) {
     m_totalLive = 0;
     m_totalKills = 0;
@@ -87,6 +96,85 @@ DoomGame::DoomGame() {
 }
 
 Game::Game() : m_rng(false, *this) {
+    m_playerClasses[PCLASS_NULL] = PlayerClass{
+        .m_armorIncrement = { 0 },
+        .m_autoArmorSave = 0,
+        .m_armorMax = 0,
+
+        .m_forwardMove = { 0x19, 0x32 },
+        .m_sideMove = { 0x18, 0x28 },
+        .m_strollerThreshold = 0x19,
+        .m_turboThreshold = 0x32,
+    };
+
+    m_playerClasses[PCLASS_FIGHTER] = PlayerClass{
+        .m_armorIncrement = { 25 * FRACUNIT, 20 * FRACUNIT, 15 * FRACUNIT, 5 * FRACUNIT },
+        .m_autoArmorSave = 15 * FRACUNIT,
+        .m_armorMax = 100 * FRACUNIT,
+
+        .m_forwardMove = { 0x1D, 0x3C },
+        .m_sideMove = { 0x1B, 0x3B },
+        .m_strollerThreshold = 0x1D,
+        .m_turboThreshold = 0x3C,
+
+        .m_normalState = HEXEN_S_FPLAY,
+        .m_runState = HEXEN_S_FPLAY_RUN1,
+        .m_fireWeaponState = HEXEN_S_FPLAY_ATK1,
+        .m_attackState = HEXEN_S_FPLAY_ATK1,
+        .m_attackEndState = HEXEN_S_FPLAY_ATK2,
+    };
+
+    m_playerClasses[PCLASS_CLERIC] = PlayerClass{
+        .m_armorIncrement = { 10 * FRACUNIT, 25 * FRACUNIT, 5 * FRACUNIT, 20 * FRACUNIT },
+        .m_autoArmorSave = 10 * FRACUNIT,
+        .m_armorMax = 90 * FRACUNIT,
+
+        .m_forwardMove = { 0x19, 0x32 },
+        .m_sideMove = { 0x18, 0x28 },
+        .m_strollerThreshold = 0x19,
+        .m_turboThreshold = 0x32,
+
+        .m_normalState = HEXEN_S_CPLAY,
+        .m_runState = HEXEN_S_CPLAY_RUN1,
+        .m_fireWeaponState = HEXEN_S_CPLAY_ATK1,
+        .m_attackState = HEXEN_S_CPLAY_ATK1,
+        .m_attackEndState = HEXEN_S_CPLAY_ATK3,
+    };
+
+    m_playerClasses[PCLASS_MAGE] = PlayerClass{
+        .m_armorIncrement = { 5 * FRACUNIT, 15 * FRACUNIT, 10 * FRACUNIT, 25 * FRACUNIT },
+        .m_autoArmorSave = 5 * FRACUNIT,
+        .m_armorMax = 80 * FRACUNIT,
+
+        .m_forwardMove = { 0x16, 0x2E },
+        .m_sideMove = { 0x15, 0x25 },
+        .m_strollerThreshold = 0x16,
+        .m_turboThreshold = 0x2D,
+
+        .m_normalState = HEXEN_S_MPLAY,
+        .m_runState = HEXEN_S_MPLAY_RUN1,
+        .m_fireWeaponState = HEXEN_S_MPLAY_ATK1,
+        .m_attackState = HEXEN_S_MPLAY_ATK1,
+        .m_attackEndState = HEXEN_S_MPLAY_ATK2,
+    };
+
+    m_playerClasses[PCLASS_PIG] = PlayerClass{
+        .m_armorIncrement = { 0 },
+        .m_autoArmorSave = 0,
+        .m_armorMax = 5 * FRACUNIT,
+
+        .m_forwardMove = { 0x18, 0x31 },
+        .m_sideMove = { 0x17, 0x27 },
+        .m_strollerThreshold = 0x18,
+        .m_turboThreshold = 0x31,
+
+        .m_normalState = HEXEN_S_PIGPLAY,
+        .m_runState = HEXEN_S_PIGPLAY_RUN1,
+        .m_fireWeaponState = HEXEN_S_PIGPLAY_ATK1,
+        .m_attackState = HEXEN_S_PIGPLAY_ATK1,
+        .m_attackEndState = HEXEN_S_PIGPLAY_ATK1,
+    };
+
     m_fineTangent = {
         -170910304,-56965752,-34178904,-24413316,-18988036,-15535599,-13145455,-11392683,
         -10052327,-8994149,-8137527,-7429880,-6835455,-6329090,-5892567,-5512368,

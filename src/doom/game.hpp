@@ -1,6 +1,7 @@
 #pragma once
 
 #include "defs.hpp"
+#include "doom/ticcmd_builder.hpp"
 #include "doom/type.hpp"
 #include "doom/info.hpp"
 #include "doom/items.hpp"
@@ -35,6 +36,7 @@ class Game {
 public:
     Game();
 
+    void tick();
     void loadMap(const wad::Map& map);
     void playerReborn(int player);
     void initSpriteDefs();
@@ -66,6 +68,7 @@ private:
     
 public:
     PlayManager m_playManager{this};
+    TicCmdBuilder m_ticCmdBuilder{this};
     std::unique_ptr<MapFormat> m_mapFormat = nullptr;
     std::vector<std::shared_ptr<Mobj>> m_mobjList;
 
@@ -79,6 +82,7 @@ public:
     GameType m_gameType = GameType::Doom;
     std::array<PlayerInfo, MAX_MAXPLAYERS> m_playerInfo;
     std::array<std::array<Thing, MAX_PLAYER_STARTS>, MAX_MAXPLAYERS> m_playerStarts;
+    std::array<PlayerClass, NUMCLASSES> m_playerClasses;
 
     RNG m_rng;
     Map m_map;
@@ -134,6 +138,8 @@ public:
     bool m_demoRecording = false;
     bool m_demoPlayback = false;
     bool m_monsterInfighting = true;
+    bool m_longTics = false;
+    bool m_shortTics = false;
     std::array<int, NUMAMMO> m_maxAmmo = {200, 50, 300, 50, 0, 0};
     std::array<int, NUMAMMO> m_clipAmmo = { 10,  4,  20,  1, 0, 0};
 

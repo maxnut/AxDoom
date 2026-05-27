@@ -4,6 +4,14 @@
 
 namespace doom {
 
+constexpr int XC_JUMP   = 0x01;
+constexpr int XC_SAVE   = 0x02;
+constexpr int XC_LOAD   = 0x04;
+constexpr int XC_GOD    = 0x08;
+constexpr int XC_NOCLIP = 0x10;
+constexpr int XC_LOOK   = 0x20;
+constexpr int XC_LOOK_RESET = -32768;
+
 struct ExCmd {
   byte actions;
   byte save_slot;

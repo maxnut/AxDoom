@@ -242,7 +242,7 @@ public:
     std::shared_ptr<Mobj> rain2 = nullptr;              // active rain maker 2
 
     // hexen
-    PlayerClass pclass = PCLASS_NULL;            // player class type
+    PlayerClassType pclass = PCLASS_NULL;            // player class type
     int morphTics = 0;              // player is a pig if > 0
     int pieces;                 // Fourth Weapon pieces
     int ravenkeys;              // Track statusbar keys
@@ -260,7 +260,7 @@ public:
 };
 
 struct PlayerInfo {
-    PlayerClass m_class = PCLASS_NULL;
+    PlayerClassType m_class = PCLASS_NULL;
     bool m_inGame = false;
     Player* m_player = nullptr;
     Mobj* m_mo = nullptr;

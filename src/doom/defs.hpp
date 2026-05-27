@@ -388,13 +388,30 @@ enum ArmorType {
     NUMARMOR
 };
 
-enum PlayerClass {
+enum PlayerClassType {
   PCLASS_NULL,
   PCLASS_FIGHTER,
   PCLASS_CLERIC,
   PCLASS_MAGE,
   PCLASS_PIG,
   NUMCLASSES
+};
+
+struct PlayerClass {
+	std::array<int, NUMARMOR> m_armorIncrement;
+	int m_autoArmorSave;
+	int m_armorMax;
+
+	std::array<Fixed, 2> m_forwardMove;
+	std::array<Fixed, 2> m_sideMove;
+	Fixed m_strollerThreshold;
+	Fixed m_turboThreshold;
+
+	int m_normalState;
+	int m_runState;
+	int m_fireWeaponState;
+	int m_attackState;
+	int m_attackEndState;
 };
 
 using ManaType = AmmoType;

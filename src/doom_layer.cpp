@@ -1,4 +1,5 @@
 #include "doom_layer.hpp"
+#include "doom/stat.hpp"
 #include "engine/core/app.hpp"
 #include "engine/core/window.hpp"
 #include "mobj_component.hpp"
@@ -71,7 +72,8 @@ void DoomLayer::update() {
                 mobj->momz = upInput * doom::MAXMOVE / 3;
             }
         }
-        m_game->m_playManager.tick();
+
+        m_game->tick();
         m_doomAccumulator -= DOOM_DT;
     }
 

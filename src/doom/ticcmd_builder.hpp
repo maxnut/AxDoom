@@ -1,0 +1,72 @@
+#pragma once
+
+#include "doom/stat.hpp"
+#include "doom/ticcmd.hpp"
+
+namespace doom {
+
+class TicCmdBuilder {
+public:
+    TicCmdBuilder(Game* game)
+        : m_game(game) {}
+
+    void responder();
+    void buildTicCmd(TicCmd& cmd);
+    void setSpeed(bool reset);
+    void resetMotion();
+    void convertAnalogMotion(int speed, int& forward, int& side);
+
+    void resetExCmdQueue() { m_exCmdQueue = ExCmd(); }
+    void popExCmdQueue(TicCmd& cmd) {
+        cmd.ex = m_exCmdQueue;
+        resetExCmdQueue();
+    }
+    void queueExCmdJump() { m_exCmdQueue.actions |= XC_JUMP; }
+    void queueExCmdLook(short look) {
+        m_exCmdQueue.actions |= XC_LOOK;
+        m_exCmdQueue.look = look;
+    }
+    void queueExCmdSave(int slot) {
+        m_exCmdQueue.actions |= XC_SAVE;
+        m_exCmdQueue.save_slot = slot;
+    }
+    void queueExCmdLoad(int slot) {
+        m_exCmdQueue.actions |= XC_LOAD;
+        m_exCmdQueue.load_slot = slot;
+    }
+    void queueExCmdGod() { m_exCmdQueue.actions |= XC_GOD; }
+    void queueExCmdNoClip() { m_exCmdQueue.actions |= XC_NOCLIP; }
+
+    int getMaxPlayerMove() const { return m_forwardMove[1]; }
+
+public:
+    std::array<std::array<TicCmd, MAX_MAXPLAYERS>, BACKUPTICS> m_localCmds;
+
+    std::array<Fixed, 2> m_forwardMove = {0x19, 0x32};
+    std::array<Fixed, 2> m_sideMove = {0x18, 0x28};
+    std::array<Fixed, 2> m_flySpeed = {1 * 256, 3 * 256};
+    std::array<Fixed, 3> m_angleTurn = {640, 1280, 320};
+
+    int m_mousex;
+    int m_mousey;
+    int m_dclicktime;
+    int m_dclickstate;
+    int m_dclicks;
+    int m_dclicktime2;
+    int m_dclickstate2;
+    int m_dclicks2;
+    int m_leftAnalogX;
+    int m_leftAnalogY;
+    int m_turnHeld = 0;
+    int m_mouseLookY = 0;
+    int m_dClicks = 0;
+    int m_stroller = 0;
+
+    double m_mouseStrafeDivisor = 4;
+
+    ExCmd m_exCmdQueue;
+
+    Game* m_game = nullptr;
+};
+
+}
