@@ -90,6 +90,7 @@ void DoomLayer::update() {
     if(m_resizeRequested) {
         m_camera->getComponent<CameraComponent>()->resize({m_viewportSize.x, m_viewportSize.y});
         m_sceneRenderer.resize({m_viewportSize.x, m_viewportSize.y});
+        m_resizeRequested = false;
     }
 }
 
