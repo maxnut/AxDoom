@@ -482,11 +482,11 @@ void TicCmdBuilder::buildTicCmd(TicCmd& cmd) {
         cmd.angleturn = (((cmd.angleturn + 128) >> 8) << 8);
     }
 
-    int upmove = 0;
+    m_game->m_upmove = 0;
     if (input.isKeyHeld(Key::Page_up))
-        upmove += m_flySpeed[speed];
+        m_game->m_upmove += m_flySpeed[speed];
     if (input.isKeyHeld(Key::Page_down))
-        upmove -= m_flySpeed[speed];
+        m_game->m_upmove -= m_flySpeed[speed];
 
     // CPhipps - special events (game new/load/save/pause)
     // TODO special event
@@ -600,6 +600,7 @@ static int carryDouble(DoubleCarry c, double value) {
 }
 
 void TicCmdBuilder::responder() {
+    return;
     auto& input = App::get()->getInput();
     double mouseSensH = 1, mouseSensV = 1, mouseSensM;
     bool mouseLook = false;

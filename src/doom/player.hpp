@@ -121,6 +121,8 @@ public:
     Player(Game* game) : Mobj(game) {}
     Player(Player* reborn) : Mobj(*reborn) {}
 
+    void playerThink(); // separate function because it needs to run before any thinker
+
     void kill(Mobj* source) override;
     void dealDamagePlayer(Mobj* inflictor, Mobj* source, int& damage);
 
@@ -129,7 +131,15 @@ public:
     void dropWeapon();
     void setPsprite(int position, Statenum stnum);
     void setPspritePtr(PspDef& psp, Statenum stnum);
+    void movePsprites();
     void setInitialInventory();
+    void bob(Angle angle, Fixed move);
+    void forwardThrust(Angle angle, Fixed move);
+    void thrust(Angle angle, Fixed move);
+    void move();
+    void calcHeight();
+    void inSpecialSector();
+    void onSpecialFlat(int floorType);
 
 public:
 
@@ -139,58 +149,58 @@ public:
     // Determine POV,
     //  including viewpoint bobbing during movement.
     // Focal origin above r.z
-    Fixed             viewz;
+    Fixed             viewz = 0;
     // Base height above floor for viewz.
-    Fixed             viewheight;
+    Fixed             viewheight = 0;
     // Bob/squat speed.
-    Fixed             deltaviewheight;
+    Fixed             deltaviewheight = 0;
     // bounded/scaled total momentum.
-    Fixed             bob;
+    Fixed             m_bob = 0;
 
     // This is only used between levels,
     // mo->health is used during levels.
-    int                 health;
-    int                 armorpoints[NUMARMOR];
+    int                 health = 0;
+    int                 armorpoints[NUMARMOR] = {0};
     // Armor type is 0-2.
-    int                 armortype;
+    int                 armortype = 0;
 
     // Power ups. invinc and invis are tic counters.
-    int                 powers[NUMPOWERS];
-    bool           cards[NUMCARDS];
-    bool           backpack;
+    int                 powers[NUMPOWERS] = {0};
+    bool           cards[NUMCARDS] = {0};
+    bool           backpack = 0;
 
     // Frags, kills of other players.
-    std::array<int, MAX_MAXPLAYERS>                 frags;
+    std::array<int, MAX_MAXPLAYERS>                 frags = {0};
     WeaponType        readyweapon;
 
     // Is wp_nochange if not changing.
     WeaponType        pendingweapon;
 
-    bool           weaponowned[NUMWEAPONS];
-    int                 ammo[NUMAMMO];
-    int                 maxammo[NUMAMMO];
+    bool           weaponowned[NUMWEAPONS] = {0};
+    int                 ammo[NUMAMMO] = {0};
+    int                 maxammo[NUMAMMO] = {0};
 
     // True if button down last tic.
-    int                 attackdown;
-    int                 usedown;
+    int                 attackdown = 0;
+    int                 usedown = 0;
 
     // See CF flags above.
-    int                 cheats;
+    int                 cheats = 0;
 
     // Refired shots are less accurate.
     int                 refire = 0;
 
     // For intermission stats.
-    int                 killcount;
-    int                 itemcount;
-    int                 secretcount;
+    int                 killcount = 0;
+    int                 itemcount = 0;
+    int                 secretcount = 0;
 
     // For screen flashing (red or bright).
     int                 damagecount = 0;
     int                 bonuscount = 0;
 
     // Who did damage (NULL for floors/ceilings).
-    std::shared_ptr<Mobj>             attacker;
+    std::shared_ptr<Mobj>             attacker = nullptr;
 
     // So gun flashes light up areas.
     int                 extralight = 0;
@@ -201,13 +211,13 @@ public:
 
     // Player skin colorshift,
     //  0-3 for which color to draw player.
-    int                 colormap;
+    int                 colormap = 0;
 
     // Overlay view sprites (gun, etc).
     std::array<PspDef, NUMPSPRITES> psprites;
 
     // True if secret level has been done.
-    bool           didsecret;
+    bool           didsecret = 0;
 
     // e6y
     // All non original (new) fields of player_t struct are moved to bottom
@@ -218,43 +228,43 @@ public:
     * This only represents the thrust that the player applies himself.
     * This avoids anomolies with such things as Boom ice and conveyors.
     */
-    Fixed            momx = 0, momy = 0;      // killough 10/98
+    Fixed            playerMomx = 0, playerMomy = 0;      // killough 10/98
 
     //e6y
-    int                 maxkilldiscount;
+    int                 maxkilldiscount = 0;
 
-    Fixed prev_viewz;
-    Angle prev_viewangle;
-    Angle prev_viewpitch;
+    Fixed prev_viewz = 0;
+    Angle prev_viewangle = 0;
+    Angle prev_viewpitch = 0;
 
     // heretic
-    int flyheight;
-    int lookdir;
-    bool centering;
+    int flyheight = 0;
+    int lookdir = 0;
+    bool centering = 0;
     std::array<Inventory, NUMINVENTORYSLOTS> inventory;
     ArtifactType readyArtifact;
-    int artifactCount;
-    int inventorySlotNum;
-    int flamecount;             // for flame thrower duration
+    int artifactCount = 0;
+    int inventorySlotNum = 0;
+    int flamecount = 0;             // for flame thrower duration
     int chickenTics = 0;            // player is a chicken if > 0
-    int chickenPeck;            // chicken peck countdown
+    int chickenPeck = 0;            // chicken peck countdown
     std::shared_ptr<Mobj> rain1 = nullptr;              // active rain maker 1
     std::shared_ptr<Mobj> rain2 = nullptr;              // active rain maker 2
 
     // hexen
     PlayerClassType pclass = PCLASS_NULL;            // player class type
     int morphTics = 0;              // player is a pig if > 0
-    int pieces;                 // Fourth Weapon pieces
-    int ravenkeys;              // Track statusbar keys
-    short yellowMessage;
+    int pieces = 0;                 // Fourth Weapon pieces
+    int ravenkeys = 0;              // Track statusbar keys
+    short yellowMessage = 0;
     int poisoncount = 0;            // screen flash for poison damage
-    std::shared_ptr<Mobj> poisoner;           // NULL for non-player mobjs
-    unsigned int jumpTics;      // delay the next jump for a moment
+    std::shared_ptr<Mobj> poisoner = nullptr;           // NULL for non-player mobjs
+    unsigned int jumpTics = 0;      // delay the next jump for a moment
     unsigned int worldTimer = 0;    // total time the player's been playing
 
     // zdoom
-    int hazardcount;
-    byte hazardinterval;
+    int hazardcount = 0;
+    byte hazardinterval = 0;
 
     bool m_onGround = false;
 };

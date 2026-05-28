@@ -1118,8 +1118,8 @@ void Mobj::XYMovement() {
     //     momx = Fixed::mul(momx, map_info.air_friction);
     //     momy = Fixed::mul(momy, map_info.air_friction);
 
-    //     player->momx = Fixed::mul(player->momx, map_info.air_friction);
-    //     player->momy = Fixed::mul(player->momy, map_info.air_friction);
+    //     player->playerMomx = Fixed::mul(player->playerMomx, map_info.air_friction);
+    //     player->playerMomy = Fixed::mul(player->playerMomy, map_info.air_friction);
     //     return;
     // }
 
@@ -1176,7 +1176,7 @@ void Mobj::XYMovement() {
         * cph - DEMOSYNC - needs compatibility check?
         */
         if (!m_game->isRaven() && player && playerId != -1) {
-            player->momx = player->momy = 0;
+            player->playerMomx = player->playerMomy = 0;
         }
     } else {
         /* phares 3/17/98

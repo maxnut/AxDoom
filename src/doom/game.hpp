@@ -1,6 +1,7 @@
 #pragma once
 
 #include "defs.hpp"
+#include "doom/camera.hpp"
 #include "doom/ticcmd_builder.hpp"
 #include "doom/type.hpp"
 #include "doom/info.hpp"
@@ -23,8 +24,14 @@ namespace doom {
 
 constexpr int MAX_PLAYER_STARTS = 8;
 constexpr int BASETHRESHOLD = 100;
+constexpr int NUMCOLORMAPS = 32;
+constexpr int INVERSECOLORMAP = 32;
 
 using SlopeDivFn = int(*)(unsigned int num, unsigned int den);
+
+struct TicVars {
+  Fixed frac = 0;
+};
 
 enum class GameType {
     Doom,
@@ -40,6 +47,10 @@ public:
     void loadMap(const wad::Map& map);
     void playerReborn(int player);
     void initSpriteDefs();
+    void resetWalkcam();
+    void interpolateView(Player* player, Fixed frac);
+    void resetViewInterpolation();
+
     Subsector* pointInSubsector(Fixed x, Fixed y);
     Sector* pointInSector(Fixed x, Fixed y) { return pointInSubsector(x, y)->sector; };
 
@@ -65,6 +76,7 @@ public:
 
 private:
     bool isDoomnumAllowed(short type);
+    Fixed getTimeFrac();
     
 public:
     PlayManager m_playManager{this};
@@ -106,6 +118,7 @@ public:
     int m_totalItems = 0;
     int m_viewHeight = 41 * FRACUNIT;
     int m_consolePlayer = 0;
+    int m_displayPlayer = 0;
     int m_initialHealth = 100;
     int m_initialBullets = 50;
     int m_maxHealth = 100;
@@ -123,11 +136,17 @@ public:
     int m_idkfaArmorClass = 2;
     int m_bfgCells = 40;
     int m_monstersInfight = 0;
+    int m_variableFriction = 1;
+    int m_upmove = 0;
+    int m_playerBobbing = 1;
+    int m_newTorch = 0;
+    int m_newTorchDelta = 0;
     int m_thrustFactor;
     int m_bloodSplatterShift;
     int m_bloodSplatterWeight;
-    int m_variableFriction = 1;
-    Fixed m_viewX, m_viewY, m_viewZ;
+    int m_jump;
+    Fixed m_viewX = 0, m_viewY = 0, m_viewZ = 0;
+    Angle m_viewAngle = 0, m_viewPitch = 0;
     doom::WeaponType m_wpPistol;
     doom::WeaponType m_wpFist;
     doom::WeaponType m_wpChainsaw;
@@ -140,6 +159,8 @@ public:
     bool m_monsterInfighting = true;
     bool m_longTics = false;
     bool m_shortTics = false;
+    bool m_movementSmooth = true;
+    bool m_noInterpolateView = false;
     std::array<int, NUMAMMO> m_maxAmmo = {200, 50, 300, 50, 0, 0};
     std::array<int, NUMAMMO> m_clipAmmo = { 10,  4,  20,  1, 0, 0};
 
@@ -155,6 +176,8 @@ public:
     int m_zmtAmbientSound = ZMT_UNDEFINED;
 
     std::string m_skyFlatName;
+    Camera m_walkCamera;
+    TicVars m_ticVars;
 
 private:
     std::unordered_map<std::string, int> m_terrainTypes;

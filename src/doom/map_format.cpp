@@ -116,4 +116,9 @@ bool DoomMapFormat::mobjInSpecialSector(Mobj* mobj) {
     return false;
 }
 
+void DoomMapFormat::playerThrust(Player* player, Angle angle, Fixed move) {
+    player->momx += Fixed::mul(move, m_game->m_fineCosine[angle]);
+    player->momy += Fixed::mul(move, m_game->m_fineSine[angle]);
+}
+
 }

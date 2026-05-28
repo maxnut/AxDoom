@@ -47,16 +47,16 @@ public:
     std::array<Fixed, 2> m_flySpeed = {1 * 256, 3 * 256};
     std::array<Fixed, 3> m_angleTurn = {640, 1280, 320};
 
-    int m_mousex;
-    int m_mousey;
-    int m_dclicktime;
-    int m_dclickstate;
-    int m_dclicks;
-    int m_dclicktime2;
-    int m_dclickstate2;
-    int m_dclicks2;
-    int m_leftAnalogX;
-    int m_leftAnalogY;
+    int m_mousex = 0;
+    int m_mousey = 0;
+    int m_dclicktime = 0;
+    int m_dclickstate = 0;
+    int m_dclicks = 0;
+    int m_dclicktime2 = 0;
+    int m_dclickstate2 = 0;
+    int m_dclicks2 = 0;
+    int m_leftAnalogX = 0;
+    int m_leftAnalogY = 0;
     int m_turnHeld = 0;
     int m_mouseLookY = 0;
     int m_dClicks = 0;

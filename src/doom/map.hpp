@@ -41,6 +41,7 @@ public:
     bool checkPosition(Mobj* thing, Fixed x, Fixed y);
     bool tryMove(Mobj* thing, Fixed x, Fixed y, bool dropoff);
     int untouched(Linedef& line);
+    int getMoveFactor(Mobj* mo, int* frictionp);
 
 private:
     int groupLines();

@@ -4,13 +4,17 @@
 #include "doom/map_types.hpp"
 #include "doom/play/thinker.hpp"
 #include "doom/type.hpp"
-#include "doom/utils.hpp"
 
 #include <memory>
 
 namespace doom {
 
 void PlayManager::tick() {
+    for(auto& pinfo : m_game->m_playerInfo) {
+        if(!pinfo.m_player || !pinfo.m_inGame) continue;
+        pinfo.m_player->playerThink();
+    }
+
     runThinkers();
     m_levelTime++;
 }

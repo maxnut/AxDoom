@@ -10,8 +10,8 @@
 namespace doom {
 
 struct Specialval {
-    int i;
-    std::shared_ptr<Mobj> m;
+    int i = 0;
+    std::shared_ptr<Mobj> m = nullptr;
 };
 
 class Mobj : public Thinker {
@@ -43,20 +43,20 @@ public:
     std::shared_ptr<Mobj> ref() { return cast<Mobj>(shared_from_this()); }
 
 public:
-    Fixed x, y, z;
-    Angle angle;
+    Fixed x = 0, y = 0, z = 0;
+    Angle angle = 0;
     Spritenum spritenum = SPR_TROO;
     int frame = 0;
     Subsector* subsector = nullptr;
-    Fixed floorz;
-    Fixed ceilingz;
+    Fixed floorz = 0;
+    Fixed ceilingz = 0;
 
     // killough 11/98: the lowest floor over all contacted Sectors.
-    Fixed dropoffz;
+    Fixed dropoffz = 0;
 
     // For movement checking.
-    Fixed radius;
-    Fixed height;
+    Fixed radius = 0;
+    Fixed height = 0;
 
     // Momentums, used to update position.
     Fixed             momx = 0;
@@ -64,48 +64,48 @@ public:
     Fixed             momz = 0;
 
     // If == validcount, already checked.
-    int                 validcount;
+    int                 validcount = 0;
 
-    MobjType          type;
+    MobjType          type = DOOM_MT_ZERO;
     MobjInfo*         info = (MobjInfo*)0x69;   // &mobjinfo[mobj->type]
 
-    int                 tics;   // state tic counter
+    int                 tics = 0;   // state tic counter
     State*            state = nullptr;
-    uint64_t            flags;
-    int                 intflags;  // killough 9/15/98: internal flags
-    int                 health;
+    uint64_t            flags = 0;
+    int                 intflags = 0;  // killough 9/15/98: internal flags
+    int                 health = 0;
 
     // Movement direction, movement generation (zig-zagging).
-    short               movedir;        // 0-7
-    short               movecount;      // when 0, select a new dir
-    short               strafecount;    // killough 9/8/98: monster strafing
+    short               movedir = 0;        // 0-7
+    short               movecount = 0;      // when 0, select a new dir
+    short               strafecount = 0;    // killough 9/8/98: monster strafing
 
     // Thing being chased/attacked (or NULL),
     // also the originator for missiles.
-    std::shared_ptr<Mobj>      target;
+    std::shared_ptr<Mobj>      target = nullptr;
 
     // Reaction time: if non 0, don't attack yet.
     // Used by player to freeze a bit after teleporting.
-    short               reactiontime;
+    short               reactiontime = 0;
 
     // If >0, the current target will be chased no
     // matter what (even if shot by another object)
-    short               threshold;
+    short               threshold = 0;
 
     // killough 9/9/98: How long a monster pursues a target.
-    short               pursuecount;
+    short               pursuecount = 0;
 
-    short               gear; // killough 11/98: used in torque simulation
+    short               gear = 0; // killough 11/98: used in torque simulation
 
     // Additional info record for player avatars only.
     // Only valid if type == MT_PLAYER
     // struct player_s*    player;
 
     // Player number last looked for.
-    short               lastlook;
+    short               lastlook = 0;
 
     // For nightmare respawn.
-    Thing          spawnpoint;
+    Thing          spawnpoint{};
 
     // Thing being chased/attacked for tracers.
     std::shared_ptr<Mobj>      tracer = nullptr;
@@ -117,44 +117,44 @@ public:
     // not objects -- removed friction properties from here
     // e6y: restored friction properties here
     // Friction values for the sector the object is in
-    int friction;                                           // phares 3/17/98
-    int movefactor;
+    int friction = 0;                                           // phares 3/17/98
+    int movefactor = 0;
 
     // a linked list of sectors where this object appears
     // struct msecnode_s* touching_sectorlist;                 // phares 3/14/98
     std::vector<Sector*> m_touchingSectors;
 
-    Fixed             PrevX;
-    Fixed             PrevY;
-    Fixed             PrevZ;
+    Fixed             PrevX = 0;
+    Fixed             PrevY = 0;
+    Fixed             PrevZ = 0;
 
     //e6y
-    Angle             pitch;  // orientation
-    int index;
-    short patch_width;
+    Angle             pitch = 0;  // orientation
+    int index = 0;
+    short patch_width = 0;
 
-    int iden_nums;		// hi word stores thing num, low word identifier num
+    int iden_nums = 0;		// hi word stores thing num, low word identifier num
 
     // heretic
-    int damage;                 // For missiles
-    uint64_t flags2;           // Heretic & MBF21 flags
+    int damage = 0;                 // For missiles
+    uint64_t flags2 = 0;           // Heretic & MBF21 flags
     Specialval special1;      // Special info
     Specialval special2;      // Special info
 
     // hexen
-    Fixed floorpic;           // contacted sec floorpic
-    Fixed floorclip;          // value to use for floor clipping
-    int archiveNum;             // Identity during archive
-    short tid;                  // thing identifier
-    int special;                // special
-    int special_args[5];        // special arguments
+    Fixed floorpic = 0;           // contacted sec floorpic
+    Fixed floorclip = 0;          // value to use for floor clipping
+    int archiveNum = 0;             // Identity during archive
+    short tid = 0;                  // thing identifier
+    int special = 0;                // special
+    int special_args[5] = {0};        // special arguments
 
     // zdoom
-    Fixed gravity;
-    float alpha;
+    Fixed gravity = 0;
+    float alpha = 0;
 
     // misc
-    byte color;
+    byte color = 0;
     const byte* tranmap = nullptr;
 
     std::vector<Mobj*>* m_bmapList = nullptr;

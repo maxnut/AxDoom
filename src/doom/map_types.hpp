@@ -64,6 +64,7 @@ struct Sector {
     Sector(const wad::Sector& sector);
 
     void addLine(Linedef* line);
+    bool isSpecialSector() const { return special || flags & SECF_SECRET || damage.amount; }
     
     unsigned int flags;    //e6y: instead of .no_toptextures and .no_bottomtextures
     Fixed floorheight;

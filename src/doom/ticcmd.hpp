@@ -13,10 +13,10 @@ constexpr int XC_LOOK   = 0x20;
 constexpr int XC_LOOK_RESET = -32768;
 
 struct ExCmd {
-  byte actions;
-  byte save_slot;
-  byte load_slot;
-  signed short look;
+  byte actions = 0;
+  byte save_slot = 0;
+  byte load_slot = 0;
+  signed short look = 0;
 };
 
 /* The data sampled per tick (single player)
@@ -26,17 +26,17 @@ struct ExCmd {
  * CPhipps - explicitely signed the elements, since they have to be signed to work right
  */
 struct TicCmd {
-  signed char forwardmove;  /* *2048 for move       */
-  signed char sidemove; /* *2048 for move       */
-  signed short  angleturn;  /* <<16 for angle delta */
-  byte  buttons;
+  signed char forwardmove = 0;  /* *2048 for move       */
+  signed char sidemove = 0; /* *2048 for move       */
+  signed short  angleturn = 0;  /* <<16 for angle delta */
+  byte  buttons = 0;
 
   // heretic
-  byte lookfly; // look/fly up/down/centering
-  byte arti;    // artitype_t to use
+  byte lookfly = 0; // look/fly up/down/centering
+  byte arti = 0;    // artitype_t to use
 
   // dsda extension
-  ExCmd ex;
+  ExCmd ex{};
 };
 
 }

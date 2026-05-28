@@ -9,13 +9,15 @@ constexpr int VF_HERETIC = 0x02;
 constexpr int VF_HEXEN =   0x04;
 constexpr int VF_ZDOOM =   0x08;
 
+class Player;
+
 class MapFormat {
 public:
     MapFormat(Game* game) : m_game(game) {}
     virtual ~MapFormat() = default;
 
     virtual void initSectorSpecial(Sector*, int) = 0;
-    // virtual void playerInSpecialSector(playerT*, Sector*) = 0;
+    virtual void playerInSpecialSector(Player*, Sector*) = 0;
     virtual bool mobjInSpecialSector(Mobj*) = 0;
     virtual void spawnScroller(Linedef*, int) = 0;
     virtual void spawnFriction(Linedef*) = 0;
@@ -37,7 +39,7 @@ public:
     // virtual void tBuildPillar(pillarT *) = 0;
     // virtual void tPlatRaise(platT *) = 0;
     virtual int evTeleport(short, int, Linedef *, int, Mobj *, int) = 0;
-    // virtual void playerThrust(playerT* player, Angle angle, Fixed move) = 0;
+    virtual void playerThrust(Player* player, Angle angle, Fixed move) = 0;
     virtual void buildMobjhingIdList(void) = 0;
     virtual void addMobjhingId(Mobj *, short) = 0;
     virtual void removeMobjhingId(Mobj *) = 0;
@@ -79,7 +81,7 @@ public:
     DoomMapFormat(Game* game);
 
     void initSectorSpecial(Sector*, int) override {};
-    // virtual void playerInSpecialSector(playerT*, Sector*) {};
+    void playerInSpecialSector(Player*, Sector*) override {} // TODO
     bool mobjInSpecialSector(Mobj*) override;
     void spawnScroller(Linedef*, int) override {};
     void spawnFriction(Linedef*) override {};
@@ -101,7 +103,7 @@ public:
     // virtual void tBuildPillar(pillarT *) {};
     // virtual void tPlatRaise(platT *) {};
     int evTeleport(short, int, Linedef *, int, Mobj *, int) override { return -1; };
-    // virtual void playerThrust(playerT* player, Angle angle, Fixed move) {};
+    void playerThrust(Player* player, Angle angle, Fixed move) override;
     void buildMobjhingIdList(void) override {};
     void addMobjhingId(Mobj *, short) override {};
     void removeMobjhingId(Mobj *) override {};
