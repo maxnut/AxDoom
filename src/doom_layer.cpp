@@ -2,7 +2,6 @@
 #include "doom/angle.hpp"
 #include "engine/core/app.hpp"
 #include "engine/core/window.hpp"
-#include "glm/trigonometric.hpp"
 #include "mobj_component.hpp"
 #include "select_layer.hpp"
 #include "wad/wad.hpp"
@@ -57,53 +56,24 @@ void DoomLayer::onInit() {
 void DoomLayer::update() {
     auto& input = App::get()->getInput();
 
-    float dt = App::get()->getDeltaTime();
+    double dt = std::min(App::get()->getDeltaTime(), 0.25);
     m_doomAccumulator += dt;
 
-    while(m_doomAccumulator >= DOOM_DT)
+    size_t ticks = 0;
+    while(m_doomAccumulator >= DOOM_DT && ticks < 5)
     {
-        // float forwardInput = input.isKeyHeld(Key::Up) - input.isKeyHeld(Key::Down);
-        // float rightInput = input.isKeyHeld(Key::Right) - input.isKeyHeld(Key::Left);
-        // bool upInput = input.isKeyPressed(Key::Enter);
-        
-        // if(forwardInput || rightInput || upInput) {
-        //     for(auto& mobj : m_game->m_mobjList) {
-        //         mobj->momx = rightInput * doom::MAXMOVE / 3;
-        //         mobj->momy = forwardInput * doom::MAXMOVE / 3;
-        //         mobj->momz = upInput * doom::MAXMOVE / 3;
-        //     }
-        // }
-
         m_game->tick();
-
         m_doomAccumulator -= DOOM_DT;
+        ticks++;
+    }
+
+    if(m_doomAccumulator >= DOOM_DT) {
+        m_doomAccumulator = std::fmod(m_doomAccumulator, DOOM_DT);
     }
 
     auto& tr = m_camera->getTransform();
     tr.setPosition({m_game->m_viewX.toFloat(), m_game->m_viewZ.toFloat(), m_game->m_viewY.toFloat()});
     tr.setEulerAngles({0, m_game->m_viewAngle.toDegrees(), 0});
-
-    // if(m_canMove) {
-    //     auto& tr = m_camera->getTransform();
-    //     auto euler = tr.getEulerAngles();
-    //     euler += glm::vec3(-input.getMouseDelta().y, input.getMouseDelta().x, 0) * m_cameraSens;
-    //     tr.setEulerAngles(euler);
-
-        // float forwardInput = input.isKeyHeld(Key::W) - input.isKeyHeld(Key::S);
-        // float rightInput = input.isKeyHeld(Key::D) - input.isKeyHeld(Key::A);
-
-        // glm::vec3 rightMovement = glm::cross(tr.getForwardVector(), tr.getUpVector()) * rightInput;
-        // glm::vec3 forwardMovement = tr.getForwardVector() * forwardInput;
-
-        // glm::vec3 totalMovement = rightMovement + forwardMovement;
-
-        // if(glm::length(totalMovement) > 0) {
-        //     totalMovement = glm::normalize(totalMovement);
-        //     totalMovement *= App::get()->getDeltaTime() * m_cameraSpeed;
-
-        //     tr.setPosition(tr.getPosition() + totalMovement);
-        // }
-    // }
 
     if(input.isKeyPressed(Key::Tab)) {
         m_canMove = !m_canMove;
@@ -130,8 +100,6 @@ void DoomLayer::draw() {
 void DoomLayer::gui() {
     ImGui::Begin("Performance");
     ImGui::Text("%.3f ms/frame (%.1f FPS)", 1000.0f / ImGui::GetIO().Framerate, ImGui::GetIO().Framerate);
-    float ye = m_camera->getTransform().getEulerAngles().y;
-    ImGui::Text("ye %.3f %d", ye, m_game->m_viewAngle.m_value);
     ImGui::End();
 
     if(!m_canMove) {

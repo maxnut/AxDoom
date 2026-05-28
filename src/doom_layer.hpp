@@ -28,16 +28,16 @@ private:
 	const wad::Map& m_map;
 	const Shape* m_selectedShape = nullptr;
 
+	double m_doomAccumulator = 0.0f;
 	float m_cameraSpeed = 600.f;
 	float m_cameraSens = 0.1f;
-	float m_doomAccumulator = 0.0f;
 	bool m_canMove = false;
-	glm::vec2 m_viewportSize = {0, 0};
 	bool m_resizeRequested = false;
+	glm::vec2 m_viewportSize = {0, 0};
     
 	std::vector<std::vector<Shape>> m_shapes;
 	
 	std::unique_ptr<doom::Game> m_game = nullptr;
 
-	static constexpr float DOOM_DT = 1.0f / 35.0f;
+	static constexpr double DOOM_DT = 1.0 / 35.0;
 };

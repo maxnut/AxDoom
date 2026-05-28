@@ -9,11 +9,16 @@
 #include <format>
 #include <iostream>
 #include <stdexcept>
+#include <GLFW/glfw3.h>
 
 namespace doom {
 
 void Game::tick() {
     m_ticCmdBuilder.responder();
+    
+    m_input.update();
+    glfwPollEvents();
+
     TicCmd& cmd = m_ticCmdBuilder.m_localCmds[m_consolePlayer][m_gameTic % BACKUPTICS];
     m_ticCmdBuilder.buildTicCmd(cmd);
 
@@ -111,6 +116,9 @@ DoomGame::DoomGame() {
 
 Game::Game()
     : m_rng(false, *this) {
+
+    m_input.init(App::get()->getWindow());
+
     m_playerClasses[PCLASS_NULL] = PlayerClass{
         .m_armorIncrement = {0},
         .m_autoArmorSave = 0,

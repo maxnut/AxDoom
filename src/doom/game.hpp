@@ -11,6 +11,7 @@
 #include "doom/play/play_manager.hpp"
 #include "doom/random.hpp"
 #include "doom/skill_info.hpp"
+#include "engine/core/input.hpp"
 #include "player.hpp"
 #include "wad/wad.hpp"
 
@@ -178,6 +179,7 @@ public:
     std::string m_skyFlatName;
     Camera m_walkCamera;
     TicVars m_ticVars;
+    Input m_input;
 
 private:
     std::unordered_map<std::string, int> m_terrainTypes;

@@ -1,8 +1,6 @@
 #include "ticcmd_builder.hpp"
 #include "doom/event.hpp"
 #include "doom/ticcmd.hpp"
-#include "engine/core/app.hpp"
-#include "engine/core/input.hpp"
 #include "game.hpp"
 
 namespace doom {
@@ -32,7 +30,7 @@ void TicCmdBuilder::buildTicCmd(TicCmd& cmd) {
 
     PlayerInfo& consolePlayer = m_game->m_playerInfo[m_game->m_consolePlayer];
 
-    auto& input = App::get()->getInput();
+    auto& input = m_game->m_input;
 
     bool autoRun = true;
     bool strafe = input.isKeyHeld(Key::Left_alt);
@@ -426,8 +424,8 @@ void TicCmdBuilder::buildTicCmd(TicCmd& cmd) {
 
     convertAnalogMotion(speed, forward, side);
 
-    // if (!walkcamera.type || menuactive) //e6y
-    // resetMotion();
+    if (!m_game->m_walkCamera.type/* || menuactive*/) //e6y
+        resetMotion();
 
     const int MAXPLMOVE = getMaxPlayerMove();
 
@@ -601,8 +599,8 @@ static int carryDouble(DoubleCarry c, double value) {
 
 void TicCmdBuilder::responder() {
     return;
-    auto& input = App::get()->getInput();
-    double mouseSensH = 1, mouseSensV = 1, mouseSensM;
+    auto& input = m_game->m_input;
+    double mouseSensH = 20, mouseSensV = 20, mouseSensM = 20;
     bool mouseLook = false;
 
     double value = input.getMouseDelta().x * mouseSensH;

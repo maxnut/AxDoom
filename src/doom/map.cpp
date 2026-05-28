@@ -1586,6 +1586,7 @@ bool Map::pathTraverse(Fixed x1, Fixed y1, Fixed x2, Fixed y2, int flags, std::f
 
     m_validCount++;
     // intercept_p = intercepts;
+    m_intercepts.clear();
 
     if (!((x1 - m_blockmap.m_xOrigin) & (MAPBLOCKSIZE - 1)))
         x1 += FRACUNIT; // don't side exactly on a line
