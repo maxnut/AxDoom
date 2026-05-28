@@ -598,7 +598,6 @@ static int carryDouble(DoubleCarry c, double value) {
 }
 
 void TicCmdBuilder::responder() {
-    return;
     auto& input = m_game->m_input;
     double mouseSensH = 20, mouseSensV = 20, mouseSensM = 20;
     bool mouseLook = false;
