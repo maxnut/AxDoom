@@ -441,7 +441,7 @@ void Player::calcHeight() {
 
     int angle = (FINEANGLES / 20 * m_game->m_playManager.m_levelTime) & FINEMASK;
     // Fixed bob = m_bob * dsda_ViewBob() / 4;
-    Fixed bob = m_bob / 4;
+    Fixed bob = m_bob * 3.0 / 4;
     bob = Fixed::mul(bob / 2, m_game->m_fineSine[angle]);
 
     // move viewheight

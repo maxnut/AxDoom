@@ -1,5 +1,6 @@
 #pragma once
 
+#include "doom/defs.hpp"
 #include "doom/stat.hpp"
 #include "doom/ticcmd.hpp"
 
@@ -40,7 +41,7 @@ public:
     int getMaxPlayerMove() const { return m_forwardMove[1]; }
 
 public:
-    std::array<std::array<TicCmd, MAX_MAXPLAYERS>, BACKUPTICS> m_localCmds;
+    std::array<std::array<TicCmd, BACKUPTICS>, MAX_MAXPLAYERS> m_localCmds;
 
     std::array<Fixed, 2> m_forwardMove = {0x19, 0x32};
     std::array<Fixed, 2> m_sideMove = {0x18, 0x28};

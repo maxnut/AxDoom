@@ -6,17 +6,17 @@ set(CMAKE_ARCHIVE_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/lib)
 set(CMAKE_LIBRARY_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/lib)
 set(CMAKE_RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
 
-project(doom-render)
+project(dsda++)
 
 add_subdirectory(../Hatta hatta-build)
 
 file(GLOB_RECURSE SOURCES src/*.cpp)
 
-add_executable(doom-render
+add_executable(dsda++
 ${SOURCES}
 )
 
-target_include_directories(doom-render PRIVATE 
+target_include_directories(dsda++ PRIVATE 
 src
 include
 )
@@ -28,9 +28,9 @@ FetchContent_Declare(
 )
 FetchContent_MakeAvailable(zlib)
 
-target_link_libraries(doom-render
+target_link_libraries(dsda++
     hatta
     ZLIB::ZLIB
 )
 
-install(TARGETS doom-render)
+install(TARGETS dsda++)
