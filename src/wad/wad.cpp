@@ -89,6 +89,8 @@ Wad::Wad(const std::string& path)
             m_texture1 = TextureX(m_reader);
         } else if (lumpEntry.m_name == "TEXTURE2") {
             m_texture2 = TextureX(m_reader);
+        } else if (lumpEntry.m_name == "SWITCHES") {
+            addLumpToArray<Switch>(20, m_switches, lumpEntry.m_size);
         } else { //manually check types
             if (Patch::checkValid(lumpEntry, m_reader)) {
                 Patch patch(m_reader);
@@ -382,7 +384,7 @@ void Wad::loadZNodes(Map& map, LumpEntry* lump, int glnodes) {
     uint32_t originalVertices = memoryReader.readUInt();
     uint32_t newVertices = memoryReader.readUInt();
 
-    if(originalVertices != map.getVertices().size()) {
+    if (originalVertices != map.getVertices().size()) {
         abort();
     }
 
@@ -406,7 +408,7 @@ void Wad::loadZNodes(Map& map, LumpEntry* lump, int glnodes) {
 
     uint32_t numSeg = memoryReader.readUInt();
 
-    if(numSeg != curSeg) {
+    if (numSeg != curSeg) {
         abort();
     }
 
@@ -448,7 +450,7 @@ void Wad::loadMap(Map& map) {
     addLumpToArray<Vertex>(4, map.m_vertices, map.m_verticesLump->m_size);
     m_reader.seek(map.m_sectorsLump->m_pos);
     addLumpToArray<Sector>(26, map.m_sectors, map.m_sectorsLump->m_size);
-    if(map.m_blockmapLump->m_size > 0) {
+    if (map.m_blockmapLump->m_size > 0) {
         m_reader.seek(map.m_blockmapLump->m_pos);
         map.m_blockmap.read(m_reader, map.m_blockmapLump->m_size);
     }

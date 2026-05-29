@@ -12,7 +12,7 @@ struct SpriteEntry {
 };
 
 struct LumpTexture {
-    wad::LumpEntry* m_lump = nullptr;
+    std::string m_name;
     std::shared_ptr<Texture> m_texture = nullptr;
 };
 
@@ -33,6 +33,7 @@ public:
     void loadMap(wad::Map& map);
     std::vector<wad::Map>& getMaps();
     const std::vector<SpriteEntry>& getSprites();
+    const std::vector<wad::Switch>& getSwitchList();
 
     LumpTexture getTexture(const std::string& name);
 
@@ -45,4 +46,5 @@ private:
     std::unordered_map<std::string, LumpTexture> m_cachedTextures;
 
     std::vector<SpriteEntry> m_cachedSprites;
+    std::vector<wad::Switch> m_switchList;
 };

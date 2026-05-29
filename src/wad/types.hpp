@@ -240,4 +240,15 @@ namespace wad {
         void read(Reader& reader, size_t lumpSize);
     };
 
+    struct Switch {
+        std::string m_name1;
+        std::string m_name2;
+        short m_episode;
+
+        Switch() = default;
+        Switch(const std::string& name1, const std::string& name2, short episode) : m_name1(name1), m_name2(name2), m_episode(episode) {}
+        Switch(Reader& reader);
+        void read(Reader& reader);
+    };
+
 }

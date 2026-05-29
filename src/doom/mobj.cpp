@@ -1069,8 +1069,8 @@ void Mobj::XYMovement() {
             explode:
                 // explode a missile
                 if (map.m_ceilingLine && map.m_ceilingLine->backsector &&
-                    map.m_ceilingLine->backsector->ceilingpic.m_lump ==
-                        WadManager::get()->getTexture(m_game->m_skyFlatName).m_lump) { // TODO probably change this
+                    map.m_ceilingLine->backsector->ceilingpic.m_name ==
+                        WadManager::get()->getTexture(m_game->m_skyFlatName).m_name) { // TODO probably change this
                     if (m_game->isRaven() && type == m_game->m_mtSkullPop) {
                         momx = momy = 0;
                         momz = -FRACUNIT;
@@ -1259,7 +1259,7 @@ int Mobj::getFloorType() const {
     //     return (TerrainTypes[thing->floorpic]);
     // }
     // else {
-    return m_game->getTerrainType(subsector->sector->floorpic.m_lump->m_name);
+    return m_game->getTerrainType(subsector->sector->floorpic.m_name);
     // }
 }
 
@@ -1409,7 +1409,7 @@ void Mobj::ZMovement() {
             /* bounce off ceilings */
             z = ceilingz - height;
             if (momz > 0) {
-                if (subsector->sector->ceilingpic.m_lump->m_name != m_game->m_skyFlatName)
+                if (subsector->sector->ceilingpic.m_name != m_game->m_skyFlatName)
                     momz = -momz; /* always bounce off non-sky ceiling */
                 else if (flags & MF_MISSILE)
                     m_game->m_playManager.removeMobj(ref()); /* missiles don't bounce off skies */
@@ -1435,7 +1435,7 @@ void Mobj::ZMovement() {
 
         if (flags & MF_MISSILE) {
             if (map.m_ceilingLine && map.m_ceilingLine->backsector &&
-                map.m_ceilingLine->backsector->ceilingpic.m_lump->m_name == m_game->m_skyFlatName &&
+                map.m_ceilingLine->backsector->ceilingpic.m_name == m_game->m_skyFlatName &&
                 z > map.m_ceilingLine->backsector->ceilingheight)
                 m_game->m_playManager.removeMobj(ref()); /* don't explode on skies */
             // else
@@ -1684,7 +1684,7 @@ floater:
             if (m_game->isHexen() && type == HEXEN_MT_LIGHTNING_CEILING) {
                 return;
             }
-            if (m_game->isRaven() && subsector->sector->ceilingpic.m_lump->m_name == m_game->m_skyFlatName) {
+            if (m_game->isRaven() && subsector->sector->ceilingpic.m_name == m_game->m_skyFlatName) {
                 if (type == m_game->m_mtSkullPop) {
                     momx = momy = 0;
                     momz = -FRACUNIT;

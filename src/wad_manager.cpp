@@ -78,7 +78,7 @@ LumpTexture WadManager::getTexture(const std::string& name) {
         return m_cachedTextures.at(name);
 
     std::vector<unsigned char> data;
-    wad::LumpEntry* lump = nullptr;
+    std::string foundName;
 	int width = -1;
 	int height = -1;
 
@@ -113,7 +113,7 @@ LumpTexture WadManager::getTexture(const std::string& name) {
             width = texture.m_width;
             height = texture.m_height;
             data = wad->getTextureAsPixels(texture, *palette);
-            lump = wad->getLump(name);
+            foundName = isLowercase ? name : nameUpper;
 
             break;
         }
@@ -122,7 +122,7 @@ LumpTexture WadManager::getTexture(const std::string& name) {
             width = texture.m_width;
             height = texture.m_height;
             data = wad->getTextureAsPixels(texture, *palette);
-            lump = wad->getLump(name);
+            foundName = isLowercase ? name : nameUpper;
 
             break;
         }
@@ -131,7 +131,7 @@ LumpTexture WadManager::getTexture(const std::string& name) {
             width = patch.m_width;
             height = patch.m_height;
             data = wad->getPatchAsPixels(patch, *palette);
-            lump = wad->getLump(name);
+            foundName = isLowercase ? name : nameUpper;
 
             break;
         }
@@ -140,14 +140,16 @@ LumpTexture WadManager::getTexture(const std::string& name) {
             width = 64;
             height = 64;
             data = wad->getFlatAsPixels(flat, *palette);
-            lump = wad->getLump(name);
-
+            foundName = isLowercase ? name : nameUpper;
+            
             break;
         }
     }
 
+    if(data.empty()) return {};
+
     auto texture = App::get()->getAssetManager()->getTexture(data, width, height);
-    LumpTexture entry = {lump, texture};
+    LumpTexture entry = {foundName, texture};
     m_cachedTextures.insert({ name, entry });
 
     return entry;
@@ -160,4 +162,23 @@ void WadManager::clear() {
         m_iwad.reset();
     if(m_pwads.size() > 0)
         m_pwads.clear();
+}
+
+const std::vector<wad::Switch>& WadManager::getSwitchList() {
+    if(!m_switchList.empty()) return m_switchList;
+
+    std::vector<wad::Wad*> wads;
+    wads.push_back(&m_iwad.value());
+
+    for(auto& wad : m_pwads)
+        wads.push_back(&wad);
+
+    std::reverse(wads.begin(), wads.end());
+    for(auto& wad : wads) {
+        for(auto& sw : wad->getSwitches()) {
+            m_switchList.push_back(sw);
+        }
+    }
+    
+    return m_switchList;
 }

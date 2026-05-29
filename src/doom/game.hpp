@@ -86,7 +86,8 @@ public:
     std::vector<std::shared_ptr<Mobj>> m_mobjList;
 
     std::vector<SpriteDef> m_spriteDefs;
-    std::vector<MobjInfo> m_mobjInfo;    
+    std::vector<MobjInfo> m_mobjInfo;
+    std::vector<LumpTexture> m_switchList;
     int m_mobjTypeZero;
     std::span<State> m_states;
     std::span<const char*> m_spritenames;

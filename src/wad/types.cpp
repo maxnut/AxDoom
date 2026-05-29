@@ -432,4 +432,10 @@ void Blockmap::read(Reader& reader, size_t lumpSize) {
     }
 }
 
+Switch::Switch(Reader& reader) {
+    m_name1 = arrayToString(reader.readString<9>());
+    m_name2 = arrayToString(reader.readString<9>());
+    m_episode = reader.readShort();
+}
+
 }
