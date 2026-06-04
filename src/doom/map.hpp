@@ -4,10 +4,11 @@
 #include "wad/wad.hpp"
 
 #include <functional>
-#include <memory>
 #include <vector>
 
 namespace doom {
+
+class Player;
 
 constexpr int MAPBLOCKUNITS =   128;
 constexpr int MAPBLOCKSIZE =    (MAPBLOCKUNITS*FRACUNIT);
@@ -34,11 +35,16 @@ public:
     void slideMove(Mobj* mo);
     void bounceWall(Mobj* mo);
     void applyTorque(Mobj* mo);
+    void useLines(Player* player);
     bool blockLinesIterator(int x, int y, std::function<bool(Linedef&)> func);
     bool blockLinesIterator2(int x, int y, std::function<bool(Linedef&)> func);
     bool blockThingsIterator(int x, int y, std::function<bool(Mobj*)> func);
     bool pathTraverse(Fixed x1, Fixed y1, Fixed x2, Fixed y2, int flags, std::function<bool(Intercept&)> func);
     bool checkPosition(Mobj* thing, Fixed x, Fixed y);
+    bool checkSector(Sector* sector, int crunch);
+    bool changeSector(Sector* sector, int crunch);
+    bool ITChangeSector(Mobj* thing);
+    bool thingHeightClip(Mobj* thing);
     bool tryMove(Mobj* thing, Fixed x, Fixed y, bool dropoff);
     int untouched(Linedef& line);
     int getMoveFactor(Mobj* mo, int* frictionp);
@@ -52,6 +58,7 @@ private:
     bool ITAddThingIntercepts(Mobj* thing);
     bool PTRSlideTraverse(Intercept& intercept);
     bool PTRBounceTraverse(Intercept& intercept);
+    bool PTRUseTraverse(Intercept& intercept);
     bool ITCheckThing(Mobj* thing);
     bool getMidTexturePosition(const Linedef& line, int sideno, Fixed& top, Fixed& bottom);
     bool traverseIntercepts(std::function<bool(Intercept&)> func, Fixed maxFrac);
@@ -79,13 +86,15 @@ public:
     std::vector<int> m_sslineIndices;
     Blockmap m_blockmap;
 
-    bool m_floatOk, m_fellDown;
+    bool m_floatOk, m_fellDown, m_noFit;
     int m_validCount = 1, m_validCount2 = 1;
     int m_tmFlags, m_tmUnstuck;
+    int m_crushChange;
     LumpTexture m_tmFloorpic;
     Mobj* m_tmThing = nullptr;
     Mobj* m_blockingMobj = nullptr;
     Mobj* m_slideMo = nullptr;
+    Mobj* m_useThing = nullptr;
     Linedef* m_bestSlideLine = nullptr;
     Linedef* m_floorLine = nullptr, *m_blockLine = nullptr, *m_ceilingLine = nullptr;
     Fixed m_bestSlideFrac;

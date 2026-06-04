@@ -3,6 +3,7 @@
 #include "engine/core/app.hpp"
 #include "engine/core/window.hpp"
 #include "mobj_component.hpp"
+#include "plane_component.hpp"
 #include "select_layer.hpp"
 #include "wad/wad.hpp"
 #include "engine/world/components/camera_component.hpp"
@@ -43,6 +44,8 @@ void DoomLayer::onInit() {
         auto meshRenderer = staticMesh->addComponent<MeshRenderer>();
         meshRenderer->setMesh(meshRes.m_mesh);
         meshRenderer->setMaterial(meshRes.m_material);
+        auto plane = staticMesh->addComponent<PlaneComponent>();
+        plane->setReferenceSector(m_game->m_map.m_sectors[meshRes.m_sector], meshRes.m_ceiling);
     }
 
     for(const auto& meshRes : walls) {
@@ -107,8 +110,8 @@ void DoomLayer::gui() {
         ImGui::Begin("Settings");
         ImGui::InputFloat("Camera Speed", &m_cameraSpeed);
         ImGui::InputFloat("Camera Sensitivity", &m_cameraSens);
-        auto window = App::get()->getWindow();
-        if(ImGui::Button("Toggle Fullscreen")) window->setFullscreen(!window->isFullscreen());
+        // auto window = App::get()->getWindow();
+        // if(ImGui::Button("Toggle Fullscreen")) window->setFullscreen(!window->isFullscreen());
         ImGui::End();
     }
 

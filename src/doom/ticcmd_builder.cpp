@@ -424,7 +424,7 @@ void TicCmdBuilder::buildTicCmd(TicCmd& cmd) {
 
     convertAnalogMotion(speed, forward, side);
 
-    if (!m_game->m_walkCamera.type/* || menuactive*/) //e6y
+    if (!m_game->m_walkCamera.type /* || menuactive*/) //e6y
         resetMotion();
 
     const int MAXPLMOVE = getMaxPlayerMove();
@@ -609,7 +609,7 @@ void TicCmdBuilder::responder() {
         // if (dsda_IntConfig(dsda_config_movement_mouseinvert))
         //     mlooky += G_CarryDouble(carry_mousey, value);
         // else
-            m_mouseLookY -= carryDouble(carry_mousey, value);
+        m_mouseLookY -= carryDouble(carry_mousey, value);
     } else {
         value = mouseSensV * input.getMouseDelta().y / 8;
         m_mousey += carryDouble(carry_vertmouse, value);

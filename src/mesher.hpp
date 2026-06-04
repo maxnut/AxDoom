@@ -9,6 +9,7 @@
 #include <earcut/earcut.hpp>
 #include <memory>
 #include <unordered_map>
+#include <unordered_set>
 
 namespace mapbox {
 namespace util {
@@ -98,6 +99,7 @@ struct WallResult {
 struct GroundResult {
     std::shared_ptr<Mesh> m_mesh = nullptr;
     std::shared_ptr<Material> m_material = nullptr;
+    int64_t m_sector = -1;
     int m_height;
     bool m_ceiling;
 };
@@ -150,14 +152,11 @@ private:
     
     std::vector<const wad::Linedef*> getSectorLinedefsExcludeInner(int sectorIdx);
     bool isLinedefInSectorExcludeInner(const wad::Linedef& linedef, int sectorIdx);
-    const wad::Sector* pointInSector(float x, float y) const;
-    bool pointOnSide(float x, float y, const wad::Node& node) const;
-    const wad::Subsector* pointInSubsector(float x, float y) const;
-    bool pointInsideSubsectorPolygon(float x, float y, const wad::Subsector& subsector) const;
 
 private:
     const wad::Map& m_map;
     std::unordered_map<Texture*, std::shared_ptr<Material>> m_cachedMaterials; 
+    std::unordered_set<int64_t> m_movingSectors;
     
     std::shared_ptr<Shader> m_vs = nullptr, m_ps = nullptr;
 };

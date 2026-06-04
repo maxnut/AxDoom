@@ -142,7 +142,7 @@ public:
     Specialval special2;      // Special info
 
     // hexen
-    Fixed floorpic = 0;           // contacted sec floorpic
+    LumpTexture floorpic;           // contacted sec floorpic
     Fixed floorclip = 0;          // value to use for floor clipping
     int archiveNum = 0;             // Identity during archive
     short tid = 0;                  // thing identifier

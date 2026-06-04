@@ -2,6 +2,7 @@
 #include "doom/fixed.hpp"
 #include "doom/info.hpp"
 #include "doom/game.hpp"
+#include "doom/play/door.hpp"
 #include "doom/specials.hpp"
 
 namespace doom {
@@ -103,8 +104,8 @@ bool DoomMapFormat::mobjInSpecialSector(Mobj* mobj) {
         Player* player = dyn_cast<Player>(mobj);
         Sector* sector = mobj->subsector->sector;
 
-        if (sector->special & KILL_MONSTERS_MASK && mobj->z == mobj->floorz && !player &&
-            mobj->flags & MF_SHOOTABLE && !(mobj->flags & MF_FLOAT)) {
+        if (sector->special & KILL_MONSTERS_MASK && mobj->z == mobj->floorz && !player && mobj->flags & MF_SHOOTABLE &&
+            !(mobj->flags & MF_FLOAT)) {
             mobj->dealDamage(nullptr, nullptr, 10000);
 
             // must have been removed
@@ -119,6 +120,224 @@ bool DoomMapFormat::mobjInSpecialSector(Mobj* mobj) {
 void DoomMapFormat::playerThrust(Player* player, Angle angle, Fixed move) {
     player->momx += Fixed::mul(move, m_game->m_fineCosine[angle]);
     player->momy += Fixed::mul(move, m_game->m_fineSine[angle]);
+}
+
+void DoomMapFormat::verticalDoor(Door* door) {
+    CrushResult res;
+
+    // Is the door waiting, going up, or going down?
+    switch (door->direction) {
+    case 0:
+        // Door is waiting
+        if (!--door->topcountdown) // downcount and check
+        {
+            switch (door->type) {
+            case blazeRaise:
+            case genBlazeRaise:
+                door->direction = -1; // time to go back down
+                // S_StartSectorSound(door->sector, sfx_bdcls); TODO sound
+                break;
+
+            case normal:
+            case genRaise:
+            case vld_normal:
+                door->direction = -1; // time to go back down
+                // S_StartSectorSound(door->sector, g_sfx_dorcls);
+                break;
+
+            case close30ThenOpen:
+            case genCdO:
+            case vld_close30ThenOpen:
+                door->direction = 1; // time to go back up
+                // S_StartSectorSound(door->sector, g_sfx_doropn);
+                break;
+
+            case genBlazeCdO:
+                door->direction = 1; // time to go back up
+                // S_StartSectorSound(door->sector, sfx_bdopn);
+                break;
+
+            default:
+                break;
+            }
+        }
+        break;
+
+    case 2:
+        // Special case for sector type door that waits before starting
+        if (!--door->topcountdown) {
+            switch (door->type) {
+            case waitRaiseDoor:
+            case vld_raiseIn5Mins:
+                door->direction = 1; // time to raise then
+                door->type = m_game->m_doorNormal; // door acts just like normal 1 DR door now
+                // S_StartSectorSound(door->sector, g_sfx_doropn);
+                break;
+
+            case waitCloseDoor:
+                door->direction = -1;
+                door->type = closeDoor;
+                // S_StartSectorSound(door->sector, g_sfx_dorcls);
+
+            default:
+                break;
+            }
+        }
+        break;
+    case -1:
+        // Door is moving down
+        res = m_game->m_playManager.moveCeilingPlane(
+            door->sector, door->speed, door->sector->floorheight, NO_CRUSH, door->direction, false);
+
+        /* killough 10/98: implement gradual lighting effects */
+        // e6y: "Tagged doors don't trigger special lighting" handled wrong
+        // http://sourceforge.net/tracker/index.php?func=detail&aid=1411400&group_id=148658&atid=772943
+        // Old code: if (door->lighttag && door->topheight - door->sector->floorheight)
+        // if (door->lighttag && door->topheight - door->sector->floorheight && m_game->m_compLevel >= mbf_compatibility)
+        //     EV_LightTurnOnPartway(door->line,
+        //                           Fixed::div(door->sector->ceilingheight - door->sector->floorheight,
+        //                                      door->topheight - door->sector->floorheight));
+
+        // handle door reaching bottom
+        if (res == pastdest) {
+            switch (door->type) {
+            // regular open and close doors are all done, remove them
+            case blazeRaise:
+            case blazeClose:
+            case genBlazeRaise:
+            case genBlazeClose:
+                door->sector->m_ceilingdata = nullptr; //jff 2/22/98
+                m_game->m_playManager.removeThinker(door->shared_from_this());
+                // killough 4/15/98: remove double-closing sound of blazing doors
+                // if (comp[comp_blazing])
+                // S_StartSectorSound(door->sector, sfx_bdcls);
+                break;
+
+            case normal:
+            case closeDoor:
+            case genRaise:
+            case genClose:
+                door->sector->m_ceilingdata = nullptr; //jff 2/22/98
+                m_game->m_playManager.removeThinker(door->shared_from_this());
+                break;
+
+            case vld_normal:
+            case vld_close:
+                door->sector->m_ceilingdata = nullptr;
+                m_game->m_playManager.removeThinker(door->shared_from_this());
+                // S_StartSectorSound(door->sector, g_sfx_dorlnd);
+                break;
+
+            // close then open doors start waiting
+            case close30ThenOpen:
+            case vld_close30ThenOpen:
+                door->direction = 0;
+                door->topcountdown = TICRATE * 30;
+                break;
+
+            case genCdO:
+            case genBlazeCdO:
+                door->direction = 0;
+                door->topcountdown = door->topwait; // jff 5/8/98 insert delay
+                break;
+
+            default:
+                break;
+            }
+            // e6y: "Tagged doors don't trigger special lighting" handled wrong
+            // http://sourceforge.net/tracker/index.php?func=detail&aid=1411400&group_id=148658&atid=772943
+            // if (!m_game->isHeretic() && door->lighttag && door->topheight - door->sector->floorheight &&
+            //     m_game->m_compLevel < mbf_compatibility)
+            //     EV_LightTurnOnPartway(door->line, 0);
+        }
+        /* jff 1/31/98 turn lighting off in tagged sectors of manual doors
+       * killough 10/98: replaced with gradual lighting code
+       */
+        else if (res == crushed) // handle door meeting obstruction on way down
+        {
+            switch (door->type) {
+            case genClose:
+            case genBlazeClose:
+            case blazeClose:
+            case closeDoor:
+            case vld_close: // Close types do not bounce, merely wait
+                break;
+
+            case blazeRaise:
+            case genBlazeRaise:
+                door->direction = 1;
+                // if (!comp[comp_blazing]) { TODO comp
+                // S_StartSectorSound(door->sector, sfx_bdopn);
+                // break;
+                // }
+                // fallthrough
+
+            default: // other types bounce off the obstruction
+                door->direction = 1;
+                // S_StartSectorSound(door->sector, g_sfx_doropn);
+                break;
+            }
+        }
+        break;
+
+    case 1:
+        // Door is moving up
+        res = m_game->m_playManager.moveCeilingPlane(
+            door->sector, door->speed, door->topheight, NO_CRUSH, door->direction, false);
+
+        /* killough 10/98: implement gradual lighting effects */
+        // e6y: "Tagged doors don't trigger special lighting" handled wrong
+        // http://sourceforge.net/tracker/index.php?func=detail&aid=1411400&group_id=148658&atid=772943
+        // Old code: if (door->lighttag && door->topheight - door->sector->floorheight)
+        // if (door->lighttag && door->topheight - door->sector->floorheight && m_game->m_compLevel >= mbf_compatibility)
+        //     EV_LightTurnOnPartway(door->line,
+        //                           Fixed::div(door->sector->ceilingheight - door->sector->floorheight,
+        //                                      door->topheight - door->sector->floorheight));
+
+        // handle door reaching the top
+        if (res == pastdest) {
+            switch (door->type) {
+            case blazeRaise: // regular open/close doors start waiting
+            case normal:
+            case genRaise:
+            case genBlazeRaise:
+            case vld_normal:
+                door->direction = 0; // wait at top with delay
+                door->topcountdown = door->topwait;
+                break;
+
+            case close30ThenOpen: // close and close/open doors are done
+            case blazeOpen:
+            case openDoor:
+            case genBlazeOpen:
+            case genOpen:
+            case genCdO:
+            case genBlazeCdO:
+                door->sector->m_ceilingdata = nullptr; //jff 2/22/98
+                m_game->m_playManager.removeThinker(door->shared_from_this());
+                break;
+
+            case vld_close30ThenOpen:
+            case vld_open:
+                door->sector->m_ceilingdata = nullptr; //jff 2/22/98
+                m_game->m_playManager.removeThinker(door->shared_from_this());
+                // S_StopSound(&door->sector->soundorg);
+                break;
+
+            default:
+                break;
+            }
+
+            /* jff 1/31/98 turn lighting on in tagged sectors of manual doors
+   * killough 10/98: replaced with gradual lighting code */
+            // e6y: "Tagged doors don't trigger special lighting" handled wrong
+            // http://sourceforge.net/tracker/index.php?func=detail&aid=1411400&group_id=148658&atid=772943
+            // if (!m_game->isHeretic() && door->lighttag && door->topheight - door->sector->floorheight &&
+            //     m_game->m_compLevel < mbf_compatibility)
+            //     EV_LightTurnOnPartway(door->line, FRACUNIT); TODO lighting
+        }
+        break;
+    }
 }
 
 }

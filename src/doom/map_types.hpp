@@ -59,6 +59,11 @@ struct Damage
 
 class Linedef;
 
+struct SecNode {
+    Mobj* m_mobj = nullptr;
+    bool m_visited = false;
+};
+
 struct Sector {
     Sector() = default;
     Sector(const wad::Sector& sector);
@@ -86,9 +91,9 @@ struct Sector {
     int friction = ORIG_FRICTION,movefactor = ORIG_FRICTION_FACTOR;
 
     // thinker_t for reversable actions
-    Thinker* m_floordata;    // jff 2/22/98 make thinkers on
-    Thinker* m_ceilingdata;  // floors, ceilings, and lights independent
-    Thinker* m_lightingdata;
+    Thinker* m_floordata = nullptr;    // jff 2/22/98 make thinkers on
+    Thinker* m_ceilingdata = nullptr;  // floors, ceilings, and lights independent
+    Thinker* m_lightingdata = nullptr;
 
     // jff 2/26/98 lockout machinery for stairbuilding
     signed char stairlock; // -2 on first locked -1 after thinker done 0 normally
@@ -107,7 +112,7 @@ struct Sector {
     // list of mobjs that are at least partially in the sector
     // thinglist is a subset of touching_thinglist
     //   struct msecnode_s *touching_thinglist;               // phares 3/14/98
-    std::vector<Mobj*> m_touchingMobjs;
+    std::vector<SecNode> m_touchingMobjs;
     std::vector<Linedef*> m_lines;
 
     int floorsky = 0;

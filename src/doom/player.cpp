@@ -742,11 +742,10 @@ void Player::playerThink() {
     // check for use
 
     if (cmd.buttons & BT_USE) {
-        // TODO use
-        // if (!usedown) {
-        //     P_UseLines(player);
-        //     usedown = true;
-        // }
+        if (!usedown) {
+            m_game->m_map.useLines(this);
+            usedown = true;
+        }
     } else
         usedown = false;
 

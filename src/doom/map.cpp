@@ -906,9 +906,10 @@ bool Map::blockThingsIterator(int x, int y, std::function<bool(Mobj*)> func) {
 }
 
 void Map::addSecnode(Sector* sector, Mobj* mobj) {
-    if (std::find(sector->m_touchingMobjs.begin(), sector->m_touchingMobjs.end(), mobj) ==
-        sector->m_touchingMobjs.end()) {
-        sector->m_touchingMobjs.push_back(mobj);
+    if (std::find_if(sector->m_touchingMobjs.begin(), sector->m_touchingMobjs.end(), [mobj](const SecNode& node) {
+            return node.m_mobj == mobj;
+        }) == sector->m_touchingMobjs.end()) {
+        sector->m_touchingMobjs.push_back({mobj, false});
     }
     if (std::find(mobj->m_touchingSectors.begin(), mobj->m_touchingSectors.end(), sector) ==
         mobj->m_touchingSectors.end()) {
@@ -1089,13 +1090,13 @@ bool Map::checkPosition(Mobj* thing, Fixed x, Fixed y) {
 
     m_blockingMobj = nullptr;
 
-    for (int bx = xl; bx <= xh; bx++) {
-        for (int by = yl; by <= yh; by++) {
-            if (!blockThingsIterator(bx, by, [&](Mobj* mobj) { return ITCheckThing(mobj); })) {
-                return false;
-            }
-        }
-    }
+    // for (int bx = xl; bx <= xh; bx++) {
+    //     for (int by = yl; by <= yh; by++) {
+    //         if (!blockThingsIterator(bx, by, [&](Mobj* mobj) { return ITCheckThing(mobj); })) {
+    //             return false;
+    //         }
+    //     }
+    // }
 
     if (m_game->isHexen() && m_tmFlags & MF_NOCLIP) {
         return true;
@@ -2159,6 +2160,304 @@ int Map::getMoveFactor(Mobj* mo, int* frictionp) {
         *frictionp = friction;
 
     return movefactor;
+}
+
+bool Map::changeSector(Sector* sector, int crunch) {
+    int x;
+    int y;
+
+    m_noFit = false;
+    m_crushChange = crunch;
+
+    if (m_crushChange == STAIRS_UNINITIALIZED_CRUSH_FIELD_VALUE)
+        m_crushChange = DOOM_CRUSH;
+
+    // ARRGGHHH!!!!
+    // This is horrendously slow!!!
+    // killough 3/14/98
+
+    // re-check heights for all things near the moving sector
+
+    for (x = sector->blockbox[BOXLEFT]; x <= sector->blockbox[BOXRIGHT]; x++)
+        for (y = sector->blockbox[BOXBOTTOM]; y <= sector->blockbox[BOXTOP]; y++)
+            blockThingsIterator(x, y, [&](Mobj* mob) { return ITChangeSector(mob); });
+
+    return m_noFit;
+}
+
+bool Map::ITChangeSector(Mobj* thing) {
+    if (thingHeightClip(thing))
+        return true; // keep checking
+
+    // crunch bodies to giblets
+
+    if (thing->health <= 0) {
+        if (m_game->isHexen()) {
+            if ((thing->flags & MF_CORPSE)) {
+                if (thing->flags & MF_NOBLOOD) {
+                    m_game->m_playManager.removeMobj(thing->ref());
+                } else {
+                    if (thing->state != &m_game->m_states[HEXEN_S_GIBS1]) {
+                        thing->setState(HEXEN_S_GIBS1);
+                        thing->height = 0;
+                        thing->radius = 0;
+                        // S_StartMobjSound(thing, hexen_sfx_player_falling_splat); TODO sounds
+                    }
+                }
+                return true; // keep checking
+            }
+        } else {
+            if (!m_game->isHeretic())
+                thing->setState(S_GIBS);
+
+            if (m_game->m_compLevel != doom_12_compatibility) {
+                thing->flags &= ~MF_SOLID;
+            }
+            thing->height = 0;
+            thing->radius = 0;
+            thing->color = thing->info->m_bloodcolor;
+            return true; // keep checking
+        }
+    }
+
+    // crunch dropped items
+
+    if (thing->flags & MF_DROPPED) {
+        m_game->m_playManager.removeMobj(thing->ref());
+
+        // keep checking
+        return true;
+    }
+
+    /* killough 11/98: kill touchy things immediately */
+    if (thing->flags & MF_TOUCHY && (thing->intflags & MIF_ARMED || thing->isSentient())) {
+        thing->dealDamage(nullptr, nullptr, thing->health); // kill object
+        return true; // keep checking
+    }
+
+    if (!(thing->flags & MF_SHOOTABLE)) {
+        // assume it is bloody gibs or something
+        return true;
+    }
+
+    m_noFit = true;
+
+    if (m_crushChange > 0 && !(m_game->m_playManager.m_levelTime & 3)) {
+        int t;
+
+        thing->dealDamage(nullptr, nullptr, m_crushChange);
+        // dsda_WatchCrush(thing, m_crushChange);
+
+        if (!m_game->isHexen() || (!(thing->flags & MF_NOBLOOD) && !(thing->flags2 & MF2_INVULNERABLE))) {
+            // spray blood in a random direction
+            auto mo =
+                m_game->m_playManager.spawnMobj(thing->x, thing->y, thing->z + thing->height / 2, m_game->m_mtBlood);
+            mo->color = thing->info->m_bloodcolor;
+
+            /* killough 8/10/98: remove dependence on order of evaluation */
+            t = m_game->m_rng.random(pr_crush);
+            mo->momx = (t - m_game->m_rng.random(pr_crush)) << 12;
+            t = m_game->m_rng.random(pr_crush);
+            mo->momy = (t - m_game->m_rng.random(pr_crush)) << 12;
+        }
+    }
+
+    // keep checking (crush other things)
+    return true;
+}
+
+bool Map::thingHeightClip(Mobj* thing) {
+    bool onfloor = (thing->z == thing->floorz);
+
+    checkPosition(thing, thing->x, thing->y);
+
+    /* what about stranding a monster partially off an edge?
+   * killough 11/98: Answer: see below (upset balance if hanging off ledge)
+   */
+
+    thing->floorz = m_tmFloorZ;
+    thing->ceilingz = m_tmCeilingZ;
+    thing->dropoffz = m_tmDropoffZ; /* killough 11/98: remember dropoffs */
+    thing->floorpic = m_tmFloorpic;
+
+    if (onfloor) {
+        // walking monsters rise and fall with the floor
+        if (!m_game->isHexen() || (thing->z - thing->floorz < 9 * FRACUNIT) || (thing->flags & MF_NOGRAVITY))
+            thing->z = thing->floorz;
+
+        /* killough 11/98: Possibly upset balance of objects hanging off ledges */
+        if (thing->intflags & MIF_FALLING && thing->gear >= MAXGEAR)
+            thing->gear = 0;
+    } else {
+        // don't adjust a floating monster unless forced to
+
+        if (thing->z + thing->height > thing->ceilingz)
+            thing->z = thing->ceilingz - thing->height;
+    }
+
+    return thing->ceilingz - thing->floorz >= thing->height;
+}
+
+bool Map::checkSector(Sector* sector, int crunch) {
+    // if (comp[comp_floors]) /* use the old routine for old demos though */ TODO comp
+    //     return P_ChangeSector(sector, crunch);
+
+    m_noFit = false;
+    m_crushChange = crunch;
+
+    if (m_crushChange == STAIRS_UNINITIALIZED_CRUSH_FIELD_VALUE)
+        m_crushChange = DOOM_CRUSH;
+
+    // killough 4/4/98: scan list front-to-back until empty or exhausted,
+    // restarting from beginning after each thing is processed. Avoids
+    // crashes, and is sure to examine all things in the sector, and only
+    // the things which are in the sector, until a steady-state is reached.
+    // Things can arbitrarily be inserted and removed and it won't mess up.
+    //
+    // killough 4/7/98: simplified to avoid using complicated counter
+
+    // Mark all things invalid
+
+    for (auto& secnode : sector->m_touchingMobjs) {
+        secnode.m_visited = false;
+    }
+
+    bool exit = false;
+    do {
+        exit = true;
+        for (auto& secnode : sector->m_touchingMobjs) {
+            if (secnode.m_visited)
+                continue;
+            secnode.m_visited = true;
+            exit = false;
+            if (!(secnode.m_mobj->flags & MF_NOBLOCKMAP)) {
+                ITChangeSector(secnode.m_mobj);
+            }
+            break;
+        }
+    } while (!exit);
+
+    // do
+    //     for (n = sector->touching_thinglist; n; n = n->m_snext) // go through list
+    //         if (!n->visited) // unprocessed thing found
+    //         {
+    //             n->visited = true; // mark thing as processed
+    //             if (!(n->m_thing->flags & MF_NOBLOCKMAP)) //jff 4/7/98 don't do these
+    //                 PIT_ChangeSector(n->m_thing); // process it
+    //             break; // exit and start over
+    //         }
+    // while (n); // repeat from scratch until all things left are marked valid
+
+    return m_noFit;
+}
+
+void Map::useLines(Player* player) {
+    m_useThing = player;
+
+    int angle = player->angle >> ANGLETOFINESHIFT;
+
+    Fixed x1 = player->x;
+    Fixed y1 = player->y;
+    Fixed x2 = x1 + (USERANGE >> FRACBITS) * m_game->m_fineCosine[angle];
+    Fixed y2 = y1 + (USERANGE >> FRACBITS) * m_game->m_fineSine[angle];
+
+    // old code:
+    //
+    // P_PathTraverse ( x1, y1, x2, y2, PT_ADDLINES, PTR_UseTraverse );
+    //
+    // This added test makes the "oof" sound work on 2s lines -- killough:
+
+    pathTraverse(x1, y1, x2, y2, PT_ADDLINES, [&](Intercept& i) { return PTRUseTraverse(i); });
+    // if (P_PathTraverse(x1, y1, x2, y2, PT_ADDLINES, PTR_UseTraverse)) TODO sounds
+    // if (!comp[comp_sound] && !P_PathTraverse(x1, y1, x2, y2, PT_ADDLINES, PTR_NoWayTraverse))
+    //     S_StartSound(usething, sfx_noway);
+}
+
+bool Map::PTRUseTraverse(Intercept& in) {
+    int side;
+
+    if (!in.m_d.line->special) {
+        int sound;
+
+        if (in.m_d.line->flags & (ML_BLOCKEVERYTHING | ML_BLOCKUSE)) {
+            m_lineOpening.m_range = 0;
+        } else {
+            lineOpening(*in.m_d.line, nullptr);
+        }
+
+        if (m_lineOpening.m_range <= 0) {
+            // if (hexen && usething->player) { TODO sound
+            //     switch (usething->player->pclass) {
+            //     case PCLASS_FIGHTER:
+            //         sound = hexen_sfx_player_fighter_failed_use;
+            //         break;
+            //     case PCLASS_CLERIC:
+            //         sound = hexen_sfx_player_cleric_failed_use;
+            //         break;
+            //     case PCLASS_MAGE:
+            //         sound = hexen_sfx_player_mage_failed_use;
+            //         break;
+            //     case PCLASS_PIG:
+            //         sound = hexen_sfx_pig_active1;
+            //         break;
+            //     default:
+            //         sound = hexen_sfx_None;
+            //         break;
+            //     }
+            //     S_StartMobjSound(usething, sound);
+            // } else if (!heretic) {
+            //     S_StartSound(usething, sfx_noway);
+            // }
+
+            // can't use through a wall
+            return false;
+        }
+
+        // if (hexen && usething->player) {
+        //     fixed_t pheight = usething->z + (usething->height / 2);
+        //     if ((line_opening.top < pheight) || (line_opening.bottom > pheight)) {
+        //         switch (usething->player->pclass) {
+        //         case PCLASS_FIGHTER:
+        //             sound = hexen_sfx_player_fighter_failed_use;
+        //             break;
+        //         case PCLASS_CLERIC:
+        //             sound = hexen_sfx_player_cleric_failed_use;
+        //             break;
+        //         case PCLASS_MAGE:
+        //             sound = hexen_sfx_player_mage_failed_use;
+        //             break;
+        //         case PCLASS_PIG:
+        //             sound = hexen_sfx_pig_active1;
+        //             break;
+        //         default:
+        //             sound = hexen_sfx_None;
+        //             break;
+        //         }
+        //         S_StartMobjSound(usething, sound);
+        //     }
+        // }
+
+        // not a special line, but keep checking
+
+        return true;
+    }
+
+    side = 0;
+    if (m_game->m_mapFormat->pointOnLineSide(m_useThing->x, m_useThing->y, *in.m_d.line) == 1)
+        side = 1;
+
+    //  return false;   // don't use back side
+
+    m_game->m_playManager.useSpecialLine(m_useThing, in.m_d.line, side, false);
+
+    //WAS can't use for than one special line in a row
+    //jff 3/21/98 NOW multiple use allowed with enabling line flag
+
+    return (!m_game->hasDemoCompatibility() &&
+            ((in.m_d.line->flags & ML_PASSUSE) /* || comperr(comperr_passuse) TODO comp err comperr */))
+        ? //e6y
+        true
+        : false;
 }
 
 }

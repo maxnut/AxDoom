@@ -13,222 +13,14 @@
 
 namespace doom {
 
-static std::array<wad::Switch, 41> defaultSwitchlist {
-    wad::Switch{
-        "SW1BRCOM",
-        "SW2BRCOM",
-        1
-    },
-    {
-        "SW1BRN1",
-        "SW2BRN1",
-        1
-    },
-    {
-        "SW1BRN2",
-        "SW2BRN2",
-        1
-    },
-    {
-        "SW1BRNGN",
-        "SW2BRNGN",
-        1
-    },
-    {
-        "SW1BROWN",
-        "SW2BROWN",
-        1
-    },
-    {
-        "SW1COMM",
-        "SW2COMM",
-        1
-    },
-    {
-        "SW1COMP",
-        "SW2COMP",
-        1
-    },
-    {
-        "SW1DIRT",
-        "SW2DIRT",
-        1
-    },
-    {
-        "SW1EXIT",
-        "SW2EXIT",
-        1
-    },
-    {
-        "SW1GRAY",
-        "SW2GRAY",
-        1
-    },
-    {
-        "SW1GRAY1",
-        "SW2GRAY1",
-        1
-    },
-    {
-        "SW1METAL",
-        "SW2METAL",
-        1
-    },
-    {
-        "SW1PIPE",
-        "SW2PIPE",
-        1
-    },
-    {
-        "SW1SLAD",
-        "SW2SLAD",
-        1
-    },
-    {
-        "SW1STARG",
-        "SW2STARG",
-        1
-    },
-    {
-        "SW1STON1",
-        "SW2STON1",
-        1
-    },
-    {
-        "SW1STON2",
-        "SW2STON2",
-        1
-    },
-    {
-        "SW1STONE",
-        "SW2STONE",
-        1
-    },
-    {
-        "SW1STRTN",
-        "SW2STRTN",
-        1
-    },
-    {
-        "SW1BLUE",
-        "SW2BLUE",
-        2
-    },
-    {
-        "SW1CMT",
-        "SW2CMT",
-        2
-    },
-    {
-        "SW1GARG",
-        "SW2GARG",
-        2
-    },
-    {
-        "SW1GSTON",
-        "SW2GSTON",
-        2
-    },
-    {
-        "SW1HOT",
-        "SW2HOT",
-        2
-    },
-    {
-        "SW1LION",
-        "SW2LION",
-        2
-    },
-    {
-        "SW1SATYR",
-        "SW2SATYR",
-        2
-    },
-    {
-        "SW1SKIN",
-        "SW2SKIN",
-        2
-    },
-    {
-        "SW1VINE",
-        "SW2VINE",
-        2
-    },
-    {
-        "SW1WOOD",
-        "SW2WOOD",
-        2
-    },
-    {
-        "SW1PANEL",
-        "SW2PANEL",
-        3
-    },
-    {
-        "SW1ROCK",
-        "SW2ROCK",
-        3
-    },
-    {
-        "SW1MET2",
-        "SW2MET2",
-        3
-    },
-    {
-        "SW1WDMET",
-        "SW2WDMET",
-        3
-    },
-    {
-        "SW1BRIK",
-        "SW2BRIK",
-        3
-    },
-    {
-        "SW1MOD1",
-        "SW2MOD1",
-        3
-    },
-    {
-        "SW1ZIM",
-        "SW2ZIM",
-        3
-    },
-    {
-        "SW1STON6",
-        "SW2STON6",
-        3
-    },
-    {
-        "SW1TEK",
-        "SW2TEK",
-        3
-    },
-    {
-        "SW1MARB",
-        "SW2MARB",
-        3
-    },
-    {
-        "SW1SKULL",
-        "SW2SKULL",
-        3
-    },
-    {
-        "",
-        "",
-        0
-    },
-};
-
 void Game::tick() {
     m_ticCmdBuilder.responder();
     
-    m_input.update();
-    glfwPollEvents();
-
     TicCmd& cmd = m_ticCmdBuilder.m_localCmds[m_consolePlayer][m_gameTic % BACKUPTICS];
     m_ticCmdBuilder.buildTicCmd(cmd);
+    
+    m_input.update();
+    glfwPollEvents();
 
     for (size_t i = 0; i < m_playerInfo.size(); i++) {
         PlayerInfo& playerInfo = m_playerInfo[i];
@@ -264,6 +56,9 @@ void Game::loadMap(const wad::Map& map) {
         if (mobj)
             m_mobjList.push_back(mobj);
     }
+
+    assert(m_playerInfo[m_consolePlayer].m_player);
+    assert(m_playerInfo[m_displayPlayer].m_player);
 }
 
 DoomGame::DoomGame() {
@@ -318,6 +113,7 @@ DoomGame::DoomGame() {
     m_skyFlatName = "F_SKY1";
     m_mtPlayer = MT_PLAYER;
     m_jump = 8;
+    m_doorNormal = DoorType::normal;
 
     initSpriteDefs();
 }
@@ -409,12 +205,7 @@ Game::Game()
     int episode = (m_gameMode == registered || m_gameMode==retail) ?
                 2 : m_gameMode == commercial ? 3 : 1;
 
-    std::span<wad::Switch> switches;
-    auto list = WadManager::get()->getSwitchList();
-    if(list.empty()) switches = defaultSwitchlist;
-    else switches = list;
-
-    for(wad::Switch& sw : switches) {
+    for(const wad::Switch& sw : WadManager::get()->getSwitchList()) {
         if(!(isHexen() || sw.m_episode <= episode)) continue;
         if(!sw.m_episode) break;
 

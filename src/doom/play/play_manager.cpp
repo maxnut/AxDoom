@@ -2,16 +2,19 @@
 #include "cast.hpp"
 #include "doom/game.hpp"
 #include "doom/map_types.hpp"
+#include "doom/play/door.hpp"
 #include "doom/play/thinker.hpp"
 #include "doom/type.hpp"
+#include "wad_manager.hpp"
 
 #include <memory>
 
 namespace doom {
 
 void PlayManager::tick() {
-    for(auto& pinfo : m_game->m_playerInfo) {
-        if(!pinfo.m_player || !pinfo.m_inGame) continue;
+    for (auto& pinfo : m_game->m_playerInfo) {
+        if (!pinfo.m_player || !pinfo.m_inGame)
+            continue;
         pinfo.m_player->playerThink();
     }
 
@@ -20,8 +23,8 @@ void PlayManager::tick() {
 }
 
 void PlayManager::runThinkers() {
-    for(auto& thinker : m_thinkers[th_all]) {
-        if(thinker->isMarkedForDeletion()) {
+    for (auto& thinker : m_thinkers[th_all]) {
+        if (thinker->isMarkedForDeletion()) {
             std::erase(m_thinkers[thinker->getClass()], thinker);
             continue;
         }
@@ -32,7 +35,7 @@ void PlayManager::runThinkers() {
 }
 
 void PlayManager::cleanThinkers() {
-    std::erase_if(m_thinkers[th_all], [](auto& t){ return t->isMarkedForDeletion(); });
+    std::erase_if(m_thinkers[th_all], [](auto& t) { return t->isMarkedForDeletion(); });
 }
 
 void PlayManager::addThinker(std::shared_ptr<Thinker> thinker) {
@@ -42,12 +45,14 @@ void PlayManager::addThinker(std::shared_ptr<Thinker> thinker) {
 
 void PlayManager::updateThinkerClass(std::shared_ptr<Thinker> thinker) {
     ThinkerClass tclass = th_misc;
-    if(thinker->isMarkedForDeletion()) tclass = th_delete;
-    else if(auto mobj = dyn_cast<Mobj>(thinker); mobj && mobj->health > 0 && mobj->flags & MF_COUNTKILL || mobj->type == MT_SKULL) {
+    if (thinker->isMarkedForDeletion())
+        tclass = th_delete;
+    else if (auto mobj = dyn_cast<Mobj>(thinker);
+             mobj && (mobj->health > 0 && mobj->flags & MF_COUNTKILL || mobj->type == MT_SKULL)) {
         tclass = mobj->flags & MF_FRIEND ? th_friends : th_enemies;
-    } 
+    }
 
-    if(thinker->getClass() != th_null) {
+    if (thinker->getClass() != th_null) {
         std::erase(m_thinkers[thinker->getClass()], thinker);
     }
 
@@ -68,16 +73,17 @@ void PlayManager::spawnMobj(std::shared_ptr<Mobj> mobj, Fixed x, Fixed y, Fixed 
     mobj->x = x;
     mobj->y = y;
     mobj->radius = info->m_radius;
-    mobj->height = info->m_height;                                      // phares
-    mobj->flags  = info->m_flags;
+    mobj->height = info->m_height; // phares
+    mobj->flags = info->m_flags;
     mobj->flags2 = info->m_flags2;
-    if (m_game->isRaven()) mobj->damage = info->m_damage;
+    if (m_game->isRaven())
+        mobj->damage = info->m_damage;
 
     /* killough 8/23/98: no friends, bouncers, or touchy things in old demos */
     if (!m_game->hasMBFFeatures())
         mobj->flags &= ~(MF_BOUNCES | MF_FRIEND | MF_TOUCHY);
-    else if (type == m_game->m_mtPlayer) {         // Except in old demos, players
-        mobj->flags |= MF_FRIEND;    // are always friends.
+    else if (type == m_game->m_mtPlayer) { // Except in old demos, players
+        mobj->flags |= MF_FRIEND; // are always friends.
     }
 
     // if (map_info.flags & MI_PASSOVER && mobj->flags & MF_SOLID)
@@ -96,26 +102,23 @@ void PlayManager::spawnMobj(std::shared_ptr<Mobj> mobj, Fixed x, Fixed y, Fixed 
 
     State* st = &m_game->m_states[info->m_spawnstate];
 
-    mobj->state  = st;
-    mobj->tics   = st->m_tics;
+    mobj->state = st;
+    mobj->tics = st->m_tics;
     mobj->spritenum = st->m_sprite;
-    mobj->frame  = st->m_frame;
+    mobj->frame = st->m_frame;
 
     // set subsector and/or block links
 
     // P_SetThingPosition (mobj);
     mobj->linkFromPosition();
 
-    mobj->dropoffz =           /* killough 11/98: for tracking dropoffs */
-    mobj->floorz   = mobj->subsector->sector->floorheight;
+    mobj->dropoffz = /* killough 11/98: for tracking dropoffs */
+        mobj->floorz = mobj->subsector->sector->floorheight;
     mobj->ceilingz = mobj->subsector->sector->ceilingheight;
 
-    if (z == ONFLOORZ)
-    {
+    if (z == ONFLOORZ) {
         mobj->z = mobj->floorz;
-    }
-    else if (z == ONCEILINGZ)
-    {
+    } else if (z == ONCEILINGZ) {
         mobj->z = mobj->ceilingz - mobj->height;
     }
     // else if (raven && z == FLOATRANDZ)
@@ -138,8 +141,7 @@ void PlayManager::spawnMobj(std::shared_ptr<Mobj> mobj, Fixed x, Fixed y, Fixed 
     // {
     //     mobj->z = mobj->floorz + z;     // artifact z passed in as height
     // }
-    else
-    {
+    else {
         mobj->z = z;
     }
 
@@ -158,16 +160,16 @@ void PlayManager::spawnMobj(std::shared_ptr<Mobj> mobj, Fixed x, Fixed y, Fixed 
     // }
     // else
     // {
-        // if (mobj->flags2 & MF2_FOOTCLIP
-        //     && P_GetThingFloorType(mobj) != FLOOR_SOLID
-        //     && mobj->floorz == mobj->subsector->sector->floorheight)
-        // {
-        //     mobj->flags2 |= MF2_FEETARECLIPPED;
-        // }
-        // else
-        // {
-        //     mobj->flags2 &= ~MF2_FEETARECLIPPED;
-        // }
+    // if (mobj->flags2 & MF2_FOOTCLIP
+    //     && P_GetThingFloorType(mobj) != FLOOR_SOLID
+    //     && mobj->floorz == mobj->subsector->sector->floorheight)
+    // {
+    //     mobj->flags2 |= MF2_FEETARECLIPPED;
+    // }
+    // else
+    // {
+    //     mobj->flags2 &= ~MF2_FEETARECLIPPED;
+    // }
     // }
 
     mobj->PrevX = mobj->x;
@@ -177,7 +179,7 @@ void PlayManager::spawnMobj(std::shared_ptr<Mobj> mobj, Fixed x, Fixed y, Fixed 
     // mobj->thinker.function = P_MobjThinker;
 
     //e6y
-    mobj->friction = ORIG_FRICTION;                        // phares 3/17/98
+    mobj->friction = ORIG_FRICTION; // phares 3/17/98
     // mobj->gravity = map_info.gravity;
     mobj->gravity = FRACUNIT; // dsda_LegacyGravity
     mobj->alpha = 1.f;
@@ -191,22 +193,24 @@ void PlayManager::spawnMobj(std::shared_ptr<Mobj> mobj, Fixed x, Fixed y, Fixed 
 }
 
 static int typeToPlayer(short type) {
-    if (type <= 4 && type > 0) return type - 1;
+    if (type <= 4 && type > 0)
+        return type - 1;
     // if (map_format.hexen && type >= 9100 && type <= 9103) return 4 + type - 9100;
     return -1;
 }
 
 bool PlayManager::isTypeMatch(unsigned doomednum, int type) {
-    return (unsigned) m_game->m_mobjInfo[type].m_doomednum == doomednum &&
-            m_game->m_mobjInfo[type].m_visibility & m_game->m_mapFormat->visibility;
+    return (unsigned)m_game->m_mobjInfo[type].m_doomednum == doomednum &&
+        m_game->m_mobjInfo[type].m_visibility & m_game->m_mapFormat->visibility;
 }
 
 MobjType PlayManager::findDoomedNum(short type) {
-    struct Hash { int first, next; };
+    struct Hash {
+        int first, next;
+    };
     static std::vector<Hash> hash;
 
-    if (hash.empty())
-    {
+    if (hash.empty()) {
         hash.resize(m_game->m_mobjInfo.size());
 
         for (size_t i = 0; i < m_game->m_mobjInfo.size(); i++) {
@@ -214,9 +218,8 @@ MobjType PlayManager::findDoomedNum(short type) {
         }
 
         for (size_t i = m_game->m_mobjTypeZero; i < m_game->m_mobjInfo.size(); i++) {
-            if (m_game->m_mobjInfo[i].m_doomednum != -1)
-            {
-                unsigned h = (unsigned) m_game->m_mobjInfo[i].m_doomednum % m_game->m_mobjInfo.size();
+            if (m_game->m_mobjInfo[i].m_doomednum != -1) {
+                unsigned h = (unsigned)m_game->m_mobjInfo[i].m_doomednum % m_game->m_mobjInfo.size();
                 hash[i].next = hash[h].first;
                 hash[h].first = i;
             }
@@ -240,60 +243,56 @@ bool PlayManager::shouldSpawnMapThing(int options) {
         // Check current game type with spawn flags
         if (m_game->m_netGame == false) {
             spawnMask = MTF_GSINGLE;
-            if (spawnMulti) spawnMask |= MTF_GCOOP;
-        }
-        else if (m_game->m_deathmatch) {
+            if (spawnMulti)
+                spawnMask |= MTF_GCOOP;
+        } else if (m_game->m_deathmatch) {
             spawnMask = MTF_GDEATHMATCH;
-        }
-        else {
+        } else {
             spawnMask = MTF_GCOOP;
         }
 
-        if (!(options & spawnMask)) return false;
-    }
-    else {
+        if (!(options & spawnMask))
+            return false;
+    } else {
         /* jff "not single" thing flag */
-        if (!spawnMulti && !m_game->m_netGame && options & MTF_NOTSINGLE) return false;
+        if (!spawnMulti && !m_game->m_netGame && options & MTF_NOTSINGLE)
+            return false;
 
         //jff 3/30/98 implement "not deathmatch" thing flag
-        if (m_game->m_netGame && m_game->m_deathmatch && options & MTF_NOTDM) return false;
+        if (m_game->m_netGame && m_game->m_deathmatch && options & MTF_NOTDM)
+            return false;
 
         //jff 3/30/98 implement "not cooperative" thing flag
-        if ((spawnMulti || m_game->m_netGame) && !m_game->m_deathmatch && options & MTF_NOTCOOP) return false;
+        if ((spawnMulti || m_game->m_netGame) && !m_game->m_deathmatch && options & MTF_NOTCOOP)
+            return false;
     }
 
     // check for appropriate skill level
-    if (
-        m_game->m_skillInfo.spawn_filter == 1 ? !(options & MTF_SKILL1) :
-        m_game->m_skillInfo.spawn_filter == 2 ? !(options & MTF_SKILL2) :
-        m_game->m_skillInfo.spawn_filter == 3 ? !(options & MTF_SKILL3) :
-        m_game->m_skillInfo.spawn_filter == 4 ? !(options & MTF_SKILL4) :
-                                    !(options & MTF_SKILL5)
-    ) {
+    if (m_game->m_skillInfo.spawn_filter == 1       ? !(options & MTF_SKILL1)
+            : m_game->m_skillInfo.spawn_filter == 2 ? !(options & MTF_SKILL2)
+            : m_game->m_skillInfo.spawn_filter == 3 ? !(options & MTF_SKILL3)
+            : m_game->m_skillInfo.spawn_filter == 4 ? !(options & MTF_SKILL4)
+                                                    : !(options & MTF_SKILL5)) {
         return false;
     }
 
     if (m_game->isHexen()) {
-        static unsigned int classFlags[] = {
-            0, // null class
-            MTF_FIGHTER,
-            MTF_CLERIC,
-            MTF_MAGE
-        };
+        static unsigned int classFlags[] = {0, // null class
+                                            MTF_FIGHTER,
+                                            MTF_CLERIC,
+                                            MTF_MAGE};
 
         // Check current character classes with spawn flags
-        if (m_game->m_netGame == false) {                           
+        if (m_game->m_netGame == false) {
             // Single player
             if ((options & classFlags[m_game->m_playerInfo[0].m_class]) == 0) {
                 // Not for current class
                 return false;
             }
-        }
-        else if (m_game->m_deathmatch == false) {                           
+        } else if (m_game->m_deathmatch == false) {
             // Cooperative
             spawnMask = 0;
-            for (int i = 0; i < m_game->m_maxPlayers; i++)
-            {
+            for (int i = 0; i < m_game->m_maxPlayers; i++) {
                 if (m_game->m_playerInfo[i].m_inGame) {
                     spawnMask |= classFlags[m_game->m_playerInfo[i].m_class];
                 }
@@ -308,10 +307,11 @@ bool PlayManager::shouldSpawnMapThing(int options) {
 }
 
 bool PlayManager::shouldSpawnPlayer(const Thing& thing) {
-    return !m_game->m_deathmatch && (m_game->m_mapFormat->zdoom ?
-                        // thing.special_args[0] == leave_data.position : TODO
-                        true :
-                        !thing.special_args[0]);
+    return !m_game->m_deathmatch &&
+        (m_game->m_mapFormat->zdoom ?
+                                    // thing.special_args[0] == leave_data.position : TODO
+             true
+                                    : !thing.special_args[0]);
 }
 
 void PlayManager::trySpawnPlayer(const Thing& thing, int player) {
@@ -325,7 +325,7 @@ void PlayManager::trySpawnPlayer(const Thing& thing, int player) {
     * the playerstarts version with this field set */
     playerStart.options = 1;
 
-    if(shouldSpawnPlayer(thing)) {
+    if (shouldSpawnPlayer(thing)) {
         spawnPlayer(playerStart, player);
     }
 }
@@ -340,7 +340,7 @@ void PlayManager::spawnPlayer(const Thing& mthing, int player) {
 
     // not playing?
 
-    if(!m_game->m_playerInfo[player].m_inGame)
+    if (!m_game->m_playerInfo[player].m_inGame)
         return;
 
     /* cph 2001/08/14 - use the options field of memorised player starts to
@@ -350,9 +350,9 @@ void PlayManager::spawnPlayer(const Thing& mthing, int player) {
         throw std::runtime_error("P_SpawnPlayer: attempt to spawn player at unavailable start point");
     }
 
-    Fixed x    = mthing.x;
-    Fixed y    = mthing.y;
-    Fixed z    = ONFLOORZ;
+    Fixed x = mthing.x;
+    Fixed y = mthing.y;
+    Fixed z = ONFLOORZ;
 
     std::shared_ptr<Player> pptr = nullptr;
 
@@ -389,7 +389,7 @@ void PlayManager::spawnPlayer(const Thing& mthing, int player) {
     //     }
     // }
     // else
-        pptr = spawnMobj<Player>(x,y,z, m_game->m_mtPlayer);
+    pptr = spawnMobj<Player>(x, y, z, m_game->m_mtPlayer);
 
     m_game->m_playerInfo[player].m_player = pptr.get();
     m_game->m_playerInfo[player].m_mo = pptr.get();
@@ -420,19 +420,19 @@ void PlayManager::spawnPlayer(const Thing& mthing, int player) {
     //     }
     // }
     // else
-        // pptr->flags |= playernumtotrans[n]<<MF_TRANSSHIFT;
+    // pptr->flags |= playernumtotrans[n]<<MF_TRANSSHIFT;
 
     // if (leave_data.flags & LF_SET_ANGLE)
     //     pptr->angle = leave_data.angle;
     // else
-        pptr->angle = ANG45 * (mthing.angle/45);
+    pptr->angle = ANG45 * (mthing.angle / 45);
 
     // pptr->player     = p;
     // pptr->health     = p->health;
     pptr->prev_viewangle = pptr->angle;
 
     // pptr->mo            = mobj;
-    pptr->viewheight    = m_game->m_viewHeight;
+    pptr->viewheight = m_game->m_viewHeight;
 
     // setup gun psprite
 
@@ -440,16 +440,14 @@ void PlayManager::spawnPlayer(const Thing& mthing, int player) {
 
     // give all cards in death match mode
 
-    if (m_game->m_deathmatch)
-    {
-        for (size_t i = 0 ; i < NUMCARDS ; i++) {
+    if (m_game->m_deathmatch) {
+        for (size_t i = 0; i < NUMCARDS; i++) {
             pptr->cards[i] = true;
         }
         if (pptr.get() == m_game->m_playerInfo[m_game->m_consolePlayer].m_player) {
             pptr->ravenkeys = 7;
         }
-    }
-    else if (pptr.get() == m_game->m_playerInfo[m_game->m_consolePlayer].m_player && !m_game->isHexen()) {
+    } else if (pptr.get() == m_game->m_playerInfo[m_game->m_consolePlayer].m_player && !m_game->isHexen()) {
         pptr->ravenkeys = 0;
     }
 
@@ -549,8 +547,7 @@ std::shared_ptr<Mobj> PlayManager::spawnMapThing(const Thing& mthing) {
 
         if (m_game->m_mobjInfo[type].m_flags & MF_SPAWNCEILING) {
             z = ONCEILINGZ;
-        }
-        else if (m_game->m_mobjInfo[type].m_flags2 & MF2_SPAWNFLOAT) {
+        } else if (m_game->m_mobjInfo[type].m_flags2 & MF2_SPAWNFLOAT) {
             z = FLOATRANDZ;
         }
         // else if (hexen && m_game->m_mobjInfo[type].m_flags2 & MF2_FLOATBOB) {
@@ -568,24 +565,27 @@ std::shared_ptr<Mobj> PlayManager::spawnMapThing(const Thing& mthing) {
 
         if (!(mobj->flags & MF_FRIEND) &&
             // options & (map_format.zdoom ? MTF_FRIENDLY : MTF_FRIEND) &&
-            options & MTF_FRIEND &&
-            m_game->hasMBFFeatures()) {
-            mobj->flags |= MF_FRIEND;            // killough 10/98:
-            updateThinkerClass(mobj);     // transfer friendliness flag
+            options & MTF_FRIEND && m_game->hasMBFFeatures()) {
+            mobj->flags |= MF_FRIEND; // killough 10/98:
+            updateThinkerClass(mobj); // transfer friendliness flag
 
             // Friends can have a different spawn health
             mobj->health = mobj->getSpawnHealth();
         }
 
         if (mthing.health != FRACUNIT) {
-            if (mthing.health < 0) mobj->health = -mthing.health >> FRACBITS;
-            else mobj->health = Fixed::mul(mobj->health, mthing.health);
+            if (mthing.health < 0)
+                mobj->health = -mthing.health >> FRACBITS;
+            else
+                mobj->health = Fixed::mul(mobj->health, mthing.health);
         }
 
         if (mthing.gravity != FRACUNIT) {
-            if (mthing.gravity < 0) mobj->gravity = -mthing.gravity;
+            if (mthing.gravity < 0)
+                mobj->gravity = -mthing.gravity;
             // else mobj->gravity = Fixed::mul(map_info.gravity, mthing.gravity);
-            else mobj->gravity = Fixed::mul(FRACUNIT, mthing.gravity); // dsda_LegacyGravity
+            else
+                mobj->gravity = Fixed::mul(FRACUNIT, mthing.gravity); // dsda_LegacyGravity
         }
 
         mobj->alpha = mthing.alpha;
@@ -593,7 +593,7 @@ std::shared_ptr<Mobj> PlayManager::spawnMapThing(const Thing& mthing) {
         //     mobj->tranmap = dsda_TranMap(utils::floatToPercent(mobj->alpha));
         // }
         // else {
-            mobj->tranmap = nullptr;
+        mobj->tranmap = nullptr;
         // }
 
         mobj->spawnpoint = mthing; // heretic_note: this is only done with totalkills++ in heretic
@@ -603,8 +603,7 @@ std::shared_ptr<Mobj> PlayManager::spawnMapThing(const Thing& mthing) {
         if (m_game->m_mapFormat->hexen) {
             if (z == ONFLOORZ) {
                 mobj->z += mthing.height;
-            }
-            else if (z == ONCEILINGZ) {
+            } else if (z == ONCEILINGZ) {
                 mobj->z -= mthing.height;
             }
 
@@ -624,7 +623,8 @@ std::shared_ptr<Mobj> PlayManager::spawnMapThing(const Thing& mthing) {
         if (mobj->flags2 & MF2_FLOATBOB) {
             // Seed random starting index for bobbing motion
             mobj->health = m_game->m_rng.random(pr_heretic);
-            if (m_game->isHexen()) mobj->special1.i = mthing.height;
+            if (m_game->isHexen())
+                mobj->special1.i = mthing.height;
         }
 
         if (mobj->tics > 0) {
@@ -642,8 +642,8 @@ std::shared_ptr<Mobj> PlayManager::spawnMapThing(const Thing& mthing) {
                 mobj->linkFromPosition();
             }
 
-        //     if (options & MTF_COUNTSECRET)
-        //     P_AddMobjSecret(mobj);
+            //     if (options & MTF_COUNTSECRET)
+            //     P_AddMobjSecret(mobj);
         }
 
         /* killough 7/20/98: exclude friends */
@@ -655,18 +655,15 @@ std::shared_ptr<Mobj> PlayManager::spawnMapThing(const Thing& mthing) {
             m_game->m_totalItems++;
         }
 
-        if (m_game->m_mapFormat->hexen)
-        {
+        if (m_game->m_mapFormat->hexen) {
             if (mobj->flags & MF_COUNTKILL) {
                 // Quantize angle to 45 degree increments
                 mobj->angle = ANG45 * (mthing.angle / 45);
-            }
-            else {
+            } else {
                 // Scale angle correctly (source is 0..359)
                 mobj->angle = ((mthing.angle << 8) / 360) << 24;
             }
-        }
-        else {
+        } else {
             mobj->angle = ANG45 * (mthing.angle / 45);
         }
 
@@ -692,15 +689,14 @@ std::shared_ptr<Mobj> PlayManager::spawnMapThing(const Thing& mthing) {
         return mobj;
     };
 
-    if (!m_game->isHexen())
-    {
-        switch(thingtype) {
-            case 0:
-            case DEN_PLAYER5:
-            case DEN_PLAYER6:
-            case DEN_PLAYER7:
-            case DEN_PLAYER8:
-                return nullptr;
+    if (!m_game->isHexen()) {
+        switch (thingtype) {
+        case 0:
+        case DEN_PLAYER5:
+        case DEN_PLAYER6:
+        case DEN_PLAYER7:
+        case DEN_PLAYER8:
+            return nullptr;
         }
     }
 
@@ -712,21 +708,12 @@ std::shared_ptr<Mobj> PlayManager::spawnMapThing(const Thing& mthing) {
     // bits that weren't used in Doom (such as HellMaker wads). So we should
     // then simply ignore all upper bits.
 
-    if (
-        !m_game->m_mapFormat->hexen &&
-        (
-        m_game->hasDemoCompatibility() ||
-        (
-            m_game->m_compLevel >= lxdoom_1_compatibility &&
-            options & MTF_RESERVED
-        )
-        )
-    )
-    {
+    if (!m_game->m_mapFormat->hexen &&
+        (m_game->hasDemoCompatibility() || (m_game->m_compLevel >= lxdoom_1_compatibility && options & MTF_RESERVED))) {
         // if (!demo_compatibility) { // cph - Add warning about bad thing flags
         //     lprintf(LO_WARN, "P_SpawnMapThing: correcting bad flags (%u) (thing type %d)\n", options, thingtype);
         // }
-        options &= MTF_SKILL1|MTF_SKILL2|MTF_SKILL3|MTF_SKILL4|MTF_SKILL5|MTF_AMBUSH|MTF_NOTSINGLE;
+        options &= MTF_SKILL1 | MTF_SKILL2 | MTF_SKILL3 | MTF_SKILL4 | MTF_SKILL5 | MTF_AMBUSH | MTF_NOTSINGLE;
     }
 
     // count deathmatch start positions
@@ -735,8 +722,7 @@ std::shared_ptr<Mobj> PlayManager::spawnMapThing(const Thing& mthing) {
     if (thingtype == 11) {
         if (m_game->hasCompatibility() && m_deathmatchStarts.size() >= 10) {
             return nullptr;
-        }
-        else {
+        } else {
             // 1/11/98 killough -- new code removes limit on deathmatch starts:
             m_deathmatchStarts.push_back(mthing);
             return nullptr;
@@ -823,28 +809,24 @@ std::shared_ptr<Mobj> PlayManager::spawnMapThing(const Thing& mthing) {
         return nullptr;
     }
 
-    if (!m_game->isRaven() && thingtype >= 14001 && thingtype <= 14064)
-    {
+    if (!m_game->isRaven() && thingtype >= 14001 && thingtype <= 14064) {
         idenNum = thingtype - 14000; // Ambient sound id
         thingtype = 14064; // ZMT_AMBIENTSOUND
     }
 
-    if (!m_game->isRaven() && thingtype == 14065)
-    {
+    if (!m_game->isRaven() && thingtype == 14065) {
         idenNum = mthing.special_args[0]; // Ambient sound id
         thingtype = 14064; // ZMT_AMBIENTSOUND
     }
 
-    if (!m_game->isRaven() && thingtype >= 14100 && thingtype <= 14164)
-    {
+    if (!m_game->isRaven() && thingtype >= 14100 && thingtype <= 14164) {
         idenNum = thingtype - 14100; // Mus change
-        thingtype = 14164;            // MT_MUSICSOURCE
+        thingtype = 14164; // MT_MUSICSOURCE
     }
 
-    if (!m_game->isRaven() && thingtype == 14165 && m_game->m_mapFormat->hexen)
-    {
+    if (!m_game->isRaven() && thingtype == 14165 && m_game->m_mapFormat->hexen) {
         idenNum = between(0, 64, mthing.special_args[0]); // Mus change
-        thingtype = 14164;            // MT_MUSICSOURCE
+        thingtype = 14164; // MT_MUSICSOURCE
     }
 
     // find which type to spawn
@@ -879,10 +861,10 @@ std::shared_ptr<Mobj> PlayManager::spawnMapThing(const Thing& mthing) {
 void PlayManager::spawnBlood(Fixed x, Fixed y, Fixed z, int damage, Mobj* bleeder) {
     // killough 5/5/98: remove dependence on order of evaluation:
     int t = m_game->m_rng.random(pr_spawnblood);
-    z += (t - m_game->m_rng.random(pr_spawnblood))<<10;
-    auto th = spawnMobj(x,y,z, MT_BLOOD);
-    th->momz = FRACUNIT*2;
-    th->tics -= m_game->m_rng.random(pr_spawnblood)&3;
+    z += (t - m_game->m_rng.random(pr_spawnblood)) << 10;
+    auto th = spawnMobj(x, y, z, MT_BLOOD);
+    th->momz = FRACUNIT * 2;
+    th->tics -= m_game->m_rng.random(pr_spawnblood) & 3;
     th->color = bleeder->info->m_bloodcolor;
 
     if (th->tics < 1) {
@@ -891,8 +873,7 @@ void PlayManager::spawnBlood(Fixed x, Fixed y, Fixed z, int damage, Mobj* bleede
 
     if (damage <= 12 && damage >= 9) {
         th->setState(S_BLOOD2);
-    }
-    else if (damage < 9) {
+    } else if (damage < 9) {
         th->setState(S_BLOOD3);
     }
 }
@@ -903,6 +884,1376 @@ void PlayManager::bloodSplatter(Fixed x, Fixed y, Fixed z, Mobj* originator) {
     mo->momx = m_game->m_rng.subRandom() << m_game->m_bloodSplatterShift;
     mo->momy = m_game->m_rng.subRandom() << m_game->m_bloodSplatterShift;
     mo->momz = FRACUNIT * m_game->m_bloodSplatterWeight;
+}
+
+void PlayManager::startButton(Linedef* linedef, ButtonWhere where, LumpTexture* sw, int time) {
+    if (!m_game->isRaven()) {
+        // See if button is already pressed
+        for (size_t i = 0; i < MAXBUTTONS; i++) {
+            if (m_buttonList[i].m_timer && m_buttonList[i].m_line == linedef)
+                return;
+        }
+    }
+
+    for (size_t i = 0; i < MAXBUTTONS; i++) {
+        if (!m_buttonList[i].m_timer) // use first unused element of list
+        {
+            m_buttonList[i].m_line = linedef;
+            m_buttonList[i].m_where = where;
+            m_buttonList[i].m_switchIdx = sw;
+            m_buttonList[i].m_timer = time;
+            /* use sound origin of line itself - no need to compatibility-wrap
+       * as the popout code gets it wrong whatever its value */
+            m_buttonList[i].m_soundOrg = &linedef->soundorg;
+            return;
+        }
+    }
+
+    // I_Error("P_StartButton: no button slots left!");
+    abort();
+}
+
+CrushResult
+PlayManager::moveCeilingPlane(Sector* sector, Fixed speed, Fixed dest, int crush, int direction, bool hexencrush) {
+    // if (V_IsOpenGLMode()) {
+    //     gld_UpdateSplitData(sector);
+    // }
+
+    switch (direction) {
+    case -1: {
+        // moving a ceiling down
+        // jff 02/04/98 keep ceiling from moving thru floors
+        // jff 2/22/98 weaken check to demo_compatibility
+        Fixed destheight =
+            (/*comp[comp_floors] || TODO comp */ dest > sector->floorheight) ? dest : sector->floorheight;
+        if (sector->ceilingheight - speed < destheight) {
+            Fixed lastpos = sector->ceilingheight;
+            sector->ceilingheight = destheight;
+            bool flag = m_game->m_map.checkSector(sector, crush); //jff 3/19/98 use faster chk
+
+            if (flag == true) {
+                sector->ceilingheight = lastpos;
+                m_game->m_map.checkSector(sector, crush); //jff 3/19/98 use faster chk
+            }
+            return pastdest;
+        } else {
+            // crushing is possible
+            Fixed lastpos = sector->ceilingheight;
+            sector->ceilingheight -= speed;
+            bool flag = m_game->m_map.checkSector(sector, crush); //jff 3/19/98 use faster chk
+
+            if (flag == true) {
+                if (!hexencrush && crush >= 0)
+                    return crushed;
+                sector->ceilingheight = lastpos;
+                m_game->m_map.checkSector(sector, crush); //jff 3/19/98 use faster chk
+                return crushed;
+            }
+        }
+        break;
+    }
+
+    case 1: {
+        // moving a ceiling up
+        if (sector->ceilingheight + speed > dest) {
+            Fixed lastpos = sector->ceilingheight;
+            sector->ceilingheight = dest;
+            bool flag = m_game->m_map.checkSector(sector, crush); //jff 3/19/98 use faster chk
+            if (flag == true) {
+                sector->ceilingheight = lastpos;
+                m_game->m_map.checkSector(sector, crush); //jff 3/19/98 use faster chk
+            }
+            return pastdest;
+        } else {
+            sector->ceilingheight += speed;
+            m_game->m_map.checkSector(sector, crush); //jff 3/19/98 use faster chk
+        }
+        break;
+    }
+    }
+
+    return ok;
+}
+
+bool PlayManager::checkTag(Linedef* line) {
+    /* tag not zero, allowed, or
+   * killough 11/98: compatibility option */
+    if (/*comp[comp_zerotags] || TODO comp */ line->special_args[0]) //e6y
+        return true;
+
+    switch (line->special) {
+    case 1: // Manual door specials
+    case 26:
+    case 27:
+    case 28:
+    case 31:
+    case 32:
+    case 33:
+    case 34:
+    case 117:
+    case 118:
+
+    case 139: // Lighting specials
+    case 170:
+    case 79:
+    case 35:
+    case 138:
+    case 171:
+    case 81:
+    case 13:
+    case 192:
+    case 169:
+    case 80:
+    case 12:
+    case 194:
+    case 173:
+    case 157:
+    case 104:
+    case 193:
+    case 172:
+    case 156:
+    case 17:
+
+    case 195: // Thing teleporters
+    case 174:
+    case 97:
+    case 39:
+    case 126:
+    case 125:
+    case 210:
+    case 209:
+    case 208:
+    case 207:
+
+    case 11: // Exits
+    case 52:
+    case 197:
+    case 51:
+    case 124:
+    case 198:
+
+    case 48: // Scrolling walls
+    case 85:
+        return true; // zero tag allowed
+
+    default:
+        break;
+    }
+    return false; // zero tag not allowed
+}
+
+int PlayManager::verticalDoor(Linedef* line, Mobj* thing) {
+    // heretic_note: I don't see where the return value is used...keeping heretic signature
+    if (m_game->isHeretic()) {
+        // Heretic_EV_VerticalDoor(line, thing); TODO heretic
+        return 0;
+    }
+
+    //  Check for locks
+    Player* player = dyn_cast<Player>(thing);
+
+    switch (line->special) {
+    case 26: // Blue Lock
+    case 32:
+        if (!player)
+            return 0;
+        if (!player->cards[it_bluecard] && !player->cards[it_blueskull]) {
+            // dsda_AddPlayerMessage(s_PD_BLUEK, player); TODO message sound
+            // S_StartMobjSound(player->mo, sfx_oof); // killough 3/20/98
+            return 0;
+        }
+        break;
+
+    case 27: // Yellow Lock
+    case 34:
+        if (!player)
+            return 0;
+        if (!player->cards[it_yellowcard] && !player->cards[it_yellowskull]) {
+            // dsda_AddPlayerMessage(s_PD_YELLOWK, player);
+            // S_StartMobjSound(player->mo, sfx_oof); // killough 3/20/98
+            return 0;
+        }
+        break;
+
+    case 28: // Red Lock
+    case 33:
+        if (!player)
+            return 0;
+        if (!player->cards[it_redcard] && !player->cards[it_redskull]) {
+            // dsda_AddPlayerMessage(s_PD_REDK, player);
+            // S_StartMobjSound(player->mo, sfx_oof); // killough 3/20/98
+            return 0;
+        }
+        break;
+
+    default:
+        break;
+    }
+
+    // if the wrong side of door is pushed, give oof sound
+    if (line->sidenum[1] == NO_INDEX) // killough
+    {
+        // S_StartMobjSound(player->mo, sfx_oof); // killough 3/20/98
+        return 0;
+    }
+
+    // get the sector on the second side of activating linedef
+    Sector* sec = m_game->m_map.m_sidedefs[line->sidenum[1]].sector;
+
+    /* if door already has a thinker, use it
+   * cph 2001/04/05 -
+   * Ok, this is a disaster area. We're assuming that sec->ceilingdata
+   *  is a vldoor_t! What if this door is controlled by both DR lines
+   *  and by switches? I don't know how to fix that.
+   * Secondly, original Doom didn't distinguish floor/lighting/ceiling
+   *  actions, so we need to do the same in demo compatibility mode.
+   */
+    Thinker* door = sec->m_ceilingdata;
+    auto ddoor = dyn_cast<Door>(door);
+    if (m_game->hasDemoCompatibility()) {
+        if (!door)
+            door = sec->m_floordata;
+    }
+    /* If this is a repeatable line, and the door is already moving, then we can just reverse the current action. Note that in prboom 2.3.0 I erroneously removed the if-this-is-repeatable check, hence the prboom_4_compatibility clause below (foolishly assumed that already moving implies repeatable - but it could be moving due to another switch, e.g. lv19-509) */
+    if (door &&
+        ((m_game->m_compLevel == prboom_4_compatibility) || (line->special == 1) || (line->special == 117) ||
+         (line->special == 26) || (line->special == 27) || (line->special == 28))) {
+        /* For old demos we have to emulate the old buggy behavior and
+     * mess up non-T_VerticalDoor actions.
+     */
+        if (m_game->m_compLevel < prboom_4_compatibility || ddoor) {
+            /* cph - we are writing outval to door->direction iff it is non-zero */
+            signed int outval = 0;
+
+            /* An already moving repeatable door which is being re-pressed, or a
+       * monster is trying to open a closing door - so change direction
+       * DEMOSYNC: we only read door->direction now if it really is a door.
+       */
+            if (ddoor && ddoor->direction == -1) {
+                outval = 1; /* go back up */
+            } else if (player) {
+                outval = -1; /* go back down */
+            }
+
+            /* Write this to the thinker. In demo compatibility mode, we might be
+       *  overwriting a field of a non-vldoor_t thinker - we need to add any
+       *  other thinker types here if any demos depend on specific fields
+       *  being corrupted by this.
+       */
+            if (outval) {
+                if (ddoor) {
+                    ddoor->direction = outval;
+                } /* else if (door->thinker.function == T_PlatRaise) { TODO platforms plat
+                    plat_t* p = (plat_t*)door;
+                    p->wait = outval;
+                } else {
+                    lprintf(LO_DEBUG, "EV_VerticalDoor: unknown thinker.function in thinker corruption emulation");
+                }*/
+
+                return 1;
+            }
+        }
+        /* Either we're in prboom >=v2.3 and it's not a door, or it's a door but
+     * we're a monster and don't want to shut it; exit with no action.
+     */
+        return 0;
+    }
+
+    // emit proper sound
+    // switch (line->special) { TODO sound
+    // case 117: // blazing door raise
+    // case 118: // blazing door open
+    //     S_StartSectorSound(sec, sfx_bdopn);
+    //     break;
+
+    // default: // normal or locked door sound
+    //     S_StartSectorSound(sec, sfx_doropn);
+    //     break;
+    // }
+
+    // new door thinker
+    auto newDoor = std::make_shared<Door>(m_game);
+    addThinker(newDoor);
+    sec->m_ceilingdata = newDoor.get(); //jff 2/22/98
+    newDoor->sector = sec;
+    newDoor->direction = 1;
+    newDoor->speed = VDOORSPEED;
+    newDoor->topwait = VDOORWAIT;
+    newDoor->line = line; // jff 1/31/98 remember line that triggered us
+
+    /* killough 10/98: use gradual lighting changes if nonzero tag given */
+    newDoor->lighttag = /*comp[comp_doorlight] ? 0 : TODO comp */ line->special_args[0];
+
+    // set the type of newDoor from the activating linedef type
+    switch (line->special) {
+    case 1:
+    case 26:
+    case 27:
+    case 28:
+        newDoor->type = normal;
+        break;
+
+    case 31:
+    case 32:
+    case 33:
+    case 34:
+        newDoor->type = openDoor;
+        line->special = 0;
+        break;
+
+    case 117: // blazing newDoor raise
+        newDoor->type = blazeRaise;
+        newDoor->speed = VDOORSPEED * 4;
+        break;
+    case 118: // blazing newDoor open
+        newDoor->type = blazeOpen;
+        line->special = 0;
+        newDoor->speed = VDOORSPEED * 4;
+        break;
+
+    default:
+        newDoor->lighttag = 0; // killough 10/98
+        break;
+    }
+
+    // find the top and bottom of the movement range
+    newDoor->topheight = findLowestCeilingSurrounding(sec);
+    newDoor->topheight -= 4 * FRACUNIT;
+    return 1;
+}
+
+Fixed PlayManager::findLowestCeilingSurrounding(Sector* sec) {
+    Fixed height = INT_MAX;
+
+    /* jff 3/12/98 avoid ovf in height calculations */
+    // if (!comp[comp_model]) TODO comp
+    height = 32000 * FRACUNIT;
+
+    for (size_t i = 0; i < sec->m_lines.size(); i++) {
+        Sector* other = getNextSector(sec->m_lines[i], sec);
+
+        if (!other)
+            continue;
+
+        if (other->ceilingheight < height)
+            height = other->ceilingheight;
+    }
+    return height;
+}
+
+Sector* PlayManager::getNextSector(Linedef* line, Sector* sec) {
+    //jff 1/26/98 check unneeded since line->backsector already
+    //returns NULL if the line is not two sided, and does so from
+    //the actual two-sidedness of the line, rather than its 2S flag
+
+    // if (comp[comp_model]) { TODO comp
+    //     if (!(line->flags & ML_TWOSIDED))
+    //         return NULL;
+    // }
+
+    if (line->frontsector == sec) {
+        if (/*comp[comp_model] || TODO comp */ line->backsector != sec)
+            return line->backsector; //jff 5/3/98 don't retn sec unless compatibility
+        else // fixes an intra-sector line breaking functions
+            return nullptr; // like floor->highest floor
+    }
+    return line->frontsector;
+}
+
+void PlayManager::changeSwitchTexture(Linedef* line, int useAgain) {
+    /* Rearranged a bit to avoid too much code duplication */
+    LumpTexture *texture, *ttop, *tmid, *tbot;
+
+    ttop = &m_game->m_map.m_sidedefs[line->sidenum[0]].toptexture;
+    tmid = &m_game->m_map.m_sidedefs[line->sidenum[0]].midtexture;
+    tbot = &m_game->m_map.m_sidedefs[line->sidenum[0]].bottomtexture;
+
+    /* don't zero line->special until after exit switch test */
+    if (!m_game->isHexen() && !useAgain)
+        line->special = 0;
+
+    /* search for a texture to change */
+    texture = NULL;
+    ButtonWhere position = top;
+    size_t i = 0;
+    for (; i < m_game->m_switchList.size(); i++) { /* this could be more efficient... */
+        if (m_game->m_switchList[i].m_texture == ttop->m_texture) {
+            texture = ttop;
+            position = top;
+            break;
+        } else if (m_game->m_switchList[i].m_texture == tmid->m_texture) {
+            texture = tmid;
+            position = middle;
+            break;
+        } else if (m_game->m_switchList[i].m_texture == tbot->m_texture) {
+            texture = tbot;
+            position = bottom;
+            break;
+        }
+    }
+    if (texture == NULL)
+        return; /* no switch texture was found to change */
+    *texture = m_game->m_switchList[i ^ 1];
+
+    // TODO sound
+    // DegenMobj* soundorg = nullptr;
+
+    // int sound = 0;
+
+    // auto& alphSwitchList = WadManager::get()->getSwitchList();
+    // if (m_game->isHexen()) {
+    //     // hexen has sound id in episode field
+    //     sound = alphSwitchList[i / 2].m_episode;
+    //     soundorg = &line->frontsector->soundorg;
+    // } else {
+    //     sound = g_sfx_swtchn;
+    //     /* use the sound origin of the linedef (its midpoint)
+    //  * unless in a compatibility mode */
+    //     soundorg = &line->soundorg;
+    //     if (comp[comp_sound] || compatibility_level < prboom_6_compatibility) {
+    //         /* usually NULL, unless there is another button already pressed in,
+    //    * in which case it's the sound origin of that button press... */
+    //         soundorg = buttonlist->soundorg;
+    //     }
+    // }
+
+    // S_StartLineSound(line, soundorg, sound);
+
+    if (useAgain)
+        startButton(line, position, &m_game->m_switchList[i], BUTTONTIME);
+}
+
+bool PlayManager::useSpecialLine(Mobj* thing, Linedef* line, int side, bool bossaction) {
+    // dsda_WatchLineActivation(line, thing);
+
+    // if (m_game->m_mapFormat->hexen) { TODO hexen
+    //     if (side) {
+    //         if (line->activation & SPAC_USEBACK) {
+    //             return P_ActivateLine(line, thing, side, SPAC_USEBACK);
+    //         }
+
+    //         return false;
+    //     }
+
+    //     return P_ActivateLine(line, thing, side, SPAC_USE);
+    // }
+
+    // e6y
+    // b.m. side test was broken in boom201
+    if ((m_game->m_demoPlayback ? (m_game->m_demoVer != 201) : (m_game->m_compLevel != boom_201_compatibility)))
+        if (side) //jff 6/1/98 fix inadvertent deletion of side test
+            return false;
+
+    // if (m_game->isHeretic())
+    //     return Heretic_P_UseSpecialLine(thing, line, side, bossaction); TODO heretic
+
+    //jff 02/04/98 add check here for generalized floor/ceil mover
+    // if (!m_game->hasDemoCompatibility()) { TODO generalized actions
+    //     // pointer to line function is NULL by default, set non-null if
+    //     // line special is push or switch generalized linedef type
+    //     int (*linefunc)(Linedef* line) = NULL;
+
+    //     // check each range of generalized linedefs
+    //     if ((unsigned)line->special >= GenEnd) {
+    //         // Out of range for GenFloors
+    //     } else if ((unsigned)line->special >= GenFloorBase) {
+    //         if (!thing->player && !bossaction)
+    //             if ((line->special & FloorChange) || !(line->special & FloorModel))
+    //                 return false; // FloorModel is "Allow Monsters" if FloorChange is 0
+    //         if (!line->special_args[0] && ((line->special & 6) != 6)) //jff 2/27/98 all non-manual
+    //             return false; // generalized types require tag
+    //         linefunc = EV_DoGenFloor;
+    //     } else if ((unsigned)line->special >= GenCeilingBase) {
+    //         if (!thing->player && !bossaction)
+    //             if ((line->special & CeilingChange) || !(line->special & CeilingModel))
+    //                 return false; // CeilingModel is "Allow Monsters" if CeilingChange is 0
+    //         if (!line->special_args[0] && ((line->special & 6) != 6)) //jff 2/27/98 all non-manual
+    //             return false; // generalized types require tag
+    //         linefunc = EV_DoGenCeiling;
+    //     } else if ((unsigned)line->special >= GenDoorBase) {
+    //         if (!thing->player && !bossaction) {
+    //             if (!(line->special & DoorMonster))
+    //                 return false; // monsters disallowed from this door
+    //             if (line->flags & ML_SECRET) // they can't open secret doors either
+    //                 return false;
+    //         }
+    //         if (!line->special_args[0] && ((line->special & 6) != 6)) //jff 3/2/98 all non-manual
+    //             return false; // generalized types require tag
+    //         linefunc = EV_DoGenDoor;
+    //     } else if ((unsigned)line->special >= GenLockedBase) {
+    //         if (!thing->player || bossaction)
+    //             return false; // monsters disallowed from unlocking doors
+    //         if (!P_CanUnlockGenDoor(line, thing->player))
+    //             return false;
+    //         if (!line->special_args[0] && ((line->special & 6) != 6)) //jff 2/27/98 all non-manual
+    //             return false; // generalized types require tag
+
+    //         linefunc = EV_DoGenLockedDoor;
+    //     } else if ((unsigned)line->special >= GenLiftBase) {
+    //         if (!thing->player && !bossaction)
+    //             if (!(line->special & LiftMonster))
+    //                 return false; // monsters disallowed
+    //         if (!line->special_args[0] && ((line->special & 6) != 6)) //jff 2/27/98 all non-manual
+    //             return false; // generalized types require tag
+    //         linefunc = EV_DoGenLift;
+    //     } else if ((unsigned)line->special >= GenStairsBase) {
+    //         if (!thing->player && !bossaction)
+    //             if (!(line->special & StairMonster))
+    //                 return false; // monsters disallowed
+    //         if (!line->special_args[0] && ((line->special & 6) != 6)) //jff 2/27/98 all non-manual
+    //             return false; // generalized types require tag
+    //         linefunc = EV_DoGenStairs;
+    //     } else if ((unsigned)line->special >= GenCrusherBase) {
+    //         if (!thing->player && !bossaction)
+    //             if (!(line->special & CrusherMonster))
+    //                 return false; // monsters disallowed
+    //         if (!line->special_args[0] && ((line->special & 6) != 6)) //jff 2/27/98 all non-manual
+    //             return false; // generalized types require tag
+    //         linefunc = EV_DoGenCrusher;
+    //     }
+
+    //     if (linefunc)
+    //         switch ((line->special & TriggerType) >> TriggerTypeShift) {
+    //         case PushOnce:
+    //             if (!side)
+    //                 if (linefunc(line))
+    //                     line->special = 0;
+    //             return true;
+    //         case PushMany:
+    //             if (!side)
+    //                 linefunc(line);
+    //             return true;
+    //         case SwitchOnce:
+    //             if (linefunc(line))
+    //                 P_ChangeSwitchTexture(line, 0);
+    //             return true;
+    //         case SwitchMany:
+    //             if (linefunc(line))
+    //                 P_ChangeSwitchTexture(line, 1);
+    //             return true;
+    //         default: // if not a switch/push type, do nothing here
+    //             return false;
+    //         }
+    // }
+
+    Player* thingPlayer = dyn_cast<Player>(thing);
+
+    // Switches that other things can activate.
+    if (!thingPlayer && !bossaction) {
+        // never open secret doors
+        if (line->flags & ML_SECRET)
+            return false;
+
+        switch (line->special) {
+        case 1: // MANUAL DOOR RAISE
+        case 32: // MANUAL BLUE
+        case 33: // MANUAL RED
+        case 34: // MANUAL YELLOW
+        //jff 3/5/98 add ability to use teleporters for monsters
+        case 195: // switch teleporters
+        case 174:
+        case 210: // silent switch teleporters
+        case 209:
+            break;
+
+        default:
+            return false;
+            break;
+        }
+    }
+
+    if (bossaction) {
+        switch (line->special) {
+        // 0-tag specials, locked switches and teleporters need to be blocked for boss actions.
+        case 1: // MANUAL DOOR RAISE
+        case 32: // MANUAL BLUE
+        case 33: // MANUAL RED
+        case 34: // MANUAL YELLOW
+        case 117: // Blazing door raise
+        case 118: // Blazing door open
+        case 133: // BlzOpenDoor BLUE
+        case 135: // BlzOpenDoor RED
+        case 137: // BlzOpenDoor YEL
+
+        case 99: // BlzOpenDoor BLUE
+        case 134: // BlzOpenDoor RED
+        case 136: // BlzOpenDoor YELLOW
+
+        //jff 3/5/98 add ability to use teleporters for monsters
+        case 195: // switch teleporters
+        case 174:
+        case 210: // silent switch teleporters
+        case 209:
+            return false;
+            break;
+        }
+    }
+
+    if (!checkTag(line)) //jff 2/27/98 disallow zero tag on some types
+        return false;
+
+    // Dispatch to handler according to linedef type
+    switch (line->special) {
+    // Manual doors, push type with no tag
+    case 1: // Vertical Door
+    case 26: // Blue Door/Locked
+    case 27: // Yellow Door /Locked
+    case 28: // Red Door /Locked
+
+    case 31: // Manual door open
+    case 32: // Blue locked door open
+    case 33: // Red locked door open
+    case 34: // Yellow locked door open
+
+    case 117: // Blazing door raise
+    case 118: // Blazing door open
+        verticalDoor(line, thing);
+        return true;
+
+    // Switches (non-retriggerable)
+    case 7:
+        // Build Stairs
+        // if (EV_BuildStairs(line, build8))
+        //     P_ChangeSwitchTexture(line, 0);
+        return true;
+
+    case 9:
+        // Change Donut
+        // if (EV_DoDonut(line))
+        //     P_ChangeSwitchTexture(line, 0);
+        return true;
+
+    case 11:
+        /* Exit level
+       * killough 10/98: prevent zombies from exiting levels
+       */
+        if (!bossaction && thingPlayer && thingPlayer->health <= 0 /* && !comp[comp_zombie] TODO comp */) {
+            // S_StartMobjSound(thing, sfx_noway);
+            return false;
+        }
+
+        changeSwitchTexture(line, 0);
+        // G_ExitLevel(0);
+        return true;
+
+    case 14:
+        // Raise Floor 32 and change texture
+        // if (EV_DoPlat(line, raiseAndChange, 32))
+        //     P_ChangeSwitchTexture(line, 0);
+        return true;
+
+    case 15:
+        // Raise Floor 24 and change texture
+        // if (EV_DoPlat(line, raiseAndChange, 24))
+        //     P_ChangeSwitchTexture(line, 0);
+        return true;
+
+    case 18:
+        // Raise Floor to next highest floor
+        // if (EV_DoFloor(line, raiseFloorToNearest))
+        //     P_ChangeSwitchTexture(line, 0);
+        return true;
+
+    case 20:
+        // Raise Plat next highest floor and change texture
+        // if (EV_DoPlat(line, raiseToNearestAndChange, 0))
+        //     P_ChangeSwitchTexture(line, 0);
+        return true;
+
+    case 21:
+        // PlatDownWaitUpStay
+        // if (EV_DoPlat(line, downWaitUpStay, 0))
+        //     P_ChangeSwitchTexture(line, 0);
+        return true;
+
+    case 23:
+        // Lower Floor to Lowest
+        // if (EV_DoFloor(line, lowerFloorToLowest))
+        //     P_ChangeSwitchTexture(line, 0);
+        return true;
+
+    case 29:
+        // Raise Door
+        // if (EV_DoDoor(line, normal))
+        //     P_ChangeSwitchTexture(line, 0);
+        return true;
+
+    case 41:
+        // Lower Ceiling to Floor
+        // if (EV_DoCeiling(line, lowerToFloor))
+        //     P_ChangeSwitchTexture(line, 0);
+        return true;
+
+    case 71:
+        // Turbo Lower Floor
+        // if (EV_DoFloor(line, turboLower))
+        //     P_ChangeSwitchTexture(line, 0);
+        return true;
+
+    case 49:
+        // Ceiling Crush And Raise
+        // if (EV_DoCeiling(line, crushAndRaise))
+        //     P_ChangeSwitchTexture(line, 0);
+        return true;
+
+    case 50:
+        // Close Door
+        // if (EV_DoDoor(line, closeDoor))
+        //     P_ChangeSwitchTexture(line, 0);
+        return true;
+
+    case 51:
+        /* Secret EXIT
+       * killough 10/98: prevent zombies from exiting levels
+       */
+        if (!bossaction && thingPlayer && thingPlayer->health <= 0/* && !comp[comp_zombie] TODO comp */) {
+            // S_StartMobjSound(thing, sfx_noway);
+            return false;
+        }
+
+        changeSwitchTexture(line, 0);
+        // G_SecretExitLevel(0);
+        return true;
+
+    case 55:
+        // Raise Floor Crush
+        // if (EV_DoFloor(line, raiseFloorCrush))
+        //     P_ChangeSwitchTexture(line, 0);
+        return true;
+
+    case 101:
+        // Raise Floor
+        // if (EV_DoFloor(line, raiseFloor))
+        //     P_ChangeSwitchTexture(line, 0);
+        return true;
+
+    case 102:
+        // Lower Floor to Surrounding floor height
+        // if (EV_DoFloor(line, lowerFloor))
+        //     P_ChangeSwitchTexture(line, 0);
+        return true;
+
+    case 103:
+        // Open Door
+        // if (EV_DoDoor(line, openDoor))
+        //     P_ChangeSwitchTexture(line, 0);
+        return true;
+
+    case 111:
+        // Blazing Door Raise (faster than TURBO!)
+        // if (EV_DoDoor(line, blazeRaise))
+        //     P_ChangeSwitchTexture(line, 0);
+        return true;
+
+    case 112:
+        // Blazing Door Open (faster than TURBO!)
+        // if (EV_DoDoor(line, blazeOpen))
+        //     P_ChangeSwitchTexture(line, 0);
+        return true;
+
+    case 113:
+        // Blazing Door Close (faster than TURBO!)
+        // if (EV_DoDoor(line, blazeClose))
+        //     P_ChangeSwitchTexture(line, 0);
+        return true;
+
+    case 122:
+        // Blazing PlatDownWaitUpStay
+        // if (EV_DoPlat(line, blazeDWUS, 0))
+        //     P_ChangeSwitchTexture(line, 0);
+        return true;
+
+    case 127:
+        // Build Stairs Turbo 16
+        // if (EV_BuildStairs(line, turbo16))
+        //     P_ChangeSwitchTexture(line, 0);
+        return true;
+
+    case 131:
+        // Raise Floor Turbo
+        // if (EV_DoFloor(line, raiseFloorTurbo))
+        //     P_ChangeSwitchTexture(line, 0);
+        return true;
+
+    case 133:
+        // BlzOpenDoor BLUE
+    case 135:
+        // BlzOpenDoor RED
+    case 137:
+        // BlzOpenDoor YELLOW
+        // if (EV_DoLockedDoor(line, blazeOpen, thing))
+        //     P_ChangeSwitchTexture(line, 0);
+        return true;
+
+    case 140:
+        // Raise Floor 512
+        // if (EV_DoFloor(line, raiseFloor512))
+        //     P_ChangeSwitchTexture(line, 0);
+        return true;
+
+        // killough 1/31/98: factored out compatibility check;
+        // added inner switch, relaxed check to demo_compatibility
+
+    default:
+        if (!m_game->hasDemoCompatibility())
+            switch (line->special) {
+                //jff 1/29/98 added linedef types to fill all functions out so that
+                // all possess SR, S1, WR, W1 types
+
+            case 158:
+                // Raise Floor to shortest lower texture
+                // 158 S1  EV_DoFloor(raiseToTexture), CSW(0)
+                // if (EV_DoFloor(line, raiseToTexture))
+                //     P_ChangeSwitchTexture(line, 0);
+                return true;
+
+            case 159:
+                // Raise Floor to shortest lower texture
+                // 159 S1  EV_DoFloor(lowerAndChange)
+                // if (EV_DoFloor(line, lowerAndChange))
+                //     P_ChangeSwitchTexture(line, 0);
+                return true;
+
+            case 160:
+                // Raise Floor 24 and change
+                // 160 S1  EV_DoFloor(raiseFloor24AndChange)
+                // if (EV_DoFloor(line, raiseFloor24AndChange))
+                //     P_ChangeSwitchTexture(line, 0);
+                return true;
+
+            case 161:
+                // Raise Floor 24
+                // 161 S1  EV_DoFloor(raiseFloor24)
+                // if (EV_DoFloor(line, raiseFloor24))
+                //     P_ChangeSwitchTexture(line, 0);
+                return true;
+
+            case 162:
+                // Moving floor min n to max n
+                // 162 S1  EV_DoPlat(perpetualRaise,0)
+                // if (EV_DoPlat(line, perpetualRaise, 0))
+                //     P_ChangeSwitchTexture(line, 0);
+                return true;
+
+            case 163:
+                // Stop Moving floor
+                // 163 S1  EV_DoPlat(perpetualRaise,0)
+                // EV_StopPlat(line);
+                changeSwitchTexture(line, 0);
+                return true;
+
+            case 164:
+                // Start fast crusher
+                // 164 S1  EV_DoCeiling(fastCrushAndRaise)
+                // if (EV_DoCeiling(line, fastCrushAndRaise))
+                //     P_ChangeSwitchTexture(line, 0);
+                return true;
+
+            case 165:
+                // Start slow silent crusher
+                // 165 S1  EV_DoCeiling(silentCrushAndRaise)
+                // if (EV_DoCeiling(line, silentCrushAndRaise))
+                //     P_ChangeSwitchTexture(line, 0);
+                return true;
+
+            case 166:
+                // Raise ceiling, Lower floor
+                // 166 S1 EV_DoCeiling(raiseToHighest), EV_DoFloor(lowerFloortoLowest)
+                // if (EV_DoCeiling(line, raiseToHighest) || EV_DoFloor(line, lowerFloorToLowest))
+                //     P_ChangeSwitchTexture(line, 0);
+                return true;
+
+            case 167:
+                // Lower floor and Crush
+                // 167 S1 EV_DoCeiling(lowerAndCrush)
+                // if (EV_DoCeiling(line, lowerAndCrush))
+                //     P_ChangeSwitchTexture(line, 0);
+                return true;
+
+            case 168:
+                // Stop crusher
+                // 168 S1 EV_CeilingCrushStop()
+                // if (EV_CeilingCrushStop(line))
+                //     P_ChangeSwitchTexture(line, 0);
+                return true;
+
+            case 169:
+                // Lights to brightest neighbor sector
+                // 169 S1  EV_LightTurnOn(0)
+                // EV_LightTurnOn(line, 0);
+                changeSwitchTexture(line, 0);
+                return true;
+
+            case 170:
+                // Lights to near dark
+                // 170 S1  EV_LightTurnOn(35)
+                // EV_LightTurnOn(line, 35);
+                changeSwitchTexture(line, 0);
+                return true;
+
+            case 171:
+                // Lights on full
+                // 171 S1  EV_LightTurnOn(255)
+                // EV_LightTurnOn(line, 255);
+                changeSwitchTexture(line, 0);
+                return true;
+
+            case 172:
+                // Start Lights Strobing
+                // 172 S1  EV_StartLightStrobing()
+                // EV_StartLightStrobing(line);
+                changeSwitchTexture(line, 0);
+                return true;
+
+            case 173:
+                // Lights to Dimmest Near
+                // 173 S1  EV_TurnTagLightsOff()
+                // EV_TurnTagLightsOff(line);
+                changeSwitchTexture(line, 0);
+                return true;
+
+            case 174:
+                // Teleport
+                // 174 S1  Teleport(side,thing)
+                if (m_game->m_mapFormat->evTeleport(0, line->special_args[0], line, side, thing, TELF_VANILLA))
+                    changeSwitchTexture(line, 0);
+                return true;
+
+            case 175:
+                // Close Door, Open in 30 secs
+                // 175 S1  EV_DoDoor(close30ThenOpen)
+                // if (EV_DoDoor(line, close30ThenOpen))
+                //     P_ChangeSwitchTexture(line, 0);
+                return true;
+
+            case 189: //jff 3/15/98 create texture change no motion type
+                // Texture Change Only (Trigger)
+                // 189 S1 Change Texture/Type Only
+                // if (EV_DoChange(line, trigChangeOnly, line->special_args[0]))
+                //     P_ChangeSwitchTexture(line, 0);
+                return true;
+
+            case 203:
+                // Lower ceiling to lowest surrounding ceiling
+                // 203 S1 EV_DoCeiling(lowerToLowest)
+                // if (EV_DoCeiling(line, lowerToLowest))
+                    // P_ChangeSwitchTexture(line, 0);
+                return true;
+
+            case 204:
+                // Lower ceiling to highest surrounding floor
+                // 204 S1 EV_DoCeiling(lowerToMaxFloor)
+                // if (EV_DoCeiling(line, lowerToMaxFloor))
+                //     P_ChangeSwitchTexture(line, 0);
+                return true;
+
+            case 209:
+                // killough 1/31/98: silent teleporter
+                //jff 209 S1 SilentTeleport
+                if (m_game->m_mapFormat->evTeleport(0, line->special_args[0], line, side, thing, TELF_SILENT))
+                    changeSwitchTexture(line, 0);
+                return true;
+
+            case 241: //jff 3/15/98 create texture change no motion type
+                // Texture Change Only (Numeric)
+                // 241 S1 Change Texture/Type Only
+                // if (EV_DoChange(line, numChangeOnly, line->special_args[0]))
+                //     P_ChangeSwitchTexture(line, 0);
+                return true;
+
+            case 221:
+                // Lower floor to next lowest floor
+                // 221 S1 Lower Floor To Nearest Floor
+                // if (EV_DoFloor(line, lowerFloorToNearest))
+                //     P_ChangeSwitchTexture(line, 0);
+                return true;
+
+            case 229:
+                // Raise elevator next floor
+                // 229 S1 Raise Elevator next floor
+                // if (EV_DoElevator(line, elevateUp))
+                //     P_ChangeSwitchTexture(line, 0);
+                return true;
+
+            case 233:
+                // Lower elevator next floor
+                // 233 S1 Lower Elevator next floor
+                // if (EV_DoElevator(line, elevateDown))
+                //     P_ChangeSwitchTexture(line, 0);
+                return true;
+
+            case 237:
+                // Elevator to current floor
+                // 237 S1 Elevator to current floor
+                // if (EV_DoElevator(line, elevateCurrent))
+                //     P_ChangeSwitchTexture(line, 0);
+                return true;
+
+                // jff 1/29/98 end of added S1 linedef types
+
+                //jff 1/29/98 added linedef types to fill all functions out so that
+                // all possess SR, S1, WR, W1 types
+
+            case 78: //jff 3/15/98 create texture change no motion type
+                // Texture Change Only (Numeric)
+                // 78 SR Change Texture/Type Only
+                // if (EV_DoChange(line, numChangeOnly, line->special_args[0]))
+                //     P_ChangeSwitchTexture(line, 1);
+                return true;
+
+            case 176:
+                // Raise Floor to shortest lower texture
+                // 176 SR  EV_DoFloor(raiseToTexture), CSW(1)
+                // if (EV_DoFloor(line, raiseToTexture))
+                //     P_ChangeSwitchTexture(line, 1);
+                return true;
+
+            case 177:
+                // Raise Floor to shortest lower texture
+                // 177 SR  EV_DoFloor(lowerAndChange)
+                // if (EV_DoFloor(line, lowerAndChange))
+                //     P_ChangeSwitchTexture(line, 1);
+                return true;
+
+            case 178:
+                // Raise Floor 512
+                // 178 SR  EV_DoFloor(raiseFloor512)
+                // if (EV_DoFloor(line, raiseFloor512))
+                //     P_ChangeSwitchTexture(line, 1);
+                return true;
+
+            case 179:
+                // Raise Floor 24 and change
+                // 179 SR  EV_DoFloor(raiseFloor24AndChange)
+                // if (EV_DoFloor(line, raiseFloor24AndChange))
+                //     P_ChangeSwitchTexture(line, 1);
+                return true;
+
+            case 180:
+                // Raise Floor 24
+                // 180 SR  EV_DoFloor(raiseFloor24)
+                // if (EV_DoFloor(line, raiseFloor24))
+                //     P_ChangeSwitchTexture(line, 1);
+                return true;
+
+            case 181:
+                // Moving floor min n to max n
+                // 181 SR  EV_DoPlat(perpetualRaise,0)
+
+                // EV_DoPlat(line, perpetualRaise, 0);
+                changeSwitchTexture(line, 1);
+                return true;
+
+            case 182:
+                // Stop Moving floor
+                // 182 SR  EV_DoPlat(perpetualRaise,0)
+                // EV_StopPlat(line);
+                changeSwitchTexture(line, 1);
+                return true;
+
+            case 183:
+                // Start fast crusher
+                // 183 SR  EV_DoCeiling(fastCrushAndRaise)
+                // if (EV_DoCeiling(line, fastCrushAndRaise))
+                //     P_ChangeSwitchTexture(line, 1);
+                return true;
+
+            case 184:
+                // Start slow crusher
+                // 184 SR  EV_DoCeiling(crushAndRaise)
+                // if (EV_DoCeiling(line, crushAndRaise))
+                //     P_ChangeSwitchTexture(line, 1);
+                return true;
+
+            case 185:
+                // Start slow silent crusher
+                // 185 SR  EV_DoCeiling(silentCrushAndRaise)
+                // if (EV_DoCeiling(line, silentCrushAndRaise))
+                //     P_ChangeSwitchTexture(line, 1);
+                return true;
+
+            case 186:
+                // Raise ceiling, Lower floor
+                // 186 SR EV_DoCeiling(raiseToHighest), EV_DoFloor(lowerFloortoLowest)
+                // if (EV_DoCeiling(line, raiseToHighest) || EV_DoFloor(line, lowerFloorToLowest))
+                //     P_ChangeSwitchTexture(line, 1);
+                return true;
+
+            case 187:
+                // Lower floor and Crush
+                // 187 SR EV_DoCeiling(lowerAndCrush)
+                // if (EV_DoCeiling(line, lowerAndCrush))
+                //     P_ChangeSwitchTexture(line, 1);
+                return true;
+
+            case 188:
+                // Stop crusher
+                // 188 SR EV_CeilingCrushStop()
+                // if (EV_CeilingCrushStop(line))
+                //     P_ChangeSwitchTexture(line, 1);
+                return true;
+
+            case 190: //jff 3/15/98 create texture change no motion type
+                // Texture Change Only (Trigger)
+                // 190 SR Change Texture/Type Only
+                // if (EV_DoChange(line, trigChangeOnly, line->special_args[0]))
+                //     P_ChangeSwitchTexture(line, 1);
+                return true;
+
+            case 191:
+                // Lower Pillar, Raise Donut
+                // 191 SR  EV_DoDonut()
+                // if (EV_DoDonut(line))
+                //     P_ChangeSwitchTexture(line, 1);
+                return true;
+
+            case 192:
+                // Lights to brightest neighbor sector
+                // 192 SR  EV_LightTurnOn(0)
+                // EV_LightTurnOn(line, 0);
+                changeSwitchTexture(line, 1);
+                return true;
+
+            case 193:
+                // Start Lights Strobing
+                // 193 SR  EV_StartLightStrobing()
+                // EV_StartLightStrobing(line);
+                changeSwitchTexture(line, 1);
+                return true;
+
+            case 194:
+                // Lights to Dimmest Near
+                // 194 SR  EV_TurnTagLightsOff()
+                // EV_TurnTagLightsOff(line);
+                changeSwitchTexture(line, 1);
+                return true;
+
+            case 195:
+                // Teleport
+                // 195 SR  Teleport(side,thing)
+                if (m_game->m_mapFormat->evTeleport(0, line->special_args[0], line, side, thing, TELF_VANILLA))
+                    changeSwitchTexture(line, 1);
+                return true;
+
+            case 196:
+                // Close Door, Open in 30 secs
+                // 196 SR  EV_DoDoor(close30ThenOpen)
+                // if (EV_DoDoor(line, close30ThenOpen))
+                //     P_ChangeSwitchTexture(line, 1);
+                return true;
+
+            case 205:
+                // Lower ceiling to lowest surrounding ceiling
+                // 205 SR EV_DoCeiling(lowerToLowest)
+                // if (EV_DoCeiling(line, lowerToLowest))
+                //     P_ChangeSwitchTexture(line, 1);
+                return true;
+
+            case 206:
+                // Lower ceiling to highest surrounding floor
+                // 206 SR EV_DoCeiling(lowerToMaxFloor)
+                // if (EV_DoCeiling(line, lowerToMaxFloor))
+                //     P_ChangeSwitchTexture(line, 1);
+                return true;
+
+            case 210:
+                // killough 1/31/98: silent teleporter
+                //jff 210 SR SilentTeleport
+                if (m_game->m_mapFormat->evTeleport(0, line->special_args[0], line, side, thing, TELF_SILENT))
+                    changeSwitchTexture(line, 1);
+                return true;
+
+            case 211: //jff 3/14/98 create instant toggle floor type
+                // Toggle Floor Between C and F Instantly
+                // 211 SR Toggle Floor Instant
+                // if (EV_DoPlat(line, toggleUpDn, 0))
+                //     P_ChangeSwitchTexture(line, 1);
+                return true;
+
+            case 222:
+                // Lower floor to next lowest floor
+                // 222 SR Lower Floor To Nearest Floor
+                // if (EV_DoFloor(line, lowerFloorToNearest))
+                //     P_ChangeSwitchTexture(line, 1);
+                return true;
+
+            case 230:
+                // Raise elevator next floor
+                // 230 SR Raise Elevator next floor
+                // if (EV_DoElevator(line, elevateUp))
+                //     P_ChangeSwitchTexture(line, 1);
+                return true;
+
+            case 234:
+                // Lower elevator next floor
+                // 234 SR Lower Elevator next floor
+                // if (EV_DoElevator(line, elevateDown))
+                //     P_ChangeSwitchTexture(line, 1);
+                return true;
+
+            case 238:
+                // Elevator to current floor
+                // 238 SR Elevator to current floor
+                // if (EV_DoElevator(line, elevateCurrent))
+                    // P_ChangeSwitchTexture(line, 1);
+                return true;
+
+            case 258:
+                // Build stairs, step 8
+                // 258 SR EV_BuildStairs(build8)
+                // if (EV_BuildStairs(line, build8))
+                //     P_ChangeSwitchTexture(line, 1);
+                return true;
+
+            case 259:
+                // Build stairs, step 16
+                // 259 SR EV_BuildStairs(turbo16)
+                // if (EV_BuildStairs(line, turbo16))
+                //     P_ChangeSwitchTexture(line, 1);
+                return true;
+
+                // 1/29/98 jff end of added SR linedef types
+            }
+        break;
+
+    // Buttons (retriggerable switches)
+    case 42:
+        // Close Door
+        // if (EV_DoDoor(line, closeDoor))
+        //     P_ChangeSwitchTexture(line, 1);
+        return true;
+
+    case 43:
+        // Lower Ceiling to Floor
+        // if (EV_DoCeiling(line, lowerToFloor))
+        //     P_ChangeSwitchTexture(line, 1);
+        return true;
+
+    case 45:
+        // Lower Floor to Surrounding floor height
+        // if (EV_DoFloor(line, lowerFloor))
+        //     P_ChangeSwitchTexture(line, 1);
+        return true;
+
+    case 60:
+        // Lower Floor to Lowest
+        // if (EV_DoFloor(line, lowerFloorToLowest))
+        //     P_ChangeSwitchTexture(line, 1);
+        return true;
+
+    case 61:
+        // Open Door
+        // if (EV_DoDoor(line, openDoor))
+        //     P_ChangeSwitchTexture(line, 1);
+        return true;
+
+    case 62:
+        // PlatDownWaitUpStay
+        // if (EV_DoPlat(line, downWaitUpStay, 1))
+        //     P_ChangeSwitchTexture(line, 1);
+        return true;
+
+    case 63:
+        // Raise Door
+        // if (EV_DoDoor(line, normal))
+        //     P_ChangeSwitchTexture(line, 1);
+        return true;
+
+    case 64:
+        // Raise Floor to ceiling
+        // if (EV_DoFloor(line, raiseFloor))
+        //     P_ChangeSwitchTexture(line, 1);
+        return true;
+
+    case 66:
+        // Raise Floor 24 and change texture
+        // if (EV_DoPlat(line, raiseAndChange, 24))
+            // P_ChangeSwitchTexture(line, 1);
+        return true;
+
+    case 67:
+        // Raise Floor 32 and change texture
+        // if (EV_DoPlat(line, raiseAndChange, 32))
+        //     P_ChangeSwitchTexture(line, 1);
+        return true;
+
+    case 65:
+        // Raise Floor Crush
+        // if (EV_DoFloor(line, raiseFloorCrush))
+        //     P_ChangeSwitchTexture(line, 1);
+        return true;
+
+    case 68:
+        // Raise Plat to next highest floor and change texture
+        // if (EV_DoPlat(line, raiseToNearestAndChange, 0))
+        //     P_ChangeSwitchTexture(line, 1);
+        return true;
+
+    case 69:
+        // Raise Floor to next highest floor
+        // if (EV_DoFloor(line, raiseFloorToNearest))
+        //     P_ChangeSwitchTexture(line, 1);
+        return true;
+
+    case 70:
+        // Turbo Lower Floor
+        // if (EV_DoFloor(line, turboLower))
+        //     P_ChangeSwitchTexture(line, 1);
+        return true;
+
+    case 114:
+        // Blazing Door Raise (faster than TURBO!)
+        // if (EV_DoDoor(line, blazeRaise))
+        //     P_ChangeSwitchTexture(line, 1);
+        return true;
+
+    case 115:
+        // Blazing Door Open (faster than TURBO!)
+        // if (EV_DoDoor(line, blazeOpen))
+        //     P_ChangeSwitchTexture(line, 1);
+        return true;
+
+    case 116:
+        // Blazing Door Close (faster than TURBO!)
+        // if (EV_DoDoor(line, blazeClose))
+        //     P_ChangeSwitchTexture(line, 1);
+        return true;
+
+    case 123:
+        // Blazing PlatDownWaitUpStay
+        // if (EV_DoPlat(line, blazeDWUS, 0))
+        //     P_ChangeSwitchTexture(line, 1);
+        return true;
+
+    case 132:
+        // Raise Floor Turbo
+        // if (EV_DoFloor(line, raiseFloorTurbo))
+        //     P_ChangeSwitchTexture(line, 1);
+        return true;
+
+    case 99:
+        // BlzOpenDoor BLUE
+    case 134:
+        // BlzOpenDoor RED
+    case 136:
+        // BlzOpenDoor YELLOW
+        // if (EV_DoLockedDoor(line, blazeOpen, thing))
+        //     P_ChangeSwitchTexture(line, 1);
+        return true;
+
+    case 138:
+        // Light Turn On
+        // EV_LightTurnOn(line, 255);
+        changeSwitchTexture(line, 1);
+        return true;
+
+    case 139:
+        // Light Turn Off
+        // EV_LightTurnOn(line, 35);
+        changeSwitchTexture(line, 1);
+        return true;
+    }
+    return !bossaction;
 }
 
 }

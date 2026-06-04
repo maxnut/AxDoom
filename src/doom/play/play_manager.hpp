@@ -3,6 +3,7 @@
 #include "cast.hpp"
 #include "doom/manager.hpp"
 #include "doom/mobj.hpp"
+#include "doom/specials.hpp"
 #include "thinker.hpp"
 
 #include <array>
@@ -13,27 +14,39 @@ namespace doom {
 
 class PlayManager : Manager {
 public:
-    PlayManager(Game* game) : Manager(game) {}
+    PlayManager(Game* game)
+        : Manager(game) {}
 
     // P_Ticker
     void tick() override;
-    
-    template<typename MobjT = Mobj>
-    std::shared_ptr<MobjT> spawnMobj(Fixed x, Fixed y, Fixed z, MobjType type) {
+
+    template <typename MobjT = Mobj> std::shared_ptr<MobjT> spawnMobj(Fixed x, Fixed y, Fixed z, MobjType type) {
         auto mobj = std::make_shared<MobjT>(m_game);
         spawnMobj(cast<Mobj>(mobj), x, y, z, type);
         return mobj;
     }
-    void removeMobj(std::shared_ptr<Mobj> mobj);
-
     std::shared_ptr<Mobj> spawnMapThing(const Thing& thing);
 
+    void removeMobj(std::shared_ptr<Mobj> mobj);
     void spawnBlood(Fixed x, Fixed y, Fixed z, int damage, Mobj* bleeder);
     void bloodSplatter(Fixed x, Fixed y, Fixed z, Mobj* originator);
     void addThinker(std::shared_ptr<Thinker> thinker);
     void updateThinkerClass(std::shared_ptr<Thinker> thinker);
     void removeThinker(std::shared_ptr<Thinker> thinker);
     void appendSpecHit(Linedef* linedef) { m_specHits.push_back(linedef); }
+    void startButton(Linedef* linedef, ButtonWhere where, LumpTexture* sw, int time);
+    void changeSwitchTexture(Linedef* line, int useAgain);
+
+    CrushResult moveCeilingPlane(Sector* sector, Fixed speed, Fixed dest, int crush, int direction, bool hexencrush);
+
+    int verticalDoor(Linedef* line, Mobj* thing);
+
+    bool useSpecialLine(Mobj* thing, Linedef* line, int side, bool bossaction);
+    bool checkTag(Linedef* line);
+
+    Sector* getNextSector(Linedef* line, Sector* sec);
+
+    Fixed findLowestCeilingSurrounding(Sector* sec);
 
 private:
     // P_RunThinkers
@@ -49,11 +62,12 @@ private:
     void spawnPlayer(const Thing& thing, int player);
 
     void spawnMobj(std::shared_ptr<Mobj> mobj, Fixed x, Fixed y, Fixed z, MobjType type);
-    
+
 public:
     std::array<std::vector<std::shared_ptr<Thinker>>, th_all + 1> m_thinkers;
     std::vector<Thing> m_deathmatchStarts;
     std::vector<Linedef*> m_specHits;
+    std::array<Button, MAXBUTTONS> m_buttonList;
     size_t m_levelTime = 0;
 };
 

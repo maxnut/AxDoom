@@ -10,6 +10,7 @@ constexpr int VF_HEXEN =   0x04;
 constexpr int VF_ZDOOM =   0x08;
 
 class Player;
+class Door;
 
 class MapFormat {
 public:
@@ -33,7 +34,7 @@ public:
     virtual void checkImpact(Mobj *) = 0;
     virtual void translateLineFlags(unsigned int *, LineActivation *) = 0;
     virtual void applySectorMovementSpecial(Mobj *, int) = 0;
-    // virtual void tVerticalDoor(vldoorT *) = 0;
+    virtual void verticalDoor(Door *) = 0;
     // virtual void tMoveFloor(floormoveT *) = 0;
     // virtual void tMoveCeiling(ceilingT *) = 0;
     // virtual void tBuildPillar(pillarT *) = 0;
@@ -97,7 +98,7 @@ public:
     void checkImpact(Mobj *) override {}; // nothing in doom
     void translateLineFlags(unsigned int *, LineActivation *) override {};
     void applySectorMovementSpecial(Mobj *, int) override {};
-    // virtual void tVerticalDoor(vldoorT *) {};
+    void verticalDoor(Door *) override;
     // virtual void tMoveFloor(floormoveT *) {};
     // virtual void tMoveCeiling(ceilingT *) {};
     // virtual void tBuildPillar(pillarT *) {};

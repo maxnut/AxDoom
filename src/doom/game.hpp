@@ -109,6 +109,7 @@ public:
     MobjType m_mtTfog = MT_NULL;
     MobjType m_mtBlood = MT_NULL;
     MobjType m_mtSkullPop = MT_NULL;
+    DoorType m_doorNormal = DoorType::normal;
     int m_gameTic = 0;
     int m_boomBaseTic = 0;
     int m_trueBaseTic = 0;
@@ -143,6 +144,7 @@ public:
     int m_playerBobbing = 1;
     int m_newTorch = 0;
     int m_newTorchDelta = 0;
+    int m_demoVer = 0;
     int m_thrustFactor;
     int m_bloodSplatterShift;
     int m_bloodSplatterWeight;
