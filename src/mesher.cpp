@@ -131,7 +131,8 @@ WallResult Mesher::wallFromHeight(float floorHeight,
     mesh->addIndex(3);
     mesh->addIndex(2);
 
-    return {mesh};
+    WallResult res{mesh};
+    return res;
 }
 
 void Mesher::assignMaterial(WallResult& res, std::shared_ptr<Texture> tex) {
@@ -205,6 +206,7 @@ std::vector<WallResult> Mesher::wallsFromLinedef(const wad::Linedef& linedef) {
                                              WallType::MIDDLE);
             mesh.m_frontSector = frontSector ? frontSide->m_sectorNumber : -1;
             mesh.m_backSector = backSector ? backSide->m_sectorNumber : -1;
+            mesh.m_wallType = WallType::MIDDLE;
 
             assignMaterial(mesh, tex);
 
@@ -230,6 +232,7 @@ std::vector<WallResult> Mesher::wallsFromLinedef(const wad::Linedef& linedef) {
                                          WallType::UPPER);
         mesh.m_frontSector = frontSector ? frontSide->m_sectorNumber : -1;
         mesh.m_backSector = backSector ? backSide->m_sectorNumber : -1;
+        mesh.m_wallType = WallType::UPPER;
 
         assignMaterial(mesh, tex);
 
@@ -250,6 +253,7 @@ std::vector<WallResult> Mesher::wallsFromLinedef(const wad::Linedef& linedef) {
                                          WallType::UPPER);
         mesh.m_frontSector = frontSector ? frontSide->m_sectorNumber : -1;
         mesh.m_backSector = backSector ? backSide->m_sectorNumber : -1;
+        mesh.m_wallType = WallType::UPPER;
 
         assignMaterial(mesh, tex);
 
@@ -270,6 +274,7 @@ std::vector<WallResult> Mesher::wallsFromLinedef(const wad::Linedef& linedef) {
                                          WallType::LOWER);
         mesh.m_frontSector = frontSector ? frontSide->m_sectorNumber : -1;
         mesh.m_backSector = backSector ? backSide->m_sectorNumber : -1;
+        mesh.m_wallType = WallType::LOWER;
 
         assignMaterial(mesh, tex);
 
@@ -290,6 +295,7 @@ std::vector<WallResult> Mesher::wallsFromLinedef(const wad::Linedef& linedef) {
                                          WallType::LOWER);
         mesh.m_frontSector = frontSector ? frontSide->m_sectorNumber : -1;
         mesh.m_backSector = backSector ? backSide->m_sectorNumber : -1;
+        mesh.m_wallType = WallType::LOWER;
 
         assignMaterial(mesh, tex);
 
@@ -313,6 +319,7 @@ std::vector<WallResult> Mesher::wallsFromLinedef(const wad::Linedef& linedef) {
                                          WallType::MIDDLE_FLOATING);
         mesh.m_frontSector = frontSector ? frontSide->m_sectorNumber : -1;
         mesh.m_backSector = backSector ? backSide->m_sectorNumber : -1;
+        mesh.m_wallType = WallType::MIDDLE_FLOATING;
 
         assignMaterial(mesh, tex);
 
@@ -336,6 +343,7 @@ std::vector<WallResult> Mesher::wallsFromLinedef(const wad::Linedef& linedef) {
                                          WallType::MIDDLE_FLOATING);
         mesh.m_frontSector = frontSector ? frontSide->m_sectorNumber : -1;
         mesh.m_backSector = backSector ? backSide->m_sectorNumber : -1;
+        mesh.m_wallType = WallType::MIDDLE_FLOATING;
 
         assignMaterial(mesh, tex);
 
@@ -418,23 +426,63 @@ OptimizedWalls Mesher::optimizeWalls(std::vector<WallResult> meshes) {
             mesh->getVertices().insert(
                 mesh->getVertices().end(), oldMesh.m_mesh->getVertices().begin(), oldMesh.m_mesh->getVertices().end());
 
-            if(oldMesh.m_frontSector != -1) {
+            if (oldMesh.m_frontSector != -1) {
                 auto& pair = out.m_splits[oldMesh.m_frontSector];
                 auto& floor = pair.first.m_affected[mesh];
-                floor.push_back(mesh->getVertices().size() - 4);
-                floor.push_back(mesh->getVertices().size() - 3);
                 auto& ceiling = pair.second.m_affected[mesh];
-                ceiling.push_back(mesh->getVertices().size() - 2);
-                ceiling.push_back(mesh->getVertices().size() - 1);
+                switch (oldMesh.m_wallType) {
+                case WallType::UPPER: {
+                    ceiling.push_back({mesh->getVertices().size() - 4});
+                    ceiling.push_back({mesh->getVertices().size() - 3});
+                    ceiling.push_back({mesh->getVertices().size() - 2, 1});
+                    ceiling.push_back({mesh->getVertices().size() - 1, 1});
+                    break;
+                }
+                case WallType::LOWER: {
+                    floor.push_back({mesh->getVertices().size() - 2});
+                    floor.push_back({mesh->getVertices().size() - 1});
+                    floor.push_back({mesh->getVertices().size() - 4, 1});
+                    floor.push_back({mesh->getVertices().size() - 3, 1});
+                    break;
+                }
+                case WallType::MIDDLE:
+                case WallType::MIDDLE_FLOATING: {
+                    floor.push_back({mesh->getVertices().size() - 4, 2});
+                    floor.push_back({mesh->getVertices().size() - 3, 2});
+                    ceiling.push_back({mesh->getVertices().size() - 2, 2});
+                    ceiling.push_back({mesh->getVertices().size() - 1, 2});
+                    break;
+                }
+                }
             }
-            if(oldMesh.m_backSector != -1) {
+            if (oldMesh.m_backSector != -1) {
                 auto& pair = out.m_splits[oldMesh.m_backSector];
                 auto& floor = pair.first.m_affected[mesh];
-                floor.push_back(mesh->getVertices().size() - 4);
-                floor.push_back(mesh->getVertices().size() - 3);
                 auto& ceiling = pair.second.m_affected[mesh];
-                ceiling.push_back(mesh->getVertices().size() - 2);
-                ceiling.push_back(mesh->getVertices().size() - 1);
+                switch (oldMesh.m_wallType) {
+                case WallType::UPPER: {
+                    ceiling.push_back({mesh->getVertices().size() - 4});
+                    ceiling.push_back({mesh->getVertices().size() - 3});
+                    ceiling.push_back({mesh->getVertices().size() - 2, 1});
+                    ceiling.push_back({mesh->getVertices().size() - 1, 1});
+                    break;
+                }
+                case WallType::LOWER: {
+                    floor.push_back({mesh->getVertices().size() - 2});
+                    floor.push_back({mesh->getVertices().size() - 1});
+                    floor.push_back({mesh->getVertices().size() - 4, 1});
+                    floor.push_back({mesh->getVertices().size() - 3, 1});
+                    break;
+                }
+                case WallType::MIDDLE:
+                case WallType::MIDDLE_FLOATING: {
+                    floor.push_back({mesh->getVertices().size() - 4, 2});
+                    floor.push_back({mesh->getVertices().size() - 3, 2});
+                    ceiling.push_back({mesh->getVertices().size() - 2, 2});
+                    ceiling.push_back({mesh->getVertices().size() - 1, 2});
+                    break;
+                }
+                }
             }
         }
 

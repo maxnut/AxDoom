@@ -67,8 +67,14 @@ struct SecNode {
 };
 
 struct Split {
+    struct Entry {
+        ::Vertex* m_vertex = nullptr;
+        uint8_t m_mode = 0;
+    };
 	std::vector<std::shared_ptr<Mesh>> m_affectedMeshes;
-	std::vector<::Vertex*> m_affectedVertices;
+	std::vector<Entry> m_affectedVertices;
+    std::vector<float> m_baseHeights;
+    float m_baseHeight = 0;
 };
 
 struct Sector {

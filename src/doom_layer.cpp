@@ -11,6 +11,7 @@
 #include "engine/world/components/mesh_renderer.hpp"
 
 #include <imgui.h>
+#include <unordered_set>
 
 DoomLayer::DoomLayer(const wad::Map& map)
     : m_map(map) {}
@@ -62,20 +63,26 @@ void DoomLayer::onInit() {
         {
             SplitPrepare& floorPrepare = splitPair.second.first;
             doom::Split& floor = split.first;
+            floor.m_baseHeight = m_game->m_map.m_sectors[splitPair.first].floorheight.toFloat();
             for (auto& affectedPair : floorPrepare.m_affected) {
                 floor.m_affectedMeshes.push_back(affectedPair.first);
-                for(int64_t idx : affectedPair.second) {
-                    floor.m_affectedVertices.push_back(&affectedPair.first->getVertices()[idx]);
+                for (auto& entry : affectedPair.second) {
+                    floor.m_affectedVertices.push_back(
+                        {&affectedPair.first->getVertices()[entry.m_idx], entry.m_mode});
+                    floor.m_baseHeights.push_back(affectedPair.first->getVertices()[entry.m_idx].m_position.y);
                 }
             }
         }
         {
             SplitPrepare& ceilingPrepare = splitPair.second.second;
             doom::Split& ceiling = split.second;
+            ceiling.m_baseHeight = m_game->m_map.m_sectors[splitPair.first].ceilingheight.toFloat();
             for (auto& affectedPair : ceilingPrepare.m_affected) {
                 ceiling.m_affectedMeshes.push_back(affectedPair.first);
-                for(int64_t idx : affectedPair.second) {
-                    ceiling.m_affectedVertices.push_back(&affectedPair.first->getVertices()[idx]);
+                for (auto& entry : affectedPair.second) {
+                    ceiling.m_affectedVertices.push_back(
+                        {&affectedPair.first->getVertices()[entry.m_idx], entry.m_mode});
+                    ceiling.m_baseHeights.push_back(affectedPair.first->getVertices()[entry.m_idx].m_position.y);
                 }
             }
         }
@@ -97,6 +104,43 @@ void DoomLayer::update() {
 
     if (m_doomAccumulator >= DOOM_DT) {
         m_doomAccumulator = std::fmod(m_doomAccumulator, DOOM_DT);
+    }
+
+    // todo replace with dense unordered set
+    std::unordered_set<Mesh*> resendMeshes;
+    for (auto& sector : m_game->m_dirtyHeightSectors) {
+        auto& floor = sector->m_splits.first;
+        float fdelta = sector->floorheight.toFloat() - floor.m_baseHeight;
+        auto& ceiling = sector->m_splits.second;
+        float cdelta = sector->ceilingheight.toFloat() - ceiling.m_baseHeight;
+
+        if (fdelta != 0) {
+            for (size_t i = 0; i < floor.m_affectedVertices.size(); i++) {
+                auto& entry = floor.m_affectedVertices[i];
+                // if (entry.m_mode > 0)
+                //     entry.m_vertex->m_texCoord.y = floor.m_baseUvs[i] - fdeltauv;
+                if(entry.m_mode != 1)
+                    entry.m_vertex->m_position.y = floor.m_baseHeights[i] + fdelta;
+            }
+        }
+        if (cdelta != 0) {
+            for (size_t i = 0; i < ceiling.m_affectedVertices.size(); i++) {
+                auto& entry = ceiling.m_affectedVertices[i];
+                // if (entry.m_mode > 0)
+                //     entry.m_vertex->m_texCoord.y = ceiling.m_baseUvs[i] - cdeltauv;
+                if(entry.m_mode != 1)
+                    entry.m_vertex->m_position.y = ceiling.m_baseHeights[i] + cdelta;
+            }
+        }
+
+        for (auto& mesh : floor.m_affectedMeshes)
+            resendMeshes.insert(mesh.get());
+        for (auto& mesh : ceiling.m_affectedMeshes)
+            resendMeshes.insert(mesh.get());
+    }
+
+    for (auto& mesh : resendMeshes) {
+        mesh->updateVertices();
     }
 
     auto& tr = m_camera->getTransform();

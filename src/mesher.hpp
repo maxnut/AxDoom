@@ -84,6 +84,8 @@ struct ShapeNewTreeNode {
     std::vector<std::shared_ptr<ShapeNewTreeNode>> m_children;
 };
 
+enum WallType { MIDDLE, UPPER, LOWER, MIDDLE_FLOATING };
+
 class WallResult {
 public:
     WallResult() = default;
@@ -99,6 +101,7 @@ public:
 private:
     int64_t m_frontSector = -1;
     int64_t m_backSector = -1;
+    WallType m_wallType;
 
     friend class Mesher;
 };
@@ -125,7 +128,11 @@ struct Graph {
 };
 
 struct SplitPrepare {
-    std::unordered_map<std::shared_ptr<Mesh>, std::vector<uint64_t>> m_affected;
+    struct Entry {
+        uint64_t m_idx = 0;
+        uint8_t m_mode = 0;
+    };
+    std::unordered_map<std::shared_ptr<Mesh>, std::vector<Entry>> m_affected;
 };
 
 struct OptimizedWalls {
@@ -135,8 +142,6 @@ struct OptimizedWalls {
 
 class Mesher {
 public:
-    enum WallType { MIDDLE, UPPER, LOWER, MIDDLE_FLOATING };
-
     Mesher(const wad::Map& map);
     OptimizedWalls generateWalls();
     std::vector<GroundResult> generateGroundNew();
