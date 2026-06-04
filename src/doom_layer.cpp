@@ -58,34 +58,22 @@ void DoomLayer::onInit() {
         meshRenderer->setMaterial(meshRes.m_material);
     }
 
+    auto transferSplits = [&](SplitPrepare& prepare, doom::Split& split, float height) {
+        split.m_baseHeight = height;
+        for (auto& affectedPair : prepare.m_affected) {
+            split.m_affectedMeshes.push_back(affectedPair.first);
+            for (auto& entry : affectedPair.second) {
+                split.m_affectedVertices.push_back(
+                    {&affectedPair.first->getVertices()[entry.m_idx], entry.m_mode});
+                split.m_baseHeights.push_back(affectedPair.first->getVertices()[entry.m_idx].m_position.y);
+            }
+        }
+    };
+
     for (auto& splitPair : walls.m_splits) {
         auto& split = m_game->m_map.m_sectors[splitPair.first].m_splits;
-        {
-            SplitPrepare& floorPrepare = splitPair.second.first;
-            doom::Split& floor = split.first;
-            floor.m_baseHeight = m_game->m_map.m_sectors[splitPair.first].floorheight.toFloat();
-            for (auto& affectedPair : floorPrepare.m_affected) {
-                floor.m_affectedMeshes.push_back(affectedPair.first);
-                for (auto& entry : affectedPair.second) {
-                    floor.m_affectedVertices.push_back(
-                        {&affectedPair.first->getVertices()[entry.m_idx], entry.m_mode});
-                    floor.m_baseHeights.push_back(affectedPair.first->getVertices()[entry.m_idx].m_position.y);
-                }
-            }
-        }
-        {
-            SplitPrepare& ceilingPrepare = splitPair.second.second;
-            doom::Split& ceiling = split.second;
-            ceiling.m_baseHeight = m_game->m_map.m_sectors[splitPair.first].ceilingheight.toFloat();
-            for (auto& affectedPair : ceilingPrepare.m_affected) {
-                ceiling.m_affectedMeshes.push_back(affectedPair.first);
-                for (auto& entry : affectedPair.second) {
-                    ceiling.m_affectedVertices.push_back(
-                        {&affectedPair.first->getVertices()[entry.m_idx], entry.m_mode});
-                    ceiling.m_baseHeights.push_back(affectedPair.first->getVertices()[entry.m_idx].m_position.y);
-                }
-            }
-        }
+        transferSplits(splitPair.second.first, split.first, m_game->m_map.m_sectors[splitPair.first].floorheight.toFloat());
+        transferSplits(splitPair.second.second, split.second, m_game->m_map.m_sectors[splitPair.first].ceilingheight.toFloat());
     }
 }
 
