@@ -2,6 +2,7 @@
 #include "doom/angle.hpp"
 #include "engine/core/app.hpp"
 #include "engine/core/window.hpp"
+#include "mesher.hpp"
 #include "mobj_component.hpp"
 #include "plane_component.hpp"
 #include "select_layer.hpp"
@@ -11,7 +12,8 @@
 
 #include <imgui.h>
 
-DoomLayer::DoomLayer(const wad::Map& map) : m_map(map) {}
+DoomLayer::DoomLayer(const wad::Map& map)
+    : m_map(map) {}
 
 void DoomLayer::onInit() {
     m_game = std::make_unique<doom::DoomGame>();
@@ -22,7 +24,7 @@ void DoomLayer::onInit() {
     auto cameraComponent = m_camera->addComponent<CameraComponent>();
     cameraComponent->resize(App::get()->getWindow()->getResolution());
 
-    for(auto& mobj : m_game->m_mobjList) {
+    for (auto& mobj : m_game->m_mobjList) {
         GameObject* obj = m_scene.addGameObject();
         obj->addComponent<MeshRenderer>();
         auto comp = obj->addComponent<MobjComponent>();
@@ -36,10 +38,10 @@ void DoomLayer::onInit() {
     //     m_shapes.push_back(mesher.detectShapesNew(i));
     // }
 
-    std::vector<WallResult> walls = mesher.generateWalls();
+    OptimizedWalls walls = mesher.generateWalls();
     std::vector<GroundResult> ground = mesher.generateGroundNew();
 
-    for(const auto& meshRes : ground) {
+    for (const auto& meshRes : ground) {
         auto staticMesh = m_scene.addGameObject();
         auto meshRenderer = staticMesh->addComponent<MeshRenderer>();
         meshRenderer->setMesh(meshRes.m_mesh);
@@ -48,11 +50,35 @@ void DoomLayer::onInit() {
         plane->setReferenceSector(m_game->m_map.m_sectors[meshRes.m_sector], meshRes.m_ceiling);
     }
 
-    for(const auto& meshRes : walls) {
+    for (const auto& meshRes : walls.m_walls) {
         auto staticMesh = m_scene.addGameObject();
         auto meshRenderer = staticMesh->addComponent<MeshRenderer>();
         meshRenderer->setMesh(meshRes.m_mesh);
         meshRenderer->setMaterial(meshRes.m_material);
+    }
+
+    for (auto& splitPair : walls.m_splits) {
+        auto& split = m_game->m_map.m_sectors[splitPair.first].m_splits;
+        {
+            SplitPrepare& floorPrepare = splitPair.second.first;
+            doom::Split& floor = split.first;
+            for (auto& affectedPair : floorPrepare.m_affected) {
+                floor.m_affectedMeshes.push_back(affectedPair.first);
+                for(int64_t idx : affectedPair.second) {
+                    floor.m_affectedVertices.push_back(&affectedPair.first->getVertices()[idx]);
+                }
+            }
+        }
+        {
+            SplitPrepare& ceilingPrepare = splitPair.second.second;
+            doom::Split& ceiling = split.second;
+            for (auto& affectedPair : ceilingPrepare.m_affected) {
+                ceiling.m_affectedMeshes.push_back(affectedPair.first);
+                for(int64_t idx : affectedPair.second) {
+                    ceiling.m_affectedVertices.push_back(&affectedPair.first->getVertices()[idx]);
+                }
+            }
+        }
     }
 }
 
@@ -63,14 +89,13 @@ void DoomLayer::update() {
     m_doomAccumulator += dt;
 
     size_t ticks = 0;
-    while(m_doomAccumulator >= DOOM_DT && ticks < 5)
-    {
+    while (m_doomAccumulator >= DOOM_DT && ticks < 5) {
         m_game->tick();
         m_doomAccumulator -= DOOM_DT;
         ticks++;
     }
 
-    if(m_doomAccumulator >= DOOM_DT) {
+    if (m_doomAccumulator >= DOOM_DT) {
         m_doomAccumulator = std::fmod(m_doomAccumulator, DOOM_DT);
     }
 
@@ -78,19 +103,19 @@ void DoomLayer::update() {
     tr.setPosition({m_game->m_viewX.toFloat(), m_game->m_viewZ.toFloat(), m_game->m_viewY.toFloat()});
     tr.setEulerAngles({0, m_game->m_viewAngle.toDegrees(), 0});
 
-    if(input.isKeyPressed(Key::Tab)) {
+    if (input.isKeyPressed(Key::Tab)) {
         m_canMove = !m_canMove;
 
         App::get()->getWindow()->setCursorMode(m_canMove ? CursorMode::Disabled : CursorMode::Visible);
     }
 
-    if(input.isKeyPressed(Key::Escape)) {
+    if (input.isKeyPressed(Key::Escape)) {
         App::get()->setCurrentLayer(std::make_unique<SelectLayer>());
     }
 
     m_scene.update();
 
-    if(m_resizeRequested) {
+    if (m_resizeRequested) {
         m_camera->getComponent<CameraComponent>()->resize({m_viewportSize.x, m_viewportSize.y});
         m_sceneRenderer.resize({m_viewportSize.x, m_viewportSize.y});
         m_resizeRequested = false;
@@ -106,7 +131,7 @@ void DoomLayer::gui() {
     ImGui::Text("%.3f ms/frame (%.1f FPS)", 1000.0f / ImGui::GetIO().Framerate, ImGui::GetIO().Framerate);
     ImGui::End();
 
-    if(!m_canMove) {
+    if (!m_canMove) {
         ImGui::Begin("Settings");
         ImGui::InputFloat("Camera Speed", &m_cameraSpeed);
         ImGui::InputFloat("Camera Sensitivity", &m_cameraSens);
@@ -120,7 +145,8 @@ void DoomLayer::gui() {
     ImGui::Begin("Viewport");
     ImVec2 viewportSize = ImGui::GetContentRegionAvail();
     ImGui::Image(m_sceneRenderer.getOutput().Get(), viewportSize);
-    if((viewportSize.x != m_viewportSize.x || viewportSize.y != m_viewportSize.y) && !ImGui::IsMouseDragging(ImGuiMouseButton_Left) && viewportSize.x > 0 && viewportSize.y > 0) {
+    if ((viewportSize.x != m_viewportSize.x || viewportSize.y != m_viewportSize.y) &&
+        !ImGui::IsMouseDragging(ImGuiMouseButton_Left) && viewportSize.x > 0 && viewportSize.y > 0) {
         m_viewportSize = {viewportSize.x, viewportSize.y};
         m_resizeRequested = true;
     }

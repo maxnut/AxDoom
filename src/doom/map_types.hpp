@@ -4,9 +4,11 @@
 #include "doom/defs.hpp"
 #include "doom/angle.hpp"
 #include "doom/play/thinker.hpp"
+#include "engine/render/mesh.hpp"
 #include "engine/render/texture.hpp"
 #include "wad/types.hpp"
 #include "wad_manager.hpp"
+#include <utility>
 
 namespace doom {
 
@@ -62,6 +64,11 @@ class Linedef;
 struct SecNode {
     Mobj* m_mobj = nullptr;
     bool m_visited = false;
+};
+
+struct Split {
+	std::vector<std::shared_ptr<Mesh>> m_affectedMeshes;
+	std::vector<::Vertex*> m_affectedVertices;
 };
 
 struct Sector {
@@ -156,6 +163,8 @@ struct Sector {
     Fixed floor_yscale = FRACUNIT;
     Fixed ceiling_xscale = FRACUNIT;
     Fixed ceiling_yscale = FRACUNIT;
+
+    std::pair<Split, Split> m_splits;
 };
 
 // //

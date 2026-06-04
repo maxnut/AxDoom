@@ -14,6 +14,8 @@
 namespace doom {
 
 void Game::tick() {
+    m_dirtyHeightSectors.clear();
+
     m_ticCmdBuilder.responder();
     
     TicCmd& cmd = m_ticCmdBuilder.m_localCmds[m_consolePlayer][m_gameTic % BACKUPTICS];
@@ -56,6 +58,8 @@ void Game::loadMap(const wad::Map& map) {
         if (mobj)
             m_mobjList.push_back(mobj);
     }
+
+    m_dirtyHeightSectors.reserve(m_map.m_sectors.size() / 2);
 
     assert(m_playerInfo[m_consolePlayer].m_player);
     assert(m_playerInfo[m_displayPlayer].m_player);

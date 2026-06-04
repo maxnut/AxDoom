@@ -49,7 +49,7 @@ bool pointInsideAABB(const glm::vec4& aabb, const glm::vec2& point) {
     return point.x >= aabb.x && point.x <= aabb.z && point.y >= aabb.y && point.y <= aabb.w;
 }
 
-std::vector<WallResult> Mesher::generateWalls() {
+OptimizedWalls Mesher::generateWalls() {
     std::vector<WallResult> meshes;
 
     for (const wad::Linedef& linedef : m_map.getLinedefs()) {
@@ -203,6 +203,8 @@ std::vector<WallResult> Mesher::wallsFromLinedef(const wad::Linedef& linedef) {
                                              texOffset,
                                              upperUnpegged,
                                              WallType::MIDDLE);
+            mesh.m_frontSector = frontSector ? frontSide->m_sectorNumber : -1;
+            mesh.m_backSector = backSector ? backSide->m_sectorNumber : -1;
 
             assignMaterial(mesh, tex);
 
@@ -226,6 +228,8 @@ std::vector<WallResult> Mesher::wallsFromLinedef(const wad::Linedef& linedef) {
                                          texOffset,
                                          upperUnpegged,
                                          WallType::UPPER);
+        mesh.m_frontSector = frontSector ? frontSide->m_sectorNumber : -1;
+        mesh.m_backSector = backSector ? backSide->m_sectorNumber : -1;
 
         assignMaterial(mesh, tex);
 
@@ -244,6 +248,8 @@ std::vector<WallResult> Mesher::wallsFromLinedef(const wad::Linedef& linedef) {
                                          texOffset,
                                          upperUnpegged,
                                          WallType::UPPER);
+        mesh.m_frontSector = frontSector ? frontSide->m_sectorNumber : -1;
+        mesh.m_backSector = backSector ? backSide->m_sectorNumber : -1;
 
         assignMaterial(mesh, tex);
 
@@ -262,6 +268,8 @@ std::vector<WallResult> Mesher::wallsFromLinedef(const wad::Linedef& linedef) {
                                          texOffset,
                                          lowerUnpegged,
                                          WallType::LOWER);
+        mesh.m_frontSector = frontSector ? frontSide->m_sectorNumber : -1;
+        mesh.m_backSector = backSector ? backSide->m_sectorNumber : -1;
 
         assignMaterial(mesh, tex);
 
@@ -280,6 +288,8 @@ std::vector<WallResult> Mesher::wallsFromLinedef(const wad::Linedef& linedef) {
                                          texOffset,
                                          lowerUnpegged,
                                          WallType::LOWER);
+        mesh.m_frontSector = frontSector ? frontSide->m_sectorNumber : -1;
+        mesh.m_backSector = backSector ? backSide->m_sectorNumber : -1;
 
         assignMaterial(mesh, tex);
 
@@ -301,6 +311,8 @@ std::vector<WallResult> Mesher::wallsFromLinedef(const wad::Linedef& linedef) {
                                          texOffset,
                                          lowerUnpegged,
                                          WallType::MIDDLE_FLOATING);
+        mesh.m_frontSector = frontSector ? frontSide->m_sectorNumber : -1;
+        mesh.m_backSector = backSector ? backSide->m_sectorNumber : -1;
 
         assignMaterial(mesh, tex);
 
@@ -322,6 +334,8 @@ std::vector<WallResult> Mesher::wallsFromLinedef(const wad::Linedef& linedef) {
                                          texOffset,
                                          lowerUnpegged,
                                          WallType::MIDDLE_FLOATING);
+        mesh.m_frontSector = frontSector ? frontSide->m_sectorNumber : -1;
+        mesh.m_backSector = backSector ? backSide->m_sectorNumber : -1;
 
         assignMaterial(mesh, tex);
 
@@ -375,8 +389,8 @@ template <> struct std::hash<WallKey> {
 };
 
 //TODO: remove all shared vertices and retriangulate
-std::vector<WallResult> Mesher::optimizeWalls(std::vector<WallResult> meshes) {
-    std::vector<WallResult> out;
+OptimizedWalls Mesher::optimizeWalls(std::vector<WallResult> meshes) {
+    OptimizedWalls out;
 
     std::unordered_map<WallKey, std::vector<WallResult>> materialMeshes;
 
@@ -403,11 +417,30 @@ std::vector<WallResult> Mesher::optimizeWalls(std::vector<WallResult> meshes) {
 
             mesh->getVertices().insert(
                 mesh->getVertices().end(), oldMesh.m_mesh->getVertices().begin(), oldMesh.m_mesh->getVertices().end());
+
+            if(oldMesh.m_frontSector != -1) {
+                auto& pair = out.m_splits[oldMesh.m_frontSector];
+                auto& floor = pair.first.m_affected[mesh];
+                floor.push_back(mesh->getVertices().size() - 4);
+                floor.push_back(mesh->getVertices().size() - 3);
+                auto& ceiling = pair.second.m_affected[mesh];
+                ceiling.push_back(mesh->getVertices().size() - 2);
+                ceiling.push_back(mesh->getVertices().size() - 1);
+            }
+            if(oldMesh.m_backSector != -1) {
+                auto& pair = out.m_splits[oldMesh.m_backSector];
+                auto& floor = pair.first.m_affected[mesh];
+                floor.push_back(mesh->getVertices().size() - 4);
+                floor.push_back(mesh->getVertices().size() - 3);
+                auto& ceiling = pair.second.m_affected[mesh];
+                ceiling.push_back(mesh->getVertices().size() - 2);
+                ceiling.push_back(mesh->getVertices().size() - 1);
+            }
         }
 
         mesh->build(true);
 
-        out.push_back(res);
+        out.m_walls.push_back(res);
     }
 
     return out;
@@ -456,7 +489,9 @@ std::vector<GroundResult> Mesher::optimizeGround(std::vector<GroundResult> resul
         result.m_material = vec.at(0).m_material;
         result.m_height = vec.at(0).m_height;
         result.m_ceiling = vec.at(0).m_ceiling;
-        result.m_sector = vec.at(0).m_sector; // use first sector for height calcs; if we combined correctly, sector choice should not matter
+        result.m_sector =
+            vec.at(0)
+                .m_sector; // use first sector for height calcs; if we combined correctly, sector choice should not matter
 
         for (const auto& oldGround : vec) {
             for (uint32_t idx : oldGround.m_mesh->getIndices()) {

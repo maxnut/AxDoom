@@ -14,32 +14,24 @@
 namespace mapbox {
 namespace util {
 
-template <>
-struct nth<0, Vertex> {
-    inline static auto get(const Vertex &t) {
-        return t.m_position.x;
-    };
+template <> struct nth<0, Vertex> {
+    inline static auto get(const Vertex& t) { return t.m_position.x; };
 };
-template <>
-struct nth<1, Vertex> {
-    inline static auto get(const Vertex &t) {
-        return t.m_position.z;
-    };
+template <> struct nth<1, Vertex> {
+    inline static auto get(const Vertex& t) { return t.m_position.z; };
 };
 
 } // namespace util
 } // namespace mapbox
 
 struct Shape {
-    enum class Kind {
-        Shape,
-        Hole,
-        Useless
-    };
+    enum class Kind { Shape, Hole, Useless };
 
     bool operator==(const Shape& other) const {
-        if(std::abs(m_area) != std::abs(other.m_area)) return false;
-        if(m_aabb != other.m_aabb) return false;
+        if (std::abs(m_area) != std::abs(other.m_area))
+            return false;
+        if (m_aabb != other.m_aabb)
+            return false;
 
         auto copy = m_vertices;
         std::sort(copy.begin(), copy.end());
@@ -49,9 +41,10 @@ struct Shape {
     }
 
     bool sharesAnyVertices(const Shape& other) {
-        for(uint16_t first : m_vertices) {
-            for(uint16_t second : other.m_vertices) {
-                if(first == second) return true;
+        for (uint16_t first : m_vertices) {
+            for (uint16_t second : other.m_vertices) {
+                if (first == second)
+                    return true;
             }
         }
         return false;
@@ -73,12 +66,12 @@ struct Shape {
     float m_area = 0.f;
 };
 
-template<> struct std::hash<Shape> {
+template <> struct std::hash<Shape> {
     std::size_t operator()(Shape const& s) const noexcept {
         size_t seed = 0;
         auto copy = s.m_vertices;
         std::sort(copy.begin(), copy.end());
-        for(uint16_t vertex : copy) {
+        for (uint16_t vertex : copy) {
             nvrhi::hash_combine(seed, vertex);
         }
         return seed;
@@ -91,9 +84,23 @@ struct ShapeNewTreeNode {
     std::vector<std::shared_ptr<ShapeNewTreeNode>> m_children;
 };
 
-struct WallResult {
+class WallResult {
+public:
+    WallResult() = default;
+    WallResult(std::shared_ptr<Mesh> mesh)
+        : m_mesh(mesh) {}
+    WallResult(std::shared_ptr<Mesh> mesh, std::shared_ptr<Material> material)
+        : m_mesh(mesh)
+        , m_material(material) {}
+
     std::shared_ptr<Mesh> m_mesh = nullptr;
     std::shared_ptr<Material> m_material = nullptr;
+
+private:
+    int64_t m_frontSector = -1;
+    int64_t m_backSector = -1;
+
+    friend class Mesher;
 };
 
 struct GroundResult {
@@ -117,46 +124,57 @@ struct Graph {
     std::unordered_map<uint16_t, std::vector<size_t>> m_mapping;
 };
 
+struct SplitPrepare {
+    std::unordered_map<std::shared_ptr<Mesh>, std::vector<uint64_t>> m_affected;
+};
+
+struct OptimizedWalls {
+    std::vector<WallResult> m_walls;
+    std::unordered_map<int64_t, std::pair<SplitPrepare, SplitPrepare>> m_splits;
+};
+
 class Mesher {
 public:
-    enum WallType {
-        MIDDLE,
-        UPPER,
-        LOWER,
-        MIDDLE_FLOATING
-    };
-    
+    enum WallType { MIDDLE, UPPER, LOWER, MIDDLE_FLOATING };
+
     Mesher(const wad::Map& map);
-    std::vector<WallResult> generateWalls();
+    OptimizedWalls generateWalls();
     std::vector<GroundResult> generateGroundNew();
     std::vector<Shape> detectShapesNew(int sectorIdx);
 
 private:
     std::vector<WallResult> wallsFromLinedef(const wad::Linedef& linedef);
 
-    WallResult wallFromHeight(float floorHeight, float ceilingHeight, const wad::Vertex& start, const wad::Vertex& end, glm::vec2 texRes,
-            glm::vec2 texOff, bool unpegged, WallType type);
-    
+    WallResult wallFromHeight(float floorHeight,
+                              float ceilingHeight,
+                              const wad::Vertex& start,
+                              const wad::Vertex& end,
+                              glm::vec2 texRes,
+                              glm::vec2 texOff,
+                              bool unpegged,
+                              WallType type);
+
     void assignMaterial(WallResult& res, std::shared_ptr<Texture> tex);
     void assignMaterial(GroundResult& res, std::shared_ptr<Texture> tex);
 
     std::pair<GroundResult, GroundResult> makeGroundResult(std::shared_ptr<Mesh> meshFloor, int sectorIdx);
-    std::vector<WallResult> optimizeWalls(std::vector<WallResult> meshes);
+    OptimizedWalls optimizeWalls(std::vector<WallResult> meshes);
     std::vector<GroundResult> optimizeGround(std::vector<GroundResult> results);
 
     Graph buildGraph(int sectorIdx);
     std::vector<std::shared_ptr<ShapeNewTreeNode>> buildTrees(std::vector<Shape>& shapes);
     void determineUselessShapes(std::vector<Shape>& shapes, Graph& graph, int sectorIdx);
-    void buildShapesWithHoles(std::shared_ptr<ShapeNewTreeNode>& tree, std::vector<std::pair<const Shape*, std::vector<const Shape*>>>& res);
+    void buildShapesWithHoles(std::shared_ptr<ShapeNewTreeNode>& tree,
+                              std::vector<std::pair<const Shape*, std::vector<const Shape*>>>& res);
     std::shared_ptr<Mesh> triangulateShapeNew(const Shape* shape, const std::vector<const Shape*>& holes);
-    
+
     std::vector<const wad::Linedef*> getSectorLinedefsExcludeInner(int sectorIdx);
     bool isLinedefInSectorExcludeInner(const wad::Linedef& linedef, int sectorIdx);
 
 private:
     const wad::Map& m_map;
-    std::unordered_map<Texture*, std::shared_ptr<Material>> m_cachedMaterials; 
+    std::unordered_map<Texture*, std::shared_ptr<Material>> m_cachedMaterials;
     std::unordered_set<int64_t> m_movingSectors;
-    
+
     std::shared_ptr<Shader> m_vs = nullptr, m_ps = nullptr;
 };

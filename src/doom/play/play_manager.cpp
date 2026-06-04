@@ -918,6 +918,7 @@ PlayManager::moveCeilingPlane(Sector* sector, Fixed speed, Fixed dest, int crush
     // if (V_IsOpenGLMode()) {
     //     gld_UpdateSplitData(sector);
     // }
+    m_game->m_dirtyHeightSectors.push_back(sector);
 
     switch (direction) {
     case -1: {
