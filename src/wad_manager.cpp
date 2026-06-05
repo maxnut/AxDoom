@@ -103,8 +103,6 @@ LumpTexture WadManager::getTexture(const std::string& name) {
         }
     }
 
-    std::reverse(wads.begin(), wads.end());
-
     for(wad::Wad* wad : wads) {
         bool isLowercase = false;
 

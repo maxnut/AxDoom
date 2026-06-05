@@ -46,17 +46,17 @@ void DoomLayer::onInit() {
         m_pspriteWp->getTransform().setEulerAngles({0, 180, 0});
         ps->saveBasePosition();
     }
-    // {
-    //     m_pspriteFl = m_scene.addGameObject();
-    //     m_pspriteFl->addComponent<MeshRenderer>();
-    //     auto ps = m_pspriteFl->addComponent<PspriteComponent>();
-    //     ps->setPsp(&m_game->m_playerInfo[m_game->m_displayPlayer].m_player->psprites[doom::ps_flash]);
-    //     ps->setGame(m_game.get());
-    //     m_camera->getTransform().addChild(&m_pspriteFl->getTransform());
-    //     m_pspriteFl->getTransform().setPosition({0, -0.25, 0.99f});
-    //     m_pspriteFl->getTransform().setEulerAngles({0, 180, 0});
-    //     ps->saveBasePosition();
-    // }
+    {
+        m_pspriteFl = m_scene.addGameObject();
+        m_pspriteFl->addComponent<MeshRenderer>();
+        auto ps = m_pspriteFl->addComponent<PspriteComponent>();
+        ps->setPsp(&m_game->m_playerInfo[m_game->m_displayPlayer].m_player->psprites[doom::ps_flash]);
+        ps->setGame(m_game.get());
+        m_camera->getTransform().addChild(&m_pspriteFl->getTransform());
+        m_pspriteFl->getTransform().setPosition({0, -0.25, 0.99f});
+        m_pspriteFl->getTransform().setEulerAngles({0, 180, 0});
+        ps->saveBasePosition();
+    }
 
     Mesher mesher(m_map, m_game->m_map);
 
