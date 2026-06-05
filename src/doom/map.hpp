@@ -4,6 +4,7 @@
 #include "wad/wad.hpp"
 
 #include <functional>
+#include <unordered_map>
 #include <vector>
 
 namespace doom {
@@ -48,6 +49,7 @@ public:
     bool tryMove(Mobj* thing, Fixed x, Fixed y, bool dropoff);
     int untouched(Linedef& line);
     int getMoveFactor(Mobj* mo, int* frictionp);
+    const std::vector<Sector*> getSectorsForTag(int64_t tag) { return m_sectorsForTag.at(tag); }
 
 private:
     int groupLines();
@@ -106,6 +108,7 @@ public:
     Divline m_trace;
     std::vector<Linedef*> m_specHits;
     std::vector<Intercept> m_intercepts;
+    std::unordered_map<int64_t, std::vector<Sector*>> m_sectorsForTag;
 
     Game* m_game = nullptr;
 };

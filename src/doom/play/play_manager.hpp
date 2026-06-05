@@ -40,9 +40,14 @@ public:
     CrushResult moveCeilingPlane(Sector* sector, Fixed speed, Fixed dest, int crush, int direction, bool hexencrush);
 
     int verticalDoor(Linedef* line, Mobj* thing);
+    int doDoor(Linedef* line, DoorType type);
 
     bool useSpecialLine(Mobj* thing, Linedef* line, int side, bool bossaction);
     bool checkTag(Linedef* line);
+    bool ceilingActive(const Sector* sector) const;
+    bool floorActive(const Sector* sector) const;
+    bool planeActive(const Sector* sector) const { return sector->m_ceilingdata != nullptr || sector->m_floordata != nullptr; }
+    bool lightingActive(const Sector* sector) const { return sector->m_lightingdata != nullptr; }
 
     Sector* getNextSector(Linedef* line, Sector* sec);
 

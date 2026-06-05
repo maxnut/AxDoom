@@ -29,4 +29,5 @@ struct Split {
 	std::vector<Entry> m_affectedVertices;
     std::vector<float> m_baseHeights;
     float m_baseHeight = 0;
+    bool m_dirty = false;
 };

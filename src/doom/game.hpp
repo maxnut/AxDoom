@@ -15,6 +15,8 @@
 #include "player.hpp"
 #include "wad/wad.hpp"
 
+#include <ankerl/unordered_dense.h>
+
 #include <memory>
 #include <span>
 #include <string>
@@ -183,7 +185,7 @@ public:
     Camera m_walkCamera;
     TicVars m_ticVars;
     Input m_input;
-    std::vector<Sector*> m_dirtyHeightSectors;
+    ankerl::unordered_dense::set<Sector*> m_dirtyHeightSectors;
 
 private:
     std::unordered_map<std::string, int> m_terrainTypes;

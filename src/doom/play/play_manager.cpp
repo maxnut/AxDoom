@@ -25,7 +25,6 @@ void PlayManager::tick() {
 void PlayManager::runThinkers() {
     for (auto& thinker : m_thinkers[th_all]) {
         if (thinker->isMarkedForDeletion()) {
-            std::erase(m_thinkers[thinker->getClass()], thinker);
             continue;
         }
         thinker->think();
@@ -35,7 +34,9 @@ void PlayManager::runThinkers() {
 }
 
 void PlayManager::cleanThinkers() {
-    std::erase_if(m_thinkers[th_all], [](auto& t) { return t->isMarkedForDeletion(); });
+    for(auto& tclass : m_thinkers) {
+        std::erase_if(tclass, [](auto& t) { return t->isMarkedForDeletion(); });
+    }
 }
 
 void PlayManager::addThinker(std::shared_ptr<Thinker> thinker) {
@@ -52,10 +53,12 @@ void PlayManager::updateThinkerClass(std::shared_ptr<Thinker> thinker) {
         tclass = mobj->flags & MF_FRIEND ? th_friends : th_enemies;
     }
 
+    assert(thinker->getClass() != th_all);
     if (thinker->getClass() != th_null) {
         std::erase(m_thinkers[thinker->getClass()], thinker);
     }
 
+    assert(tclass != th_all);
     thinker->setClass(tclass);
     m_thinkers[tclass].push_back(thinker);
 }
@@ -918,7 +921,8 @@ PlayManager::moveCeilingPlane(Sector* sector, Fixed speed, Fixed dest, int crush
     // if (V_IsOpenGLMode()) {
     //     gld_UpdateSplitData(sector);
     // }
-    m_game->m_dirtyHeightSectors.push_back(sector);
+    m_game->m_dirtyHeightSectors.insert(sector);
+    sector->m_splits.second.m_dirty = true;
 
     switch (direction) {
     case -1: {
@@ -1221,6 +1225,86 @@ int PlayManager::verticalDoor(Linedef* line, Mobj* thing) {
     newDoor->topheight = findLowestCeilingSurrounding(sec);
     newDoor->topheight -= 4 * FRACUNIT;
     return 1;
+}
+
+int PlayManager::doDoor(Linedef* line, DoorType type) {
+    int rtn = 0;
+
+    // open all doors with the same tag as the activating line
+    for (Sector* sec : m_game->m_map.getSectorsForTag(line->special_args[0])) {
+        // if the ceiling already moving, don't start the door action
+        if (ceilingActive(sec)) //jff 2/22/98
+            continue;
+
+        // new door thinker
+        rtn = 1;
+        auto door = std::make_shared<Door>(m_game);
+        addThinker(door);
+        sec->m_ceilingdata = door.get(); //jff 2/22/98
+
+        door->sector = sec;
+        door->type = type;
+        door->topwait = VDOORWAIT;
+        door->speed = VDOORSPEED;
+        door->line = line; // jff 1/31/98 remember line that triggered us
+        door->lighttag = 0; /* killough 10/98: no light effects with tagged doors */
+
+        // setup door parameters according to type of door
+        switch (type) {
+        case blazeClose:
+            door->topheight = findLowestCeilingSurrounding(sec);
+            door->topheight -= 4 * FRACUNIT;
+            door->direction = -1;
+            door->speed = VDOORSPEED * 4;
+            // S_StartSectorSound(door->sector, sfx_bdcls); TODO sound
+            break;
+
+        case closeDoor:
+        case vld_close:
+            door->topheight = findLowestCeilingSurrounding(sec);
+            door->topheight -= 4 * FRACUNIT;
+            door->direction = -1;
+            // S_StartSectorSound(door->sector, g_sfx_dorcls);
+            break;
+
+        case close30ThenOpen:
+        case vld_close30ThenOpen:
+            door->topheight = sec->ceilingheight;
+            door->direction = -1;
+            // S_StartSectorSound(door->sector, g_sfx_dorcls);
+            break;
+
+        case blazeRaise:
+        case blazeOpen:
+            door->direction = 1;
+            door->topheight = findLowestCeilingSurrounding(sec);
+            door->topheight -= 4 * FRACUNIT;
+            door->speed = VDOORSPEED * 4;
+            // if (door->topheight != sec->ceilingheight)
+            //     S_StartSectorSound(door->sector, sfx_bdopn);
+            break;
+
+        case vld_normal_turbo:
+            door->type = vld_normal;
+            door->speed = VDOORSPEED * 3;
+            // fall through
+
+        case normal:
+        case openDoor:
+        case vld_normal:
+        case vld_open:
+            door->direction = 1;
+            door->topheight = findLowestCeilingSurrounding(sec);
+            door->topheight -= 4 * FRACUNIT;
+            // if (door->topheight != sec->ceilingheight)
+            //     S_StartSectorSound(door->sector, g_sfx_doropn);
+            break;
+
+        default:
+            break;
+        }
+    }
+    return rtn;
 }
 
 Fixed PlayManager::findLowestCeilingSurrounding(Sector* sec) {
@@ -1575,8 +1659,8 @@ bool PlayManager::useSpecialLine(Mobj* thing, Linedef* line, int side, bool boss
 
     case 29:
         // Raise Door
-        // if (EV_DoDoor(line, normal))
-        //     P_ChangeSwitchTexture(line, 0);
+        if (doDoor(line, normal))
+            changeSwitchTexture(line, 0);
         return true;
 
     case 41:
@@ -1599,15 +1683,15 @@ bool PlayManager::useSpecialLine(Mobj* thing, Linedef* line, int side, bool boss
 
     case 50:
         // Close Door
-        // if (EV_DoDoor(line, closeDoor))
-        //     P_ChangeSwitchTexture(line, 0);
+        if (doDoor(line, closeDoor))
+            changeSwitchTexture(line, 0);
         return true;
 
     case 51:
         /* Secret EXIT
        * killough 10/98: prevent zombies from exiting levels
        */
-        if (!bossaction && thingPlayer && thingPlayer->health <= 0/* && !comp[comp_zombie] TODO comp */) {
+        if (!bossaction && thingPlayer && thingPlayer->health <= 0 /* && !comp[comp_zombie] TODO comp */) {
             // S_StartMobjSound(thing, sfx_noway);
             return false;
         }
@@ -1636,26 +1720,26 @@ bool PlayManager::useSpecialLine(Mobj* thing, Linedef* line, int side, bool boss
 
     case 103:
         // Open Door
-        // if (EV_DoDoor(line, openDoor))
-        //     P_ChangeSwitchTexture(line, 0);
+        if (doDoor(line, openDoor))
+            changeSwitchTexture(line, 0);
         return true;
 
     case 111:
         // Blazing Door Raise (faster than TURBO!)
-        // if (EV_DoDoor(line, blazeRaise))
-        //     P_ChangeSwitchTexture(line, 0);
+        if (doDoor(line, blazeRaise))
+            changeSwitchTexture(line, 0);
         return true;
 
     case 112:
         // Blazing Door Open (faster than TURBO!)
-        // if (EV_DoDoor(line, blazeOpen))
-        //     P_ChangeSwitchTexture(line, 0);
+        if (doDoor(line, blazeOpen))
+            changeSwitchTexture(line, 0);
         return true;
 
     case 113:
         // Blazing Door Close (faster than TURBO!)
-        // if (EV_DoDoor(line, blazeClose))
-        //     P_ChangeSwitchTexture(line, 0);
+        if (doDoor(line, blazeClose))
+            changeSwitchTexture(line, 0);
         return true;
 
     case 122:
@@ -1823,8 +1907,8 @@ bool PlayManager::useSpecialLine(Mobj* thing, Linedef* line, int side, bool boss
             case 175:
                 // Close Door, Open in 30 secs
                 // 175 S1  EV_DoDoor(close30ThenOpen)
-                // if (EV_DoDoor(line, close30ThenOpen))
-                //     P_ChangeSwitchTexture(line, 0);
+                if (doDoor(line, close30ThenOpen))
+                    changeSwitchTexture(line, 0);
                 return true;
 
             case 189: //jff 3/15/98 create texture change no motion type
@@ -1838,7 +1922,7 @@ bool PlayManager::useSpecialLine(Mobj* thing, Linedef* line, int side, bool boss
                 // Lower ceiling to lowest surrounding ceiling
                 // 203 S1 EV_DoCeiling(lowerToLowest)
                 // if (EV_DoCeiling(line, lowerToLowest))
-                    // P_ChangeSwitchTexture(line, 0);
+                // P_ChangeSwitchTexture(line, 0);
                 return true;
 
             case 204:
@@ -2039,8 +2123,8 @@ bool PlayManager::useSpecialLine(Mobj* thing, Linedef* line, int side, bool boss
             case 196:
                 // Close Door, Open in 30 secs
                 // 196 SR  EV_DoDoor(close30ThenOpen)
-                // if (EV_DoDoor(line, close30ThenOpen))
-                //     P_ChangeSwitchTexture(line, 1);
+                if (doDoor(line, close30ThenOpen))
+                    changeSwitchTexture(line, 1);
                 return true;
 
             case 205:
@@ -2096,7 +2180,7 @@ bool PlayManager::useSpecialLine(Mobj* thing, Linedef* line, int side, bool boss
                 // Elevator to current floor
                 // 238 SR Elevator to current floor
                 // if (EV_DoElevator(line, elevateCurrent))
-                    // P_ChangeSwitchTexture(line, 1);
+                // P_ChangeSwitchTexture(line, 1);
                 return true;
 
             case 258:
@@ -2120,8 +2204,8 @@ bool PlayManager::useSpecialLine(Mobj* thing, Linedef* line, int side, bool boss
     // Buttons (retriggerable switches)
     case 42:
         // Close Door
-        // if (EV_DoDoor(line, closeDoor))
-        //     P_ChangeSwitchTexture(line, 1);
+        if (doDoor(line, closeDoor))
+            changeSwitchTexture(line, 1);
         return true;
 
     case 43:
@@ -2144,8 +2228,8 @@ bool PlayManager::useSpecialLine(Mobj* thing, Linedef* line, int side, bool boss
 
     case 61:
         // Open Door
-        // if (EV_DoDoor(line, openDoor))
-        //     P_ChangeSwitchTexture(line, 1);
+        if (doDoor(line, openDoor))
+            changeSwitchTexture(line, 1);
         return true;
 
     case 62:
@@ -2156,8 +2240,8 @@ bool PlayManager::useSpecialLine(Mobj* thing, Linedef* line, int side, bool boss
 
     case 63:
         // Raise Door
-        // if (EV_DoDoor(line, normal))
-        //     P_ChangeSwitchTexture(line, 1);
+        if (doDoor(line, normal))
+            changeSwitchTexture(line, 1);
         return true;
 
     case 64:
@@ -2169,7 +2253,7 @@ bool PlayManager::useSpecialLine(Mobj* thing, Linedef* line, int side, bool boss
     case 66:
         // Raise Floor 24 and change texture
         // if (EV_DoPlat(line, raiseAndChange, 24))
-            // P_ChangeSwitchTexture(line, 1);
+        // P_ChangeSwitchTexture(line, 1);
         return true;
 
     case 67:
@@ -2204,20 +2288,20 @@ bool PlayManager::useSpecialLine(Mobj* thing, Linedef* line, int side, bool boss
 
     case 114:
         // Blazing Door Raise (faster than TURBO!)
-        // if (EV_DoDoor(line, blazeRaise))
-        //     P_ChangeSwitchTexture(line, 1);
+        if (doDoor(line, blazeRaise))
+            changeSwitchTexture(line, 1);
         return true;
 
     case 115:
         // Blazing Door Open (faster than TURBO!)
-        // if (EV_DoDoor(line, blazeOpen))
-        //     P_ChangeSwitchTexture(line, 1);
+        if (doDoor(line, blazeOpen))
+            changeSwitchTexture(line, 1);
         return true;
 
     case 116:
         // Blazing Door Close (faster than TURBO!)
-        // if (EV_DoDoor(line, blazeClose))
-        //     P_ChangeSwitchTexture(line, 1);
+        if (doDoor(line, blazeClose))
+            changeSwitchTexture(line, 1);
         return true;
 
     case 123:
@@ -2255,6 +2339,14 @@ bool PlayManager::useSpecialLine(Mobj* thing, Linedef* line, int side, bool boss
         return true;
     }
     return !bossaction;
+}
+
+bool PlayManager::ceilingActive(const Sector* sector) const {
+    return sector->m_ceilingdata != nullptr || (m_game->hasDemoCompatibility() && sector->m_floordata != nullptr);
+}
+
+bool PlayManager::floorActive(const Sector* sector) const {
+    return sector->m_floordata != nullptr || (m_game->hasDemoCompatibility() && sector->m_ceilingdata != nullptr);
 }
 
 }

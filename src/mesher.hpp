@@ -1,5 +1,6 @@
 #pragma once
 
+#include "ankerl/unordered_dense.h"
 #include "doom/map.hpp"
 #include "engine/render/material.hpp"
 #include "engine/render/mesh.hpp"
@@ -10,8 +11,6 @@
 #include <algorithm>
 #include <earcut/earcut.hpp>
 #include <memory>
-#include <unordered_map>
-#include <unordered_set>
 
 namespace mapbox {
 namespace util {
@@ -130,12 +129,12 @@ struct HalfEdge {
 
 struct Graph {
     std::vector<HalfEdge> m_list;
-    std::unordered_map<uint16_t, std::vector<size_t>> m_mapping;
+    ankerl::unordered_dense::map<uint16_t, std::vector<size_t>> m_mapping;
 };
 
 struct OptimizedWalls {
     std::vector<WallResult> m_walls;
-    std::unordered_map<int64_t, std::pair<Split, Split>> m_splits;
+    ankerl::unordered_dense::map<int64_t, std::pair<Split, Split>> m_splits;
 };
 
 class Mesher {
@@ -177,8 +176,8 @@ private:
 private:
     const wad::Map& m_map;
     const doom::Map& m_dmap;
-    std::unordered_map<Texture*, std::shared_ptr<Material>> m_cachedMaterials;
-    std::unordered_set<int64_t> m_movingSectors;
+    ankerl::unordered_dense::map<Texture*, std::shared_ptr<Material>> m_cachedMaterials;
+    ankerl::unordered_dense::set<int64_t> m_movingSectors;
 
     std::shared_ptr<Shader> m_vs = nullptr, m_ps = nullptr;
 };

@@ -33,6 +33,10 @@ Map::Map(Game* game, const wad::Map& map)
     for (auto& wadSec : map.getSectors())
         m_sectors.emplace_back(wadSec);
 
+    for (Sector& sector : m_sectors) {
+        m_sectorsForTag[sector.tag].push_back(&sector);
+    }
+
     m_sidedefs.resize(map.getSidedefs().size());
 
     m_linedefs.reserve(map.getLinedefs().size());
@@ -1090,13 +1094,13 @@ bool Map::checkPosition(Mobj* thing, Fixed x, Fixed y) {
 
     m_blockingMobj = nullptr;
 
-    // for (int bx = xl; bx <= xh; bx++) {
-    //     for (int by = yl; by <= yh; by++) {
-    //         if (!blockThingsIterator(bx, by, [&](Mobj* mobj) { return ITCheckThing(mobj); })) {
-    //             return false;
-    //         }
-    //     }
-    // }
+    for (int bx = xl; bx <= xh; bx++) {
+        for (int by = yl; by <= yh; by++) {
+            if (!blockThingsIterator(bx, by, [&](Mobj* mobj) { return ITCheckThing(mobj); })) {
+                return false;
+            }
+        }
+    }
 
     if (m_game->isHexen() && m_tmFlags & MF_NOCLIP) {
         return true;

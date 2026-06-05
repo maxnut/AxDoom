@@ -1,5 +1,6 @@
 #include "doom_layer.hpp"
 #include "doom/angle.hpp"
+#include "doom/player.hpp"
 #include "engine/core/app.hpp"
 #include "engine/core/window.hpp"
 #include "mesher.hpp"
@@ -11,7 +12,7 @@
 #include "engine/world/components/mesh_renderer.hpp"
 
 #include <imgui.h>
-#include <unordered_set>
+#include <ankerl/unordered_dense.h>
 
 DoomLayer::DoomLayer(const wad::Map& map)
     : m_map(map) {}
@@ -81,14 +82,12 @@ void DoomLayer::update() {
     }
 
     // todo replace with dense unordered set
-    std::unordered_set<Mesh*> resendMeshes;
+
+    ankerl::unordered_dense::set<Mesh*> resendMeshes;
     for (auto& sector : m_game->m_dirtyHeightSectors) {
         auto& floor = sector->m_splits.first;
-        float fdelta = sector->floorheight.toFloat() - floor.m_baseHeight;
-        auto& ceiling = sector->m_splits.second;
-        float cdelta = sector->ceilingheight.toFloat() - ceiling.m_baseHeight;
-
-        if (fdelta != 0) {
+        if (floor.m_dirty) {
+            float fdelta = sector->floorheight.toFloat() - floor.m_baseHeight;
             for (size_t i = 0; i < floor.m_affectedVertices.size(); i++) {
                 auto& entry = floor.m_affectedVertices[i];
                 if (entry.m_mode > 0)
@@ -96,8 +95,13 @@ void DoomLayer::update() {
                 if (entry.m_mode != 1)
                     entry.m_vertex->m_position.y = floor.m_baseHeights[i] + fdelta;
             }
+            for (auto& mesh : floor.m_affectedMeshes)
+                resendMeshes.insert(mesh.get());
         }
-        if (cdelta != 0) {
+
+        auto& ceiling = sector->m_splits.second;
+        if (ceiling.m_dirty) {
+            float cdelta = sector->ceilingheight.toFloat() - ceiling.m_baseHeight;
             for (size_t i = 0; i < ceiling.m_affectedVertices.size(); i++) {
                 auto& entry = ceiling.m_affectedVertices[i];
                 if (entry.m_mode > 0)
@@ -105,12 +109,9 @@ void DoomLayer::update() {
                 if (entry.m_mode != 1)
                     entry.m_vertex->m_position.y = ceiling.m_baseHeights[i] + cdelta;
             }
+            for (auto& mesh : ceiling.m_affectedMeshes)
+                resendMeshes.insert(mesh.get());
         }
-
-        for (auto& mesh : floor.m_affectedMeshes)
-            resendMeshes.insert(mesh.get());
-        for (auto& mesh : ceiling.m_affectedMeshes)
-            resendMeshes.insert(mesh.get());
     }
 
     for (auto& mesh : resendMeshes) {
@@ -153,6 +154,16 @@ void DoomLayer::gui() {
         ImGui::Begin("Settings");
         ImGui::InputFloat("Camera Speed", &m_cameraSpeed);
         ImGui::InputFloat("Camera Sensitivity", &m_cameraSens);
+        doom::Player* pl = m_game->m_playerInfo[m_game->m_consolePlayer].m_player;
+        if (pl) {
+            bool noclip = pl->cheats & doom::CF_NOCLIP;
+            if (ImGui::Checkbox("Noclip", &noclip)) {
+                if (noclip)
+                    pl->cheats |= doom::CF_NOCLIP;
+                else
+                    pl->cheats &= ~doom::CF_NOCLIP;
+            }
+        }
         // auto window = App::get()->getWindow();
         // if(ImGui::Button("Toggle Fullscreen")) window->setFullscreen(!window->isFullscreen());
         ImGui::End();

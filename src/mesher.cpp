@@ -1,4 +1,5 @@
 #include "mesher.hpp"
+#include "ankerl/unordered_dense.h"
 #include "doom/specials.hpp"
 #include "glm/common.hpp"
 #include "glm/geometric.hpp"
@@ -11,7 +12,6 @@
 
 #include <algorithm>
 #include <cstdint>
-#include <unordered_map>
 #include <unordered_set>
 
 struct SplitPrepare {
@@ -26,7 +26,7 @@ struct SplitPrepare {
         const doom::Fixed* m_ceilingHeight = nullptr;
         bool m_unpegged = false;
     };
-    std::unordered_map<std::shared_ptr<Mesh>, std::vector<Entry>> m_affected;
+    ankerl::unordered_dense::map<std::shared_ptr<Mesh>, std::vector<Entry>> m_affected;
 };
 
 static std::unordered_set<int16_t> s_moving{
@@ -45,7 +45,7 @@ Mesher::Mesher(const wad::Map& map, const doom::Map& dmap)
     m_vs = assetManager->getShader("shader.hlsl", "VSMain", ShaderType::Vertex, ShaderLanguage::HLSL);
     m_ps = assetManager->getShader("shader.hlsl", "PSMain", ShaderType::Pixel, ShaderLanguage::HLSL);
 
-    std::unordered_map<int16_t, std::vector<int64_t>> tags;
+    ankerl::unordered_dense::map<int16_t, std::vector<int64_t>> tags;
 
     for (int64_t i = 0; i < map.getSectors().size(); i++) {
         tags[map.getSectors()[i].m_tag].push_back(i);
@@ -427,7 +427,7 @@ template <> struct std::hash<WallKey> {
 OptimizedWalls Mesher::optimizeWalls(std::vector<WallResult> meshes) {
     OptimizedWalls out;
 
-    std::unordered_map<WallKey, std::vector<WallResult>> materialMeshes;
+    ankerl::unordered_dense::map<WallKey, std::vector<WallResult>> materialMeshes;
 
     for (const auto& mesh : meshes) {
         bool bothSectorsAreStationary = true;
@@ -435,7 +435,7 @@ OptimizedWalls Mesher::optimizeWalls(std::vector<WallResult> meshes) {
         materialMeshes[key].push_back(mesh);
     }
 
-    std::unordered_map<int64_t, std::pair<SplitPrepare, SplitPrepare>> splits;
+    ankerl::unordered_dense::map<int64_t, std::pair<SplitPrepare, SplitPrepare>> splits;
 
     for (auto& pair : materialMeshes) {
         auto& vec = pair.second;
@@ -570,7 +570,7 @@ template <> struct std::hash<GroundKey> {
 std::vector<GroundResult> Mesher::optimizeGround(std::vector<GroundResult> results) {
     std::vector<GroundResult> out;
 
-    std::unordered_map<GroundKey, std::vector<GroundResult>> groundMeshes;
+    ankerl::unordered_dense::map<GroundKey, std::vector<GroundResult>> groundMeshes;
 
     for (const auto& result : results) {
         GroundKey key{result.m_material.get(), result.m_ceiling};
@@ -725,7 +725,7 @@ std::vector<Shape> Mesher::detectShapesNew(int sectorIdx) {
 }
 
 std::vector<std::shared_ptr<ShapeNewTreeNode>> Mesher::buildTrees(std::vector<Shape>& shapes) {
-    std::unordered_map<const Shape*, std::shared_ptr<ShapeNewTreeNode>> map;
+    ankerl::unordered_dense::map<const Shape*, std::shared_ptr<ShapeNewTreeNode>> map;
 
     for (size_t i = 0; i < shapes.size(); i++) {
         const Shape* ptr = &shapes[i];
