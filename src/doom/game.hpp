@@ -46,7 +46,7 @@ class Game {
 public:
     Game();
 
-    void tick();
+    void tick(bool canMove);
     void loadMap(const wad::Map& map);
     void playerReborn(int player);
     void initSpriteDefs();
@@ -167,6 +167,8 @@ public:
     bool m_shortTics = false;
     bool m_movementSmooth = true;
     bool m_noInterpolateView = false;
+    bool m_freeAim = false;
+    bool m_weaponRecoil = false;
     std::array<int, NUMAMMO> m_maxAmmo = {200, 50, 300, 50, 0, 0};
     std::array<int, NUMAMMO> m_clipAmmo = { 10,  4,  20,  1, 0, 0};
 

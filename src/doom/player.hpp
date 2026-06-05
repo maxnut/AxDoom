@@ -20,10 +20,10 @@ enum PsprNum
 
 struct PspDef
 {
-  State *state;       /* a NULL state means not active */
-  int     tics;
-  Fixed sx;
-  Fixed sy;
+  State *state = nullptr;       /* a NULL state means not active */
+  int     tics = 0;
+  Fixed sx = 0;
+  Fixed sy = 0;
 };
 
 enum
@@ -116,6 +116,12 @@ enum ArtifactType {
 
 constexpr int NUMINVENTORYSLOTS = HEXEN_NUMARTIFACTS;
 
+struct Aim {
+    Angle m_angle = 0;
+    Fixed m_slope = 0;
+    Fixed m_zOffset = 0;  
+};
+
 class Player : public Mobj {
 public:
     Player(Game* game) : Mobj(game) {}
@@ -140,6 +146,18 @@ public:
     void calcHeight();
     void inSpecialSector();
     void onSpecialFlat(int floorType);
+    void fireWeapon();
+    bool checkAmmo();
+    void subtractAmmo(int vanillaAmount);
+    void aimBad(Angle angle, Aim& aim, uint64_t targetMask);
+    void bulletSlope();
+    void fireSomething(int adder);
+    void gunShot(bool accurate);
+
+    static void weaponReady(Player& player, PspDef& psp);
+    static void raise(Player& player, PspDef& psp);
+    static void lower(Player& player, PspDef& psp);
+    static void firePistol(Player& player, PspDef& psp);
 
 public:
 
@@ -267,6 +285,8 @@ public:
     byte hazardinterval = 0;
 
     bool m_onGround = false;
+
+    static Fixed s_bulletSlope;
 };
 
 struct PlayerInfo {

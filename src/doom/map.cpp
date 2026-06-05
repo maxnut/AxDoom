@@ -1,5 +1,7 @@
 #include "map.hpp"
 #include "cast.hpp"
+#include "doom/angle.hpp"
+#include "doom/linespecial.hpp"
 #include "doom/map_format.hpp"
 #include "doom/map_types.hpp"
 #include "doom/math.hpp"
@@ -2462,6 +2464,349 @@ bool Map::PTRUseTraverse(Intercept& in) {
         ? //e6y
         true
         : false;
+}
+
+Fixed Map::aimLineAttack(Mobj* t1, Angle angle, Fixed distance, uint64_t mask) {
+    t1 = Mobj::substNullMobj(t1->ref(), m_game).get();
+
+    angle.m_value >>= ANGLETOFINESHIFT;
+    m_shootThing = t1;
+
+    Fixed x2 = t1->x + (distance >> FRACBITS) * m_game->m_fineCosine[angle];
+    Fixed y2 = t1->y + (distance >> FRACBITS) * m_game->m_fineSine[angle];
+    m_shootZ = t1->z + (t1->height >> 1) + 8 * FRACUNIT;
+
+    // can't shoot outside view angles
+
+    m_topSlope = 100 * FRACUNIT / 160;
+    m_bottomSlope = -100 * FRACUNIT / 160;
+
+    m_attackRange = distance;
+    m_lineTarget = NULL;
+
+    /* killough 8/2/98: prevent friends from aiming at friends */
+    m_aimFlagsMask = mask;
+
+    pathTraverse(t1->x, t1->y, x2, y2, PT_ADDLINES | PT_ADDTHINGS, [&](Intercept& in) { return PTRAimTraverse(in); });
+
+    if (m_lineTarget)
+        return m_aimSlope;
+
+    return 0;
+}
+
+bool Map::PTRAimTraverse(Intercept& in) {
+    if (in.m_isaline) {
+        Linedef* li = in.m_d.line;
+
+        if (!(li->flags & (ML_TWOSIDED | ML_BLOCKEVERYTHING)))
+            return false; // stop
+
+        // Crosses a two sided line.
+        // A two sided line will restrict
+        // the possible target ranges.
+
+        lineOpening(*li, nullptr);
+
+        if (m_lineOpening.m_bottom >= m_lineOpening.m_top)
+            return false; // stop
+
+        Fixed dist = Fixed::mul(m_attackRange, in.m_frac);
+
+        // e6y: emulation of missed back side on two-sided lines.
+        // backsector can be NULL if overrun_missedbackside_emulate is 1
+        if (!li->backsector || li->frontsector->floorheight != li->backsector->floorheight) {
+            Fixed slope = Fixed::div(m_lineOpening.m_bottom - m_shootZ, dist);
+            if (slope > m_bottomSlope)
+                m_bottomSlope = slope;
+        }
+
+        // e6y: emulation of missed back side on two-sided lines.
+        if (!li->backsector || li->frontsector->ceilingheight != li->backsector->ceilingheight) {
+            Fixed slope = Fixed::div(m_lineOpening.m_top - m_shootZ, dist);
+            if (slope < m_topSlope)
+                m_topSlope = slope;
+        }
+
+        if (m_topSlope <= m_bottomSlope)
+            return false; // stop
+
+        return true; // shot continues
+    }
+
+    // shoot a thing
+
+    Mobj* th = in.m_d.thing;
+    if (th == m_shootThing)
+        return true; // can't shoot self
+
+    if (!(th->flags & MF_SHOOTABLE))
+        return true; // corpse or something
+
+    if (m_game->isHeretic() && th->type == HERETIC_MT_POD)
+        return true; // Can't auto-aim at pods
+
+    Player* thPlayer = dyn_cast<Player>(th);
+    if (m_game->isHexen() && thPlayer && m_game->m_netGame &&
+        !m_game->m_deathmatch) { // don't aim at fellow co-op players
+        return true;
+    }
+
+    /* killough 7/19/98, 8/2/98:
+   * friends don't aim at friends (except players), at least not first
+   */
+    if (th->flags & m_shootThing->flags & m_aimFlagsMask && !thPlayer)
+        return true;
+
+    // check angles to see if the thing can be aimed at
+
+    Fixed dist = Fixed::mul(m_attackRange, in.m_frac);
+    Fixed thingtopslope = Fixed::div(th->z + th->height - m_shootZ, dist);
+
+    if (thingtopslope < m_bottomSlope)
+        return true; // shot over the thing
+
+    Fixed thingbottomslope = Fixed::div(th->z - m_shootZ, dist);
+
+    if (thingbottomslope > m_topSlope)
+        return true; // shot under the thing
+
+    // this thing can be hit!
+
+    if (thingtopslope > m_topSlope)
+        thingtopslope = m_topSlope;
+
+    if (thingbottomslope < m_bottomSlope)
+        thingbottomslope = m_bottomSlope;
+
+    m_aimSlope = (thingtopslope + thingbottomslope) / 2;
+    m_lineTarget = th;
+
+    return false; // don't go any farther
+}
+
+void Map::lineAttack(Mobj* t1, Angle angle, Fixed distance, Fixed slope, int damage) {
+    angle.m_value >>= ANGLETOFINESHIFT;
+    m_shootThing = t1;
+    m_laDamage = damage;
+    Fixed x2 = t1->x + (distance >> FRACBITS) * m_game->m_fineCosine[angle];
+    Fixed y2 = t1->y + (distance >> FRACBITS) * m_game->m_fineSine[angle];
+    m_shootZ = t1->z + (t1->height >> 1) + 8 * FRACUNIT;
+    if (m_game->isHexen()) {
+        m_shootZ -= t1->floorclip;
+    } else if (t1->flags2 & MF2_FEETARECLIPPED) {
+        m_shootZ -= FOOTCLIPSIZE;
+    }
+    m_attackRange = distance;
+    m_aimSlope = slope;
+
+    if (pathTraverse(t1->x, t1->y, x2, y2, PT_ADDLINES | PT_ADDTHINGS, [&](Intercept& in){return PTRShootTraverse(in);})) {
+        // if (m_game->isHexen()) { TODO pufftype
+        //     switch (PuffType) {
+        //     case HEXEN_MT_PUNCHPUFF:
+        //         S_StartMobjSound(t1, hexen_sfx_fighter_punch_miss);
+        //         break;
+        //     case HEXEN_MT_HAMMERPUFF:
+        //     case HEXEN_MT_AXEPUFF:
+        //     case HEXEN_MT_AXEPUFF_GLOW:
+        //         S_StartMobjSound(t1, hexen_sfx_fighter_hammer_miss);
+        //         break;
+        //     case HEXEN_MT_FLAMEPUFF:
+        //         P_SpawnPuff(x2, y2, shootz + FixedMul(slope, distance));
+        //         break;
+        //     default:
+        //         break;
+        //     }
+        // }
+    }
+}
+
+bool Map::PTRShootTraverse(Intercept& in) {
+    Fixed x;
+    Fixed y;
+    Fixed z;
+    Fixed frac;
+
+    Mobj* th = nullptr;
+
+    Fixed slope;
+    Fixed dist;
+    Fixed thingtopslope;
+    Fixed thingbottomslope;
+
+    if (in.m_isaline) {
+        Linedef* li = in.m_d.line;
+
+        if (li->special)
+            m_game->m_mapFormat->shootSpecialLine(m_shootThing, li);
+
+        if (m_game->m_mapFormat->zdoom && li->special == zl_line_horizon)
+            return false;
+
+        if (li->flags & ML_TWOSIDED &&
+            !(li->flags & (ML_BLOCKEVERYTHING | ML_BLOCKHITSCAN))) { // crosses a two sided (really 2s) line
+            lineOpening(*li, NULL);
+            dist = Fixed::mul(m_attackRange, in.m_frac);
+
+            // killough 11/98: simplify
+
+            // e6y: emulation of missed back side on two-sided lines.
+            // backsector can be NULL if overrun_missedbackside_emulate is 1
+            if (!li->backsector) {
+                if ((slope = Fixed::div(m_lineOpening.m_bottom - m_shootZ, dist)) <= m_aimSlope &&
+                    (slope = Fixed::div(m_lineOpening.m_top - m_shootZ, dist)) >= m_aimSlope)
+                    return true; // shot continues
+            } else if ((li->frontsector->floorheight == li->backsector->floorheight ||
+                        (slope = Fixed::div(m_lineOpening.m_bottom - m_shootZ, dist)) <= m_aimSlope) &&
+                       (li->frontsector->ceilingheight == li->backsector->ceilingheight ||
+                        (slope = Fixed::div(m_lineOpening.m_top - m_shootZ, dist)) >= m_aimSlope))
+                return true; // shot continues
+        }
+
+        // hit line
+        // position a bit closer
+
+        if (m_game->m_freeAim) {
+            int64_t real_z;
+            int side = m_game->m_mapFormat->pointOnLineSide(m_trace.m_x, m_trace.m_y, *li);
+            Sector* sec = side ? li->backsector : li->frontsector;
+
+            real_z = (int64_t)m_shootZ + Fixed::mul64(m_aimSlope, Fixed::mul(in.m_frac, m_attackRange));
+            z = real_z > INT_MAX ? INT_MAX : real_z < INT_MIN ? INT_MIN : real_z;
+
+            if (sec && sec->floorheight > z) {
+                Fixed dist;
+
+                if (sec->floorpic.m_name == m_game->m_skyFlatName)
+                    return false;
+
+                z = sec->floorheight;
+                dist = Fixed::div(z - m_shootZ, m_aimSlope);
+                frac = Fixed::div(dist, m_attackRange);
+            } else if (sec && sec->ceilingheight < z) {
+                Fixed dist;
+
+                if (sec->ceilingpic.m_name == m_game->m_skyFlatName)
+                    return false;
+
+                // puff spawn height is +/- (255 << 10)
+                z = sec->ceilingheight - m_game->m_mobjInfo[MT_PUFF].m_height - (255 << 10);
+                dist = Fixed::div(z - m_shootZ, m_aimSlope);
+                frac = Fixed::div(dist, m_attackRange);
+            } else {
+                frac = in.m_frac - Fixed::div(4 * FRACUNIT, m_attackRange);
+                z = m_shootZ + Fixed::mul(m_aimSlope, Fixed::mul(frac, m_attackRange));
+            }
+        } else {
+            frac = in.m_frac - Fixed::div(4 * FRACUNIT, m_attackRange);
+            z = m_shootZ + Fixed::mul(m_aimSlope, Fixed::mul(frac, m_attackRange));
+
+            if (li->frontsector->ceilingpic.m_name == m_game->m_skyFlatName) {
+                // don't shoot the sky!
+
+                if (z > li->frontsector->ceilingheight)
+                    return false;
+
+                // it's a sky hack wall
+
+                if (li->backsector && li->backsector->ceilingpic.m_name == m_game->m_skyFlatName)
+
+                    // fix bullet-eaters -- killough:
+                    // WARNING: Almost all demos will lose sync without this
+                    // demo_compatibility flag check!!! killough 1/18/98
+                    if (m_game->hasDemoCompatibility() || li->backsector->ceilingheight < z)
+                        return false;
+            }
+        }
+
+        x = m_trace.m_x + Fixed::mul(m_trace.m_dx, frac);
+        y = m_trace.m_y + Fixed::mul(m_trace.m_dy, frac);
+
+        // TODO damage linedef
+        // if (li->health) {
+        //     dsda_DamageLinedef(li, shootthing, la_damage);
+        // }
+
+        // Spawn bullet puffs.
+
+        m_game->m_playManager.spawnPuff(x, y, z);
+
+        // don't go any farther
+
+        return false;
+    }
+
+    // shoot a thing
+
+    th = in.m_d.thing;
+    if (th == m_shootThing)
+        return true; // can't shoot self
+
+    if (!(th->flags & MF_SHOOTABLE))
+        return true; // corpse or something
+
+    Player* shootthingPlayer = dyn_cast<Player>(m_shootThing);
+
+    if (m_game->isHeretic() && th->flags & MF_SHADOW && shootthingPlayer->readyweapon == wp_staff)
+        return true;
+
+    // check angles to see if the thing can be aimed at
+
+    dist = Fixed::mul(m_attackRange, in.m_frac);
+    thingtopslope = Fixed::div(th->z + th->height - m_shootZ, dist);
+
+    if (thingtopslope < m_aimSlope)
+        return true; // shot over the thing
+
+    thingbottomslope = Fixed::div(th->z - m_shootZ, dist);
+
+    if (thingbottomslope > m_aimSlope)
+        return true; // shot under the thing
+
+    // hit thing
+    // position a bit closer
+
+    frac = in.m_frac - Fixed::div(10 * FRACUNIT, m_attackRange);
+
+    x = m_trace.m_x + Fixed::mul(m_trace.m_dx, frac);
+    y = m_trace.m_y + Fixed::mul(m_trace.m_dy, frac);
+    z = m_shootZ + Fixed::mul(m_aimSlope, Fixed::mul(frac, m_attackRange));
+
+    // Spawn bullet puffs or blod spots,
+    // depending on target type.
+    // TODO heretic PuffType
+    // if (heretic && PuffType == HERETIC_MT_BLASTERPUFF1) { // Make blaster big puff
+    //     mobj_t* mo;
+    //     mo = P_SpawnMobj(x, y, z, HERETIC_MT_BLASTERPUFF2);
+    //     S_StartMobjSound(mo, heretic_sfx_blshit);
+    // } else {
+    if (m_game->isRaven() || in.m_d.thing->flags & MF_NOBLOOD)
+        m_game->m_playManager.spawnPuff(x, y, z);
+    else
+        m_game->m_playManager.spawnBlood(x, y, z, m_laDamage, th);
+    // }
+
+    if (m_laDamage) {
+        if (m_game->isRaven() && !(in.m_d.thing->flags & MF_NOBLOOD) && !(in.m_d.thing->flags2 & MF2_INVULNERABLE)) {
+            // if (PuffType == HEXEN_MT_AXEPUFF || PuffType == HEXEN_MT_AXEPUFF_GLOW) {
+            //     P_BloodSplatter2(x, y, z, in.d.thing);
+            // }
+            if (m_game->m_rng.random(pr_heretic) < 192) {
+                m_game->m_playManager.bloodSplatter(x, y, z, in.m_d.thing);
+            }
+        }
+
+        // if (hexen && PuffType == HEXEN_MT_FLAMEPUFF2) { // Cleric FlameStrike does fire damage
+        //     extern mobj_t LavaInflictor;
+
+        //     P_DamageMobj(th, &LavaInflictor, shootthing, m_laDamage);
+        // } else {
+        th->dealDamage(m_shootThing, m_shootThing, m_laDamage);
+        // }
+    }
+
+    // don't go any farther
+    return false;
 }
 
 }

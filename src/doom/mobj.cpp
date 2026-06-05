@@ -60,7 +60,7 @@ void Mobj::unlinkFromPosition() {
     if (!(flags & MF_NOSECTOR)) {
         std::erase(subsector->sector->m_mobjs, this);
         m_touchingSectors.clear();
-        std::erase_if(subsector->sector->m_touchingMobjs, [&](const SecNode& node){return this == node.m_mobj;});
+        std::erase_if(subsector->sector->m_touchingMobjs, [&](const SecNode& node) { return this == node.m_mobj; });
         subsector = nullptr;
     }
 
@@ -73,7 +73,7 @@ void Mobj::unlinkFromPosition() {
 void Mobj::linkFromPosition() {
     Subsector* ss = subsector = m_game->pointInSubsector(x, y);
 
-    if(!ss) {
+    if (!ss) {
         std::cout << std::format("Mobj can't find subsector! {} {}\n", x.toFloat(), y.toFloat());
         m_game->pointInSubsector(x, y);
         markForDeletion();
@@ -144,16 +144,13 @@ void Mobj::kill(Mobj* source) {
     // heretic
     flags2 &= ~MF2_PASSMOBJ;
 
-    // if (
-    //     m_game->isMBF21() || (
-    //     m_game->m_compLevel == mbf_compatibility &&
-    //     !prboom_comp[PC_MBF_REMOVE_THINKER_IN_KILLMOBJ].state
-    //     )
-    // )
-    // {
-    //     // killough 8/29/98: remove from threaded list
-    //     m_game->m_playManager.updateThinkerClass(shared_from_this());
-    // }
+    if (m_game->isMBF21() ||
+        (m_game->m_compLevel == mbf_compatibility /*&&
+        !prboom_comp[PC_MBF_REMOVE_THINKER_IN_KILLMOBJ].state TODO prboom comp */
+         )) {
+        // killough 8/29/98: remove from threaded list
+        m_game->m_playManager.updateThinkerClass(shared_from_this());
+    }
 
     if (!((flags ^ MF_COUNTKILL) & (MF_FRIEND | MF_COUNTKILL)))
         m_game->m_totalLive--;
@@ -705,7 +702,7 @@ void Mobj::dealDamage(Mobj* inflictor, Mobj* source, int damage) {
             }
         }
 
-        target->kill(source);
+        kill(source);
         return;
     }
 
@@ -1855,6 +1852,71 @@ void Mobj::think() {
 
         // P_NightmareRespawn(mobj); TODO nightmare respawn
     }
+}
+
+// Certain functions assume that a mobj_t pointer is non-NULL,
+// causing a crash in some situations where it is NULL.  Vanilla
+// Doom did not crash because of the lack of proper memory
+// protection. This function substitutes NULL pointers for
+// pointers to a dummy mobj, to avoid a crash.
+std::shared_ptr<Mobj> Mobj::substNullMobj(std::shared_ptr<Mobj> mobj, Game* game) {
+    if (mobj == NULL) {
+        static std::shared_ptr<Mobj> dummy_mobj = std::make_shared<Mobj>(game);
+
+        dummy_mobj->x = 0;
+        dummy_mobj->y = 0;
+        dummy_mobj->z = 0;
+        dummy_mobj->flags = 0;
+
+        mobj = dummy_mobj;
+    }
+
+    return mobj;
+}
+
+void Mobj::scream(Mobj& mobj) {
+    // TODO sound
+    // int sound;
+
+    // if (heretic)
+    //     return Heretic_A_Scream(actor);
+    // if (hexen)
+    //     return Hexen_A_Scream(actor);
+
+    // switch (actor->info->deathsound) {
+    // case 0:
+    //     return;
+
+    // case sfx_podth1:
+    // case sfx_podth2:
+    // case sfx_podth3:
+    //     sound = sfx_podth1 + P_Random(pr_scream) % 3;
+    //     break;
+
+    // case sfx_bgdth1:
+    // case sfx_bgdth2:
+    //     sound = sfx_bgdth1 + P_Random(pr_scream) % 2;
+    //     break;
+
+    // default:
+    //     sound = actor->info->deathsound;
+    //     break;
+    // }
+
+    // // Check for bosses.
+    // if (actor->flags2 & (MF2_BOSS | MF2_FULLVOLSOUNDS))
+    //     S_StartVoidSound(sound); // full volume
+    // else
+    //     S_StartMobjSound(actor, sound);
+}
+
+void Mobj::pain(Mobj& mobj) {
+    //   if (mobj->info->painsound) TODO sound
+    //     S_StartMobjSound(mobj, mobj->info->painsound);
+}
+
+void Mobj::fall(Mobj& mobj) {
+    mobj.flags &= ~MF_SOLID;
 }
 
 }

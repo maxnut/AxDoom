@@ -227,14 +227,13 @@ void TicCmdBuilder::buildTicCmd(TicCmd& cmd) {
     //     }
     // }
 
-    bool mouseLook = false;
-    bool freeAim = false;
+    bool mouseLook = true;
 
     if (consolePlayer.m_player && consolePlayer.m_player->pitch && !mouseLook) {
         queueExCmdLook(XC_LOOK_RESET);
     }
 
-    if (freeAim) {
+    if (m_game->m_freeAim) {
         short look = m_mouseLookY;
 
         if (look) {

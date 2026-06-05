@@ -42,6 +42,11 @@ public:
 
     std::shared_ptr<Mobj> ref() { return cast<Mobj>(shared_from_this()); }
 
+    static std::shared_ptr<Mobj> substNullMobj(std::shared_ptr<Mobj> mobj, Game* game);
+    static void scream(Mobj& mobj);
+    static void pain(Mobj& mobj);
+    static void fall(Mobj& mobj);
+
 public:
     Fixed x = 0, y = 0, z = 0;
     Angle angle = 0;

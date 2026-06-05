@@ -36,6 +36,7 @@ public:
     void appendSpecHit(Linedef* linedef) { m_specHits.push_back(linedef); }
     void startButton(Linedef* linedef, ButtonWhere where, LumpTexture* sw, int time);
     void changeSwitchTexture(Linedef* line, int useAgain);
+    void spawnPuff(Fixed x, Fixed y, Fixed z);
 
     CrushResult moveCeilingPlane(Sector* sector, Fixed speed, Fixed dest, int crush, int direction, bool hexencrush);
 

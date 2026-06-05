@@ -2,6 +2,7 @@
 #include "doom/map_format.hpp"
 #include "doom/mobj.hpp"
 #include "doom/play/map.hpp"
+#include "doom/player.hpp"
 #include "sounds.hpp"
 
 namespace doom {
@@ -51,25 +52,25 @@ MobjInfo::MobjInfo(const DoomMobjInfo& doomMobjInfo) {
 std::array<State, DOOM_NUMSTATES> g_doomStates = {
   State{SPR_TROO,0,-1,NULL,S_NULL,0,0},  // S_NULL
   {SPR_SHTG,4,0,/*A_Light0*/nullptr,S_NULL,0,0}, // S_LIGHTDONE
-  {SPR_PUNG,0,1,/*A_WeaponReady*/nullptr,S_PUNCH,0,0}, // S_PUNCH
-  {SPR_PUNG,0,1,/*A_Lower*/nullptr,S_PUNCHDOWN,0,0}, // S_PUNCHDOWN
-  {SPR_PUNG,0,1,/*A_Raise*/nullptr,S_PUNCHUP,0,0}, // S_PUNCHUP
+  {SPR_PUNG,0,1,StateFn{.pspFn = Player::weaponReady},S_PUNCH,0,0}, // S_PUNCH
+  {SPR_PUNG,0,1,StateFn{.pspFn=Player::lower},S_PUNCHDOWN,0,0}, // S_PUNCHDOWN
+  {SPR_PUNG,0,1,StateFn{.pspFn=Player::raise},S_PUNCHUP,0,0}, // S_PUNCHUP
   {SPR_PUNG,1,4,NULL,S_PUNCH2,0,0},   // S_PUNCH1
   {SPR_PUNG,2,4,/*A_Punch*/nullptr,S_PUNCH3,0,0},  // S_PUNCH2
   {SPR_PUNG,3,5,NULL,S_PUNCH4,0,0},   // S_PUNCH3
   {SPR_PUNG,2,4,NULL,S_PUNCH5,0,0},   // S_PUNCH4
   {SPR_PUNG,1,5,/*A_ReFire*/nullptr,S_PUNCH,0,0},  // S_PUNCH5
-  {SPR_PISG,0,1,/*A_WeaponReady*/nullptr,S_PISTOL,0,0},// S_PISTOL
-  {SPR_PISG,0,1,/*A_Lower*/nullptr,S_PISTOLDOWN,0,0},  // S_PISTOLDOWN
-  {SPR_PISG,0,1,/*A_Raise*/nullptr,S_PISTOLUP,0,0},  // S_PISTOLUP
+  {SPR_PISG,0,1,StateFn{.pspFn = Player::weaponReady},S_PISTOL,0,0},// S_PISTOL
+  {SPR_PISG,0,1,StateFn{.pspFn=Player::lower},S_PISTOLDOWN,0,0},  // S_PISTOLDOWN
+  {SPR_PISG,0,1,StateFn{.pspFn=Player::raise},S_PISTOLUP,0,0},  // S_PISTOLUP
   {SPR_PISG,0,4,NULL,S_PISTOL2,0,0},  // S_PISTOL1
-  {SPR_PISG,1,6,/*A_FirePistol*/nullptr,S_PISTOL3,0,0},// S_PISTOL2
+  {SPR_PISG,1,6,StateFn{.pspFn=Player::firePistol},S_PISTOL3,0,0},// S_PISTOL2
   {SPR_PISG,2,4,NULL,S_PISTOL4,0,0},  // S_PISTOL3
   {SPR_PISG,1,5,/*A_ReFire*/nullptr,S_PISTOL,0,0}, // S_PISTOL4
   {SPR_PISF,32768,7,/*A_Light1*/nullptr,S_LIGHTDONE,0,0},  // S_PISTOLFLASH
-  {SPR_SHTG,0,1,/*A_WeaponReady*/nullptr,S_SGUN,0,0},  // S_SGUN
-  {SPR_SHTG,0,1,/*A_Lower*/nullptr,S_SGUNDOWN,0,0},  // S_SGUNDOWN
-  {SPR_SHTG,0,1,/*A_Raise*/nullptr,S_SGUNUP,0,0},  // S_SGUNUP
+  {SPR_SHTG,0,1,StateFn{.pspFn = Player::weaponReady},S_SGUN,0,0},  // S_SGUN
+  {SPR_SHTG,0,1,StateFn{.pspFn=Player::lower},S_SGUNDOWN,0,0},  // S_SGUNDOWN
+  {SPR_SHTG,0,1,StateFn{.pspFn=Player::raise},S_SGUNUP,0,0},  // S_SGUNUP
   {SPR_SHTG,0,3,NULL,S_SGUN2,0,0},  // S_SGUN1
   {SPR_SHTG,0,7,/*A_FireShotgun*/nullptr,S_SGUN3,0,0}, // S_SGUN2
   {SPR_SHTG,1,5,NULL,S_SGUN4,0,0},  // S_SGUN3
@@ -81,9 +82,9 @@ std::array<State, DOOM_NUMSTATES> g_doomStates = {
   {SPR_SHTG,0,7,/*A_ReFire*/nullptr,S_SGUN,0,0}, // S_SGUN9
   {SPR_SHTF,32768,4,/*A_Light1*/nullptr,S_SGUNFLASH2,0,0}, // S_SGUNFLASH1
   {SPR_SHTF,32769,3,/*A_Light2*/nullptr,S_LIGHTDONE,0,0},  // S_SGUNFLASH2
-  {SPR_SHT2,0,1,/*A_WeaponReady*/nullptr,S_DSGUN,0,0}, // S_DSGUN
-  {SPR_SHT2,0,1,/*A_Lower*/nullptr,S_DSGUNDOWN,0,0}, // S_DSGUNDOWN
-  {SPR_SHT2,0,1,/*A_Raise*/nullptr,S_DSGUNUP,0,0}, // S_DSGUNUP
+  {SPR_SHT2,0,1,StateFn{.pspFn = Player::weaponReady},S_DSGUN,0,0}, // S_DSGUN
+  {SPR_SHT2,0,1,StateFn{.pspFn=Player::lower},S_DSGUNDOWN,0,0}, // S_DSGUNDOWN
+  {SPR_SHT2,0,1,StateFn{.pspFn=Player::raise},S_DSGUNUP,0,0}, // S_DSGUNUP
   {SPR_SHT2,0,3,NULL,S_DSGUN2,0,0}, // S_DSGUN1
   {SPR_SHT2,0,7,/*A_FireShotgun2*/nullptr,S_DSGUN3,0,0}, // S_DSGUN2
   {SPR_SHT2,1,7,NULL,S_DSGUN4,0,0}, // S_DSGUN3
@@ -98,17 +99,17 @@ std::array<State, DOOM_NUMSTATES> g_doomStates = {
   {SPR_SHT2,0,3,NULL,S_DSGUNDOWN,0,0},  // S_DSNR2
   {SPR_SHT2,32776,5,/*A_Light1*/nullptr,S_DSGUNFLASH2,0,0},  // S_DSGUNFLASH1
   {SPR_SHT2,32777,4,/*A_Light2*/nullptr,S_LIGHTDONE,0,0},  // S_DSGUNFLASH2
-  {SPR_CHGG,0,1,/*A_WeaponReady*/nullptr,S_CHAIN,0,0}, // S_CHAIN
-  {SPR_CHGG,0,1,/*A_Lower*/nullptr,S_CHAINDOWN,0,0}, // S_CHAINDOWN
-  {SPR_CHGG,0,1,/*A_Raise*/nullptr,S_CHAINUP,0,0}, // S_CHAINUP
+  {SPR_CHGG,0,1,StateFn{.pspFn = Player::weaponReady},S_CHAIN,0,0}, // S_CHAIN
+  {SPR_CHGG,0,1,StateFn{.pspFn=Player::lower},S_CHAINDOWN,0,0}, // S_CHAINDOWN
+  {SPR_CHGG,0,1,StateFn{.pspFn=Player::raise},S_CHAINUP,0,0}, // S_CHAINUP
   {SPR_CHGG,0,4,/*A_FireCGun*/nullptr,S_CHAIN2,0,0}, // S_CHAIN1
   {SPR_CHGG,1,4,/*A_FireCGun*/nullptr,S_CHAIN3,0,0}, // S_CHAIN2
   {SPR_CHGG,1,0,/*A_ReFire*/nullptr,S_CHAIN,0,0},  // S_CHAIN3
   {SPR_CHGF,32768,5,/*A_Light1*/nullptr,S_LIGHTDONE,0,0},  // S_CHAINFLASH1
   {SPR_CHGF,32769,5,/*A_Light2*/nullptr,S_LIGHTDONE,0,0},  // S_CHAINFLASH2
-  {SPR_MISG,0,1,/*A_WeaponReady*/nullptr,S_MISSILE,0,0}, // S_MISSILE
-  {SPR_MISG,0,1,/*A_Lower*/nullptr,S_MISSILEDOWN,0,0}, // S_MISSILEDOWN
-  {SPR_MISG,0,1,/*A_Raise*/nullptr,S_MISSILEUP,0,0}, // S_MISSILEUP
+  {SPR_MISG,0,1,StateFn{.pspFn = Player::weaponReady},S_MISSILE,0,0}, // S_MISSILE
+  {SPR_MISG,0,1,StateFn{.pspFn=Player::lower},S_MISSILEDOWN,0,0}, // S_MISSILEDOWN
+  {SPR_MISG,0,1,StateFn{.pspFn=Player::raise},S_MISSILEUP,0,0}, // S_MISSILEUP
   {SPR_MISG,1,8,/*A_GunFlash*/nullptr,S_MISSILE2,0,0}, // S_MISSILE1
   {SPR_MISG,1,12,/*A_FireMissile*/nullptr,S_MISSILE3,0,0}, // S_MISSILE2
   {SPR_MISG,1,0,/*A_ReFire*/nullptr,S_MISSILE,0,0},  // S_MISSILE3
@@ -116,23 +117,23 @@ std::array<State, DOOM_NUMSTATES> g_doomStates = {
   {SPR_MISF,32769,4,NULL,S_MISSILEFLASH3,0,0},  // S_MISSILEFLASH2
   {SPR_MISF,32770,4,/*A_Light2*/nullptr,S_MISSILEFLASH4,0,0},  // S_MISSILEFLASH3
   {SPR_MISF,32771,4,/*A_Light2*/nullptr,S_LIGHTDONE,0,0},  // S_MISSILEFLASH4
-  {SPR_SAWG,2,4,/*A_WeaponReady*/nullptr,S_SAWB,0,0},  // S_SAW
-  {SPR_SAWG,3,4,/*A_WeaponReady*/nullptr,S_SAW,0,0}, // S_SAWB
-  {SPR_SAWG,2,1,/*A_Lower*/nullptr,S_SAWDOWN,0,0}, // S_SAWDOWN
-  {SPR_SAWG,2,1,/*A_Raise*/nullptr,S_SAWUP,0,0}, // S_SAWUP
+  {SPR_SAWG,2,4,StateFn{.pspFn = Player::weaponReady},S_SAWB,0,0},  // S_SAW
+  {SPR_SAWG,3,4,StateFn{.pspFn = Player::weaponReady},S_SAW,0,0}, // S_SAWB
+  {SPR_SAWG,2,1,StateFn{.pspFn=Player::lower},S_SAWDOWN,0,0}, // S_SAWDOWN
+  {SPR_SAWG,2,1,StateFn{.pspFn=Player::raise},S_SAWUP,0,0}, // S_SAWUP
   {SPR_SAWG,0,4,/*A_Saw*/nullptr,S_SAW2,0,0}, // S_SAW1
   {SPR_SAWG,1,4,/*A_Saw*/nullptr,S_SAW3,0,0},  // S_SAW2
   {SPR_SAWG,1,0,/*A_ReFire*/nullptr,S_SAW,0,0},  // S_SAW3
-  {SPR_PLSG,0,1,/*A_WeaponReady*/nullptr,S_PLASMA,0,0},  // S_PLASMA
-  {SPR_PLSG,0,1,/*A_Lower*/nullptr,S_PLASMADOWN,0,0},  // S_PLASMADOWN
-  {SPR_PLSG,0,1,/*A_Raise*/nullptr,S_PLASMAUP,0,0},  // S_PLASMAUP
+  {SPR_PLSG,0,1,StateFn{.pspFn = Player::weaponReady},S_PLASMA,0,0},  // S_PLASMA
+  {SPR_PLSG,0,1,StateFn{.pspFn=Player::lower},S_PLASMADOWN,0,0},  // S_PLASMADOWN
+  {SPR_PLSG,0,1,StateFn{.pspFn=Player::raise},S_PLASMAUP,0,0},  // S_PLASMAUP
   {SPR_PLSG,0,3,/*A_FirePlasma*/nullptr,S_PLASMA2,0,0},  // S_PLASMA1
   {SPR_PLSG,1,20,/*A_ReFire*/nullptr,S_PLASMA,0,0},  // S_PLASMA2
   {SPR_PLSF,32768,4,/*A_Light1*/nullptr,S_LIGHTDONE,0,0},  // S_PLASMAFLASH1
   {SPR_PLSF,32769,4,/*A_Light1*/nullptr,S_LIGHTDONE,0,0},  // S_PLASMAFLASH2
-  {SPR_BFGG,0,1,/*A_WeaponReady*/nullptr,S_BFG,0,0}, // S_BFG
-  {SPR_BFGG,0,1,/*A_Lower*/nullptr,S_BFGDOWN,0,0}, // S_BFGDOWN
-  {SPR_BFGG,0,1,/*A_Raise*/nullptr,S_BFGUP,0,0}, // S_BFGUP
+  {SPR_BFGG,0,1,StateFn{.pspFn = Player::weaponReady},S_BFG,0,0}, // S_BFG
+  {SPR_BFGG,0,1,StateFn{.pspFn=Player::lower},S_BFGDOWN,0,0}, // S_BFGDOWN
+  {SPR_BFGG,0,1,StateFn{.pspFn=Player::raise},S_BFGUP,0,0}, // S_BFGUP
   {SPR_BFGG,0,20,/*A_BFGsound*/nullptr,S_BFG2,0,0},  // S_BFG1
   {SPR_BFGG,1,10,/*A_GunFlash*/nullptr,S_BFG3,0,0},  // S_BFG2
   {SPR_BFGG,1,10,/*A_FireBFG*/nullptr,S_BFG4,0,0}, // S_BFG3
@@ -209,14 +210,14 @@ std::array<State, DOOM_NUMSTATES> g_doomStates = {
   {SPR_PLAY,6,4,/*A_Pain*/nullptr,S_PLAY,0,0}, // S_PLAY_PAIN2
   {SPR_PLAY,7,10,NULL,S_PLAY_DIE2,0,0}, // S_PLAY_DIE1
   {SPR_PLAY,8,10,/*A_PlayerScream*/nullptr,S_PLAY_DIE3,0,0}, // S_PLAY_DIE2
-  {SPR_PLAY,9,10,/*A_Fall*/nullptr,S_PLAY_DIE4,0,0}, // S_PLAY_DIE3
+  {SPR_PLAY,9,10,StateFn{.mobjFn=Mobj::fall},S_PLAY_DIE4,0,0}, // S_PLAY_DIE3
   {SPR_PLAY,10,10,NULL,S_PLAY_DIE5,0,0},  // S_PLAY_DIE4
   {SPR_PLAY,11,10,NULL,S_PLAY_DIE6,0,0},  // S_PLAY_DIE5
   {SPR_PLAY,12,10,NULL,S_PLAY_DIE7,0,0},  // S_PLAY_DIE6
   {SPR_PLAY,13,-1,NULL,S_NULL,0,0}, // S_PLAY_DIE7
   {SPR_PLAY,14,5,NULL,S_PLAY_XDIE2,0,0},  // S_PLAY_XDIE1
   {SPR_PLAY,15,5,/*A_XScream*/nullptr,S_PLAY_XDIE3,0,0}, // S_PLAY_XDIE2
-  {SPR_PLAY,16,5,/*A_Fall*/nullptr,S_PLAY_XDIE4,0,0},  // S_PLAY_XDIE3
+  {SPR_PLAY,16,5,StateFn{.mobjFn=Mobj::fall},S_PLAY_XDIE4,0,0},  // S_PLAY_XDIE3
   {SPR_PLAY,17,5,NULL,S_PLAY_XDIE5,0,0},  // S_PLAY_XDIE4
   {SPR_PLAY,18,5,NULL,S_PLAY_XDIE6,0,0},  // S_PLAY_XDIE5
   {SPR_PLAY,19,5,NULL,S_PLAY_XDIE7,0,0},  // S_PLAY_XDIE6
@@ -239,13 +240,13 @@ std::array<State, DOOM_NUMSTATES> g_doomStates = {
   {SPR_POSS,6,3,NULL,S_POSS_PAIN2,0,0}, // S_POSS_PAIN
   {SPR_POSS,6,3,/*A_Pain*/nullptr,S_POSS_RUN1,0,0},  // S_POSS_PAIN2
   {SPR_POSS,7,5,NULL,S_POSS_DIE2,0,0},  // S_POSS_DIE1
-  {SPR_POSS,8,5,/*A_Scream*/nullptr,S_POSS_DIE3,0,0},  // S_POSS_DIE2
-  {SPR_POSS,9,5,/*A_Fall*/nullptr,S_POSS_DIE4,0,0},  // S_POSS_DIE3
+  {SPR_POSS,8,5,StateFn{.mobjFn=Mobj::scream},S_POSS_DIE3,0,0},  // S_POSS_DIE2
+  {SPR_POSS,9,5,StateFn{.mobjFn=Mobj::fall},S_POSS_DIE4,0,0},  // S_POSS_DIE3
   {SPR_POSS,10,5,NULL,S_POSS_DIE5,0,0}, // S_POSS_DIE4
   {SPR_POSS,11,-1,NULL,S_NULL,0,0}, // S_POSS_DIE5
   {SPR_POSS,12,5,NULL,S_POSS_XDIE2,0,0},  // S_POSS_XDIE1
   {SPR_POSS,13,5,/*A_XScream*/nullptr,S_POSS_XDIE3,0,0}, // S_POSS_XDIE2
-  {SPR_POSS,14,5,/*A_Fall*/nullptr,S_POSS_XDIE4,0,0},  // S_POSS_XDIE3
+  {SPR_POSS,14,5,StateFn{.mobjFn=Mobj::fall},S_POSS_XDIE4,0,0},  // S_POSS_XDIE3
   {SPR_POSS,15,5,NULL,S_POSS_XDIE5,0,0},  // S_POSS_XDIE4
   {SPR_POSS,16,5,NULL,S_POSS_XDIE6,0,0},  // S_POSS_XDIE5
   {SPR_POSS,17,5,NULL,S_POSS_XDIE7,0,0},  // S_POSS_XDIE6
@@ -272,13 +273,13 @@ std::array<State, DOOM_NUMSTATES> g_doomStates = {
   {SPR_SPOS,6,3,NULL,S_SPOS_PAIN2,0,0}, // S_SPOS_PAIN
   {SPR_SPOS,6,3,/*A_Pain*/nullptr,S_SPOS_RUN1,0,0},  // S_SPOS_PAIN2
   {SPR_SPOS,7,5,NULL,S_SPOS_DIE2,0,0},  // S_SPOS_DIE1
-  {SPR_SPOS,8,5,/*A_Scream*/nullptr,S_SPOS_DIE3,0,0},  // S_SPOS_DIE2
-  {SPR_SPOS,9,5,/*A_Fall*/nullptr,S_SPOS_DIE4,0,0},  // S_SPOS_DIE3
+  {SPR_SPOS,8,5,StateFn{.mobjFn=Mobj::scream},S_SPOS_DIE3,0,0},  // S_SPOS_DIE2
+  {SPR_SPOS,9,5,StateFn{.mobjFn=Mobj::fall},S_SPOS_DIE4,0,0},  // S_SPOS_DIE3
   {SPR_SPOS,10,5,NULL,S_SPOS_DIE5,0,0}, // S_SPOS_DIE4
   {SPR_SPOS,11,-1,NULL,S_NULL,0,0}, // S_SPOS_DIE5
   {SPR_SPOS,12,5,NULL,S_SPOS_XDIE2,0,0},  // S_SPOS_XDIE1
   {SPR_SPOS,13,5,/*A_XScream*/nullptr,S_SPOS_XDIE3,0,0}, // S_SPOS_XDIE2
-  {SPR_SPOS,14,5,/*A_Fall*/nullptr,S_SPOS_XDIE4,0,0},  // S_SPOS_XDIE3
+  {SPR_SPOS,14,5,StateFn{.mobjFn=Mobj::fall},S_SPOS_XDIE4,0,0},  // S_SPOS_XDIE3
   {SPR_SPOS,15,5,NULL,S_SPOS_XDIE5,0,0},  // S_SPOS_XDIE4
   {SPR_SPOS,16,5,NULL,S_SPOS_XDIE6,0,0},  // S_SPOS_XDIE5
   {SPR_SPOS,17,5,NULL,S_SPOS_XDIE7,0,0},  // S_SPOS_XDIE6
@@ -321,8 +322,8 @@ std::array<State, DOOM_NUMSTATES> g_doomStates = {
   {SPR_VILE,16,5,NULL,S_VILE_PAIN2,0,0},  // S_VILE_PAIN
   {SPR_VILE,16,5,/*A_Pain*/nullptr,S_VILE_RUN1,0,0}, // S_VILE_PAIN2
   {SPR_VILE,16,7,NULL,S_VILE_DIE2,0,0}, // S_VILE_DIE1
-  {SPR_VILE,17,7,/*A_Scream*/nullptr,S_VILE_DIE3,0,0},  // S_VILE_DIE2
-  {SPR_VILE,18,7,/*A_Fall*/nullptr,S_VILE_DIE4,0,0}, // S_VILE_DIE3
+  {SPR_VILE,17,7,StateFn{.mobjFn=Mobj::scream},S_VILE_DIE3,0,0},  // S_VILE_DIE2
+  {SPR_VILE,18,7,StateFn{.mobjFn=Mobj::fall},S_VILE_DIE4,0,0}, // S_VILE_DIE3
   {SPR_VILE,19,7,NULL,S_VILE_DIE5,0,0}, // S_VILE_DIE4
   {SPR_VILE,20,7,NULL,S_VILE_DIE6,0,0}, // S_VILE_DIE5
   {SPR_VILE,21,7,NULL,S_VILE_DIE7,0,0}, // S_VILE_DIE6
@@ -396,8 +397,8 @@ std::array<State, DOOM_NUMSTATES> g_doomStates = {
   {SPR_SKEL,11,5,/*A_Pain*/nullptr,S_SKEL_RUN1,0,0}, // S_SKEL_PAIN/*2A_Light0*/nullptr
   {SPR_SKEL,11,7,NULL,S_SKEL_DIE2,0,0}, // S_SKEL_DIE1
   {SPR_SKEL,12,7,NULL,S_SKEL_DIE3,0,0}, // S_SKEL_DIE2
-  {SPR_SKEL,13,7,/*A_Scream*/nullptr,S_SKEL_DIE4,0,0}, // S_SKEL_DIE3
-  {SPR_SKEL,14,7,/*A_Fall*/nullptr,S_SKEL_DIE5,0,0}, // S_SKEL_DIE4
+  {SPR_SKEL,13,7,StateFn{.mobjFn=Mobj::scream},S_SKEL_DIE4,0,0}, // S_SKEL_DIE3
+  {SPR_SKEL,14,7,StateFn{.mobjFn=Mobj::fall},S_SKEL_DIE5,0,0}, // S_SKEL_DIE4
   {SPR_SKEL,15,7,NULL,S_SKEL_DIE6,0,0}, // S_SKEL_DIE5
   {SPR_SKEL,16,-1,NULL,S_NULL,0,0}, // S_SKEL_DIE6
   {SPR_SKEL,16,5,NULL,S_SKEL_RAISE2,0,0}, // S_SKEL_RAISE1
@@ -438,8 +439,8 @@ std::array<State, DOOM_NUMSTATES> g_doomStates = {
   {SPR_FATT,9,3,NULL,S_FATT_PAIN2,0,0}, // S_FATT_PAIN
   {SPR_FATT,9,3,/*A_Pain*/nullptr,S_FATT_RUN1,0,0},  // S_FATT_PAIN2
   {SPR_FATT,10,6,NULL,S_FATT_DIE2,0,0}, // S_FATT_DIE1
-  {SPR_FATT,11,6,/*A_Scream*/nullptr,S_FATT_DIE3,0,0}, // S_FATT_DIE2
-  {SPR_FATT,12,6,/*A_Fall*/nullptr,S_FATT_DIE4,0,0}, // S_FATT_DIE3
+  {SPR_FATT,11,6,StateFn{.mobjFn=Mobj::scream},S_FATT_DIE3,0,0}, // S_FATT_DIE2
+  {SPR_FATT,12,6,StateFn{.mobjFn=Mobj::fall},S_FATT_DIE4,0,0}, // S_FATT_DIE3
   {SPR_FATT,13,6,NULL,S_FATT_DIE5,0,0}, // S_FATT_DIE4
   {SPR_FATT,14,6,NULL,S_FATT_DIE6,0,0}, // S_FATT_DIE5
   {SPR_FATT,15,6,NULL,S_FATT_DIE7,0,0}, // S_FATT_DIE6
@@ -472,15 +473,15 @@ std::array<State, DOOM_NUMSTATES> g_doomStates = {
   {SPR_CPOS,6,3,NULL,S_CPOS_PAIN2,0,0}, // S_CPOS_PAIN
   {SPR_CPOS,6,3,/*A_Pain*/nullptr,S_CPOS_RUN1,0,0},  // S_CPOS_PAIN2
   {SPR_CPOS,7,5,NULL,S_CPOS_DIE2,0,0},  // S_CPOS_DIE1
-  {SPR_CPOS,8,5,/*A_Scream*/nullptr,S_CPOS_DIE3,0,0},  // S_CPOS_DIE2
-  {SPR_CPOS,9,5,/*A_Fall*/nullptr,S_CPOS_DIE4,0,0},  // S_CPOS_DIE3
+  {SPR_CPOS,8,5,StateFn{.mobjFn=Mobj::scream},S_CPOS_DIE3,0,0},  // S_CPOS_DIE2
+  {SPR_CPOS,9,5,StateFn{.mobjFn=Mobj::fall},S_CPOS_DIE4,0,0},  // S_CPOS_DIE3
   {SPR_CPOS,10,5,NULL,S_CPOS_DIE5,0,0}, // S_CPOS_DIE4
   {SPR_CPOS,11,5,NULL,S_CPOS_DIE6,0,0}, // S_CPOS_DIE5
   {SPR_CPOS,12,5,NULL,S_CPOS_DIE7,0,0}, // S_CPOS_DIE6
   {SPR_CPOS,13,-1,NULL,S_NULL,0,0}, // S_CPOS_DIE7
   {SPR_CPOS,14,5,NULL,S_CPOS_XDIE2,0,0},  // S_CPOS_XDIE1
   {SPR_CPOS,15,5,/*A_XScream*/nullptr,S_CPOS_XDIE3,0,0}, // S_CPOS_XDIE2
-  {SPR_CPOS,16,5,/*A_Fall*/nullptr,S_CPOS_XDIE4,0,0},  // S_CPOS_XDIE3
+  {SPR_CPOS,16,5,StateFn{.mobjFn=Mobj::fall},S_CPOS_XDIE4,0,0},  // S_CPOS_XDIE3
   {SPR_CPOS,17,5,NULL,S_CPOS_XDIE5,0,0},  // S_CPOS_XDIE4
   {SPR_CPOS,18,5,NULL,S_CPOS_XDIE6,0,0},  // S_CPOS_XDIE5
   {SPR_CPOS,19,-1,NULL,S_NULL,0,0}, // S_CPOS_XDIE6
@@ -507,14 +508,14 @@ std::array<State, DOOM_NUMSTATES> g_doomStates = {
   {SPR_TROO,7,2,NULL,S_TROO_PAIN2,0,0}, // S_TROO_PAIN
   {SPR_TROO,7,2,/*A_Pain*/nullptr,S_TROO_RUN1,0,0},  // S_TROO_PAIN2
   {SPR_TROO,8,8,NULL,S_TROO_DIE2,0,0},  // S_TROO_DIE1
-  {SPR_TROO,9,8,/*A_Scream*/nullptr,S_TROO_DIE3,0,0},  // S_TROO_DIE2
+  {SPR_TROO,9,8,StateFn{.mobjFn=Mobj::scream},S_TROO_DIE3,0,0},  // S_TROO_DIE2
   {SPR_TROO,10,6,NULL,S_TROO_DIE4,0,0}, // S_TROO_DIE3
-  {SPR_TROO,11,6,/*A_Fall*/nullptr,S_TROO_DIE5,0,0}, // S_TROO_DIE4
+  {SPR_TROO,11,6,StateFn{.mobjFn=Mobj::fall},S_TROO_DIE5,0,0}, // S_TROO_DIE4
   {SPR_TROO,12,-1,NULL,S_NULL,0,0}, // S_TROO_DIE5
   {SPR_TROO,13,5,NULL,S_TROO_XDIE2,0,0},  // S_TROO_XDIE1
   {SPR_TROO,14,5,/*A_XScream*/nullptr,S_TROO_XDIE3,0,0}, // S_TROO_XDIE2
   {SPR_TROO,15,5,NULL,S_TROO_XDIE4,0,0},  // S_TROO_XDIE3
-  {SPR_TROO,16,5,/*A_Fall*/nullptr,S_TROO_XDIE5,0,0},  // S_TROO_XDIE4
+  {SPR_TROO,16,5,StateFn{.mobjFn=Mobj::fall},S_TROO_XDIE5,0,0},  // S_TROO_XDIE4
   {SPR_TROO,17,5,NULL,S_TROO_XDIE6,0,0},  // S_TROO_XDIE5
   {SPR_TROO,18,5,NULL,S_TROO_XDIE7,0,0},  // S_TROO_XDIE6
   {SPR_TROO,19,5,NULL,S_TROO_XDIE8,0,0},  // S_TROO_XDIE7
@@ -540,9 +541,9 @@ std::array<State, DOOM_NUMSTATES> g_doomStates = {
   {SPR_SARG,7,2,NULL,S_SARG_PAIN2,0,0}, // S_SARG_PAIN
   {SPR_SARG,7,2,/*A_Pain*/nullptr,S_SARG_RUN1,0,0},  // S_SARG_PAIN2
   {SPR_SARG,8,8,NULL,S_SARG_DIE2,0,0},  // S_SARG_DIE1
-  {SPR_SARG,9,8,/*A_Scream*/nullptr,S_SARG_DIE3,0,0},  // S_SARG_DIE2
+  {SPR_SARG,9,8,StateFn{.mobjFn=Mobj::scream},S_SARG_DIE3,0,0},  // S_SARG_DIE2
   {SPR_SARG,10,4,NULL,S_SARG_DIE4,0,0}, // S_SARG_DIE3
-  {SPR_SARG,11,4,/*A_Fall*/nullptr,S_SARG_DIE5,0,0}, // S_SARG_DIE4
+  {SPR_SARG,11,4,StateFn{.mobjFn=Mobj::fall},S_SARG_DIE5,0,0}, // S_SARG_DIE4
   {SPR_SARG,12,4,NULL,S_SARG_DIE6,0,0}, // S_SARG_DIE5
   {SPR_SARG,13,-1,NULL,S_NULL,0,0}, // S_SARG_DIE6
   {SPR_SARG,13,5,NULL,S_SARG_RAISE2,0,0}, // S_SARG_RAISE1
@@ -560,10 +561,10 @@ std::array<State, DOOM_NUMSTATES> g_doomStates = {
   {SPR_HEAD,4,3,/*A_Pain*/nullptr,S_HEAD_PAIN3,0,0}, // S_HEAD_PAIN2
   {SPR_HEAD,5,6,NULL,S_HEAD_RUN1,0,0},  // S_HEAD_PAIN3
   {SPR_HEAD,6,8,NULL,S_HEAD_DIE2,0,0},  // S_HEAD_DIE1
-  {SPR_HEAD,7,8,/*A_Scream*/nullptr,S_HEAD_DIE3,0,0},  // S_HEAD_DIE2
+  {SPR_HEAD,7,8,StateFn{.mobjFn=Mobj::scream},S_HEAD_DIE3,0,0},  // S_HEAD_DIE2
   {SPR_HEAD,8,8,NULL,S_HEAD_DIE4,0,0},  // S_HEAD_DIE3
   {SPR_HEAD,9,8,NULL,S_HEAD_DIE5,0,0},  // S_HEAD_DIE4
-  {SPR_HEAD,10,8,/*A_Fall*/nullptr,S_HEAD_DIE6,0,0}, // S_HEAD_DIE5
+  {SPR_HEAD,10,8,StateFn{.mobjFn=Mobj::fall},S_HEAD_DIE6,0,0}, // S_HEAD_DIE5
   {SPR_HEAD,11,-1,NULL,S_NULL,0,0}, // S_HEAD_DIE6
   {SPR_HEAD,11,8,NULL,S_HEAD_RAISE2,0,0}, // S_HEAD_RAISE1
   {SPR_HEAD,10,8,NULL,S_HEAD_RAISE3,0,0}, // S_HEAD_RAISE2
@@ -592,9 +593,9 @@ std::array<State, DOOM_NUMSTATES> g_doomStates = {
   {SPR_BOSS,7,2,NULL,S_BOSS_PAIN2,0,0}, // S_BOSS_PAIN
   {SPR_BOSS,7,2,/*A_Pain*/nullptr,S_BOSS_RUN1,0,0},  // S_BOSS_PAIN2
   {SPR_BOSS,8,8,NULL,S_BOSS_DIE2,0,0},  // S_BOSS_DIE1
-  {SPR_BOSS,9,8,/*A_Scream*/nullptr,S_BOSS_DIE3,0,0},  // S_BOSS_DIE2
+  {SPR_BOSS,9,8,StateFn{.mobjFn=Mobj::scream},S_BOSS_DIE3,0,0},  // S_BOSS_DIE2
   {SPR_BOSS,10,8,NULL,S_BOSS_DIE4,0,0}, // S_BOSS_DIE3
-  {SPR_BOSS,11,8,/*A_Fall*/nullptr,S_BOSS_DIE5,0,0}, // S_BOSS_DIE4
+  {SPR_BOSS,11,8,StateFn{.mobjFn=Mobj::fall},S_BOSS_DIE5,0,0}, // S_BOSS_DIE4
   {SPR_BOSS,12,8,NULL,S_BOSS_DIE6,0,0}, // S_BOSS_DIE5
   {SPR_BOSS,13,8,NULL,S_BOSS_DIE7,0,0}, // S_BOSS_DIE6
   {SPR_BOSS,14,-1,/*A_BossDeath*/nullptr,S_NULL,0,0},  // S_BOSS_DIE7
@@ -621,9 +622,9 @@ std::array<State, DOOM_NUMSTATES> g_doomStates = {
   {SPR_BOS2,7,2,NULL,S_BOS2_PAIN2,0,0}, // S_BOS2_PAIN
   {SPR_BOS2,7,2,/*A_Pain*/nullptr,S_BOS2_RUN1,0,0},  // S_BOS2_PAIN2
   {SPR_BOS2,8,8,NULL,S_BOS2_DIE2,0,0},  // S_BOS2_DIE1
-  {SPR_BOS2,9,8,/*A_Scream*/nullptr,S_BOS2_DIE3,0,0},  // S_BOS2_DIE2
+  {SPR_BOS2,9,8,StateFn{.mobjFn=Mobj::scream},S_BOS2_DIE3,0,0},  // S_BOS2_DIE2
   {SPR_BOS2,10,8,NULL,S_BOS2_DIE4,0,0}, // S_BOS2_DIE3
-  {SPR_BOS2,11,8,/*A_Fall*/nullptr,S_BOS2_DIE5,0,0}, // S_BOS2_DIE4
+  {SPR_BOS2,11,8,StateFn{.mobjFn=Mobj::fall},S_BOS2_DIE5,0,0}, // S_BOS2_DIE4
   {SPR_BOS2,12,8,NULL,S_BOS2_DIE6,0,0}, // S_BOS2_DIE5
   {SPR_BOS2,13,8,NULL,S_BOS2_DIE7,0,0}, // S_BOS2_DIE6
   {SPR_BOS2,14,-1,NULL,S_NULL,0,0}, // S_BOS2_DIE7
@@ -645,9 +646,9 @@ std::array<State, DOOM_NUMSTATES> g_doomStates = {
   {SPR_SKUL,32772,3,NULL,S_SKULL_PAIN2,0,0},  // S_SKULL_PAIN
   {SPR_SKUL,32772,3,/*A_Pain*/nullptr,S_SKULL_RUN1,0,0}, // S_SKULL_PAIN2
   {SPR_SKUL,32773,6,NULL,S_SKULL_DIE2,0,0}, // S_SKULL_DIE1
-  {SPR_SKUL,32774,6,/*A_Scream*/nullptr,S_SKULL_DIE3,0,0}, // S_SKULL_DIE2
+  {SPR_SKUL,32774,6,StateFn{.mobjFn=Mobj::scream},S_SKULL_DIE3,0,0}, // S_SKULL_DIE2
   {SPR_SKUL,32775,6,NULL,S_SKULL_DIE4,0,0}, // S_SKULL_DIE3
-  {SPR_SKUL,32776,6,/*A_Fall*/nullptr,S_SKULL_DIE5,0,0}, // S_SKULL_DIE4
+  {SPR_SKUL,32776,6,StateFn{.mobjFn=Mobj::fall},S_SKULL_DIE5,0,0}, // S_SKULL_DIE4
   {SPR_SKUL,9,6,NULL,S_SKULL_DIE6,0,0}, // S_SKULL_DIE5
   {SPR_SKUL,10,6,NULL,S_NULL,0,0},  // S_SKULL_DIE6
   {SPR_SPID,0,10,/*A_Look*/nullptr,S_SPID_STND2,0,0},  // S_SPID_STND
@@ -670,8 +671,8 @@ std::array<State, DOOM_NUMSTATES> g_doomStates = {
   {SPR_SPID,32775,1,/*A_SpidRefire*/nullptr,S_SPID_ATK2,0,0},  // S_SPID_ATK4
   {SPR_SPID,8,3,NULL,S_SPID_PAIN2,0,0}, // S_SPID_PAIN
   {SPR_SPID,8,3,/*A_Pain*/nullptr,S_SPID_RUN1,0,0},  // S_SPID_PAIN2
-  {SPR_SPID,9,20,/*A_Scream*/nullptr,S_SPID_DIE2,0,0}, // S_SPID_DIE1
-  {SPR_SPID,10,10,/*A_Fall*/nullptr,S_SPID_DIE3,0,0},  // S_SPID_DIE2
+  {SPR_SPID,9,20,StateFn{.mobjFn=Mobj::scream},S_SPID_DIE2,0,0}, // S_SPID_DIE1
+  {SPR_SPID,10,10,StateFn{.mobjFn=Mobj::fall},S_SPID_DIE3,0,0},  // S_SPID_DIE2
   {SPR_SPID,11,10,NULL,S_SPID_DIE4,0,0},  // S_SPID_DIE3
   {SPR_SPID,12,10,NULL,S_SPID_DIE5,0,0},  // S_SPID_DIE4
   {SPR_SPID,13,10,NULL,S_SPID_DIE6,0,0},  // S_SPID_DIE5
@@ -702,8 +703,8 @@ std::array<State, DOOM_NUMSTATES> g_doomStates = {
   {SPR_BSPI,32775,1,/*A_SpidRefire*/nullptr,S_BSPI_ATK2,0,0},  // S_BSPI_ATK4
   {SPR_BSPI,8,3,NULL,S_BSPI_PAIN2,0,0}, // S_BSPI_PAIN
   {SPR_BSPI,8,3,/*A_Pain*/nullptr,S_BSPI_RUN1,0,0},  // S_BSPI_PAIN2
-  {SPR_BSPI,9,20,/*A_Scream*/nullptr,S_BSPI_DIE2,0,0}, // S_BSPI_DIE1
-  {SPR_BSPI,10,7,/*A_Fall*/nullptr,S_BSPI_DIE3,0,0}, // S_BSPI_DIE2
+  {SPR_BSPI,9,20,StateFn{.mobjFn=Mobj::scream},S_BSPI_DIE2,0,0}, // S_BSPI_DIE1
+  {SPR_BSPI,10,7,StateFn{.mobjFn=Mobj::fall},S_BSPI_DIE3,0,0}, // S_BSPI_DIE2
   {SPR_BSPI,11,7,NULL,S_BSPI_DIE4,0,0}, // S_BSPI_DIE3
   {SPR_BSPI,12,7,NULL,S_BSPI_DIE5,0,0}, // S_BSPI_DIE4
   {SPR_BSPI,13,7,NULL,S_BSPI_DIE6,0,0}, // S_BSPI_DIE5
@@ -741,11 +742,11 @@ std::array<State, DOOM_NUMSTATES> g_doomStates = {
   {SPR_CYBR,5,12,/*A_CyberAttack*/nullptr,S_CYBER_RUN1,0,0}, // S_CYBER_ATK6
   {SPR_CYBR,6,10,/*A_Pain*/nullptr,S_CYBER_RUN1,0,0},  // S_CYBER_PAIN
   {SPR_CYBR,7,10,NULL,S_CYBER_DIE2,0,0},  // S_CYBER_DIE1
-  {SPR_CYBR,8,10,/*A_Scream*/nullptr,S_CYBER_DIE3,0,0},  // S_CYBER_DIE2
+  {SPR_CYBR,8,10,StateFn{.mobjFn=Mobj::scream},S_CYBER_DIE3,0,0},  // S_CYBER_DIE2
   {SPR_CYBR,9,10,NULL,S_CYBER_DIE4,0,0},  // S_CYBER_DIE3
   {SPR_CYBR,10,10,NULL,S_CYBER_DIE5,0,0}, // S_CYBER_DIE4
   {SPR_CYBR,11,10,NULL,S_CYBER_DIE6,0,0}, // S_CYBER_DIE5
-  {SPR_CYBR,12,10,/*A_Fall*/nullptr,S_CYBER_DIE7,0,0}, // S_CYBER_DIE6
+  {SPR_CYBR,12,10,StateFn{.mobjFn=Mobj::fall},S_CYBER_DIE7,0,0}, // S_CYBER_DIE6
   {SPR_CYBR,13,10,NULL,S_CYBER_DIE8,0,0}, // S_CYBER_DIE7
   {SPR_CYBR,14,10,NULL,S_CYBER_DIE9,0,0}, // S_CYBER_DIE8
   {SPR_CYBR,15,30,NULL,S_CYBER_DIE10,0,0},  // S_CYBER_DIE9
@@ -764,7 +765,7 @@ std::array<State, DOOM_NUMSTATES> g_doomStates = {
   {SPR_PAIN,6,6,NULL,S_PAIN_PAIN2,0,0}, // S_PAIN_PAIN
   {SPR_PAIN,6,6,/*A_Pain*/nullptr,S_PAIN_RUN1,0,0},  // S_PAIN_PAIN2
   {SPR_PAIN,32775,8,NULL,S_PAIN_DIE2,0,0},  // S_PAIN_DIE1
-  {SPR_PAIN,32776,8,/*A_Scream*/nullptr,S_PAIN_DIE3,0,0},  // S_PAIN_DIE2
+  {SPR_PAIN,32776,8,StateFn{.mobjFn=Mobj::scream},S_PAIN_DIE3,0,0},  // S_PAIN_DIE2
   {SPR_PAIN,32777,8,NULL,S_PAIN_DIE4,0,0},  // S_PAIN_DIE3
   {SPR_PAIN,32778,8,NULL,S_PAIN_DIE5,0,0},  // S_PAIN_DIE4
   {SPR_PAIN,32779,8,/*A_PainDie*/nullptr,S_PAIN_DIE6,0,0}, // S_PAIN_DIE5
@@ -794,13 +795,13 @@ std::array<State, DOOM_NUMSTATES> g_doomStates = {
   {SPR_SSWV,7,3,NULL,S_SSWV_PAIN2,0,0}, // S_SSWV_PAIN
   {SPR_SSWV,7,3,/*A_Pain*/nullptr,S_SSWV_RUN1,0,0},  // S_SSWV_PAIN2
   {SPR_SSWV,8,5,NULL,S_SSWV_DIE2,0,0},  // S_SSWV_DIE1
-  {SPR_SSWV,9,5,/*A_Scream*/nullptr,S_SSWV_DIE3,0,0},  // S_SSWV_DIE2
-  {SPR_SSWV,10,5,/*A_Fall*/nullptr,S_SSWV_DIE4,0,0}, // S_SSWV_DIE3
+  {SPR_SSWV,9,5,StateFn{.mobjFn=Mobj::scream},S_SSWV_DIE3,0,0},  // S_SSWV_DIE2
+  {SPR_SSWV,10,5,StateFn{.mobjFn=Mobj::fall},S_SSWV_DIE4,0,0}, // S_SSWV_DIE3
   {SPR_SSWV,11,5,NULL,S_SSWV_DIE5,0,0}, // S_SSWV_DIE4
   {SPR_SSWV,12,-1,NULL,S_NULL,0,0}, // S_SSWV_DIE5
   {SPR_SSWV,13,5,NULL,S_SSWV_XDIE2,0,0},  // S_SSWV_XDIE1
   {SPR_SSWV,14,5,/*A_XScream*/nullptr,S_SSWV_XDIE3,0,0}, // S_SSWV_XDIE2
-  {SPR_SSWV,15,5,/*A_Fall*/nullptr,S_SSWV_XDIE4,0,0},  // S_SSWV_XDIE3
+  {SPR_SSWV,15,5,StateFn{.mobjFn=Mobj::fall},S_SSWV_XDIE4,0,0},  // S_SSWV_XDIE3
   {SPR_SSWV,16,5,NULL,S_SSWV_XDIE5,0,0},  // S_SSWV_XDIE4
   {SPR_SSWV,17,5,NULL,S_SSWV_XDIE6,0,0},  // S_SSWV_XDIE5
   {SPR_SSWV,18,5,NULL,S_SSWV_XDIE7,0,0},  // S_SSWV_XDIE6
@@ -815,7 +816,7 @@ std::array<State, DOOM_NUMSTATES> g_doomStates = {
   {SPR_KEEN,0,-1,NULL,S_KEENSTND,0,0},  // S_KEENSTND
   {SPR_KEEN,0,6,NULL,S_COMMKEEN2,0,0},  // S_COMMKEEN
   {SPR_KEEN,1,6,NULL,S_COMMKEEN3,0,0},  // S_COMMKEEN2
-  {SPR_KEEN,2,6,/*A_Scream*/nullptr,S_COMMKEEN4,0,0},  // S_COMMKEEN3
+  {SPR_KEEN,2,6,StateFn{.mobjFn=Mobj::scream},S_COMMKEEN4,0,0},  // S_COMMKEEN3
   {SPR_KEEN,3,6,NULL,S_COMMKEEN5,0,0},  // S_COMMKEEN4
   {SPR_KEEN,4,6,NULL,S_COMMKEEN6,0,0},  // S_COMMKEEN5
   {SPR_KEEN,5,6,NULL,S_COMMKEEN7,0,0},  // S_COMMKEEN6
@@ -858,7 +859,7 @@ std::array<State, DOOM_NUMSTATES> g_doomStates = {
   {SPR_BAR1,0,6,NULL,S_BAR2,0,0}, // S_BAR1
   {SPR_BAR1,1,6,NULL,S_BAR1,0,0}, // S_BAR2
   {SPR_BEXP,32768,5,NULL,S_BEXP2,0,0},  // S_BEXP
-  {SPR_BEXP,32769,5,/*A_Scream*/nullptr,S_BEXP3,0,0},  // S_BEXP2
+  {SPR_BEXP,32769,5,StateFn{.mobjFn=Mobj::scream},S_BEXP3,0,0},  // S_BEXP2
   {SPR_BEXP,32770,5,NULL,S_BEXP4,0,0},  // S_BEXP3
   {SPR_BEXP,32771,10,/*A_Explode*/nullptr,S_BEXP5,0,0},  // S_BEXP4
   {SPR_BEXP,32772,10,NULL,S_NULL,0,0},  // S_BEXP5
@@ -1022,7 +1023,7 @@ std::array<State, DOOM_NUMSTATES> g_doomStates = {
   {SPR_MISL,32768,1000,/*A_Die*/nullptr,S_GRENADE},      // S_GRENADE
 
   // killough 8/10/98: variable damage explosion
-  {SPR_MISL,32769,4,/*A_Scream*/nullptr,S_DETONATE2},    // S_DETONATE
+  {SPR_MISL,32769,4,StateFn{.mobjFn=Mobj::scream},S_DETONATE2},    // S_DETONATE
   {SPR_MISL,32770,6,/*A_Detonate*/nullptr,S_DETONATE3},  // S_DETONATE2
   {SPR_MISL,32771,10,NULL,S_NULL},            // S_DETONATE3
 
@@ -1043,9 +1044,9 @@ std::array<State, DOOM_NUMSTATES> g_doomStates = {
   {SPR_DOGS,7,2,NULL,S_DOGS_PAIN2}, // S_DOGS_PAIN
   {SPR_DOGS,7,2,/*A_Pain*/nullptr,S_DOGS_RUN1},  // S_DOGS_PAIN2
   {SPR_DOGS,8,8,NULL,S_DOGS_DIE2},  // S_DOGS_DIE1
-  {SPR_DOGS,9,8,/*A_Scream*/nullptr,S_DOGS_DIE3},  // S_DOGS_DIE2
+  {SPR_DOGS,9,8,StateFn{.mobjFn=Mobj::scream},S_DOGS_DIE3},  // S_DOGS_DIE2
   {SPR_DOGS,10,4,NULL,S_DOGS_DIE4}, // S_DOGS_DIE3
-  {SPR_DOGS,11,4,/*A_Fall*/nullptr,S_DOGS_DIE5}, // S_DOGS_DIE4
+  {SPR_DOGS,11,4,StateFn{.mobjFn=Mobj::fall},S_DOGS_DIE5}, // S_DOGS_DIE4
   {SPR_DOGS,12,4,NULL,S_DOGS_DIE6}, // S_DOGS_DIE5
   {SPR_DOGS,13,-1,NULL,S_NULL}, // S_DOGS_DIE6
   {SPR_DOGS,13,5,NULL,S_DOGS_RAISE2}, // S_DOGS_RAISE1
@@ -1124,9 +1125,9 @@ std::array<State, DOOM_NUMSTATES> g_doomStates = {
   {SPR_SKUL,10,5,NULL,S_BSKUL_DIE3},     // S_BSKUL_DIE2
   {SPR_SKUL,11,5,NULL,S_BSKUL_DIE4},     // S_BSKUL_DIE3
   {SPR_SKUL,12,5,NULL,S_BSKUL_DIE5},     // S_BSKUL_DIE4
-  {SPR_SKUL,13,5,/*A_Scream*/nullptr,S_BSKUL_DIE6}, // S_BSKUL_DIE5
+  {SPR_SKUL,13,5,StateFn{.mobjFn=Mobj::scream},S_BSKUL_DIE6}, // S_BSKUL_DIE5
   {SPR_SKUL,14,5,NULL,S_BSKUL_DIE7},     // S_BSKUL_DIE6
-  {SPR_SKUL,15,5,/*A_Fall*/nullptr,S_BSKUL_DIE8},   // S_BSKUL_DIE7
+  {SPR_SKUL,15,5,StateFn{.mobjFn=Mobj::fall},S_BSKUL_DIE8},   // S_BSKUL_DIE7
   {SPR_SKUL,16,5,/*A_Stop*/nullptr,S_BSKUL_DIE8},   // S_BSKUL_DIE8
 
   // killough 10/98: mushroom effect

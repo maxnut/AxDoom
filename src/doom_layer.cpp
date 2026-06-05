@@ -6,6 +6,7 @@
 #include "mesher.hpp"
 #include "mobj_component.hpp"
 #include "plane_component.hpp"
+#include "psprite_component.hpp"
 #include "select_layer.hpp"
 #include "wad/wad.hpp"
 #include "engine/world/components/camera_component.hpp"
@@ -33,6 +34,29 @@ void DoomLayer::onInit() {
         comp->setMobj(mobj);
         comp->setCamera(m_camera);
     }
+
+    {
+        m_pspriteWp = m_scene.addGameObject();
+        m_pspriteWp->addComponent<MeshRenderer>();
+        auto ps = m_pspriteWp->addComponent<PspriteComponent>();
+        ps->setPsp(&m_game->m_playerInfo[m_game->m_displayPlayer].m_player->psprites[doom::ps_weapon]);
+        ps->setGame(m_game.get());
+        m_camera->getTransform().addChild(&m_pspriteWp->getTransform());
+        m_pspriteWp->getTransform().setPosition({0, -0.25f, 1});
+        m_pspriteWp->getTransform().setEulerAngles({0, 180, 0});
+        ps->saveBasePosition();
+    }
+    // {
+    //     m_pspriteFl = m_scene.addGameObject();
+    //     m_pspriteFl->addComponent<MeshRenderer>();
+    //     auto ps = m_pspriteFl->addComponent<PspriteComponent>();
+    //     ps->setPsp(&m_game->m_playerInfo[m_game->m_displayPlayer].m_player->psprites[doom::ps_flash]);
+    //     ps->setGame(m_game.get());
+    //     m_camera->getTransform().addChild(&m_pspriteFl->getTransform());
+    //     m_pspriteFl->getTransform().setPosition({0, -0.25, 0.99f});
+    //     m_pspriteFl->getTransform().setEulerAngles({0, 180, 0});
+    //     ps->saveBasePosition();
+    // }
 
     Mesher mesher(m_map, m_game->m_map);
 
@@ -72,7 +96,7 @@ void DoomLayer::update() {
 
     size_t ticks = 0;
     while (m_doomAccumulator >= DOOM_DT && ticks < 5) {
-        m_game->tick();
+        m_game->tick(m_canMove);
         m_doomAccumulator -= DOOM_DT;
         ticks++;
     }
@@ -164,6 +188,7 @@ void DoomLayer::gui() {
                     pl->cheats &= ~doom::CF_NOCLIP;
             }
         }
+
         // auto window = App::get()->getWindow();
         // if(ImGui::Button("Toggle Fullscreen")) window->setFullscreen(!window->isFullscreen());
         ImGui::End();

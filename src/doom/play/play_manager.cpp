@@ -3,6 +3,7 @@
 #include "doom/game.hpp"
 #include "doom/map_types.hpp"
 #include "doom/play/door.hpp"
+#include "doom/play/map.hpp"
 #include "doom/play/thinker.hpp"
 #include "doom/type.hpp"
 #include "wad_manager.hpp"
@@ -34,7 +35,7 @@ void PlayManager::runThinkers() {
 }
 
 void PlayManager::cleanThinkers() {
-    for(auto& tclass : m_thinkers) {
+    for (auto& tclass : m_thinkers) {
         std::erase_if(tclass, [](auto& t) { return t->isMarkedForDeletion(); });
     }
 }
@@ -2347,6 +2348,27 @@ bool PlayManager::ceilingActive(const Sector* sector) const {
 
 bool PlayManager::floorActive(const Sector* sector) const {
     return sector->m_floordata != nullptr || (m_game->hasDemoCompatibility() && sector->m_ceilingdata != nullptr);
+}
+
+void PlayManager::spawnPuff(Fixed x, Fixed y, Fixed z) {
+    // if (raven) TODO raven
+    //     return Raven_P_SpawnPuff(x, y, z);
+
+    // killough 5/5/98: remove dependence on order of evaluation:
+    int t = m_game->m_rng.random(pr_spawnpuff);
+    z += (t - m_game->m_rng.random(pr_spawnpuff)) << 10;
+
+    auto th = spawnMobj(x, y, z, MT_PUFF);
+    th->momz = FRACUNIT;
+    th->tics -= m_game->m_rng.random(pr_spawnpuff) & 3;
+
+    if (th->tics < 1)
+        th->tics = 1;
+
+    // don't make punches spark on the wall
+
+    if (m_game->m_map.m_attackRange == MELEERANGE)
+        th->setState(S_PUFF3);
 }
 
 }

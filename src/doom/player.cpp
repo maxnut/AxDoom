@@ -1,11 +1,28 @@
 #include "player.hpp"
 #include "cast.hpp"
 #include "doom/angle.hpp"
+#include "doom/defs.hpp"
 #include "doom/event.hpp"
 #include "doom/game.hpp"
 #include "doom/math.hpp"
+#include "doom/play/map.hpp"
+
+static const int g_recoilValues[] = {
+    // phares
+    10, // wp_fist
+    10, // wp_pistol
+    30, // wp_shotgun
+    10, // wp_chaingun
+    100, // wp_missile
+    20, // wp_plasma
+    100, // wp_bfg
+    0, // wp_chainsaw
+    80 // wp_supershotgun
+};
 
 namespace doom {
+
+Fixed Player::s_bulletSlope = 0;
 
 constexpr int LOWERSPEED = (FRACUNIT * 6);
 constexpr int RAISESPEED = (FRACUNIT * 6);
@@ -51,6 +68,8 @@ void Player::bringUpWeapon() {
     // {
     newstate = (Statenum)m_game->m_weaponInfo[pendingweapon].upstate;
     // }
+
+    assert(pendingweapon != wp_nochange);
 
     pendingweapon = wp_nochange;
     // killough 12/98: prevent pistol from starting visibly at bottom of screen:
@@ -714,15 +733,15 @@ void Player::playerThink() {
         if (m_game->hasDemoCompatibility()) { // compatibility mode -- required for old demos -- killough
             //e6y
             // if (!prboom_comp[PC_ALLOW_SSG_DIRECT].state) TODO prboom comp
-                newweapon = WeaponType((cmd.buttons & BT_WEAPONMASK_OLD) >> BT_WEAPONSHIFT);
+            newweapon = WeaponType((cmd.buttons & BT_WEAPONMASK_OLD) >> BT_WEAPONSHIFT);
 
             if (!m_game->isHexen()) {
                 if (newweapon == m_game->m_wpFist && weaponowned[m_game->m_wpChainsaw] &&
                     (readyweapon != m_game->m_wpChainsaw || (!m_game->isHeretic() && !powers[pw_strength])))
                     newweapon = m_game->m_wpChainsaw;
 
-                if (!m_game->isHeretic() && m_game->m_gameMode == commercial && newweapon == wp_shotgun && weaponowned[wp_supershotgun] &&
-                    readyweapon != wp_supershotgun)
+                if (!m_game->isHeretic() && m_game->m_gameMode == commercial && newweapon == wp_shotgun &&
+                    weaponowned[wp_supershotgun] && readyweapon != wp_supershotgun)
                     newweapon = wp_supershotgun;
             }
         }
@@ -834,7 +853,8 @@ void Player::playerThink() {
 
     if (powers[pw_weaponlevel2]) {
         if (!--powers[pw_weaponlevel2]) {
-            if ((readyweapon == wp_phoenixrod) && (psprites[ps_weapon].state != &m_game->m_states[HERETIC_S_PHOENIXREADY]) &&
+            if ((readyweapon == wp_phoenixrod) &&
+                (psprites[ps_weapon].state != &m_game->m_states[HERETIC_S_PHOENIXREADY]) &&
                 (psprites[ps_weapon].state != &m_game->m_states[HERETIC_S_PHOENIXUP])) {
                 setPsprite(ps_weapon, HERETIC_S_PHOENIXREADY);
                 ammo[am_phoenixrod] -= USE_PHRD_AMMO_2;
@@ -868,7 +888,8 @@ void Player::playerThink() {
     // Handling colormaps.
     // killough 3/20/98: reformat to terse C syntax
     if (!m_game->isRaven())
-        fixedcolormap = /*dsda_PowerPalette() && */(powers[pw_invulnerability] > 4 * 32 || powers[pw_invulnerability] & 8)
+        fixedcolormap =
+            /*dsda_PowerPalette() && */ (powers[pw_invulnerability] > 4 * 32 || powers[pw_invulnerability] & 8)
             ? INVERSECOLORMAP
             : powers[pw_infrared] > 4 * 32 || powers[pw_infrared] & 8;
     else {
@@ -885,7 +906,8 @@ void Player::playerThink() {
                 } else {
                     fixedcolormap = 1;
                 }
-            } else if (!(m_game->m_playManager.m_levelTime & 16) && this == m_game->m_playerInfo[m_game->m_consolePlayer].m_player) {
+            } else if (!(m_game->m_playManager.m_levelTime & 16) &&
+                       this == m_game->m_playerInfo[m_game->m_consolePlayer].m_player) {
                 if (m_game->m_newTorch) {
                     if (fixedcolormap + m_game->m_newTorchDelta > 7 || fixedcolormap + m_game->m_newTorchDelta < 1 ||
                         m_game->m_newTorch == fixedcolormap) {
@@ -895,7 +917,8 @@ void Player::playerThink() {
                     }
                 } else {
                     m_game->m_newTorch = (m_game->m_rng.mrandom() & 7) + 1;
-                    m_game->m_newTorchDelta = (m_game->m_newTorch == fixedcolormap) ? 0 : ((m_game->m_newTorch > fixedcolormap) ? 1 : -1);
+                    m_game->m_newTorchDelta =
+                        (m_game->m_newTorch == fixedcolormap) ? 0 : ((m_game->m_newTorch > fixedcolormap) ? 1 : -1);
                 }
             }
         } else {
@@ -903,4 +926,292 @@ void Player::playerThink() {
         }
     }
 }
+
+bool Player::checkAmmo() {
+    AmmoType ammo;
+    int count; // Regular
+
+    // if (m_game->isHeretic()) TODO heretic
+    //     return Heretic_P_CheckAmmo(player);
+    // if (m_game->isHexen()) TODO hexen
+    //     return P_CheckMana(player);
+
+    ammo = m_game->m_weaponInfo[readyweapon].ammo;
+    if (m_game->isMBF21())
+        count = m_game->m_weaponInfo[readyweapon].ammopershot;
+    else if (readyweapon == wp_bfg) // Minimal amount for one shot varies.
+        count = m_game->m_bfgCells;
+    else if (readyweapon == wp_supershotgun) // Double barrel.
+        count = 2;
+    else
+        count = 1;
+
+    // Some do not need ammunition anyway.
+    // Return if current ammunition sufficient.
+
+    if (cheats & CF_INFINITE_AMMO || ammo == am_noammo || this->ammo[ammo] >= count)
+        return true;
+
+    // Out of ammo, pick a weapon to change to.
+    //
+    // killough 3/22/98: for old demos we do the switch here and now;
+    // for Boom games we cannot do this, and have different player
+    // preferences across demos or networks, so we have to use the
+    // G_BuildTiccmd() interface instead of making the switch here.
+
+    if (m_game->hasDemoCompatibility()) {
+        // pendingweapon = P_SwitchWeapon(player); // phares TODO switchWeapon
+        // Now set appropriate weapon overlay.
+        // setPsprite(ps_weapon, (Statenum)m_game->m_weaponInfo[readyweapon].downstate);
+    }
+
+    return false;
+}
+
+void Player::subtractAmmo(int vanillaAmount) {
+    int amount;
+    AmmoType ammotype = m_game->m_weaponInfo[readyweapon].ammo;
+
+    if (cheats & CF_INFINITE_AMMO || (m_game->isMBF21() && ammotype == am_noammo))
+        return; // [XA] hmm... I guess vanilla/boom will go out of bounds then?
+
+    if (m_game->isMBF21() && (m_game->m_weaponInfo[readyweapon].intflags & WIF_ENABLEAPS))
+        amount = m_game->m_weaponInfo[readyweapon].ammopershot;
+    else
+        amount = vanillaAmount;
+
+    ammo[ammotype] -= amount;
+
+    if (m_game->isMBF21() && ammo[ammotype] < 0)
+        ammo[ammotype] = 0;
+}
+
+void Player::fireWeapon() {
+    Statenum newstate;
+
+    if (!checkAmmo())
+        return;
+
+    // dsda_WatchWeaponFire(player->readyweapon);
+
+    setState((Statenum)m_game->m_playerClasses[pclass].m_fireWeaponState);
+    
+    if (m_game->isHeretic()) {
+        WeaponInfo* wpinfo;
+
+        wpinfo = /* powers[pw_weaponlevel2] ? &wpnlev2info[0] : TODO wpnlev2 */ &m_game->m_weaponInfo[0];
+        newstate = (Statenum)(refire ? wpinfo[readyweapon].holdatkstate : wpinfo[readyweapon].atkstate);
+    } else if (m_game->isHexen()) {
+        if (pclass == PCLASS_FIGHTER && readyweapon == wp_second && ammo[MANA_1] > 0) { // Glowing axe
+            newstate = HEXEN_S_FAXEATK_G1;
+        } else {
+            // TODO hexen
+            // newstate = refire ? hexen_weaponinfo[player->readyweapon][player->pclass].holdatkstate
+            //                           : hexen_weaponinfo[player->readyweapon][player->pclass].atkstate;
+        }
+    } else {
+        newstate = (Statenum)m_game->m_weaponInfo[readyweapon].atkstate;
+    }
+
+    setPsprite(ps_weapon, newstate);
+    // if (hexen || !(weaponinfo[player->readyweapon].flags & WPF_SILENT))
+    //     P_NoiseAlert(player->mo, player->mo); TODO noise
+
+    // heretic_note: does the order matter? can we move it up?
+    // if (heretic) { TODO sound
+    //     if (player->readyweapon == wp_gauntlets && !player->refire) { // Play the sound for the initial gauntlet attack
+    //         S_StartMobjSound(player->mo, heretic_sfx_gntuse);
+    //     }
+    // }
+}
+
+void Player::aimBad(Angle angle, Aim& aim, uint64_t targetMask) {
+    aim.m_angle = angle;
+    aim.m_zOffset = 0;
+
+    if (m_game->m_freeAim) {
+        aim.m_slope = m_game->m_fineTangent[(ANG90 - pitch) >> ANGLETOFINESHIFT];
+        aim.m_zOffset = 0;
+    } else {
+        do {
+            aim.m_slope = m_game->m_map.aimLineAttack(this, aim.m_angle, 16 * 64 * FRACUNIT, targetMask);
+
+            if (!m_game->m_map.m_lineTarget) {
+                aim.m_angle.m_value += 1 << 26;
+                aim.m_slope = m_game->m_map.aimLineAttack(this, aim.m_angle, 16 * 64 * FRACUNIT, targetMask);
+            }
+
+            if (!m_game->m_map.m_lineTarget) {
+                aim.m_angle.m_value -= 2 << 26;
+                aim.m_slope = m_game->m_map.aimLineAttack(this, aim.m_angle, 16 * 64 * FRACUNIT, targetMask);
+            }
+
+            if (m_game->isHeretic() && !m_game->m_map.m_lineTarget)
+                aim.m_slope = ((lookdir) << FRACBITS) / 173;
+        } while (targetMask && (targetMask = 0, !m_game->m_map.m_lineTarget)); // killough 8/2/98
+    }
+}
+
+void Player::fireSomething(int adder) {
+    setPsprite(ps_flash, (Statenum)(m_game->m_weaponInfo[readyweapon].flashstate + adder));
+
+    // killough 3/27/98: prevent recoil in no-clipping mode
+    if (!(flags & MF_NOCLIP))
+        if (!m_game->hasCompatibility() && m_game->m_weaponRecoil) // phares
+            forwardThrust(ANG180 + angle, 2048 * g_recoilValues[readyweapon]);
+}
+
+void Player::gunShot(bool accurate) {
+    int damage = 5 * (m_game->m_rng.random(pr_gunshot) % 3 + 1);
+    Angle angle = this->angle;
+
+    if (!accurate) { // killough 5/5/98: remove dependence on order of evaluation:
+        int t = m_game->m_rng.random(pr_misfire);
+        angle.m_value += (t - m_game->m_rng.random(pr_misfire)) << 18;
+    }
+
+    m_game->m_map.lineAttack(this, angle, MISSILERANGE, s_bulletSlope, damage);
+}
+
+void Player::weaponReady(Player& player, PspDef& psp) {
+    // TODO whatever chicken is
+    // if (player.chickenTics) { // Change to the chicken beak
+    //     P_ActivateBeak(player);
+    //     return;
+    // }
+
+    Game* game = player.m_game;
+
+    // get out of attack state
+    if (player.state >= &game->m_states[game->m_playerClasses[player.pclass].m_attackState] &&
+        player.state <= &game->m_states[game->m_playerClasses[player.pclass].m_attackEndState])
+        player.setState((Statenum)game->m_playerClasses[player.pclass].m_normalState);
+
+    if (game->isHeretic()) {
+        if (player.readyweapon == wp_staff && psp.state == &game->m_states[HERETIC_S_STAFFREADY2_1] &&
+            game->m_rng.random(pr_heretic) < 128) {
+            // S_StartMobjSound(player.mo, heretic_sfx_stfcrk); TODO sounds
+        }
+    } /* else if (game->isHexen()) {
+        // hexen does nothing here
+    } else if (player.readyweapon == wp_chainsaw && psp.state == &game->m_states[S_SAW]) {
+        S_StartMobjSound(player.mo, sfx_sawidl); TODO sounds
+    } */
+
+    // check for change
+    //  if player is dead, put the weapon away
+
+    if (player.pendingweapon != wp_nochange || !player.health) {
+        // change weapon (pending weapon should already be validated)
+        Statenum newstate;
+        // if (player.powers[pw_weaponlevel2]) TODO heretic / hexen
+        //     newstate = wpnlev2info[player.readyweapon].downstate;
+        // else if (player.pclass)
+        //     newstate = hexen_weaponinfo[player.readyweapon][player.pclass].downstate;
+        // else
+        newstate = (Statenum)game->m_weaponInfo[player.readyweapon].downstate;
+        player.setPsprite(ps_weapon, newstate);
+        return;
+    }
+
+    // check for fire
+    //  the missile launcher and bfg do not auto fire
+
+    if (player.cmd.buttons & BT_ATTACK) {
+        if (game->isHexen() || // hexen_note: why is this different?
+            !player.attackdown || !(game->m_weaponInfo[player.readyweapon].flags & WPF_NOAUTOFIRE)) {
+            player.attackdown = true;
+            player.fireWeapon();
+            return;
+        }
+    } else
+        player.attackdown = false;
+
+    // bob the weapon based on movement speed
+    if (!player.morphTics) {
+        int angle = (128 * game->m_playManager.m_levelTime) & FINEMASK;
+        psp.sx = FRACUNIT + Fixed::mul(player.m_bob, game->m_fineCosine[angle]);
+        angle &= FINEANGLES / 2 - 1;
+        psp.sy = WEAPONTOP + Fixed::mul(player.m_bob, game->m_fineSine[angle]);
+    }
+}
+
+void Player::raise(Player& player, PspDef& psp) {
+    Statenum newstate;
+
+    psp.sy -= RAISESPEED;
+
+    if (psp.sy > WEAPONTOP)
+        return;
+
+    psp.sy = WEAPONTOP;
+
+    // The weapon has been raised all the way,
+    //  so change to the ready state.
+
+    // if (player.powers[pw_weaponlevel2])
+    //     newstate = wpnlev2info[player.readyweapon].readystate;
+    // else if (player.pclass) {
+    //     if (player.pclass == PCLASS_FIGHTER && player.readyweapon == wp_second && player.ammo[MANA_1]) {
+    //         newstate = HEXEN_S_FAXEREADY_G;
+    //     } else {
+    //         newstate = hexen_weaponinfo[player.readyweapon][player.pclass].readystate;
+    //     }
+    // } else
+    newstate = (Statenum)player.m_game->m_weaponInfo[player.readyweapon].readystate;
+
+    player.setPsprite(ps_weapon, newstate);
+}
+
+void Player::lower(Player& player, PspDef& psp) {
+    if (player.chickenTics || player.morphTics) {
+        psp.sy = WEAPONBOTTOM;
+    } else {
+        psp.sy += LOWERSPEED;
+    }
+
+    // Is already down.
+    if (psp.sy < WEAPONBOTTOM)
+        return;
+
+    // Player is dead.
+    if (player.playerstate == PST_DEAD) {
+        psp.sy = WEAPONBOTTOM;
+        return; // don't bring weapon back up
+    }
+
+    // The old weapon has been lowered off the screen,
+    // so change the weapon and start raising it
+
+    if (!player.health) { // Player is dead, so keep the weapon off screen.
+        player.setPsprite(ps_weapon, player.m_game->m_nullState);
+        return;
+    }
+
+    if (player.pendingweapon < NUMWEAPONS || !player.m_game->isMBF21()) {
+        player.readyweapon = player.pendingweapon;
+    }
+
+    player.bringUpWeapon();
+}
+
+void Player::bulletSlope() {
+    Aim aim;
+    aimBad(angle, aim, m_game->hasMBFFeatures() ? MF_FRIEND : 0);
+    s_bulletSlope = aim.m_slope;
+}
+
+void Player::firePistol(Player& player, PspDef& psp) {
+    // CHECK_WEAPON_CODEPOINTER("A_FirePistol", player);
+
+    // S_StartMobjSound(player->mo, sfx_pistol); TODO sound
+
+    player.setState(S_PLAY_ATK2);
+    player.subtractAmmo(1);
+
+    player.fireSomething(0); // phares
+    player.bulletSlope();
+    player.gunShot(!player.refire);
+}
+
 }

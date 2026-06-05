@@ -37,6 +37,7 @@ public:
     void bounceWall(Mobj* mo);
     void applyTorque(Mobj* mo);
     void useLines(Player* player);
+    void lineAttack(Mobj* t1, Angle angle, Fixed distance, Fixed slope, int damage);
     bool blockLinesIterator(int x, int y, std::function<bool(Linedef&)> func);
     bool blockLinesIterator2(int x, int y, std::function<bool(Linedef&)> func);
     bool blockThingsIterator(int x, int y, std::function<bool(Mobj*)> func);
@@ -50,6 +51,7 @@ public:
     int untouched(Linedef& line);
     int getMoveFactor(Mobj* mo, int* frictionp);
     const std::vector<Sector*> getSectorsForTag(int64_t tag) { return m_sectorsForTag.at(tag); }
+    Fixed aimLineAttack(Mobj* t1, Angle angle, Fixed distance, uint64_t mask);
 
 private:
     int groupLines();
@@ -61,6 +63,8 @@ private:
     bool PTRSlideTraverse(Intercept& intercept);
     bool PTRBounceTraverse(Intercept& intercept);
     bool PTRUseTraverse(Intercept& intercept);
+    bool PTRAimTraverse(Intercept& intercept);
+    bool PTRShootTraverse(Intercept& intercept);
     bool ITCheckThing(Mobj* thing);
     bool getMidTexturePosition(const Linedef& line, int sideno, Fixed& top, Fixed& bottom);
     bool traverseIntercepts(std::function<bool(Intercept&)> func, Fixed maxFrac);
@@ -92,17 +96,25 @@ public:
     int m_validCount = 1, m_validCount2 = 1;
     int m_tmFlags, m_tmUnstuck;
     int m_crushChange;
+    int m_laDamage = 0;
+    uint64_t m_aimFlagsMask = 0;
     LumpTexture m_tmFloorpic;
     Mobj* m_tmThing = nullptr;
     Mobj* m_blockingMobj = nullptr;
     Mobj* m_slideMo = nullptr;
     Mobj* m_useThing = nullptr;
+    Mobj* m_lineTarget = nullptr;
+    Mobj* m_shootThing = nullptr;
     Linedef* m_bestSlideLine = nullptr;
     Linedef* m_floorLine = nullptr, *m_blockLine = nullptr, *m_ceilingLine = nullptr;
     Fixed m_bestSlideFrac;
     Fixed m_tmX, m_tmY;
     Fixed m_tmXMove, m_tmYMove;
     Fixed m_tmFloorZ, m_tmCeilingZ, m_tmDropoffZ;
+    Fixed m_shootZ = 0;
+    Fixed m_topSlope = 0, m_bottomSlope = 0;
+    Fixed m_attackRange = 0;
+    Fixed m_aimSlope = 0;
     BoundingBox m_tmBbox;
     LineOpening m_lineOpening;
     Divline m_trace;

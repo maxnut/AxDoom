@@ -26,6 +26,7 @@ private:
 	SceneRenderer m_sceneRenderer;
 	MapCanvas m_mapCanvas;
 	GameObject* m_camera = nullptr;
+	GameObject* m_pspriteWp = nullptr, *m_pspriteFl = nullptr;
 	const wad::Map& m_map;
 	const Shape* m_selectedShape = nullptr;
 

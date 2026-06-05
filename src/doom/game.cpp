@@ -13,18 +13,22 @@
 
 namespace doom {
 
-void Game::tick() {
-    for(auto& sec : m_dirtyHeightSectors) {
+void Game::tick(bool canMove) {
+    for (auto& sec : m_dirtyHeightSectors) {
         sec->m_splits.first.m_dirty = false;
         sec->m_splits.second.m_dirty = false;
     }
     m_dirtyHeightSectors.clear();
 
-    m_ticCmdBuilder.responder();
-    
+    if (canMove)
+        m_ticCmdBuilder.responder();
+
     TicCmd& cmd = m_ticCmdBuilder.m_localCmds[m_consolePlayer][m_gameTic % BACKUPTICS];
-    m_ticCmdBuilder.buildTicCmd(cmd);
-    
+    if (canMove)
+        m_ticCmdBuilder.buildTicCmd(cmd);
+    else
+        cmd = TicCmd();
+
     m_input.update();
     glfwPollEvents();
 
@@ -124,11 +128,16 @@ DoomGame::DoomGame() {
     m_doorNormal = DoorType::normal;
 
     initSpriteDefs();
+
+    m_playerClasses[PCLASS_NULL].m_normalState = S_PLAY;
+    m_playerClasses[PCLASS_NULL].m_runState = S_PLAY_RUN1;
+    m_playerClasses[PCLASS_NULL].m_fireWeaponState = S_PLAY_ATK1;
+    m_playerClasses[PCLASS_NULL].m_attackState = S_PLAY_ATK1;
+    m_playerClasses[PCLASS_NULL].m_attackEndState = S_PLAY_ATK2;
 }
 
 Game::Game()
     : m_rng(false, *this) {
-
     m_input.init(App::get()->getWindow());
 
     m_playerClasses[PCLASS_NULL] = PlayerClass{
@@ -210,17 +219,19 @@ Game::Game()
         .m_attackEndState = HEXEN_S_PIGPLAY_ATK1,
     };
 
-    int episode = (m_gameMode == registered || m_gameMode==retail) ?
-                2 : m_gameMode == commercial ? 3 : 1;
+    int episode = (m_gameMode == registered || m_gameMode == retail) ? 2 : m_gameMode == commercial ? 3 : 1;
 
-    for(const wad::Switch& sw : WadManager::get()->getSwitchList()) {
-        if(!(isHexen() || sw.m_episode <= episode)) continue;
-        if(!sw.m_episode) break;
+    for (const wad::Switch& sw : WadManager::get()->getSwitchList()) {
+        if (!(isHexen() || sw.m_episode <= episode))
+            continue;
+        if (!sw.m_episode)
+            break;
 
         auto tex1 = WadManager::get()->getTexture(sw.m_name1);
         auto tex2 = WadManager::get()->getTexture(sw.m_name1);
 
-        if(!tex1.m_texture || !tex2.m_texture) continue;
+        if (!tex1.m_texture || !tex2.m_texture)
+            continue;
 
         m_switchList.push_back(tex1);
         m_switchList.push_back(tex2);
