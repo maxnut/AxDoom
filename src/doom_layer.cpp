@@ -229,16 +229,6 @@ void DoomLayer::recalculateV(Split::Entry& entry) {
     float floorHeight = entry.m_floorHeight->toFloat();
     float ceilingHeight = entry.m_ceilingHeight->toFloat();
 
-    if (entry.m_type == WallType::MIDDLE_FLOATING) {
-        if (!entry.m_unpegged)
-            floorHeight = ceilingHeight - entry.m_texResY;
-        else
-            ceilingHeight = floorHeight + entry.m_texResY;
-
-        floorHeight += entry.m_texOffY;
-        ceilingHeight += entry.m_texOffY;
-    }
-
     float height = ceilingHeight - floorHeight;
     float v = height / entry.m_texResY;
     float oy = entry.m_texOffY / entry.m_texResY;
@@ -258,7 +248,7 @@ void DoomLayer::recalculateV(Split::Entry& entry) {
             break;
         }
     } else if ((!entry.m_unpegged && entry.m_type == WallType::UPPER) ||
-               (entry.m_unpegged && (entry.m_type == WallType::MIDDLE || entry.m_type == WallType::MIDDLE_FLOATING))) {
+               (entry.m_unpegged && (entry.m_type == WallType::MIDDLE))) {
         switch (entry.m_uvIdx) {
         case 0:
         case 1:
@@ -266,16 +256,6 @@ void DoomLayer::recalculateV(Split::Entry& entry) {
         case 2:
         case 3:
             entry.m_vertex->m_texCoord.y = v + oy;
-        }
-    } else if (entry.m_type == WallType::MIDDLE_FLOATING) {
-        // offset is applied on vertices. dont shift uvs
-        switch (entry.m_uvIdx) {
-        case 0:
-        case 1:
-            entry.m_vertex->m_texCoord.y = 1.f - v;
-        case 2:
-        case 3:
-            entry.m_vertex->m_texCoord.y = 1.f;
         }
     } else {
         switch (entry.m_uvIdx) {
