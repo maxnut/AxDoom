@@ -187,6 +187,11 @@ void DoomLayer::gui() {
                 else
                     pl->cheats &= ~doom::CF_NOCLIP;
             }
+
+            if (ImGui::Button("Give Weapons")) {
+                for (auto& b : pl->weaponowned)
+                    b = true;
+            }
         }
 
         // auto window = App::get()->getWindow();

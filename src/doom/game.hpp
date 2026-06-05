@@ -102,7 +102,7 @@ public:
 
     RNG m_rng;
     Map m_map;
-    GameMode m_gameMode = indetermined;
+    GameMode m_gameMode = commercial;
     Mission m_mission = Mission::doom;
     SkillInfo m_skillInfo;
     CompLevel m_compLevel;

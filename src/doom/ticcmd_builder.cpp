@@ -263,101 +263,100 @@ void TicCmdBuilder::buildTicCmd(TicCmd& cmd) {
         m_dclicks = 0;
     }
 
-    // {
-    //     extern dboolean boom_weapon_state_injection;
-    //     static dboolean done_autoswitch = false;
+    WeaponType newweapon = WeaponType::NUMWEAPONS;
+    {
+        // extern dboolean boom_weapon_state_injection;
+        // static dboolean done_autoswitch = false;
 
-    //     if (!players[consoleplayer].attackdown) {
-    //         done_autoswitch = false;
-    //     }
+        // if (!players[consoleplayer].attackdown) {
+        //     done_autoswitch = false;
+        // }
 
-    //     // Toggle between the top 2 favorite weapons.                   // phares
-    //     // If not currently aiming one of these, switch to              // phares
-    //     // the favorite. Only switch if you possess the weapon.         // phares
+        // Toggle between the top 2 favorite weapons.                   // phares
+        // If not currently aiming one of these, switch to              // phares
+        // the favorite. Only switch if you possess the weapon.         // phares
 
-    //     // killough 3/22/98:
-    //     //
-    //     // Perform automatic weapons switch here rather than in p_pspr.c,
-    //     // except in demo_compatibility mode.
-    //     //
-    //     // killough 3/26/98, 4/2/98: fix autoswitch when no weapons are left
+        // killough 3/22/98:
+        //
+        // Perform automatic weapons switch here rather than in p_pspr.c,
+        // except in demo_compatibility mode.
+        //
+        // killough 3/26/98, 4/2/98: fix autoswitch when no weapons are left
 
-    //     // Make Boom insert only a single weapon change command on autoswitch.
-    //     if ((!demo_compatibility && players[consoleplayer].attackdown && // killough
-    //          !P_CheckAmmo(&players[consoleplayer]) &&
-    //          (((dsda_SwitchWhenAmmoRunsOut() || boom_weapon_state_injection) && !done_autoswitch) ||
-    //           (cmd.buttons & BT_ATTACK && players[consoleplayer].pendingweapon == wp_nochange))) ||
-    //         (!hexen && dsda_InputActive(dsda_input_toggleweapon))) {
-    //         done_autoswitch = true;
-    //         boom_weapon_state_injection = false;
-    //         newweapon = P_SwitchWeapon(&players[consoleplayer]); // phares
-    //     } else { // phares 02/26/98: Added gamemode checks
-    //         if (next_weapon && players[consoleplayer].morphTics == 0) {
-    //             newweapon = G_NextWeapon(next_weapon);
-    //         } else if (hexen) {
-    //             newweapon = dsda_InputActive(dsda_input_weapon1) ? wp_first : // killough 5/2/98: reformatted
-    //                 dsda_InputActive(dsda_input_weapon2)   ? wp_second
-    //                 : dsda_InputActive(dsda_input_weapon3) ? wp_third
-    //                 : dsda_InputActive(dsda_input_weapon4) ? wp_fourth
-    //                                                        : wp_nochange;
-    //         } else {
-    //             // HERETIC_TODO: fix this
-    //             newweapon = dsda_InputTickActivated(dsda_input_weapon1) ? wp_fist : // killough 5/2/98: reformatted
-    //                 dsda_InputTickActivated(dsda_input_weapon2)                            ? wp_pistol
-    //                 : dsda_InputTickActivated(dsda_input_weapon3)                          ? wp_shotgun
-    //                 : dsda_InputTickActivated(dsda_input_weapon4)                          ? wp_chaingun
-    //                 : dsda_InputTickActivated(dsda_input_weapon5)                          ? wp_missile
-    //                 : dsda_InputTickActivated(dsda_input_weapon6) && gamemode != shareware ? wp_plasma
-    //                 : dsda_InputTickActivated(dsda_input_weapon7) && gamemode != shareware ? wp_bfg
-    //                 : dsda_InputTickActivated(dsda_input_weapon8)                          ? wp_chainsaw
-    //                 : (!demo_compatibility && dsda_InputTickActivated(dsda_input_weapon9) && gamemode == commercial)
-    //                 ? wp_supershotgun
-    //                 : wp_nochange;
-    //         }
+        // Make Boom insert only a single weapon change command on autoswitch.
+        // if ((!demo_compatibility && players[consoleplayer].attackdown && // killough
+        //      !P_CheckAmmo(&players[consoleplayer]) &&
+        //      (((dsda_SwitchWhenAmmoRunsOut() || boom_weapon_state_injection) && !done_autoswitch) ||
+        //       (cmd.buttons & BT_ATTACK && players[consoleplayer].pendingweapon == wp_nochange))) ||
+        //     (!hexen && dsda_InputActive(dsda_input_toggleweapon))) {
+        //     done_autoswitch = true;
+        //     boom_weapon_state_injection = false;
+        //     newweapon = P_SwitchWeapon(&players[consoleplayer]); // phares
+        // } else { // phares 02/26/98: Added gamemode checks
+            // if (next_weapon && players[consoleplayer].morphTics == 0) {
+            //     newweapon = G_NextWeapon(next_weapon);
+            // } else if (hexen) {
+            //     newweapon = dsda_InputActive(dsda_input_weapon1) ? wp_first : // killough 5/2/98: reformatted
+            //         dsda_InputActive(dsda_input_weapon2)   ? wp_second
+            //         : dsda_InputActive(dsda_input_weapon3) ? wp_third
+            //         : dsda_InputActive(dsda_input_weapon4) ? wp_fourth
+            //                                                : wp_nochange;
+            // } else {
+                // HERETIC_TODO: fix this
+                newweapon = input.isKeyPressed(Key::One) ? wp_fist : // killough 5/2/98: reformatted
+                    input.isKeyPressed(Key::Two)                            ? wp_pistol
+                    : input.isKeyPressed(Key::Three)                          ? wp_shotgun
+                    : input.isKeyPressed(Key::Four)                          ? wp_chaingun
+                    : input.isKeyPressed(Key::Five)                          ? wp_missile
+                    : input.isKeyPressed(Key::G) && m_game->m_gameMode != shareware ? wp_plasma
+                    : input.isKeyPressed(Key::X) && m_game->m_gameMode != shareware ? wp_bfg
+                    : input.isKeyPressed(Key::Eight)                          ? wp_chainsaw
+                    : (!m_game->hasDemoCompatibility() && input.isKeyPressed(Key::Nine) && m_game->m_gameMode == commercial)
+                    ? wp_supershotgun
+                    : wp_nochange;
+            // }
 
-    //         // killough 3/22/98: For network and demo consistency with the
-    //         // new weapons preferences, we must do the weapons switches here
-    //         // instead of in p_user.c. But for old demos we must do it in
-    //         // p_user.c according to the old rules. Therefore demo_compatibility
-    //         // determines where the weapons switch is made.
+            // killough 3/22/98: For network and demo consistency with the
+            // new weapons preferences, we must do the weapons switches here
+            // instead of in p_user.c. But for old demos we must do it in
+            // p_user.c according to the old rules. Therefore demo_compatibility
+            // determines where the weapons switch is made.
 
-    //         // killough 2/8/98:
-    //         // Allow user to switch to fist even if they have chainsaw.
-    //         // Switch to fist or chainsaw based on preferences.
-    //         // Switch to shotgun or SSG based on preferences.
+            // killough 2/8/98:
+            // Allow user to switch to fist even if they have chainsaw.
+            // Switch to fist or chainsaw based on preferences.
+            // Switch to shotgun or SSG based on preferences.
 
-    //         if (!demo_compatibility) {
-    //             const player_t* player = &players[consoleplayer];
+            if (!m_game->hasDemoCompatibility()) {
+                // only select chainsaw from '1' if it's owned, it's
+                // not already in use, and the player prefers it or
+                // the fist is already in use, or the player does not
+                // have the berserker strength.
 
-    //             // only select chainsaw from '1' if it's owned, it's
-    //             // not already in use, and the player prefers it or
-    //             // the fist is already in use, or the player does not
-    //             // have the berserker strength.
+                if (newweapon == wp_fist && consolePlayer.m_player->weaponowned[wp_chainsaw] && consolePlayer.m_player->readyweapon != wp_chainsaw &&
+                    (consolePlayer.m_player->readyweapon == wp_fist || !consolePlayer.m_player->powers[pw_strength]/* ||
+                     P_WeaponPreferred(wp_chainsaw, wp_fist)*/))
+                    newweapon = wp_chainsaw;
 
-    //             if (newweapon == wp_fist && player->weaponowned[wp_chainsaw] && player->readyweapon != wp_chainsaw &&
-    //                 (player->readyweapon == wp_fist || !player->powers[pw_strength] ||
-    //                  P_WeaponPreferred(wp_chainsaw, wp_fist)))
-    //                 newweapon = wp_chainsaw;
+                // Select SSG from '3' only if it's owned and the player
+                // does not have a shotgun, or if the shotgun is already
+                // in use, or if the SSG is not already in use and the
+                // player prefers it.
 
-    //             // Select SSG from '3' only if it's owned and the player
-    //             // does not have a shotgun, or if the shotgun is already
-    //             // in use, or if the SSG is not already in use and the
-    //             // player prefers it.
-
-    //             if (newweapon == wp_shotgun && gamemode == commercial && player->weaponowned[wp_supershotgun] &&
-    //                 (!player->weaponowned[wp_shotgun] || player->readyweapon == wp_shotgun ||
-    //                  (player->readyweapon != wp_supershotgun && P_WeaponPreferred(wp_supershotgun, wp_shotgun))))
-    //                 newweapon = wp_supershotgun;
-    //         }
-    //     }
-    // }
+                if (newweapon == wp_shotgun && m_game->m_gameMode == commercial && consolePlayer.m_player->weaponowned[wp_supershotgun] &&
+                    (!consolePlayer.m_player->weaponowned[wp_shotgun] || consolePlayer.m_player->readyweapon == wp_shotgun ||
+                     (consolePlayer.m_player->readyweapon != wp_supershotgun /*&& P_WeaponPreferred(wp_supershotgun, wp_shotgun)*/)))
+                    newweapon = wp_supershotgun;
+            }
+        // }
+    }
 
     // next_weapon = 0;
 
-    // if (newweapon != wp_nochange && players[consoleplayer].chickenTics == 0) {
-    //     cmd.buttons |= BT_CHANGE;
-    //     cmd.buttons |= newweapon << BT_WEAPONSHIFT;
-    // }
+    if (newweapon != wp_nochange && consolePlayer.m_player->chickenTics == 0) {
+        cmd.buttons |= BT_CHANGE;
+        cmd.buttons |= newweapon << BT_WEAPONSHIFT;
+    }
 
     // mouse
 
