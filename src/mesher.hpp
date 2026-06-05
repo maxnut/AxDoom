@@ -1,9 +1,11 @@
 #pragma once
 
+#include "doom/map.hpp"
 #include "engine/render/material.hpp"
 #include "engine/render/mesh.hpp"
 #include "engine/render/texture.hpp"
 #include "glm/ext/vector_float4.hpp"
+#include "split.hpp"
 #include "wad/wad.hpp"
 #include <algorithm>
 #include <earcut/earcut.hpp>
@@ -84,7 +86,6 @@ struct ShapeNewTreeNode {
     std::vector<std::shared_ptr<ShapeNewTreeNode>> m_children;
 };
 
-enum WallType { MIDDLE, UPPER, LOWER, MIDDLE_FLOATING };
 
 class WallResult {
 public:
@@ -102,6 +103,11 @@ private:
     int64_t m_frontSector = -1;
     int64_t m_backSector = -1;
     WallType m_wallType;
+    float m_texResY = 0;
+    float m_texOffY = 0;
+    const doom::Fixed* m_floorHeight = nullptr;
+    const doom::Fixed* m_ceilingHeight = nullptr;
+    bool m_unpegged = false;
 
     friend class Mesher;
 };
@@ -127,22 +133,14 @@ struct Graph {
     std::unordered_map<uint16_t, std::vector<size_t>> m_mapping;
 };
 
-struct SplitPrepare {
-    struct Entry {
-        uint64_t m_idx = 0;
-        uint8_t m_mode = 0;
-    };
-    std::unordered_map<std::shared_ptr<Mesh>, std::vector<Entry>> m_affected;
-};
-
 struct OptimizedWalls {
     std::vector<WallResult> m_walls;
-    std::unordered_map<int64_t, std::pair<SplitPrepare, SplitPrepare>> m_splits;
+    std::unordered_map<int64_t, std::pair<Split, Split>> m_splits;
 };
 
 class Mesher {
 public:
-    Mesher(const wad::Map& map);
+    Mesher(const wad::Map& map, const doom::Map& dmap);
     OptimizedWalls generateWalls();
     std::vector<GroundResult> generateGroundNew();
     std::vector<Shape> detectShapesNew(int sectorIdx);
@@ -178,6 +176,7 @@ private:
 
 private:
     const wad::Map& m_map;
+    const doom::Map& m_dmap;
     std::unordered_map<Texture*, std::shared_ptr<Material>> m_cachedMaterials;
     std::unordered_set<int64_t> m_movingSectors;
 

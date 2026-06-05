@@ -18,7 +18,8 @@ public:
 	void draw() override;
 	void gui() override;
 
-	std::vector<std::shared_ptr<Mesh>> optimizeMeshes(std::vector<std::shared_ptr<Mesh>> meshes);
+private:
+	void recalculateV(Split::Entry& entry);
 
 private:
 	Scene m_scene;

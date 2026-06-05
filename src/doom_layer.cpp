@@ -33,7 +33,7 @@ void DoomLayer::onInit() {
         comp->setCamera(m_camera);
     }
 
-    Mesher mesher(m_map);
+    Mesher mesher(m_map, m_game->m_map);
 
     // for(size_t i = 0; i < m_map.m_sectors.size(); i++) {
     //     m_shapes.push_back(mesher.detectShapesNew(i));
@@ -58,22 +58,8 @@ void DoomLayer::onInit() {
         meshRenderer->setMaterial(meshRes.m_material);
     }
 
-    auto transferSplits = [&](SplitPrepare& prepare, doom::Split& split, float height) {
-        split.m_baseHeight = height;
-        for (auto& affectedPair : prepare.m_affected) {
-            split.m_affectedMeshes.push_back(affectedPair.first);
-            for (auto& entry : affectedPair.second) {
-                split.m_affectedVertices.push_back(
-                    {&affectedPair.first->getVertices()[entry.m_idx], entry.m_mode});
-                split.m_baseHeights.push_back(affectedPair.first->getVertices()[entry.m_idx].m_position.y);
-            }
-        }
-    };
-
     for (auto& splitPair : walls.m_splits) {
-        auto& split = m_game->m_map.m_sectors[splitPair.first].m_splits;
-        transferSplits(splitPair.second.first, split.first, m_game->m_map.m_sectors[splitPair.first].floorheight.toFloat());
-        transferSplits(splitPair.second.second, split.second, m_game->m_map.m_sectors[splitPair.first].ceilingheight.toFloat());
+        m_game->m_map.m_sectors[splitPair.first].m_splits = splitPair.second;
     }
 }
 
@@ -105,18 +91,18 @@ void DoomLayer::update() {
         if (fdelta != 0) {
             for (size_t i = 0; i < floor.m_affectedVertices.size(); i++) {
                 auto& entry = floor.m_affectedVertices[i];
-                // if (entry.m_mode > 0)
-                //     entry.m_vertex->m_texCoord.y = floor.m_baseUvs[i] - fdeltauv;
-                if(entry.m_mode != 1)
+                if (entry.m_mode > 0)
+                    recalculateV(entry);
+                if (entry.m_mode != 1)
                     entry.m_vertex->m_position.y = floor.m_baseHeights[i] + fdelta;
             }
         }
         if (cdelta != 0) {
             for (size_t i = 0; i < ceiling.m_affectedVertices.size(); i++) {
                 auto& entry = ceiling.m_affectedVertices[i];
-                // if (entry.m_mode > 0)
-                //     entry.m_vertex->m_texCoord.y = ceiling.m_baseUvs[i] - cdeltauv;
-                if(entry.m_mode != 1)
+                if (entry.m_mode > 0)
+                    recalculateV(entry);
+                if (entry.m_mode != 1)
                     entry.m_vertex->m_position.y = ceiling.m_baseHeights[i] + cdelta;
             }
         }
@@ -237,4 +223,68 @@ void DoomLayer::gui() {
     // }
 
     // ImGui::End();
+}
+
+void DoomLayer::recalculateV(Split::Entry& entry) {
+    float floorHeight = entry.m_floorHeight->toFloat();
+    float ceilingHeight = entry.m_ceilingHeight->toFloat();
+
+    if (entry.m_type == WallType::MIDDLE_FLOATING) {
+        if (!entry.m_unpegged)
+            floorHeight = ceilingHeight - entry.m_texResY;
+        else
+            ceilingHeight = floorHeight + entry.m_texResY;
+
+        floorHeight += entry.m_texOffY;
+        ceilingHeight += entry.m_texOffY;
+    }
+
+    float height = ceilingHeight - floorHeight;
+    float v = height / entry.m_texResY;
+    float oy = entry.m_texOffY / entry.m_texResY;
+
+    if (entry.m_unpegged && entry.m_type == WallType::LOWER) {
+        float sheight = ceilingHeight - floorHeight;
+        float sv = sheight / entry.m_texResY;
+
+        switch (entry.m_uvIdx) {
+        case 0:
+        case 1:
+            entry.m_vertex->m_texCoord.y = 1.f - sv;
+            break;
+        case 2:
+        case 3:
+            entry.m_vertex->m_texCoord.y = 1.f - sv + v;
+            break;
+        }
+    } else if ((!entry.m_unpegged && entry.m_type == WallType::UPPER) ||
+               (entry.m_unpegged && (entry.m_type == WallType::MIDDLE || entry.m_type == WallType::MIDDLE_FLOATING))) {
+        switch (entry.m_uvIdx) {
+        case 0:
+        case 1:
+            entry.m_vertex->m_texCoord.y = oy;
+        case 2:
+        case 3:
+            entry.m_vertex->m_texCoord.y = v + oy;
+        }
+    } else if (entry.m_type == WallType::MIDDLE_FLOATING) {
+        // offset is applied on vertices. dont shift uvs
+        switch (entry.m_uvIdx) {
+        case 0:
+        case 1:
+            entry.m_vertex->m_texCoord.y = 1.f - v;
+        case 2:
+        case 3:
+            entry.m_vertex->m_texCoord.y = 1.f;
+        }
+    } else {
+        switch (entry.m_uvIdx) {
+        case 0:
+        case 1:
+            entry.m_vertex->m_texCoord.y = 1.f - v + oy;
+        case 2:
+        case 3:
+            entry.m_vertex->m_texCoord.y = 1.f + oy;
+        }
+    }
 }
