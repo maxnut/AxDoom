@@ -157,7 +157,11 @@ public:
     static void weaponReady(Player& player, PspDef& psp);
     static void raise(Player& player, PspDef& psp);
     static void lower(Player& player, PspDef& psp);
+    static void doRefire(Player& player, PspDef& psp);
     static void firePistol(Player& player, PspDef& psp);
+    static void fireShotgun(Player& player, PspDef& psp);
+    static void fireShotgun2(Player& player, PspDef& psp);
+    static void fireCGun(Player& player, PspDef& psp);
 
 public:
 

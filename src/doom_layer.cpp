@@ -189,8 +189,12 @@ void DoomLayer::gui() {
             }
 
             if (ImGui::Button("Give Weapons")) {
-                for (auto& b : pl->weaponowned)
+                for (bool& b : pl->weaponowned)
                     b = true;
+
+                for(int& num : pl->ammo) {
+                    num = INT_MAX;
+                }
             }
         }
 

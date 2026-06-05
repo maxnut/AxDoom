@@ -995,7 +995,7 @@ void Player::fireWeapon() {
     // dsda_WatchWeaponFire(player->readyweapon);
 
     setState((Statenum)m_game->m_playerClasses[pclass].m_fireWeaponState);
-    
+
     if (m_game->isHeretic()) {
         WeaponInfo* wpinfo;
 
@@ -1059,6 +1059,12 @@ void Player::fireSomething(int adder) {
     if (!(flags & MF_NOCLIP))
         if (!m_game->hasCompatibility() && m_game->m_weaponRecoil) // phares
             forwardThrust(ANG180 + angle, 2048 * g_recoilValues[readyweapon]);
+}
+
+void Player::bulletSlope() {
+    Aim aim;
+    aimBad(angle, aim, m_game->hasMBFFeatures() ? MF_FRIEND : 0);
+    s_bulletSlope = aim.m_slope;
 }
 
 void Player::gunShot(bool accurate) {
@@ -1195,10 +1201,19 @@ void Player::lower(Player& player, PspDef& psp) {
     player.bringUpWeapon();
 }
 
-void Player::bulletSlope() {
-    Aim aim;
-    aimBad(angle, aim, m_game->hasMBFFeatures() ? MF_FRIEND : 0);
-    s_bulletSlope = aim.m_slope;
+void Player::doRefire(Player& player, PspDef& psp) {
+    // CHECK_WEAPON_CODEPOINTER("A_ReFire", player);
+
+    // check for fire
+    //  (if a weaponchange is pending, let it go through instead)
+
+    if ((player.cmd.buttons & BT_ATTACK) && player.pendingweapon == wp_nochange && player.health) {
+        player.refire++;
+        player.fireWeapon();
+    } else {
+        player.refire = 0;
+        player.checkAmmo();
+    }
 }
 
 void Player::firePistol(Player& player, PspDef& psp) {
@@ -1212,6 +1227,64 @@ void Player::firePistol(Player& player, PspDef& psp) {
     player.fireSomething(0); // phares
     player.bulletSlope();
     player.gunShot(!player.refire);
+}
+
+void Player::fireShotgun(Player& player, PspDef& psp) {
+    //   CHECK_WEAPON_CODEPOINTER("A_FireShotgun", player);
+
+    //   S_StartMobjSound(player->mo, sfx_shotgn); TODO sound
+    player.setState(S_PLAY_ATK2);
+
+    player.subtractAmmo(1);
+    player.fireSomething(0); // phares
+    player.bulletSlope();
+    for (size_t i = 0; i < 7; i++)
+        player.gunShot(false);
+}
+
+void Player::fireShotgun2(Player& player, PspDef& psp) {
+    // CHECK_WEAPON_CODEPOINTER("A_FireShotgun2", player);
+
+    // S_StartMobjSound(player->mo, sfx_dshtgn); TODO sound
+    player.setState(S_PLAY_ATK2);
+    player.subtractAmmo(2);
+    player.fireSomething(0); // phares
+    player.bulletSlope();
+
+    for (size_t i = 0; i < 20; i++) {
+        auto& rng = player.m_game->m_rng;
+        int damage = 5 * (rng.random(pr_shotgun) % 3 + 1);
+        Angle angle = player.angle;
+        // killough 5/5/98: remove dependence on order of evaluation:
+        int t = rng.random(pr_shotgun);
+        angle.m_value += (t - rng.random(pr_shotgun)) << 19;
+        t = rng.random(pr_shotgun);
+        player.m_game->m_map.lineAttack(&player, angle, MISSILERANGE, s_bulletSlope + ((t - rng.random(pr_shotgun)) << 5), damage);
+    }
+}
+
+void Player::fireCGun(Player& player, PspDef& psp) {
+  bool has_ammo;
+
+//   CHECK_WEAPON_CODEPOINTER("A_FireCGun", player);
+
+  has_ammo = player.ammo[player.m_game->m_weaponInfo[player.readyweapon].ammo] ||
+             player.cheats & CF_INFINITE_AMMO;
+
+//   if (has_ammo || comp[comp_sound]) TODO comp
+//     S_StartMobjSound(player.mo, sfx_pistol); TODO sound
+
+  if (!has_ammo)
+    return;
+
+  player.setState(S_PLAY_ATK2);
+  player.subtractAmmo(1);
+
+  player.fireSomething(psp.state - &player.m_game->m_states[S_CHAIN1]);           // phares
+
+  player.bulletSlope();
+
+  player.gunShot(!player.refire);
 }
 
 }
