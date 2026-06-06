@@ -1,11 +1,11 @@
 #pragma once
 
 #include "doom/game.hpp"
+#include "doom_scene_renderer.hpp"
 #include "map_canvas.hpp"
 #include "mesher.hpp"
 #include "engine/core/layer.hpp"
 #include "engine/world/scene.hpp"
-#include "engine/render/scene_renderer.hpp"
 
 namespace wad { class Map; }
 
@@ -23,7 +23,7 @@ private:
 
 private:
 	Scene m_scene;
-	SceneRenderer m_sceneRenderer{m_scene};
+	DoomSceneRenderer m_sceneRenderer{m_scene, *this};
 	MapCanvas m_mapCanvas;
 	GameObject* m_camera = nullptr;
 	GameObject* m_pspriteWp = nullptr, *m_pspriteFl = nullptr;

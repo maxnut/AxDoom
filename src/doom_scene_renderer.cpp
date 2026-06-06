@@ -1,0 +1,178 @@
+#include "doom_scene_renderer.hpp"
+#include "doom_forward_pass.hpp"
+#include "doom_layer.hpp"
+#include "engine/core/app.hpp"
+#include "engine/render/vertex.hpp"
+#include "engine/utils.hpp"
+#include "engine/world/scene.hpp"
+#include "engine/world/components/mesh_renderer.hpp"
+#include "nvrhi/utils.h"
+
+static std::string s_shader = R"(void VSMain(
+	float3 i_pos : POSITION,
+    float2 i_uv : TEXCOORD0,
+	out float4 o_pos : SV_Position,
+	out float2 o_uv : TEXCOORD0
+) {
+    o_pos = float4(i_pos, 1);
+    o_uv = i_uv;
+}
+
+Texture2D g_texture : register(t0);
+SamplerState g_sampler : register(s0);
+
+void PSMain(
+	in float4 i_pos : SV_Position,
+	in float2 i_uv : TEXCOORD0,
+	out float4 o_col : SV_Target0
+) {
+    o_col = g_texture.Sample(g_sampler, i_uv);
+})";
+
+DoomSceneRenderer::DoomSceneRenderer(Scene& scene, DoomLayer& doomLayer)
+    : m_scene(scene), m_doomLayer(doomLayer) {
+    DeviceManager* deviceManager = App::get()->getDeviceManager();
+    AssetManager* assetManager = App::get()->getAssetManager();
+
+    m_renderGraph.addRenderPass(std::make_unique<DoomForwardPass>(deviceManager));
+    m_vs = assetManager->getShaderFromCode(s_shader, "VSMain", ShaderType::Vertex, ShaderLanguage::HLSL);
+    m_ps = assetManager->getShaderFromCode(s_shader, "PSMain", ShaderType::Pixel, ShaderLanguage::HLSL);
+
+    nvrhi::BindingLayoutDesc layoutDesc;
+    layoutDesc.setVisibility(nvrhi::ShaderType::All)
+        .addItem(nvrhi::BindingLayoutItem::Texture_SRV(0))
+        .addItem(nvrhi::BindingLayoutItem::Sampler(0));
+
+    nvrhi::InputLayoutHandle inputLayout = deviceManager->getDevice()->createInputLayout(
+        Vertex::attributes.data(), uint32_t(Vertex::attributes.size()), m_vs->getHandle());
+
+    nvrhi::GraphicsPipelineDesc desc;
+    desc.setPrimType(nvrhi::PrimitiveType::TriangleList);
+    desc.renderState.depthStencilState.disableDepthWrite();
+    desc.renderState.depthStencilState.disableDepthTest();
+    desc.renderState.rasterState.cullMode = nvrhi::RasterCullMode::Back;
+    desc.addBindingLayout(deviceManager->getDevice()->createBindingLayout(layoutDesc));
+    desc.setInputLayout(inputLayout).setVertexShader(m_vs->getHandle()).setPixelShader(m_ps->getHandle());
+
+    nvrhi::FramebufferInfo fbInfo;
+    fbInfo.sampleCount = 1;
+    fbInfo.sampleQuality = 0;
+    fbInfo.addColorFormat(nvrhi::Format::RGBA8_UNORM);
+    m_gPipeline = deviceManager->getDevice()->createGraphicsPipeline(desc, fbInfo);
+
+    scene.addComponentAddedCallback([&](Component* c) {
+        if (auto* mr = dynamic_cast<MeshRenderer*>(c)) {
+            m_meshRenderers.insert(mr);
+        }
+    });
+    scene.addComponentRemovedCallback([&](Component* c) {
+        if (auto* mr = dynamic_cast<MeshRenderer*>(c)) {
+            m_meshRenderers.erase(mr);
+        }
+    });
+
+    for (auto& go : scene.getGameObjects()) {
+        for (auto& cmp : go->getComponents()) {
+            if (auto* mr = dynamic_cast<MeshRenderer*>(cmp.get())) {
+                m_meshRenderers.insert(mr);
+            }
+        }
+    }
+
+    resize({100, 100});
+}
+
+void DoomSceneRenderer::resize(const glm::vec2& size) {
+    m_renderGraph.compile(size);
+
+    auto deviceManager = App::get()->getDeviceManager();
+    auto device = deviceManager->getDevice();
+
+    auto sampler = deviceManager->getDevice()->createSampler(nvrhi::SamplerDesc().setAllAddressModes(nvrhi::SamplerAddressMode::Wrap).setAllFilters(true));
+    auto setDesc = nvrhi::BindingSetDesc()
+        .addItem(nvrhi::BindingSetItem::Sampler(0,
+            sampler
+        ))
+        .addItem(nvrhi::BindingSetItem::Texture_SRV(0,
+            m_renderGraph.getResource<nvrhi::ITexture*>("Custom_Output")
+        ));
+    m_set = deviceManager->getDevice()->createBindingSet(setDesc, m_gPipeline->getDesc().bindingLayouts.at(0));
+
+    nvrhi::TextureDesc texDesc;
+    texDesc.setDimension(nvrhi::TextureDimension::Texture2D)
+        .setWidth(size.x)
+        .setHeight(size.y)
+        .setSampleCount(1)
+        .setIsRenderTarget(true)
+        .enableAutomaticStateTracking(nvrhi::ResourceStates::RenderTarget)
+        .setKeepInitialState(true);
+
+    texDesc.setFormat(nvrhi::Format::RGBA8_UNORM);
+    m_out = device->createTexture(texDesc);
+
+    nvrhi::FramebufferDesc fbDesc;
+    fbDesc.addColorAttachment(m_out);
+    m_fb = device->createFramebuffer(fbDesc);
+}
+
+void DoomSceneRenderer::draw() {
+    assert(m_fb && m_out && m_scene.getCameras().size() > 0);
+
+    RenderRequest request;
+    request.m_target = m_fb;
+    request.m_scene = &m_renderScene;
+    m_renderScene.m_camera = *m_scene.getCameras().back();
+
+    bool needsSort = false;
+    if (m_renderScene.m_entries.size() != m_meshRenderers.size()) {
+        m_renderScene.m_entries.resize(m_meshRenderers.size());
+        m_renderScene.m_sortedIndices.clear();
+        for (size_t i = 0; i < m_meshRenderers.size(); i++) {
+            m_renderScene.m_sortedIndices.push_back(i);
+        }
+        needsSort = true;
+    }
+
+    size_t i = 0;
+    for (MeshRenderer* mr : m_meshRenderers) {
+        RenderSceneEntry& entry = m_renderScene.m_entries[i++];
+
+        if (entry.m_mesh != mr->getMesh().get() || entry.m_material != mr->getMaterial().get()) {
+            needsSort = true;
+        }
+
+        auto& tr = mr->getGameObject()->getTransform();
+        glm::mat4 mat = tr.getGlobalMatrix();
+
+        entry.m_bounds = mr->getAABB();
+        entry.m_material = mr->getMaterial().get();
+        entry.m_mesh = mr->getMesh().get();
+        entry.m_model = mat;
+        entry.m_skip = !mr->isVisible();
+    }
+
+    if (needsSort) {
+        std::stable_sort(m_renderScene.m_sortedIndices.begin(),
+                         m_renderScene.m_sortedIndices.end(),
+                         [&](const uint64_t& a, const uint64_t& b) {
+                             const auto& A = m_renderScene.m_entries[a];
+                             const auto& B = m_renderScene.m_entries[b];
+                             return std::tie(A.m_material, A.m_mesh) < std::tie(B.m_material, B.m_mesh);
+                         });
+    }
+
+    auto cmd = App::get()->getRenderer()->getCommandList();
+
+    RenderContext ctx{*request.m_scene, cmd};
+    m_renderGraph.draw(ctx);
+
+    cmd->clearState();
+    nvrhi::GraphicsState state;
+    state.pipeline = m_gPipeline;
+    state.bindings = { m_set };
+    
+    nvrhi::utils::ClearColorAttachment(cmd, request.m_target, 0, nvrhi::Color(0, 0, 0, 1));
+    state.viewport.addViewportAndScissorRect(request.m_target->getFramebufferInfo().getViewport());
+    state.framebuffer = request.m_target;
+    Utils::drawFullScreenQuad(cmd, state);
+}
