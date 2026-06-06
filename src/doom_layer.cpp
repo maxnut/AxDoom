@@ -166,7 +166,7 @@ void DoomLayer::update() {
 }
 
 void DoomLayer::draw() {
-    m_sceneRenderer.draw(&m_scene);
+    m_sceneRenderer.draw();
 }
 
 void DoomLayer::gui() {

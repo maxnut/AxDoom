@@ -23,7 +23,7 @@ private:
 
 private:
 	Scene m_scene;
-	SceneRenderer m_sceneRenderer;
+	SceneRenderer m_sceneRenderer{m_scene};
 	MapCanvas m_mapCanvas;
 	GameObject* m_camera = nullptr;
 	GameObject* m_pspriteWp = nullptr, *m_pspriteFl = nullptr;
