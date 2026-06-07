@@ -18,18 +18,14 @@ public:
     void setCamera(GameObject* camera) { m_camera = camera; }
 
     std::shared_ptr<doom::Mobj> getMobj() const { return m_mobj; }
+    uint32_t getSpriteIdx() const { return m_spriteIdx; }
 
 private:
     std::shared_ptr<doom::Mobj> m_mobj = nullptr;
-    std::shared_ptr<Material> m_material = nullptr;
     GameObject* m_camera = nullptr;
-    ParameterHandle m_textureParameter = nullptr;
     doom::Spritenum m_prevNum = doom::DOOM_NUMSPRITES;
     int m_prevFrame = -1;
-
-    static std::shared_ptr<Texture> s_dummyTexture;
-    static std::shared_ptr<Mesh> s_mesh;
-    static std::shared_ptr<Shader> s_vs, s_ps;
+    uint32_t m_spriteIdx = 0;
 
 COMPONENT_BASE(MobjComponent)
 };

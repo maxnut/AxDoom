@@ -27,13 +27,16 @@ void DoomLayer::onInit() {
     auto cameraComponent = m_camera->addComponent<CameraComponent>();
     cameraComponent->resize(App::get()->getWindow()->getResolution());
 
+    std::vector<MobjComponent*> mobjs;
     for (auto& mobj : m_game->m_mobjList) {
         GameObject* obj = m_scene.addGameObject();
-        obj->addComponent<MeshRenderer>();
         auto comp = obj->addComponent<MobjComponent>();
         comp->setMobj(mobj);
         comp->setCamera(m_camera);
+        mobjs.push_back(comp);
     }
+
+    m_sceneRenderer.m_pass->createInstanceGroups(mobjs, m_game.get());
 
     {
         m_pspriteWp = m_scene.addGameObject();
@@ -105,7 +108,7 @@ void DoomLayer::update() {
         m_doomAccumulator = std::fmod(m_doomAccumulator, DOOM_DT);
     }
 
-    // todo replace with dense unordered set
+    m_game->interpolateView(m_game->m_playerInfo[m_game->m_displayPlayer].m_player, m_game->getTimeFrac());
 
     ankerl::unordered_dense::set<Mesh*> resendMeshes;
     for (auto& sector : m_game->m_dirtyHeightSectors) {

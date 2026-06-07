@@ -98,6 +98,7 @@ public:
     const std::unordered_map<std::string, Flat>& getFlats() const { return m_flats; }
     const std::vector<std::pair<LumpEntry*, Patch*>>& getSprites() const { return m_sprites; }
     const std::vector<Switch>& getSwitches() const { return m_switches; }
+    const std::string& getPath() const { return m_path; }
 
     LumpEntry* getLump(const std::string& name) {
         if (m_directory.find(name) == m_directory.end())
@@ -140,5 +141,7 @@ private:
     TextureX m_texture2;
 
     Reader m_reader;
+
+    std::string m_path;
 };
 }

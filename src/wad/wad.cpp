@@ -28,7 +28,7 @@ void Wad::addLumpToArray(size_t lumpEntrySize, std::vector<T>& array, size_t siz
 }
 
 Wad::Wad(const std::string& path)
-    : m_reader(path) {
+    : m_reader(path), m_path(path) {
     m_header = Header(m_reader);
 
     m_reader.seek(m_header.m_directoryOffset);

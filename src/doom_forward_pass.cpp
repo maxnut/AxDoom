@@ -1,4 +1,5 @@
 #include "doom_forward_pass.hpp"
+#include "engine/core/app.hpp"
 #include "engine/core/device_manager.hpp"
 #include "engine/render/mesh.hpp"
 #include "engine/world/render_scene.hpp"
@@ -7,8 +8,9 @@
 #include "nvrhi/nvrhi.h"
 #include "nvrhi/utils.h"
 
-DoomForwardPass::DoomForwardPass(DeviceManager* deviceManager) : RenderPass(deviceManager) {
-    m_sceneConstants = deviceManager->getConstantBuffer(sizeof(glm::mat4x4) * 2);
+DoomForwardPass::DoomForwardPass(DeviceManager* deviceManager, Buffer sceneConstants)
+    : RenderPass(deviceManager)
+    , m_sceneConstants(sceneConstants) {
     nvrhi::BindingLayoutDesc layoutDesc;
     nvrhi::BindingSetDesc setDesc;
 
@@ -17,9 +19,9 @@ DoomForwardPass::DoomForwardPass(DeviceManager* deviceManager) : RenderPass(devi
         .addItem(nvrhi::BindingLayoutItem::PushConstants(1, sizeof(glm::mat4x4)));
     setDesc.addItem(nvrhi::BindingSetItem::ConstantBuffer(0, m_sceneConstants.getHandle()));
     setDesc.addItem(nvrhi::BindingSetItem::PushConstants(1, sizeof(glm::mat4x4)));
-    
-    m_sceneBindingSet = deviceManager->getDevice()->createBindingSet(setDesc,
-        deviceManager->getDevice()->createBindingLayout(layoutDesc));
+
+    m_sceneBindingSet = deviceManager->getDevice()->createBindingSet(
+        setDesc, deviceManager->getDevice()->createBindingLayout(layoutDesc));
 
     m_pipelineCache.m_baseDesc = nvrhi::GraphicsPipelineDesc();
     m_pipelineCache.m_baseDesc.setPrimType(nvrhi::PrimitiveType::TriangleList);
@@ -52,7 +54,7 @@ void DoomForwardPass::compile(glm::vec2 res) {
 
     texDesc.setFormat(nvrhi::Format::D32).setDebugName("Forward_Depth");
     texDesc.enableAutomaticStateTracking(nvrhi::ResourceStates::DepthWrite);
-    m_depth = device->createTexture(texDesc); 
+    m_depth = device->createTexture(texDesc);
 
     nvrhi::FramebufferDesc fbDesc;
     fbDesc.addColorAttachment(m_out);
@@ -67,40 +69,36 @@ void DoomForwardPass::draw(const RenderContext& ctx) {
     auto& scene = ctx.m_scene;
     nvrhi::utils::ClearColorAttachment(cmd, m_framebuffer, 0, nvrhi::Color(0, 0, 0, 1));
     nvrhi::utils::ClearDepthStencilAttachment(cmd, m_framebuffer, 1.0f, 0);
-    glm::mat4x4 vp[2] = { scene.m_camera.m_view, scene.m_camera.m_proj };
-
-    m_sceneConstants.write(cmd, vp, sizeof(glm::mat4x4) * 2);
 
     Material* m_currentMaterial = nullptr;
     nvrhi::GraphicsState state;
     state.viewport.addViewportAndScissorRect(m_framebuffer->getFramebufferInfo().getViewport());
     state.framebuffer = m_framebuffer;
 
-    for(uint64_t index : scene.m_sortedIndices) {
+    for (uint64_t index : scene.m_sortedIndices) {
         const RenderSceneEntry& entry = scene.m_entries[index];
-        if(entry.m_skip || !entry.m_mesh || !entry.m_material) continue;
-        if(!entry.m_bounds.testFrustum(scene.m_camera.m_frustumPlanes)) continue;
+        if (entry.m_skip || !entry.m_mesh || !entry.m_material)
+            continue;
+        if (!entry.m_bounds.testFrustum(scene.m_camera.m_frustumPlanes))
+            continue;
 
-        if(m_currentMaterial != entry.m_material || !state.pipeline) {
+        if (m_currentMaterial != entry.m_material || !state.pipeline) {
             state.pipeline = m_pipelineCache.get(entry.m_material);
             m_currentMaterial = entry.m_material;
         }
 
-        state.vertexBuffers = { { entry.m_mesh->getVertexBuffer(), 0, 0 } };
-        state.indexBuffer = { entry.m_mesh->getIndexBuffer(), nvrhi::Format::R32_UINT, 0 };
+        state.vertexBuffers = {{entry.m_mesh->getVertexBuffer(), 0, 0}};
+        state.indexBuffer = {entry.m_mesh->getIndexBuffer(), nvrhi::Format::R32_UINT, 0};
         auto set = getMaterialSet(m_currentMaterial);
         auto table = getMaterialTable(m_currentMaterial);
-        if(set && !table) {
-            state.bindings = { set, m_sceneBindingSet };
-        }
-        else if(table && !set) {
-            state.bindings = { table, m_sceneBindingSet };
-        }
-        else if(set && table) {
-            state.bindings = { set, m_sceneBindingSet, table };
-        }
-        else {
-            state.bindings = { m_sceneBindingSet};
+        if (set && !table) {
+            state.bindings = {set, m_sceneBindingSet};
+        } else if (table && !set) {
+            state.bindings = {table, m_sceneBindingSet};
+        } else if (set && table) {
+            state.bindings = {set, m_sceneBindingSet, table};
+        } else {
+            state.bindings = {m_sceneBindingSet};
         }
         cmd->setGraphicsState(state);
         cmd->setPushConstants(glm::value_ptr(entry.m_model), sizeof(entry.m_model));
@@ -108,5 +106,38 @@ void DoomForwardPass::draw(const RenderContext& ctx) {
         nvrhi::DrawArguments args;
         args.setVertexCount(entry.m_mesh->getIndexBuffer()->getDesc().byteSize / sizeof(uint32_t));
         cmd->drawIndexed(args);
+    }
+
+    state = nvrhi::GraphicsState();
+    state.viewport.addViewportAndScissorRect(m_framebuffer->getFramebufferInfo().getViewport());
+    state.framebuffer = m_framebuffer;
+
+    for (auto& group : m_groups) {
+        group.draw(cmd, state);
+    }
+}
+
+void DoomForwardPass::createInstanceGroups(const std::vector<MobjComponent*>& mobjs, doom::Game* game) {
+    nvrhi::BindingLayoutDesc layoutDesc;
+    layoutDesc.setVisibility(nvrhi::ShaderType::All);
+    layoutDesc.addItem(nvrhi::BindingLayoutItem::ConstantBuffer(0));
+    layoutDesc.addItem(nvrhi::BindingLayoutItem::Sampler(0));
+
+    auto sampler = App::get()->getDeviceManager()->getDevice()->createSampler(
+        nvrhi::SamplerDesc().setAllAddressModes(nvrhi::SamplerAddressMode::Wrap).setAllFilters(false));
+
+    nvrhi::BindingSetDesc setDesc;
+    setDesc.addItem(nvrhi::BindingSetItem::ConstantBuffer(0, m_sceneConstants.getHandle()));
+    setDesc.addItem(nvrhi::BindingSetItem::Sampler(0, sampler));
+    auto set = App::get()->getDeviceManager()->getDevice()->createBindingSet(
+        setDesc, App::get()->getDeviceManager()->getDevice()->createBindingLayout(layoutDesc));
+
+    m_groups.clear();
+    for (size_t i = 0; i < mobjs.size(); i += 4096) {
+        InstanceGroup group(m_sceneConstants, game, set);
+        for (size_t j = i; j < std::min(4096ull, mobjs.size() - i); j++) {
+            group.m_mobjs.push_back({mobjs[j], 0});
+        }
+        m_groups.push_back(group);
     }
 }

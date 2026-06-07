@@ -6,6 +6,7 @@
 #include "engine/utils.hpp"
 #include "engine/world/scene.hpp"
 #include "engine/world/components/mesh_renderer.hpp"
+#include "instance_group.hpp"
 #include "nvrhi/utils.h"
 
 static std::string s_shader = R"(void VSMain(
@@ -34,7 +35,10 @@ DoomSceneRenderer::DoomSceneRenderer(Scene& scene, DoomLayer& doomLayer)
     DeviceManager* deviceManager = App::get()->getDeviceManager();
     AssetManager* assetManager = App::get()->getAssetManager();
 
-    m_renderGraph.addRenderPass(std::make_unique<DoomForwardPass>(deviceManager));
+    m_sceneConstants = deviceManager->getConstantBuffer(sizeof(glm::mat4x4) * 2);
+    auto pass = std::make_unique<DoomForwardPass>(deviceManager, m_sceneConstants);
+    m_pass = pass.get();
+    m_renderGraph.addRenderPass(std::move(pass));
     m_vs = assetManager->getShaderFromCode(s_shader, "VSMain", ShaderType::Vertex, ShaderLanguage::HLSL);
     m_ps = assetManager->getShaderFromCode(s_shader, "PSMain", ShaderType::Pixel, ShaderLanguage::HLSL);
 
@@ -162,6 +166,8 @@ void DoomSceneRenderer::draw() {
     }
 
     auto cmd = App::get()->getRenderer()->getCommandList();
+    glm::mat4x4 vp[2] = { m_renderScene.m_camera.m_view, m_renderScene.m_camera.m_proj };
+    m_sceneConstants.write(cmd, vp, sizeof(glm::mat4x4) * 2);
 
     RenderContext ctx{*request.m_scene, cmd};
     m_renderGraph.draw(ctx);

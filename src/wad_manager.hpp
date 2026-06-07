@@ -36,12 +36,13 @@ public:
     const std::vector<wad::Switch>& getSwitchList();
 
     LumpTexture getTexture(const std::string& name);
+    uint64_t getWadHash() const;
 
 private:
     WadManager() = default;
 
-    std::optional<wad::Wad> m_iwad;
-    std::vector<wad::Wad> m_pwads;
+    std::optional<wad::Wad> m_iwad{};
+    std::vector<wad::Wad> m_pwads{};
 
     std::unordered_map<std::string, LumpTexture> m_cachedTextures;
 

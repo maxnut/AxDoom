@@ -1,71 +1,77 @@
 #include "wad_manager.hpp"
 #include "engine/core/app.hpp"
+#include "nvrhi/nvrhi.h"
 
 #include <algorithm>
 #include <filesystem>
 #include <string>
 
 void WadManager::loadIWAD(const std::string& path) {
-    if(!std::filesystem::exists(path)) return;
+    if (!std::filesystem::exists(path))
+        return;
     m_iwad.emplace(path);
     m_cachedSprites.clear();
 }
 
 void WadManager::loadPWAD(const std::string& path) {
-    if(!std::filesystem::exists(path)) return;
+    if (!std::filesystem::exists(path))
+        return;
     m_pwads.emplace_back(path);
     m_cachedSprites.clear();
 }
 
 bool WadManager::hasMaps() {
-    if(m_iwad && m_iwad->getMaps().size() > 0) return true;
+    if (m_iwad && m_iwad->getMaps().size() > 0)
+        return true;
 
-    for(auto& wad : m_pwads) {
-        if(wad.getMaps().size() > 0) return true;
+    for (auto& wad : m_pwads) {
+        if (wad.getMaps().size() > 0)
+            return true;
     }
 
     return false;
 }
 
 std::vector<wad::Map>& WadManager::getMaps() {
-    if(m_pwads.size() > 0) return m_pwads.back().getMaps();
+    if (m_pwads.size() > 0)
+        return m_pwads.back().getMaps();
     return m_iwad->getMaps();
 }
 
 void WadManager::loadMap(wad::Map& map) {
-    if(m_pwads.size() > 0) m_pwads.back().loadMap(map);
-    else m_iwad->loadMap(map);
+    if (m_pwads.size() > 0)
+        m_pwads.back().loadMap(map);
+    else
+        m_iwad->loadMap(map);
 }
 
 const std::vector<SpriteEntry>& WadManager::getSprites() {
-    if(!m_cachedSprites.empty()) return m_cachedSprites;
+    if (!m_cachedSprites.empty())
+        return m_cachedSprites;
 
     std::vector<wad::Wad*> wads;
     wads.push_back(&m_iwad.value());
 
-    for(auto& wad : m_pwads)
+    for (auto& wad : m_pwads)
         wads.push_back(&wad);
 
     std::reverse(wads.begin(), wads.end());
 
     const wad::Playpal* palette;
 
-    for(wad::Wad* wad : wads) {
-        if(wad->getPalettes().size() > 0) {
+    for (wad::Wad* wad : wads) {
+        if (wad->getPalettes().size() > 0) {
             palette = &wad->getPalettes().at(0);
             break;
         }
     }
 
-    for(wad::Wad* wad : wads) {
-        for(auto& sprite : wad->getSprites()) {
+    for (wad::Wad* wad : wads) {
+        for (auto& sprite : wad->getSprites()) {
             std::vector<unsigned char> pixels = wad->getPatchAsPixels(*sprite.second, *palette);
-            auto texture = App::get()->getAssetManager()->getTexture(pixels, sprite.second->m_width, sprite.second->m_height);
-            m_cachedSprites.push_back(SpriteEntry{
-                sprite.first,
-                sprite.second,
-                texture
-            });
+            auto texture =
+                App::get()->getAssetManager()->getTexture(pixels, sprite.second->m_width, sprite.second->m_height);
+            m_cachedSprites.push_back(SpriteEntry{sprite.first, sprite.second, texture});
         }
     }
     return m_cachedSprites;
@@ -74,39 +80,40 @@ const std::vector<SpriteEntry>& WadManager::getSprites() {
 LumpTexture WadManager::getTexture(const std::string& name) {
     assert(m_iwad);
 
-    if(m_cachedTextures.count(name) > 0)
+    if (m_cachedTextures.count(name) > 0)
         return m_cachedTextures.at(name);
 
     std::vector<unsigned char> data;
     std::string foundName;
-	int width = -1;
-	int height = -1;
+    int width = -1;
+    int height = -1;
 
-	std::string nameUpper = name;
+    std::string nameUpper = name;
 
-	std::transform(name.begin(), name.end(), nameUpper.begin(), ::toupper);
+    std::transform(name.begin(), name.end(), nameUpper.begin(), ::toupper);
 
     std::vector<wad::Wad*> wads;
     wads.push_back(&m_iwad.value());
 
-    for(auto& wad : m_pwads)
+    for (auto& wad : m_pwads)
         wads.push_back(&wad);
 
     std::reverse(wads.begin(), wads.end());
 
     const wad::Playpal* palette;
 
-    for(wad::Wad* wad : wads) {
-        if(wad->getPalettes().size() > 0) {
+    for (wad::Wad* wad : wads) {
+        if (wad->getPalettes().size() > 0) {
             palette = &wad->getPalettes().at(0);
             break;
         }
     }
 
-    for(wad::Wad* wad : wads) {
+    for (wad::Wad* wad : wads) {
         bool isLowercase = false;
 
-        if ((isLowercase = wad->getTexture1().m_textures.contains(name), isLowercase) || wad->getTexture1().m_textures.contains(nameUpper)) {
+        if ((isLowercase = wad->getTexture1().m_textures.contains(name), isLowercase) ||
+            wad->getTexture1().m_textures.contains(nameUpper)) {
             wad::MapTexture texture = wad->getTexture1().m_textures.at(isLowercase ? name : nameUpper);
             width = texture.m_width;
             height = texture.m_height;
@@ -114,8 +121,8 @@ LumpTexture WadManager::getTexture(const std::string& name) {
             foundName = isLowercase ? name : nameUpper;
 
             break;
-        }
-        else if ((isLowercase = wad->getTexture2().m_textures.contains(name), isLowercase) || wad->getTexture2().m_textures.contains(nameUpper)) {
+        } else if ((isLowercase = wad->getTexture2().m_textures.contains(name), isLowercase) ||
+                   wad->getTexture2().m_textures.contains(nameUpper)) {
             wad::MapTexture texture = wad->getTexture2().m_textures.at(isLowercase ? name : nameUpper);
             width = texture.m_width;
             height = texture.m_height;
@@ -123,8 +130,8 @@ LumpTexture WadManager::getTexture(const std::string& name) {
             foundName = isLowercase ? name : nameUpper;
 
             break;
-        }
-        else if((isLowercase = wad->getPatches().contains(name), isLowercase) || wad->getPatches().contains(nameUpper)) {
+        } else if ((isLowercase = wad->getPatches().contains(name), isLowercase) ||
+                   wad->getPatches().contains(nameUpper)) {
             wad::Patch patch = wad->getPatches().at(isLowercase ? name : nameUpper);
             width = patch.m_width;
             height = patch.m_height;
@@ -132,23 +139,23 @@ LumpTexture WadManager::getTexture(const std::string& name) {
             foundName = isLowercase ? name : nameUpper;
 
             break;
-        }
-        else if((isLowercase = wad->getFlats().contains(name), isLowercase) || wad->getFlats().contains(nameUpper)) {
+        } else if ((isLowercase = wad->getFlats().contains(name), isLowercase) || wad->getFlats().contains(nameUpper)) {
             wad::Flat flat = wad->getFlats().at(isLowercase ? name : nameUpper);
             width = 64;
             height = 64;
             data = wad->getFlatAsPixels(flat, *palette);
             foundName = isLowercase ? name : nameUpper;
-            
+
             break;
         }
     }
 
-    if(data.empty()) return {};
+    if (data.empty())
+        return {};
 
     auto texture = App::get()->getAssetManager()->getTexture(data, width, height);
     LumpTexture entry = {foundName, texture};
-    m_cachedTextures.insert({ name, entry });
+    m_cachedTextures.insert({name, entry});
 
     return entry;
 }
@@ -156,237 +163,86 @@ LumpTexture WadManager::getTexture(const std::string& name) {
 void WadManager::clear() {
     m_cachedTextures.clear();
 
-    if(m_iwad)
+    if (m_iwad)
         m_iwad.reset();
-    if(m_pwads.size() > 0)
+    if (m_pwads.size() > 0)
         m_pwads.clear();
 }
 
-std::array<wad::Switch, 41> defaultSwitchlist {
-    wad::Switch{
-        "SW1BRCOM",
-        "SW2BRCOM",
-        1
-    },
-    {
-        "SW1BRN1",
-        "SW2BRN1",
-        1
-    },
-    {
-        "SW1BRN2",
-        "SW2BRN2",
-        1
-    },
-    {
-        "SW1BRNGN",
-        "SW2BRNGN",
-        1
-    },
-    {
-        "SW1BROWN",
-        "SW2BROWN",
-        1
-    },
-    {
-        "SW1COMM",
-        "SW2COMM",
-        1
-    },
-    {
-        "SW1COMP",
-        "SW2COMP",
-        1
-    },
-    {
-        "SW1DIRT",
-        "SW2DIRT",
-        1
-    },
-    {
-        "SW1EXIT",
-        "SW2EXIT",
-        1
-    },
-    {
-        "SW1GRAY",
-        "SW2GRAY",
-        1
-    },
-    {
-        "SW1GRAY1",
-        "SW2GRAY1",
-        1
-    },
-    {
-        "SW1METAL",
-        "SW2METAL",
-        1
-    },
-    {
-        "SW1PIPE",
-        "SW2PIPE",
-        1
-    },
-    {
-        "SW1SLAD",
-        "SW2SLAD",
-        1
-    },
-    {
-        "SW1STARG",
-        "SW2STARG",
-        1
-    },
-    {
-        "SW1STON1",
-        "SW2STON1",
-        1
-    },
-    {
-        "SW1STON2",
-        "SW2STON2",
-        1
-    },
-    {
-        "SW1STONE",
-        "SW2STONE",
-        1
-    },
-    {
-        "SW1STRTN",
-        "SW2STRTN",
-        1
-    },
-    {
-        "SW1BLUE",
-        "SW2BLUE",
-        2
-    },
-    {
-        "SW1CMT",
-        "SW2CMT",
-        2
-    },
-    {
-        "SW1GARG",
-        "SW2GARG",
-        2
-    },
-    {
-        "SW1GSTON",
-        "SW2GSTON",
-        2
-    },
-    {
-        "SW1HOT",
-        "SW2HOT",
-        2
-    },
-    {
-        "SW1LION",
-        "SW2LION",
-        2
-    },
-    {
-        "SW1SATYR",
-        "SW2SATYR",
-        2
-    },
-    {
-        "SW1SKIN",
-        "SW2SKIN",
-        2
-    },
-    {
-        "SW1VINE",
-        "SW2VINE",
-        2
-    },
-    {
-        "SW1WOOD",
-        "SW2WOOD",
-        2
-    },
-    {
-        "SW1PANEL",
-        "SW2PANEL",
-        3
-    },
-    {
-        "SW1ROCK",
-        "SW2ROCK",
-        3
-    },
-    {
-        "SW1MET2",
-        "SW2MET2",
-        3
-    },
-    {
-        "SW1WDMET",
-        "SW2WDMET",
-        3
-    },
-    {
-        "SW1BRIK",
-        "SW2BRIK",
-        3
-    },
-    {
-        "SW1MOD1",
-        "SW2MOD1",
-        3
-    },
-    {
-        "SW1ZIM",
-        "SW2ZIM",
-        3
-    },
-    {
-        "SW1STON6",
-        "SW2STON6",
-        3
-    },
-    {
-        "SW1TEK",
-        "SW2TEK",
-        3
-    },
-    {
-        "SW1MARB",
-        "SW2MARB",
-        3
-    },
-    {
-        "SW1SKULL",
-        "SW2SKULL",
-        3
-    },
-    {
-        "",
-        "",
-        0
-    },
+std::array<wad::Switch, 41> defaultSwitchlist{
+    wad::Switch{"SW1BRCOM", "SW2BRCOM", 1},
+    {"SW1BRN1", "SW2BRN1", 1},
+    {"SW1BRN2", "SW2BRN2", 1},
+    {"SW1BRNGN", "SW2BRNGN", 1},
+    {"SW1BROWN", "SW2BROWN", 1},
+    {"SW1COMM", "SW2COMM", 1},
+    {"SW1COMP", "SW2COMP", 1},
+    {"SW1DIRT", "SW2DIRT", 1},
+    {"SW1EXIT", "SW2EXIT", 1},
+    {"SW1GRAY", "SW2GRAY", 1},
+    {"SW1GRAY1", "SW2GRAY1", 1},
+    {"SW1METAL", "SW2METAL", 1},
+    {"SW1PIPE", "SW2PIPE", 1},
+    {"SW1SLAD", "SW2SLAD", 1},
+    {"SW1STARG", "SW2STARG", 1},
+    {"SW1STON1", "SW2STON1", 1},
+    {"SW1STON2", "SW2STON2", 1},
+    {"SW1STONE", "SW2STONE", 1},
+    {"SW1STRTN", "SW2STRTN", 1},
+    {"SW1BLUE", "SW2BLUE", 2},
+    {"SW1CMT", "SW2CMT", 2},
+    {"SW1GARG", "SW2GARG", 2},
+    {"SW1GSTON", "SW2GSTON", 2},
+    {"SW1HOT", "SW2HOT", 2},
+    {"SW1LION", "SW2LION", 2},
+    {"SW1SATYR", "SW2SATYR", 2},
+    {"SW1SKIN", "SW2SKIN", 2},
+    {"SW1VINE", "SW2VINE", 2},
+    {"SW1WOOD", "SW2WOOD", 2},
+    {"SW1PANEL", "SW2PANEL", 3},
+    {"SW1ROCK", "SW2ROCK", 3},
+    {"SW1MET2", "SW2MET2", 3},
+    {"SW1WDMET", "SW2WDMET", 3},
+    {"SW1BRIK", "SW2BRIK", 3},
+    {"SW1MOD1", "SW2MOD1", 3},
+    {"SW1ZIM", "SW2ZIM", 3},
+    {"SW1STON6", "SW2STON6", 3},
+    {"SW1TEK", "SW2TEK", 3},
+    {"SW1MARB", "SW2MARB", 3},
+    {"SW1SKULL", "SW2SKULL", 3},
+    {"", "", 0},
 };
 
 const std::vector<wad::Switch>& WadManager::getSwitchList() {
-    if(!m_switchList.empty()) return m_switchList;
+    if (!m_switchList.empty())
+        return m_switchList;
 
     std::vector<wad::Wad*> wads;
     wads.push_back(&m_iwad.value());
 
-    for(auto& wad : m_pwads)
+    for (auto& wad : m_pwads)
         wads.push_back(&wad);
 
     std::reverse(wads.begin(), wads.end());
-    for(auto& wad : wads) {
-        for(auto& sw : wad->getSwitches()) {
+    for (auto& wad : wads) {
+        for (auto& sw : wad->getSwitches()) {
             m_switchList.push_back(sw);
         }
     }
 
-    if(m_switchList.empty()) m_switchList.insert(m_switchList.begin(), defaultSwitchlist.begin(), defaultSwitchlist.end());
-    
+    if (m_switchList.empty())
+        m_switchList.insert(m_switchList.begin(), defaultSwitchlist.begin(), defaultSwitchlist.end());
+
     return m_switchList;
+}
+
+uint64_t WadManager::getWadHash() const {
+    uint64_t seed = 0;
+    if (m_iwad) {
+        nvrhi::hash_combine(seed, m_iwad->getPath());
+    }
+    for (auto& wad : m_pwads) {
+        nvrhi::hash_combine(seed, wad.getPath());
+    }
+    return seed;
 }

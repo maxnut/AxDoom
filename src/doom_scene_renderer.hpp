@@ -1,9 +1,12 @@
 #pragma once
 
 #include "ankerl/unordered_dense.h"
+#include "doom_forward_pass.hpp"
 #include "engine/render/render_graph.hpp"
 #include "engine/world/render_scene.hpp"
 #include "glm/vec2.hpp"
+#include "instance_group.hpp"
+#include "mobj_component.hpp"
 #include "nvrhi/nvrhi.h"
 
 class Scene;
@@ -18,6 +21,10 @@ public:
     void resize(const glm::vec2& size);
 
     const nvrhi::TextureHandle getOutput() const { return m_out; }
+    Buffer& getSceneConstants() { return m_sceneConstants; }
+
+public:
+    DoomForwardPass* m_pass;
 
 private:
     nvrhi::TextureHandle m_out = nullptr;
@@ -28,6 +35,7 @@ private:
     std::shared_ptr<Shader> m_ps = nullptr;
     RenderScene m_renderScene;
     RenderGraph m_renderGraph;
+    Buffer m_sceneConstants;
     Scene& m_scene;
     DoomLayer& m_doomLayer;
 

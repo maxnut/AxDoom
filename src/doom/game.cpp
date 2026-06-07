@@ -41,7 +41,6 @@ void Game::tick(bool canMove) {
 
     m_playManager.tick();
 
-    interpolateView(m_playerInfo[m_displayPlayer].m_player, getTimeFrac());
     m_gameTic++;
 }
 

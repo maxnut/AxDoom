@@ -76,10 +76,11 @@ public:
     Angle pointToAngle2(Fixed x1, Fixed y1, Fixed x, Fixed y);
     Angle pointToAngleEx(Fixed x, Fixed y);
     Angle pointToAngleEx2(Fixed x1, Fixed y1, Fixed x, Fixed y);
+    
+    Fixed getTimeFrac();
 
 private:
     bool isDoomnumAllowed(short type);
-    Fixed getTimeFrac();
     
 public:
     PlayManager m_playManager{this};

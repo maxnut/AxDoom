@@ -21,7 +21,7 @@ public:
 private:
 	void recalculateV(Split::Entry& entry);
 
-private:
+public:
 	Scene m_scene;
 	DoomSceneRenderer m_sceneRenderer{m_scene, *this};
 	MapCanvas m_mapCanvas;

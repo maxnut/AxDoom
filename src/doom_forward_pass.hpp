@@ -1,14 +1,16 @@
 #pragma once
 
 #include "engine/render/render_pass.hpp"
+#include "instance_group.hpp"
 #include "nvrhi/nvrhi.h"
 
 class DoomForwardPass : public RenderPass {
 public:
-    DoomForwardPass(DeviceManager* deviceManager);
+    DoomForwardPass(DeviceManager* deviceManager, Buffer sceneConstants);
 
     void draw(const RenderContext& ctx) override;
     void compile(glm::vec2 resolution) override;
+    void createInstanceGroups(const std::vector<MobjComponent*>& mobjs, doom::Game* game);
 
     nvrhi::FramebufferHandle getFramebuffer() { return m_framebuffer; }
     nvrhi::TextureHandle getOutput() { return m_out; }
@@ -21,4 +23,5 @@ private:
     nvrhi::BindingSetHandle m_sceneBindingSet = nullptr;
     Buffer m_sceneConstants;
     PipelineCache m_pipelineCache;
+    std::vector<InstanceGroup> m_groups;
 };
