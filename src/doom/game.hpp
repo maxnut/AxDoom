@@ -106,7 +106,7 @@ public:
     GameMode m_gameMode = commercial;
     Mission m_mission = Mission::doom;
     SkillInfo m_skillInfo;
-    CompLevel m_compLevel;
+    CompLevel m_compLevel = CompLevel::boom_202_compatibility;
     MobjType m_mtPlayer = MT_NULL;
     MobjType m_mtBloodSplatter = MT_NULL;
     MobjType m_mtTfog = MT_NULL;
