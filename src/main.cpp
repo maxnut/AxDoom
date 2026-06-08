@@ -4,6 +4,7 @@
 int main() {
     App::setup(GraphicsAPI::Vulkan, RenderMode::Forward);
     App* app = App::get();
+    app->setVsyncMode(VsyncMode::Mailbox);
     app->getWindow()->setTitle("dsda++");
     app->setCurrentLayer(std::make_unique<SelectLayer>());
     app->run();
