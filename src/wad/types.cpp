@@ -338,9 +338,8 @@ void MapPatch::read(Reader& reader) {
     m_xOrigin = reader.readShort();
     m_yOrigin = reader.readShort();
     m_patchIndex = reader.readShort();
-
-    reader.readShort(); //unused
-    reader.readShort(); //unused
+    m_stepDir = reader.readShort();
+    m_colorMap = reader.readShort();
 }
 
 MapTexture::MapTexture(Reader& reader) {
@@ -353,6 +352,10 @@ void MapTexture::read(Reader& reader) {
     m_width = reader.readShort();
     m_height = reader.readShort();
     reader.readInt(); //unused
+
+    if(m_name == "TEKWALL4") {
+        int a = 1+1;
+    }
 
     uint16_t count = reader.readShort();
     for (uint16_t i = 0; i < count; i++) {

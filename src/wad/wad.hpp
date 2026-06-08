@@ -87,9 +87,9 @@ public:
     void unloadMap(Map& map);
 
     Header getHeader() const { return m_header; }
-    PatchNames getPatchNames() const { return m_patchNames; }
-    TextureX getTexture1() const { return m_texture1; }
-    TextureX getTexture2() const { return m_texture2; }
+    const PatchNames& getPatchNames() const { return m_patchNames; }
+    const TextureX& getTexture1() const { return m_texture1; }
+    const TextureX& getTexture2() const { return m_texture2; }
 
     const std::vector<LumpEntry>& getDirectory() const { return m_directoryFastAccess; }
     std::vector<Map>& getMaps() { return m_maps; }
@@ -106,9 +106,8 @@ public:
         return &m_directory.at(name);
     }
 
-    std::vector<unsigned char> getPatchAsPixels(Patch& patch, const Playpal& palette);
-    std::vector<unsigned char> getTextureAsPixels(MapTexture& texture, const Playpal& palette);
-    std::vector<unsigned char> getFlatAsPixels(Flat& flat, const Playpal& palette);
+    static std::vector<unsigned char> getPatchAsPixels(const Patch& patch, const Playpal& palette);
+    static std::vector<unsigned char> getFlatAsPixels(const Flat& flat, const Playpal& palette);
 
 private:
     void addLump(const std::string& name, LumpEntry& lump);

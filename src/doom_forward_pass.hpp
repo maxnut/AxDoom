@@ -21,7 +21,7 @@ private:
     nvrhi::FramebufferHandle m_framebuffer = nullptr;
 
     nvrhi::BindingSetHandle m_sceneBindingSet = nullptr;
+    nvrhi::GraphicsPipelineHandle m_pipeline = nullptr;
     Buffer m_sceneConstants;
-    PipelineCache m_pipelineCache;
     std::vector<InstanceGroup> m_groups;
 };

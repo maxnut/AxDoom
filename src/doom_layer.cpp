@@ -11,6 +11,7 @@
 #include "wad/wad.hpp"
 #include "engine/world/components/camera_component.hpp"
 #include "engine/world/components/mesh_renderer.hpp"
+#include "wad_manager.hpp"
 
 #include <imgui.h>
 #include <ankerl/unordered_dense.h>
@@ -217,7 +218,7 @@ void DoomLayer::gui() {
         m_resizeRequested = true;
     }
     ImGui::End();
-
+    
     // ImGui::Begin("Shape Selector");
 
     // if (ImGui::TreeNode("Shapes")) {

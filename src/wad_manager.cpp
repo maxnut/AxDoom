@@ -83,6 +83,10 @@ LumpTexture WadManager::getTexture(const std::string& name) {
     if (m_cachedTextures.count(name) > 0)
         return m_cachedTextures.at(name);
 
+    if(name == "TEKWALL4") {
+        int abc = 1+1;
+    }
+
     std::vector<unsigned char> data;
     std::string foundName;
     int width = -1;
@@ -117,7 +121,7 @@ LumpTexture WadManager::getTexture(const std::string& name) {
             wad::MapTexture texture = wad->getTexture1().m_textures.at(isLowercase ? name : nameUpper);
             width = texture.m_width;
             height = texture.m_height;
-            data = wad->getTextureAsPixels(texture, *palette);
+            data = getTextureAsPixels(*wad, texture, *palette);
             foundName = isLowercase ? name : nameUpper;
 
             break;
@@ -126,7 +130,7 @@ LumpTexture WadManager::getTexture(const std::string& name) {
             wad::MapTexture texture = wad->getTexture2().m_textures.at(isLowercase ? name : nameUpper);
             width = texture.m_width;
             height = texture.m_height;
-            data = wad->getTextureAsPixels(texture, *palette);
+            data = getTextureAsPixels(*wad, texture, *palette);
             foundName = isLowercase ? name : nameUpper;
 
             break;
@@ -245,4 +249,58 @@ uint64_t WadManager::getWadHash() const {
         nvrhi::hash_combine(seed, wad.getPath());
     }
     return seed;
+}
+
+std::vector<unsigned char> WadManager::getTextureAsPixels(wad::Wad& source, wad::MapTexture& texture, const wad::Playpal& palette) {
+    const int channels = 4;
+
+    std::vector<unsigned char> pixels;
+    pixels.resize(texture.m_width * texture.m_height * channels, 0);
+
+    std::vector<wad::Wad*> wads;
+    wads.push_back(&m_iwad.value());
+
+    for (auto& wad : m_pwads)
+        wads.push_back(&wad);
+
+    std::reverse(wads.begin(), wads.end());
+
+    for (wad::MapPatch& mappatch : texture.m_patches) {
+        const std::string& patchName = source.getPatchNames().m_patches.at(mappatch.m_patchIndex);
+        for(auto& wad : wads) {
+            std::string nameUpper = patchName;
+            std::transform(patchName.begin(), patchName.end(), nameUpper.begin(), ::toupper);
+
+            bool upper = false;
+            if (!wad->getPatches().contains(patchName)) {
+                if(wad->getPatches().contains(nameUpper)) upper = true;
+                else continue;
+            }
+
+            const wad::Patch& patch = wad->getPatches().at(upper ? nameUpper : patchName);
+            std::vector<unsigned char> patchPixels = wad->getPatchAsPixels(patch, palette);
+
+            for (int x = 0; x < patch.m_width; x++) {
+                for (int y = 0; y < patch.m_height; y++) {
+                    int pixelX = mappatch.m_xOrigin + x;
+                    int pixelY = mappatch.m_yOrigin + y;
+
+                    if (pixelX < 0 || pixelX >= texture.m_width || pixelY < 0 || pixelY >= texture.m_height)
+                        continue;
+
+                    int textureIndex = (pixelY * texture.m_width + pixelX) * channels;
+
+                    int flippedY = patch.m_height - 1 - y;
+                    int patchIndex = (flippedY * patch.m_width + x) * channels;
+
+                    pixels[textureIndex] = patchPixels.at(patchIndex);
+                    pixels[textureIndex + 1] = patchPixels.at(patchIndex + 1);
+                    pixels[textureIndex + 2] = patchPixels.at(patchIndex + 2);
+                    pixels[textureIndex + 3] = patchPixels.at(patchIndex + 3);
+                }
+            }
+        }
+    }
+
+    return pixels;
 }

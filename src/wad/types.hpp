@@ -185,9 +185,11 @@ namespace wad {
     };
 
     struct MapPatch {
-        uint16_t m_xOrigin;
-        uint16_t m_yOrigin;
-        uint16_t m_patchIndex;
+        int16_t m_xOrigin;
+        int16_t m_yOrigin;
+        int16_t m_patchIndex;
+        int16_t m_stepDir;
+        int16_t m_colorMap;
 
         MapPatch() = default;
         MapPatch(Reader& reader);

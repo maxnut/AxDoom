@@ -147,14 +147,14 @@ void Wad::addLump(const std::string& name, LumpEntry& entry) {
     m_directory[newName] = m_directoryFastAccess.back();
 }
 
-std::vector<unsigned char> Wad::getPatchAsPixels(Patch& patch, const Playpal& palette) {
+std::vector<unsigned char> Wad::getPatchAsPixels(const Patch& patch, const Playpal& palette) {
     const int channels = 4;
 
     std::vector<unsigned char> pixels;
     pixels.resize(patch.m_width * patch.m_height * channels, 0);
 
     for (int x = 0; x < patch.m_width; x++) {
-        for (Post& p : patch.m_posts.at(x)) {
+        for (const Post& p : patch.m_posts.at(x)) {
             for (int y = 0; y < p.m_paletteIndices.size(); y++) {
                 int yOffsetted = p.m_topDelta + y;
 
@@ -173,46 +173,7 @@ std::vector<unsigned char> Wad::getPatchAsPixels(Patch& patch, const Playpal& pa
     return pixels;
 }
 
-std::vector<unsigned char> Wad::getTextureAsPixels(MapTexture& texture, const Playpal& palette) {
-    const int channels = 4;
-
-    std::vector<unsigned char> pixels;
-    pixels.resize(texture.m_width * texture.m_height * channels, 0);
-
-    for (MapPatch& mappatch : texture.m_patches) {
-        const std::string& patchName = m_patchNames.m_patches.at(mappatch.m_patchIndex);
-
-        if (!m_patches.contains(patchName))
-            continue;
-
-        Patch& patch = m_patches.at(patchName);
-        std::vector<unsigned char> patchPixels = getPatchAsPixels(patch, palette);
-
-        for (int x = 0; x < patch.m_width; x++) {
-            for (int y = 0; y < patch.m_height; y++) {
-                int pixelX = mappatch.m_xOrigin + x;
-                int pixelY = mappatch.m_yOrigin + y;
-
-                if (pixelX < 0 || pixelX >= texture.m_width || pixelY < 0 || pixelY >= texture.m_height)
-                    continue;
-
-                int textureIndex = (pixelY * texture.m_width + pixelX) * channels;
-
-                int flippedY = patch.m_height - 1 - y;
-                int patchIndex = (flippedY * patch.m_width + x) * channels;
-
-                pixels[textureIndex] = patchPixels.at(patchIndex);
-                pixels[textureIndex + 1] = patchPixels.at(patchIndex + 1);
-                pixels[textureIndex + 2] = patchPixels.at(patchIndex + 2);
-                pixels[textureIndex + 3] = patchPixels.at(patchIndex + 3);
-            }
-        }
-    }
-
-    return pixels;
-}
-
-std::vector<unsigned char> Wad::getFlatAsPixels(Flat& flat, const Playpal& palette) {
+std::vector<unsigned char> Wad::getFlatAsPixels(const Flat& flat, const Playpal& palette) {
     const int channels = 4;
     const int w = 64, h = 64;
 

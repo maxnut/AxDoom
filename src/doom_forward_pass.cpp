@@ -24,19 +24,6 @@ DoomForwardPass::DoomForwardPass(DeviceManager* deviceManager, Buffer sceneConst
 
     m_sceneBindingSet = deviceManager->getDevice()->createBindingSet(
         setDesc, deviceManager->getDevice()->createBindingLayout(layoutDesc));
-
-    m_pipelineCache.m_baseDesc = nvrhi::GraphicsPipelineDesc();
-    m_pipelineCache.m_baseDesc.setPrimType(nvrhi::PrimitiveType::TriangleList);
-    m_pipelineCache.m_baseDesc.renderState.depthStencilState.enableDepthTest();
-    m_pipelineCache.m_baseDesc.renderState.depthStencilState.enableDepthWrite();
-    m_pipelineCache.m_baseDesc.renderState.rasterState.cullMode = nvrhi::RasterCullMode::Back;
-    m_pipelineCache.m_baseDesc.bindingLayouts.resize(1);
-    m_pipelineCache.m_baseDesc.bindingLayouts[0] = m_sceneBindingSet->getLayout();
-
-    m_pipelineCache.m_baseFbInfo.sampleCount = 1;
-    m_pipelineCache.m_baseFbInfo.sampleQuality = 0;
-    m_pipelineCache.m_baseFbInfo.depthFormat = nvrhi::Format::D32;
-    m_pipelineCache.m_baseFbInfo.addColorFormat(nvrhi::Format::RGBA8_UNORM);
 }
 
 void DoomForwardPass::compile(glm::vec2 res) {
@@ -72,7 +59,6 @@ void DoomForwardPass::draw(const RenderContext& ctx) {
     nvrhi::utils::ClearColorAttachment(cmd, m_framebuffer, 0, nvrhi::Color(0, 0, 0, 1));
     nvrhi::utils::ClearDepthStencilAttachment(cmd, m_framebuffer, 1.0f, 0);
 
-    Material* m_currentMaterial = nullptr;
     nvrhi::GraphicsState state;
     state.viewport.addViewportAndScissorRect(m_framebuffer->getFramebufferInfo().getViewport());
     state.framebuffer = m_framebuffer;
@@ -84,24 +70,40 @@ void DoomForwardPass::draw(const RenderContext& ctx) {
         if (!entry.m_bounds.testFrustum(scene.m_camera.m_frustumPlanes))
             continue;
 
-        if (m_currentMaterial != entry.m_material || !state.pipeline) {
-            state.pipeline = m_pipelineCache.get(entry.m_material);
-            m_currentMaterial = entry.m_material;
+        auto set = getMaterialSet(entry.m_material);
+
+        if (!state.pipeline) {
+            if (!m_pipeline) {
+                nvrhi::InputLayoutHandle inputLayout = App::get()->getDeviceManager()->getDevice()->createInputLayout(
+                    Vertex::attributes.data(),
+                    uint32_t(Vertex::attributes.size()),
+                    entry.m_material->getVertexShader()->getHandle());
+
+                nvrhi::GraphicsPipelineDesc pDesc;
+                pDesc.setPrimType(nvrhi::PrimitiveType::TriangleList);
+                pDesc.renderState.depthStencilState.enableDepthTest();
+                pDesc.renderState.depthStencilState.enableDepthWrite();
+                pDesc.renderState.rasterState.cullMode = nvrhi::RasterCullMode::Back;
+                pDesc.bindingLayouts.push_back(set->getLayout());
+                pDesc.bindingLayouts.push_back(m_sceneBindingSet->getLayout());
+                pDesc.setInputLayout(inputLayout)
+                    .setVertexShader(entry.m_material->getVertexShader()->getHandle())
+                    .setPixelShader(entry.m_material->getPixelShader()->getHandle());
+
+                nvrhi::FramebufferInfo fbInfo;
+                fbInfo.sampleCount = 1;
+                fbInfo.sampleQuality = 0;
+                fbInfo.depthFormat = nvrhi::Format::D32;
+                fbInfo.addColorFormat(nvrhi::Format::RGBA8_UNORM);
+                m_pipeline =
+                    App::get()->getDeviceManager()->getDevice()->createGraphicsPipeline(pDesc, fbInfo);
+            }
+            state.pipeline = m_pipeline;
         }
 
         state.vertexBuffers = {{entry.m_mesh->getVertexBuffer(), 0, 0}};
         state.indexBuffer = {entry.m_mesh->getIndexBuffer(), nvrhi::Format::R32_UINT, 0};
-        auto set = getMaterialSet(m_currentMaterial);
-        auto table = getMaterialTable(m_currentMaterial);
-        if (set && !table) {
-            state.bindings = {set, m_sceneBindingSet};
-        } else if (table && !set) {
-            state.bindings = {table, m_sceneBindingSet};
-        } else if (set && table) {
-            state.bindings = {set, m_sceneBindingSet, table};
-        } else {
-            state.bindings = {m_sceneBindingSet};
-        }
+        state.bindings = {set, m_sceneBindingSet};
         cmd->setGraphicsState(state);
         cmd->setPushConstants(glm::value_ptr(entry.m_model), sizeof(entry.m_model));
 
