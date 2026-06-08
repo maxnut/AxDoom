@@ -46,7 +46,7 @@ void DoomLayer::onInit() {
         ps->setPsp(&m_game->m_playerInfo[m_game->m_displayPlayer].m_player->psprites[doom::ps_weapon]);
         ps->setGame(m_game.get());
         m_camera->getTransform().addChild(&m_pspriteWp->getTransform());
-        m_pspriteWp->getTransform().setPosition({0, -0.25f, 1});
+        m_pspriteWp->getTransform().setPosition({0, -0.35f, 1});
         m_pspriteWp->getTransform().setEulerAngles({0, 180, 0});
         ps->saveBasePosition();
     }
@@ -57,7 +57,7 @@ void DoomLayer::onInit() {
         ps->setPsp(&m_game->m_playerInfo[m_game->m_displayPlayer].m_player->psprites[doom::ps_flash]);
         ps->setGame(m_game.get());
         m_camera->getTransform().addChild(&m_pspriteFl->getTransform());
-        m_pspriteFl->getTransform().setPosition({0, -0.25, 0.99f});
+        m_pspriteFl->getTransform().setPosition({0, -0.35f, 0.99f});
         m_pspriteFl->getTransform().setEulerAngles({0, 180, 0});
         ps->saveBasePosition();
     }
@@ -105,11 +105,21 @@ void DoomLayer::update() {
         ticks++;
     }
 
+    double frac = m_doomAccumulator / DOOM_DT;
+    frac = std::clamp(frac, 0.0, 1.0);
+
     if (m_doomAccumulator >= DOOM_DT) {
         m_doomAccumulator = std::fmod(m_doomAccumulator, DOOM_DT);
     }
 
-    m_game->interpolateView(m_game->m_playerInfo[m_game->m_displayPlayer].m_player, m_game->getTimeFrac());
+    m_game->interpolateView(m_game->m_playerInfo[m_game->m_displayPlayer].m_player, m_game->getTimeFrac(frac));
+
+    if(input.isMousePressed(MouseButton::Four)) {
+        m_game->m_verticalMouseMovement = !m_game->m_verticalMouseMovement;
+    }
+    if(input.isKeyPressed(Key::Backslash)) {
+        m_game->m_freeAim = !m_game->m_freeAim;
+    }
 
     ankerl::unordered_dense::set<DoomMesh*> resendMeshes;
     for (auto& sector : m_game->m_dirtyHeightSectors) {

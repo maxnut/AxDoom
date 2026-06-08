@@ -20,7 +20,7 @@ public:
     void saveBasePosition();
 
 public:
-    float m_pspriteScaleDiv = 500.f;
+    float m_pspriteScaleDiv = 400.f;
 
 private:
     doom::PspDef* m_psp = nullptr;

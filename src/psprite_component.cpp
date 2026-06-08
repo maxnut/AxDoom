@@ -67,10 +67,10 @@ void PspriteComponent::onAdd() {
     }
     if(!s_mesh) {
         s_mesh = std::make_shared<DoomMesh>();
-        s_mesh->addVertex({ { -1.0f,  -1.0f, 0.0f }, { 0.0f, 1.0f } });
-        s_mesh->addVertex({ {  1.0f,  -1.0f, 0.0f }, { 1.0f, 1.0f } });
-        s_mesh->addVertex({ {  1.0f,  1.0f, 0.0f }, { 1.0f, 0.0f } });
-        s_mesh->addVertex({ { -1.0f,  1.0f, 0.0f }, { 0.0f, 0.0f } });
+        s_mesh->addVertex({ { -1.0f,  -1.0f, 0.0f }, { 1.0f, 1.0f } });
+        s_mesh->addVertex({ {  1.0f,  -1.0f, 0.0f }, { 0.0f, 1.0f } });
+        s_mesh->addVertex({ {  1.0f,  1.0f, 0.0f }, { 0.0f, 0.0f } });
+        s_mesh->addVertex({ { -1.0f,  1.0f, 0.0f }, { 1.0f, 0.0f } });
         s_mesh->addIndex(0); s_mesh->addIndex(1); s_mesh->addIndex(2);
         s_mesh->addIndex(0); s_mesh->addIndex(2); s_mesh->addIndex(3);
         s_mesh->build(true);

@@ -77,7 +77,7 @@ public:
     Angle pointToAngleEx(Fixed x, Fixed y);
     Angle pointToAngleEx2(Fixed x1, Fixed y1, Fixed x, Fixed y);
     
-    Fixed getTimeFrac();
+    Fixed getTimeFrac(double doomAccumulator);
 
 private:
     bool isDoomnumAllowed(short type);
@@ -169,6 +169,7 @@ public:
     bool m_movementSmooth = true;
     bool m_noInterpolateView = false;
     bool m_freeAim = false;
+    bool m_verticalMouseMovement = false;
     bool m_weaponRecoil = false;
     std::array<int, NUMAMMO> m_maxAmmo = {200, 50, 300, 50, 0, 0};
     std::array<int, NUMAMMO> m_clipAmmo = { 10,  4,  20,  1, 0, 0};

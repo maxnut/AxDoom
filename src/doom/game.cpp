@@ -1979,24 +1979,11 @@ void Game::interpolateView(Player* player, Fixed frac) {
     // }
 }
 
-Fixed Game::getTimeFrac() {
+Fixed Game::getTimeFrac(double doomAccumulator) {
     if (!m_movementSmooth)
         return FRACUNIT;
-    static Fixed last_frac;
-    static int last_gametic;
-    double tic_time = App::get()->getDeltaTime() / 1000000.0;
-    const double tics_per_sec = TICRATE;
-
-    Fixed frac = (Fixed)(tic_time * tics_per_sec * FRACUNIT);
+    Fixed frac = (Fixed)(doomAccumulator * FRACUNIT);
     frac = between(0, FRACUNIT, frac);
-
-    if (frac < last_frac && last_gametic == m_gameTic) {
-        frac = FRACUNIT;
-    }
-
-    last_frac = frac;
-    last_gametic = m_gameTic;
-
     return frac;
 }
 
