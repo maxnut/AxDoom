@@ -5,6 +5,7 @@
 #include "glm/geometric.hpp"
 #include "glm/trigonometric.hpp"
 #include "nvrhi/nvrhi.h"
+#include "shaders.hpp"
 #include "wad_manager.hpp"
 #include "wad/types.hpp"
 #include "engine/core/app.hpp"
@@ -42,8 +43,8 @@ Mesher::Mesher(const wad::Map& map, const doom::Map& dmap)
     : m_map(map)
     , m_dmap(dmap) {
     auto assetManager = App::get()->getAssetManager();
-    m_vs = assetManager->getShader("shader.hlsl", "VSMain", ShaderType::Vertex, ShaderLanguage::HLSL);
-    m_ps = assetManager->getShader("shader.hlsl", "PSMain", ShaderType::Pixel, ShaderLanguage::HLSL);
+    m_vs = Shaders::getBaseVertexShader();
+    m_ps = Shaders::getBasePixelShader();
 
     ankerl::unordered_dense::map<int16_t, std::vector<int64_t>> tags;
 

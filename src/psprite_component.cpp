@@ -5,6 +5,7 @@
 #include "engine/world/components/mesh_renderer.hpp"
 #include "engine/world/game_object.hpp"
 #include "nvrhi/nvrhi.h"
+#include "shaders.hpp"
 #include "wad_manager.hpp"
 #include "doom/game.hpp"
 #include <memory>
@@ -75,12 +76,7 @@ void PspriteComponent::onAdd() {
         s_mesh->build(true);
     }
 
-    if(!s_vs || !s_ps) {
-        s_vs = App::get()->getAssetManager()->getShader("shader.hlsl", "VSMain", ShaderType::Vertex, ShaderLanguage::HLSL);
-        s_ps = App::get()->getAssetManager()->getShader("shader.hlsl", "PSMain", ShaderType::Pixel, ShaderLanguage::HLSL);
-    }
-
-    m_material = std::make_shared<Material>(s_vs, s_ps);
+    m_material = std::make_shared<Material>(Shaders::getBaseVertexShader(), Shaders::getBasePixelShader());
     m_textureParameter = m_material->getParameter("g_texture");
     m_material->setTexture(m_textureParameter, s_dummyTexture);
     m_material->setSampler("g_sampler", nvrhi::SamplerDesc().setAllFilters(false).setAllAddressModes(nvrhi::SamplerAddressMode::Wrap));

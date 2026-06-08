@@ -38,8 +38,6 @@ private:
     std::vector<InstanceData> m_instances;
 
     static std::shared_ptr<Mesh> s_mesh;
-    static std::shared_ptr<Shader> s_vs;
-    static std::shared_ptr<Shader> s_ps;
     static nvrhi::DescriptorTableHandle s_textureTable;
     static uint64_t s_textureTableHash;
     static nvrhi::BindingLayoutHandle s_bindingLayout;

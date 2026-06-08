@@ -1,0 +1,33 @@
+#pragma once
+
+#include "glm/vec2.hpp"
+#include "glm/vec3.hpp"
+#include "nvrhi/nvrhi.h"
+
+class DoomVertex {
+public:
+    glm::vec3 m_position;
+    glm::vec2 m_texCoord;
+    uint32_t m_sectorIndex = 0;
+
+    static std::array<nvrhi::VertexAttributeDesc, 3> attributes;
+
+    bool operator==(const DoomVertex& other) const {
+        return m_position == other.m_position && m_texCoord == other.m_texCoord && m_sectorIndex == other.m_sectorIndex;
+    }
+};
+
+namespace std {
+template <> struct hash<DoomVertex> {
+    std::size_t operator()(const DoomVertex& v) const {
+        std::size_t seed = 0;
+        nvrhi::hash_combine(seed, v.m_position.x);
+        nvrhi::hash_combine(seed, v.m_position.y);
+        nvrhi::hash_combine(seed, v.m_position.z);
+        nvrhi::hash_combine(seed, v.m_texCoord.x);
+        nvrhi::hash_combine(seed, v.m_texCoord.y);
+        nvrhi::hash_combine(seed, v.m_sectorIndex);
+        return seed;
+    }
+};
+}

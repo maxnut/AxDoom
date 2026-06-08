@@ -3,70 +3,15 @@
 #include "engine/render/buffer.hpp"
 #include "engine/world/game_object.hpp"
 #include "nvrhi/nvrhi.h"
-#include "shader-compiler/types.hpp"
+#include "shaders.hpp"
 #include "wad_manager.hpp"
 
-static std::string code = R"(
-#pragma pack_matrix(column_major)
-
-cbuffer SceneConstants : register(b0) {
-    float4x4 view;
-    float4x4 proj;
-};
-
-struct SData {
-    float4x4 model;
-    uint index;
-};
-StructuredBuffer<SData> g_buf : register(t1, space1);
-
-void VSMain(
-	float3 i_pos : POSITION,
-    float2 i_uv : TEXCOORD0,
-    uint instanceID : SV_InstanceID,
-	out float4 o_pos : SV_Position,
-	out float2 o_uv : TEXCOORD0,
-    nointerpolation out uint o_index : TEXCOORD1
-) {
-    SData data = g_buf[instanceID];
-    o_pos = mul(proj, mul(view, mul(data.model, float4(i_pos, 1))));
-    o_uv = i_uv;
-    o_index = data.index;
-}
-
-SamplerState g_sampler : register(s0);
-Texture2D g_textures[] : register(t0, space2);
-
-
-void PSMain(
-	in float4 i_pos : SV_Position,
-	in float2 i_uv : TEXCOORD0,
-    nointerpolation in uint i_index : TEXCOORD1,
-	out float4 o_col : SV_Target0
-) {
-    float4 col = g_textures[NonUniformResourceIndex(i_index)].Sample(g_sampler, i_uv);
-    if(col.a == 0) discard;
-    o_col = col;
-}
-)";
-
 std::shared_ptr<Mesh> InstanceGroup::s_mesh = nullptr;
-std::shared_ptr<Shader> InstanceGroup::s_vs = nullptr;
-std::shared_ptr<Shader> InstanceGroup::s_ps = nullptr;
 nvrhi::DescriptorTableHandle InstanceGroup::s_textureTable = nullptr;
 uint64_t InstanceGroup::s_textureTableHash = 0;
 nvrhi::BindingLayoutHandle InstanceGroup::s_bindingLayout = nullptr;
 
 InstanceGroup::InstanceGroup(Buffer sceneConstants, doom::Game* game, nvrhi::BindingSetHandle sceneSet) : m_sceneBindingSet(sceneSet) {
-    if (!s_vs) {
-        s_vs =
-            App::get()->getAssetManager()->getShaderFromCode(code, "VSMain", ShaderType::Vertex, ShaderLanguage::HLSL);
-    }
-    if (!s_ps) {
-        s_ps =
-            App::get()->getAssetManager()->getShaderFromCode(code, "PSMain", ShaderType::Pixel, ShaderLanguage::HLSL);
-    }
-
     auto device = App::get()->getDeviceManager()->getDevice();
 
     if (!s_textureTable || s_textureTableHash != WadManager::get()->getWadHash()) {
@@ -108,15 +53,18 @@ InstanceGroup::InstanceGroup(Buffer sceneConstants, doom::Game* game, nvrhi::Bin
         s_bindingLayout = device->createBindingLayout(layoutDesc);
     }
 
+    auto vs = Shaders::getInstanceVertexShader();
+    auto ps = Shaders::getInstancePixelShader();
+
     nvrhi::InputLayoutHandle inputLayout = device->createInputLayout(
-        Vertex::attributes.data(), uint32_t(Vertex::attributes.size()), s_vs->getHandle());
+        Vertex::attributes.data(), uint32_t(Vertex::attributes.size()), vs->getHandle());
 
     nvrhi::GraphicsPipelineDesc pipelineDesc;
     pipelineDesc.setPrimType(nvrhi::PrimitiveType::TriangleList);
     pipelineDesc.renderState.depthStencilState.enableDepthTest();
     pipelineDesc.renderState.depthStencilState.enableDepthWrite();
     pipelineDesc.renderState.rasterState.cullMode = nvrhi::RasterCullMode::Back;
-    pipelineDesc.setInputLayout(inputLayout).setVertexShader(s_vs->getHandle()).setPixelShader(s_ps->getHandle());
+    pipelineDesc.setInputLayout(inputLayout).setVertexShader(vs->getHandle()).setPixelShader(ps->getHandle());
     pipelineDesc.addBindingLayout(m_sceneBindingSet->getLayout());
     pipelineDesc.addBindingLayout(s_bindingLayout);
     pipelineDesc.addBindingLayout(s_textureTable->getLayout());
