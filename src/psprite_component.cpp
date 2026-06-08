@@ -10,7 +10,7 @@
 #include "doom/game.hpp"
 #include <memory>
 
-std::shared_ptr<Mesh> PspriteComponent::s_mesh = nullptr;
+std::shared_ptr<DoomMesh> PspriteComponent::s_mesh = nullptr;
 std::shared_ptr<Texture> PspriteComponent::s_dummyTexture = nullptr;
 std::shared_ptr<Shader> PspriteComponent::s_vs = nullptr;
 std::shared_ptr<Shader> PspriteComponent::s_ps = nullptr;
@@ -66,7 +66,7 @@ void PspriteComponent::onAdd() {
         s_dummyTexture = App::get()->getAssetManager()->getTexture(pixels, 2, 2);
     }
     if(!s_mesh) {
-        s_mesh = std::make_shared<Mesh>();
+        s_mesh = std::make_shared<DoomMesh>();
         s_mesh->addVertex({ { -1.0f,  -1.0f, 0.0f }, { 0.0f, 1.0f } });
         s_mesh->addVertex({ {  1.0f,  -1.0f, 0.0f }, { 1.0f, 1.0f } });
         s_mesh->addVertex({ {  1.0f,  1.0f, 0.0f }, { 1.0f, 0.0f } });

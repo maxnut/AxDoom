@@ -78,11 +78,14 @@ DECLARE_PUSH_CONSTANTS(ObjectConstants, g_obj, 1, 1);
 void VSMain(
 	float3 i_pos : POSITION,
     float2 i_uv : TEXCOORD0,
+    uint i_sectorIdx : TEXCOORD1,
 	out float4 o_pos : SV_Position,
-	out float2 o_uv : TEXCOORD0
+	out float2 o_uv : TEXCOORD0,
+    nointerpolation out uint o_sectorIdx : TEXCOORD1
 ) {
     o_pos = mul(proj, mul(view, mul(g_obj.model, float4(i_pos, 1))));
     o_uv = i_uv;
+    o_sectorIdx = i_sectorIdx;
 }
 
 Texture2D g_texture : register(t0);
@@ -91,6 +94,7 @@ SamplerState g_sampler : register(s0);
 void PSMain(
 	in float4 i_pos : SV_Position,
 	in float2 i_uv : TEXCOORD0,
+    nointerpolation in uint i_sectorIdx : TEXCOORD1,
 	out float4 o_col : SV_Target0
 ) {
     float4 tex = g_texture.Sample(g_sampler, i_uv);

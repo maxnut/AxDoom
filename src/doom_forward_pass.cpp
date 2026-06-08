@@ -75,8 +75,8 @@ void DoomForwardPass::draw(const RenderContext& ctx) {
         if (!state.pipeline) {
             if (!m_pipeline) {
                 nvrhi::InputLayoutHandle inputLayout = App::get()->getDeviceManager()->getDevice()->createInputLayout(
-                    Vertex::attributes.data(),
-                    uint32_t(Vertex::attributes.size()),
+                    DoomVertex::attributes.data(),
+                    uint32_t(DoomVertex::attributes.size()),
                     entry.m_material->getVertexShader()->getHandle());
 
                 nvrhi::GraphicsPipelineDesc pDesc;

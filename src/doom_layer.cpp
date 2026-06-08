@@ -111,7 +111,7 @@ void DoomLayer::update() {
 
     m_game->interpolateView(m_game->m_playerInfo[m_game->m_displayPlayer].m_player, m_game->getTimeFrac());
 
-    ankerl::unordered_dense::set<Mesh*> resendMeshes;
+    ankerl::unordered_dense::set<DoomMesh*> resendMeshes;
     for (auto& sector : m_game->m_dirtyHeightSectors) {
         auto& floor = sector->m_splits.first;
         if (floor.m_dirty) {

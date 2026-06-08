@@ -33,7 +33,7 @@ private:
     glm::vec3 m_basePos;
 
     static std::shared_ptr<Texture> s_dummyTexture;
-    static std::shared_ptr<Mesh> s_mesh;
+    static std::shared_ptr<DoomMesh> s_mesh;
     static std::shared_ptr<Shader> s_vs, s_ps;
 
 COMPONENT_BASE(PspriteComponent)

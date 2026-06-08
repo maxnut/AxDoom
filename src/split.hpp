@@ -1,7 +1,7 @@
 #pragma once
 
 #include "doom/fixed.hpp"
-#include "engine/render/mesh.hpp"
+#include "doom_vertex.hpp"
 #include <memory>
 #include <vector>
 
@@ -15,7 +15,7 @@ struct Split {
     };
 
     struct Entry {
-        ::Vertex* m_vertex = nullptr;
+        DoomVertex* m_vertex = nullptr;
         VertexMode m_mode = Both;
         uint8_t m_uvIdx = 0;
         WallType m_type;
@@ -25,7 +25,7 @@ struct Split {
         const doom::Fixed* m_ceilingHeight = nullptr;
         bool m_unpegged = false;
     };
-	std::vector<std::shared_ptr<Mesh>> m_affectedMeshes;
+	std::vector<std::shared_ptr<DoomMesh>> m_affectedMeshes;
 	std::vector<Entry> m_affectedVertices;
     std::vector<float> m_baseHeights;
     float m_baseHeight = 0;

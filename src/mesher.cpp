@@ -27,7 +27,7 @@ struct SplitPrepare {
         const doom::Fixed* m_ceilingHeight = nullptr;
         bool m_unpegged = false;
     };
-    ankerl::unordered_dense::map<std::shared_ptr<Mesh>, std::vector<Entry>> m_affected;
+    ankerl::unordered_dense::map<std::shared_ptr<DoomMesh>, std::vector<Entry>> m_affected;
 };
 
 static std::unordered_set<int16_t> s_moving{
@@ -86,8 +86,9 @@ WallResult Mesher::wallFromHeight(float floorHeight,
                                   glm::vec2 texRes,
                                   glm::vec2 texOff,
                                   bool unpegged,
-                                  WallType type) {
-    std::shared_ptr<Mesh> mesh = std::make_shared<Mesh>();
+                                  WallType type,
+                                  size_t sectorIdx) {
+    std::shared_ptr<DoomMesh> mesh = std::make_shared<DoomMesh>();
 
     std::array<glm::vec2, 4> uvs;
 
@@ -136,10 +137,10 @@ WallResult Mesher::wallFromHeight(float floorHeight,
         uvs[1] = {u + ox, 1.f - v + oy};
     }
 
-    mesh->addVertex(Vertex({start.m_xPosition, floorHeight, start.m_yPosition}, uvs[0]));
-    mesh->addVertex(Vertex({end.m_xPosition, floorHeight, end.m_yPosition}, uvs[1]));
-    mesh->addVertex(Vertex({end.m_xPosition, ceilingHeight, end.m_yPosition}, uvs[2]));
-    mesh->addVertex(Vertex({start.m_xPosition, ceilingHeight, start.m_yPosition}, uvs[3]));
+    mesh->addVertex(DoomVertex({start.m_xPosition, floorHeight, start.m_yPosition}, uvs[0], sectorIdx));
+    mesh->addVertex(DoomVertex({end.m_xPosition, floorHeight, end.m_yPosition}, uvs[1], sectorIdx));
+    mesh->addVertex(DoomVertex({end.m_xPosition, ceilingHeight, end.m_yPosition}, uvs[2], sectorIdx));
+    mesh->addVertex(DoomVertex({start.m_xPosition, ceilingHeight, start.m_yPosition}, uvs[3], sectorIdx));
 
     mesh->addIndex(2);
     mesh->addIndex(1);
@@ -228,7 +229,8 @@ std::vector<WallResult> Mesher::wallsFromLinedef(const wad::Linedef& linedef) {
                                              {tex->getWidth(), tex->getHeight()},
                                              texOffset,
                                              upperUnpegged,
-                                             WallType::MIDDLE);
+                                             WallType::MIDDLE,
+                                             frontSide->m_sectorNumber);
             mesh.m_frontSector = frontSector ? frontSide->m_sectorNumber : -1;
             mesh.m_backSector = backSector ? backSide->m_sectorNumber : -1;
             mesh.m_floorHeight = &dFrontSector->floorheight;
@@ -255,7 +257,8 @@ std::vector<WallResult> Mesher::wallsFromLinedef(const wad::Linedef& linedef) {
                                          {tex->getWidth(), tex->getHeight()},
                                          texOffset,
                                          upperUnpegged,
-                                         WallType::UPPER);
+                                         WallType::UPPER,
+                                         frontSide->m_sectorNumber);
         mesh.m_frontSector = frontSector ? frontSide->m_sectorNumber : -1;
         mesh.m_backSector = backSector ? backSide->m_sectorNumber : -1;
         mesh.m_floorHeight = &dBackSector->ceilingheight;
@@ -277,7 +280,8 @@ std::vector<WallResult> Mesher::wallsFromLinedef(const wad::Linedef& linedef) {
                                          {tex->getWidth(), tex->getHeight()},
                                          texOffset,
                                          upperUnpegged,
-                                         WallType::UPPER);
+                                         WallType::UPPER,
+                                         frontSide->m_sectorNumber);
         mesh.m_frontSector = frontSector ? frontSide->m_sectorNumber : -1;
         mesh.m_backSector = backSector ? backSide->m_sectorNumber : -1;
         mesh.m_floorHeight = &dFrontSector->ceilingheight;
@@ -299,7 +303,8 @@ std::vector<WallResult> Mesher::wallsFromLinedef(const wad::Linedef& linedef) {
                                          {tex->getWidth(), tex->getHeight()},
                                          texOffset,
                                          lowerUnpegged,
-                                         WallType::LOWER);
+                                         WallType::LOWER,
+                                         frontSide->m_sectorNumber);
         mesh.m_frontSector = frontSector ? frontSide->m_sectorNumber : -1;
         mesh.m_backSector = backSector ? backSide->m_sectorNumber : -1;
         mesh.m_floorHeight = &dFrontSector->floorheight;
@@ -321,7 +326,8 @@ std::vector<WallResult> Mesher::wallsFromLinedef(const wad::Linedef& linedef) {
                                          {tex->getWidth(), tex->getHeight()},
                                          texOffset,
                                          lowerUnpegged,
-                                         WallType::LOWER);
+                                         WallType::LOWER,
+                                         frontSide->m_sectorNumber);
         mesh.m_frontSector = frontSector ? frontSide->m_sectorNumber : -1;
         mesh.m_backSector = backSector ? backSide->m_sectorNumber : -1;
         mesh.m_floorHeight = &dBackSector->floorheight;
@@ -346,7 +352,8 @@ std::vector<WallResult> Mesher::wallsFromLinedef(const wad::Linedef& linedef) {
                                          {tex->getWidth(), tex->getHeight()},
                                          texOffset,
                                          lowerUnpegged,
-                                         WallType::MIDDLE_FLOATING);
+                                         WallType::MIDDLE_FLOATING,
+                                         frontSide->m_sectorNumber);
         mesh.m_frontSector = frontSector ? frontSide->m_sectorNumber : -1;
         mesh.m_backSector = backSector ? backSide->m_sectorNumber : -1;
 
@@ -369,7 +376,8 @@ std::vector<WallResult> Mesher::wallsFromLinedef(const wad::Linedef& linedef) {
                                          {tex->getWidth(), tex->getHeight()},
                                          texOffset,
                                          lowerUnpegged,
-                                         WallType::MIDDLE_FLOATING);
+                                         WallType::MIDDLE_FLOATING,
+                                         frontSide->m_sectorNumber);
         mesh.m_frontSector = frontSector ? frontSide->m_sectorNumber : -1;
         mesh.m_backSector = backSector ? backSide->m_sectorNumber : -1;
 
@@ -381,14 +389,14 @@ std::vector<WallResult> Mesher::wallsFromLinedef(const wad::Linedef& linedef) {
     return meshes;
 }
 
-std::pair<GroundResult, GroundResult> Mesher::makeGroundResult(std::shared_ptr<Mesh> meshFloor, int sectorIdx) {
+std::pair<GroundResult, GroundResult> Mesher::makeGroundResult(std::shared_ptr<DoomMesh> meshFloor, int sectorIdx) {
     GroundResult resultFloor;
     resultFloor.m_ceiling = false;
     GroundResult resultCeiling;
     resultCeiling.m_ceiling = true;
 
     resultFloor.m_mesh = meshFloor;
-    auto meshCeiling = std::make_shared<Mesh>();
+    auto meshCeiling = std::make_shared<DoomMesh>();
     meshCeiling->setVertices(meshFloor->getVertices());
     meshCeiling->getIndices().insert(
         meshCeiling->getIndices().end(), meshFloor->getIndices().rbegin(), meshFloor->getIndices().rend());
@@ -444,7 +452,7 @@ OptimizedWalls Mesher::optimizeWalls(std::vector<WallResult> meshes) {
             continue;
 
         WallResult res;
-        std::shared_ptr<Mesh> mesh = std::make_shared<Mesh>();
+        std::shared_ptr<DoomMesh> mesh = std::make_shared<DoomMesh>();
         res.m_mesh = mesh;
         res.m_material = vec.front().m_material;
 
@@ -584,7 +592,7 @@ std::vector<GroundResult> Mesher::optimizeGround(std::vector<GroundResult> resul
 
         GroundResult result;
 
-        std::shared_ptr<Mesh> mesh = std::make_shared<Mesh>();
+        std::shared_ptr<DoomMesh> mesh = std::make_shared<DoomMesh>();
 
         result.m_material = vec.at(0).m_material;
         result.m_height = vec.at(0).m_height;
@@ -598,7 +606,7 @@ std::vector<GroundResult> Mesher::optimizeGround(std::vector<GroundResult> resul
                 mesh->getIndices().push_back(idx + mesh->getVertices().size());
             }
 
-            for (Vertex& vert : oldGround.m_mesh->getVertices()) {
+            for (DoomVertex& vert : oldGround.m_mesh->getVertices()) {
                 vert.m_position.y = oldGround.m_height;
                 mesh->getVertices().push_back(vert);
             }
@@ -710,6 +718,7 @@ std::vector<Shape> Mesher::detectShapesNew(int sectorIdx) {
 
         area *= 0.5f;
         shape.m_area = area;
+        shape.m_sectorIdx = sectorIdx;
 
         set.insert(std::move(shape));
     }
@@ -871,11 +880,11 @@ bool Shape::containsPoint(const glm::vec2& point, const wad::Map& map) const {
     return inside;
 }
 
-std::vector<Vertex> Shape::getVertices(const wad::Map& map) const {
-    std::vector<Vertex> ret;
+std::vector<DoomVertex> Shape::getVertices(const wad::Map& map) const {
+    std::vector<DoomVertex> ret;
     for (uint16_t vertex : m_vertices) {
         auto& vert = map.getVertices()[vertex];
-        ret.emplace_back(Vertex{{vert.m_xPosition, 0, vert.m_yPosition}});
+        ret.emplace_back(DoomVertex{{vert.m_xPosition, 0, vert.m_yPosition}, {}, m_sectorIdx});
     }
     return ret;
 }
@@ -913,8 +922,8 @@ bool Mesher::isLinedefInSectorExcludeInner(const wad::Linedef& linedef, int sect
     return false;
 }
 
-std::shared_ptr<Mesh> Mesher::triangulateShapeNew(const Shape* shape, const std::vector<const Shape*>& holes) {
-    std::vector<std::vector<Vertex>> polygon;
+std::shared_ptr<DoomMesh> Mesher::triangulateShapeNew(const Shape* shape, const std::vector<const Shape*>& holes) {
+    std::vector<std::vector<DoomVertex>> polygon;
 
     polygon.push_back(shape->getVertices(m_map));
 
@@ -927,14 +936,14 @@ std::shared_ptr<Mesh> Mesher::triangulateShapeNew(const Shape* shape, const std:
         return nullptr;
     std::reverse(indices.begin(), indices.end());
 
-    std::shared_ptr<Mesh> mesh = std::make_shared<Mesh>();
+    std::shared_ptr<DoomMesh> mesh = std::make_shared<DoomMesh>();
     mesh->setIndices(std::move(indices));
 
     for (auto& poly : polygon) {
         mesh->getVertices().insert(mesh->getVertices().end(), poly.begin(), poly.end());
     }
 
-    for (Vertex& vert : mesh->getVertices())
+    for (DoomVertex& vert : mesh->getVertices())
         vert.m_texCoord = {vert.m_position.x / 64.f, vert.m_position.z / 64.f};
 
     return mesh;

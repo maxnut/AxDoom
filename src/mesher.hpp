@@ -2,6 +2,7 @@
 
 #include "ankerl/unordered_dense.h"
 #include "doom/map.hpp"
+#include "doom_vertex.hpp"
 #include "engine/render/material.hpp"
 #include "engine/render/mesh.hpp"
 #include "engine/render/texture.hpp"
@@ -15,11 +16,11 @@
 namespace mapbox {
 namespace util {
 
-template <> struct nth<0, Vertex> {
-    inline static auto get(const Vertex& t) { return t.m_position.x; };
+template <> struct nth<0, DoomVertex> {
+    inline static auto get(const DoomVertex& t) { return t.m_position.x; };
 };
-template <> struct nth<1, Vertex> {
-    inline static auto get(const Vertex& t) { return t.m_position.z; };
+template <> struct nth<1, DoomVertex> {
+    inline static auto get(const DoomVertex& t) { return t.m_position.z; };
 };
 
 } // namespace util
@@ -59,12 +60,13 @@ struct Shape {
     float aabbBottom() const { return m_aabb.y; }
     float aabbTop() const { return m_aabb.w; }
 
-    std::vector<Vertex> getVertices(const wad::Map& map) const;
+    std::vector<DoomVertex> getVertices(const wad::Map& map) const;
 
     std::vector<uint16_t> m_vertices;
     glm::vec4 m_aabb{0.f};
     Kind m_kind = Kind::Shape;
     float m_area = 0.f;
+    uint32_t m_sectorIdx = 0;
 };
 
 template <> struct std::hash<Shape> {
@@ -85,17 +87,16 @@ struct ShapeNewTreeNode {
     std::vector<std::shared_ptr<ShapeNewTreeNode>> m_children;
 };
 
-
 class WallResult {
 public:
     WallResult() = default;
-    WallResult(std::shared_ptr<Mesh> mesh)
+    WallResult(std::shared_ptr<DoomMesh> mesh)
         : m_mesh(mesh) {}
-    WallResult(std::shared_ptr<Mesh> mesh, std::shared_ptr<Material> material)
+    WallResult(std::shared_ptr<DoomMesh> mesh, std::shared_ptr<Material> material)
         : m_mesh(mesh)
         , m_material(material) {}
 
-    std::shared_ptr<Mesh> m_mesh = nullptr;
+    std::shared_ptr<DoomMesh> m_mesh = nullptr;
     std::shared_ptr<Material> m_material = nullptr;
 
 private:
@@ -112,7 +113,7 @@ private:
 };
 
 struct GroundResult {
-    std::shared_ptr<Mesh> m_mesh = nullptr;
+    std::shared_ptr<DoomMesh> m_mesh = nullptr;
     std::shared_ptr<Material> m_material = nullptr;
     int64_t m_sector = -1;
     int m_height;
@@ -154,12 +155,13 @@ private:
                               glm::vec2 texRes,
                               glm::vec2 texOff,
                               bool unpegged,
-                              WallType type);
+                              WallType type,
+                              size_t sectorIdx);
 
     void assignMaterial(WallResult& res, std::shared_ptr<Texture> tex);
     void assignMaterial(GroundResult& res, std::shared_ptr<Texture> tex);
 
-    std::pair<GroundResult, GroundResult> makeGroundResult(std::shared_ptr<Mesh> meshFloor, int sectorIdx);
+    std::pair<GroundResult, GroundResult> makeGroundResult(std::shared_ptr<DoomMesh> meshFloor, int sectorIdx);
     OptimizedWalls optimizeWalls(std::vector<WallResult> meshes);
     std::vector<GroundResult> optimizeGround(std::vector<GroundResult> results);
 
@@ -168,7 +170,7 @@ private:
     void determineUselessShapes(std::vector<Shape>& shapes, Graph& graph, int sectorIdx);
     void buildShapesWithHoles(std::shared_ptr<ShapeNewTreeNode>& tree,
                               std::vector<std::pair<const Shape*, std::vector<const Shape*>>>& res);
-    std::shared_ptr<Mesh> triangulateShapeNew(const Shape* shape, const std::vector<const Shape*>& holes);
+    std::shared_ptr<DoomMesh> triangulateShapeNew(const Shape* shape, const std::vector<const Shape*>& holes);
 
     std::vector<const wad::Linedef*> getSectorLinedefsExcludeInner(int sectorIdx);
     bool isLinedefInSectorExcludeInner(const wad::Linedef& linedef, int sectorIdx);
