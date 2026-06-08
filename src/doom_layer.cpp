@@ -114,11 +114,20 @@ void DoomLayer::update() {
 
     m_game->interpolateView(m_game->m_playerInfo[m_game->m_displayPlayer].m_player, m_game->getTimeFrac(frac));
 
-    if(input.isMousePressed(MouseButton::Four)) {
+    if (input.isMousePressed(MouseButton::Four)) {
         m_game->m_verticalMouseMovement = !m_game->m_verticalMouseMovement;
     }
-    if(input.isKeyPressed(Key::Backslash)) {
+    if (input.isKeyPressed(Key::Backslash)) {
         m_game->m_freeAim = !m_game->m_freeAim;
+    }
+
+    doom::Player* pl = m_game->m_playerInfo[m_game->m_consolePlayer].m_player;
+    if (pl && input.isKeyPressed(Key::B)) {
+        bool noclip = pl->cheats & doom::CF_NOCLIP;
+        if (!noclip)
+            pl->cheats |= doom::CF_NOCLIP;
+        else
+            pl->cheats &= ~doom::CF_NOCLIP;
     }
 
     ankerl::unordered_dense::set<DoomMesh*> resendMeshes;
@@ -190,8 +199,6 @@ void DoomLayer::gui() {
 
     if (!m_canMove) {
         ImGui::Begin("Settings");
-        ImGui::InputFloat("Camera Speed", &m_cameraSpeed);
-        ImGui::InputFloat("Camera Sensitivity", &m_cameraSens);
         doom::Player* pl = m_game->m_playerInfo[m_game->m_consolePlayer].m_player;
         if (pl) {
             bool noclip = pl->cheats & doom::CF_NOCLIP;
@@ -206,14 +213,15 @@ void DoomLayer::gui() {
                 for (bool& b : pl->weaponowned)
                     b = true;
 
-                for(int& num : pl->ammo) {
+                for (int& num : pl->ammo) {
                     num = INT_MAX;
                 }
             }
         }
 
         auto window = App::get()->getWindow();
-        if(ImGui::Button("Toggle Fullscreen")) window->setFullscreen(!window->isFullscreen());
+        if (ImGui::Button("Toggle Fullscreen"))
+            window->setFullscreen(!window->isFullscreen());
         ImGui::End();
     }
 
@@ -228,7 +236,7 @@ void DoomLayer::gui() {
         m_resizeRequested = true;
     }
     ImGui::End();
-    
+
     // ImGui::Begin("Shape Selector");
 
     // if (ImGui::TreeNode("Shapes")) {

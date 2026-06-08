@@ -31,8 +31,6 @@ public:
 	const Shape* m_selectedShape = nullptr;
 
 	double m_doomAccumulator = 0.0f;
-	float m_cameraSpeed = 600.f;
-	float m_cameraSens = 0.1f;
 	bool m_canMove = false;
 	bool m_resizeRequested = false;
 	glm::vec2 m_viewportSize = {0, 0};
