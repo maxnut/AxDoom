@@ -1,12 +1,7 @@
 #include "mobj_component.hpp"
-#include "engine/core/app.hpp"
-#include "engine/render/material.hpp"
-#include "engine/world/components/mesh_renderer.hpp"
 #include "engine/world/game_object.hpp"
-#include "nvrhi/nvrhi.h"
 #include "wad_manager.hpp"
 #include "doom/game.hpp"
-#include <memory>
 
 void MobjComponent::update() {
     auto& tr = getGameObject()->getTransform();
@@ -16,17 +11,9 @@ void MobjComponent::update() {
     }
     m_prevNum = m_mobj->spritenum;
     m_prevFrame = m_mobj->frame;
-    glm::vec3 objPos = tr.getGlobalPosition();
-    glm::vec3 camPos = m_camera->getTransform().getGlobalPosition();
-    glm::vec3 dir = camPos - objPos;
-    dir.y = 0.0f;
-    if (glm::length2(dir) < 0.0001f)
-        return;
-
-    dir = glm::normalize(dir);
-    float angle = atan2(dir.x, dir.z);
-    glm::quat rot = glm::angleAxis(angle, glm::vec3(0, 1, 0));
-    tr.setRotation(rot);
+    
+    glm::vec3 ang = m_camera->getTransform().getEulerAngles();
+    tr.setEulerAngles({ang.x, ang.y + 180.f, 0});
 }
 
 void MobjComponent::updateTexture() {

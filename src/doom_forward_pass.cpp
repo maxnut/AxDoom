@@ -5,8 +5,10 @@
 #include "engine/world/render_scene.hpp"
 #include "glm/ext/matrix_float4x4.hpp"
 #include "glm/gtc/type_ptr.hpp"
+#include "instance_group.hpp"
 #include "nvrhi/nvrhi.h"
 #include "nvrhi/utils.h"
+#include <algorithm>
 
 DoomForwardPass::DoomForwardPass(DeviceManager* deviceManager, Buffer sceneConstants)
     : RenderPass(deviceManager)
@@ -133,9 +135,9 @@ void DoomForwardPass::createInstanceGroups(const std::vector<MobjComponent*>& mo
         setDesc, App::get()->getDeviceManager()->getDevice()->createBindingLayout(layoutDesc));
 
     m_groups.clear();
-    for (size_t i = 0; i < mobjs.size(); i += 4096) {
+    for (size_t i = 0; i < mobjs.size(); i += InstanceGroup::INSTANCE_SIZE) {
         InstanceGroup group(m_sceneConstants, game, set);
-        for (size_t j = i; j < std::min(4096ull, mobjs.size() - i); j++) {
+        for (size_t j = i; j < std::min(size_t(i + InstanceGroup::INSTANCE_SIZE), mobjs.size()); j++) {
             group.m_mobjs.push_back({mobjs[j], 0});
         }
         m_groups.push_back(group);

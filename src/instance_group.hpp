@@ -27,6 +27,8 @@ public:
 
 public:
     std::vector<MobjData> m_mobjs;
+    
+    static constexpr size_t INSTANCE_SIZE = 1<<14;
 
 private:
     nvrhi::BindingSetHandle m_bindingSet = nullptr;

@@ -201,8 +201,8 @@ void DoomLayer::gui() {
             }
         }
 
-        // auto window = App::get()->getWindow();
-        // if(ImGui::Button("Toggle Fullscreen")) window->setFullscreen(!window->isFullscreen());
+        auto window = App::get()->getWindow();
+        if(ImGui::Button("Toggle Fullscreen")) window->setFullscreen(!window->isFullscreen());
         ImGui::End();
     }
 

@@ -44,7 +44,7 @@ void PSMain(
     nointerpolation in uint i_index : TEXCOORD1,
 	out float4 o_col : SV_Target0
 ) {
-    float4 col = g_textures[i_index].Sample(g_sampler, i_uv);
+    float4 col = g_textures[NonUniformResourceIndex(i_index)].Sample(g_sampler, i_uv);
     if(col.a == 0) discard;
     o_col = col;
 }
@@ -128,17 +128,19 @@ InstanceGroup::InstanceGroup(Buffer sceneConstants, doom::Game* game, nvrhi::Bin
     info.addColorFormat(nvrhi::Format::RGBA8_UNORM);
     m_pipeline = device->createGraphicsPipeline(pipelineDesc, info);
 
-    m_instanceBuffer = App::get()->getDeviceManager()->getStructuredBuffer(sizeof(InstanceData), 4096);
+    m_instanceBuffer = App::get()->getDeviceManager()->getStructuredBuffer(sizeof(InstanceData), INSTANCE_SIZE);
 
     nvrhi::BindingSetDesc setDesc;
     setDesc.addItem(nvrhi::BindingSetItem::StructuredBuffer_SRV(1, m_instanceBuffer.getHandle()));
     m_bindingSet = device->createBindingSet(setDesc, s_bindingLayout);
-
-    m_instances.resize(4096);
 }
 
 void InstanceGroup::draw(nvrhi::ICommandList* cmd, nvrhi::GraphicsState& state) {
     cmd->clearState();
+
+    if(m_instances.size() != m_mobjs.size()) {
+        m_instances.resize(m_mobjs.size());
+    }
 
     for (size_t i = 0; i < m_mobjs.size(); i++) {
         MobjData& entry = m_mobjs[i];
