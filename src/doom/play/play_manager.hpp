@@ -12,6 +12,8 @@
 
 namespace doom {
 
+class Plat;
+
 class PlayManager : Manager {
 public:
     PlayManager(Game* game)
@@ -37,11 +39,16 @@ public:
     void startButton(Linedef* linedef, ButtonWhere where, LumpTexture* sw, int time);
     void changeSwitchTexture(Linedef* line, int useAgain);
     void spawnPuff(Fixed x, Fixed y, Fixed z);
+    void removeActivePlat(Plat* plat);
+    void activateInStasis(int tag);
 
+    CrushResult moveFloorPlane(Sector* sector, Fixed speed, Fixed dest, int crush, int direction, bool hexencrush);
     CrushResult moveCeilingPlane(Sector* sector, Fixed speed, Fixed dest, int crush, int direction, bool hexencrush);
 
     int verticalDoor(Linedef* line, Mobj* thing);
     int doDoor(Linedef* line, DoorType type);
+    int doPlat(Linedef* line, PlatType type, int amount);
+    int stopPlat(Linedef* line);
 
     bool useSpecialLine(Mobj* thing, Linedef* line, int side, bool bossaction);
     bool checkTag(Linedef* line);
@@ -53,6 +60,9 @@ public:
     Sector* getNextSector(Linedef* line, Sector* sec);
 
     Fixed findLowestCeilingSurrounding(Sector* sec);
+    Fixed findLowestFloorSurrounding(Sector* sec);
+    Fixed findHighestFloorSurrounding(Sector* sec);
+    Fixed findNextHighestFloor(Sector* sec, int currentheight);
 
 private:
     // P_RunThinkers
@@ -73,6 +83,7 @@ public:
     std::array<std::vector<std::shared_ptr<Thinker>>, th_all + 1> m_thinkers;
     std::vector<Thing> m_deathmatchStarts;
     std::vector<Linedef*> m_specHits;
+    std::vector<Plat*> m_activePlats;
     std::array<Button, MAXBUTTONS> m_buttonList;
     size_t m_levelTime = 0;
 };

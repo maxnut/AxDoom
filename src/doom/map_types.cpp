@@ -31,6 +31,14 @@ void Sector::addLine(Linedef* line) {
     bbox.add(line->v2->m_x, line->v2->m_y);
 }
 
+static const Damage no_damage = { 0 };
+
+void Sector::resetSpecial() {
+    special = 0;
+    damage = no_damage;
+    flags &= ~SECF_TRANSFERMASK;
+}
+
 static float GetTexelDistance(int dx, int dy) {
     float fx = (float)(dx) / FRACUNIT, fy = (float)(dy) / FRACUNIT;
     return (float)((int)(0.5f + (float)std::sqrt(fx * fx + fy * fy)));

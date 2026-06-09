@@ -4,7 +4,9 @@
 #include "doom/map_types.hpp"
 #include "doom/play/door.hpp"
 #include "doom/play/map.hpp"
+#include "doom/play/plat.hpp"
 #include "doom/play/thinker.hpp"
+#include "doom/specials.hpp"
 #include "doom/type.hpp"
 #include "wad_manager.hpp"
 
@@ -918,6 +920,93 @@ void PlayManager::startButton(Linedef* linedef, ButtonWhere where, LumpTexture* 
 }
 
 CrushResult
+PlayManager::moveFloorPlane(Sector* sector, Fixed speed, Fixed dest, int crush, int direction, bool hexencrush) {
+    bool flag;
+    Fixed lastpos;
+    Fixed destheight; //jff 02/04/98 used to keep floors from moving thru each other
+
+    m_game->m_dirtyHeightSectors.insert(sector);
+    sector->m_splits.first.m_dirty = true;
+
+    auto& map = m_game->m_map;
+
+    switch (direction) {
+    case -1:
+        // Moving a floor down
+        if (sector->floorheight - speed < dest) {
+            lastpos = sector->floorheight;
+            sector->floorheight = dest;
+            flag = map.checkSector(sector, crush); //jff 3/19/98 use faster chk
+            if (flag == true) {
+                sector->floorheight = lastpos;
+                map.checkSector(sector, crush); //jff 3/19/98 use faster chk
+            }
+            return pastdest;
+        } else {
+            lastpos = sector->floorheight;
+            sector->floorheight -= speed;
+            flag = map.checkSector(sector, crush); //jff 3/19/98 use faster chk
+            /* cph - make more compatible with original Doom, by
+         *  reintroducing this code. This means floors can't lower
+         *  if objects are stuck in the ceiling */
+            // if (flag && comp[comp_floors] TODO comp ) {
+            //     sector->floorheight = lastpos;
+            //     map.changeSector(sector, crush);
+            //     return crushed;
+            // }
+        }
+        break;
+
+    case 1:
+        // Moving a floor up
+        // jff 02/04/98 keep floor from moving thru ceilings
+        // jff 2/22/98 weaken check to demo_compatibility
+        destheight = (/*comp[comp_floors] || TODO comp */ dest < sector->ceilingheight) ? dest : sector->ceilingheight;
+        if (sector->floorheight + speed > destheight) {
+            lastpos = sector->floorheight;
+            sector->floorheight = destheight;
+            flag = map.checkSector(sector, crush); //jff 3/19/98 use faster chk
+            if (flag == true) {
+                sector->floorheight = lastpos;
+                map.checkSector(sector, crush); //jff 3/19/98 use faster chk
+            }
+            return pastdest;
+        } else {
+            // crushing is possible
+            lastpos = sector->floorheight;
+            sector->floorheight += speed;
+            flag = map.checkSector(sector, crush); //jff 3/19/98 use faster chk
+            if (flag == true) {
+                /* jff 1/25/98 fix floor crusher */
+                // TODO comp
+                // if (!hexencrush && comp[comp_floors]) {
+                //     //e6y: warning about potential desynch
+                //     if (crush == STAIRS_UNINITIALIZED_CRUSH_FIELD_VALUE) {
+                //         lprintf(LO_WARN,
+                //                 "T_MoveFloorPlane: Stairs which can potentially crush may lead to desynch in "
+                //                 "compatibility mode.\n");
+                //         lprintf(LO_WARN,
+                //                 " gametic: %d, sector: %d, complevel: %d\n",
+                //                 gametic,
+                //                 sector->iSectorID,
+                //                 compatibility_level);
+                //     }
+
+                //     if (crush >= 0)
+                //         return crushed;
+                // }
+                sector->floorheight = lastpos;
+                map.checkSector(sector, crush); //jff 3/19/98 use faster chk
+                return crushed;
+            }
+        }
+        break;
+    }
+
+    return ok;
+}
+
+CrushResult
 PlayManager::moveCeilingPlane(Sector* sector, Fixed speed, Fixed dest, int crush, int direction, bool hexencrush) {
     // if (V_IsOpenGLMode()) {
     //     gld_UpdateSplitData(sector);
@@ -1327,6 +1416,158 @@ Fixed PlayManager::findLowestCeilingSurrounding(Sector* sec) {
     return height;
 }
 
+Fixed PlayManager::findLowestFloorSurrounding(Sector* sec) {
+    Fixed floor = sec->floorheight;
+
+    for (Linedef* check : sec->m_lines) {
+        Sector* other = getNextSector(check, sec);
+
+        if (!other)
+            continue;
+
+        if (other->floorheight < floor)
+            floor = other->floorheight;
+    }
+    return floor;
+}
+
+Fixed PlayManager::findHighestFloorSurrounding(Sector* sec) {
+    Fixed floor = -500 * FRACUNIT;
+
+    //jff 1/26/98 Fix initial value for floor to not act differently
+    //in sections of wad that are below -500 units
+    // if (!comp[comp_model]) /* jff 3/12/98 avoid ovf */ TODO comp
+        floor = -32000 * FRACUNIT; // in height calculations
+
+    for (Linedef* check : sec->m_lines) {
+        Sector* other = getNextSector(check, sec);
+
+        if (!other)
+            continue;
+
+        if (other->floorheight > floor)
+            floor = other->floorheight;
+    }
+    return floor;
+}
+
+Fixed PlayManager::findNextHighestFloor(Sector* sec, int currentheight) {
+    Sector* other;
+    int i;
+
+    // e6y
+    // Original P_FindNextHighestFloor() is restored for demo_compatibility
+    // Adapted for prboom's complevels
+    if (m_game
+            ->hasDemoCompatibility() /* && !prboom_comp[PC_FORCE_BOOM_FINDNEXTHIGHESTFLOOR].state TODO prboom_comp */) {
+        int h;
+        int min;
+        static int MAX_ADJOINING_SECTORS = 0;
+        static std::vector<Fixed> heightlist;
+        Linedef* check;
+        Fixed height = currentheight;
+        static Fixed last_height_0 = 0;
+
+        // 20 adjoining sectors max!
+        if (!MAX_ADJOINING_SECTORS)
+            MAX_ADJOINING_SECTORS = 20;
+        // MAX_ADJOINING_SECTORS = dsda_Flag(dsda_arg_doom95) ? 500 : 20; TODO dsda_Flag
+
+        if (sec->m_lines.size() > heightlist.size()) {
+            size_t finalSize = heightlist.size();
+            do {
+                finalSize = finalSize ? finalSize * 2 : 128;
+            } while (sec->m_lines.size() > finalSize);
+            heightlist.resize(finalSize);
+        }
+
+        for (i = 0, h = 0; i < sec->m_lines.size(); i++) {
+            check = sec->m_lines[i];
+            other = getNextSector(check, sec);
+
+            if (!other)
+                continue;
+
+            if (other->floorheight > height) {
+                // e6y
+                // Emulation of stack overflow.
+                // 20: overflow affects nothing - just a luck;
+                // 21: can be emulated;
+                // 22..26: overflow affects saved registers - unpredictable behaviour, can crash;
+                // 27: overflow affects return address - crash with high probability;
+                if (m_game->m_compLevel < dosdoom_compatibility && h >= MAX_ADJOINING_SECTORS) {
+                    if (h == MAX_ADJOINING_SECTORS + 1)
+                        height = other->floorheight;
+
+                    // 20 & 21 are common and not "warning" worthy
+                    // if (h > MAX_ADJOINING_SECTORS + 1) {
+                    //     lprintf(LO_WARN,
+                    //             "P_FindNextHighestFloor: Overflow of heightlist[%d] array is detected.\n",
+                    //             MAX_ADJOINING_SECTORS);
+                    //     lprintf(LO_WARN,
+                    //             " Sector %d, line %d, heightlist index %d: ",
+                    //             sec->iSectorID,
+                    //             sec->lines[i]->iLineID,
+                    //             h);
+
+                    //     if (h <= MAX_ADJOINING_SECTORS + 6)
+                    //         lprintf(LO_WARN, "cannot be emulated - unpredictable behaviour.\n");
+                    //     else
+                    //         lprintf(LO_WARN, "cannot be emulated - crash with high probability.\n");
+                    // }
+                }
+                heightlist[h++] = other->floorheight;
+            }
+
+            // Check for overflow. Warning.
+            if (m_game->m_compLevel >= dosdoom_compatibility && h >= MAX_ADJOINING_SECTORS) {
+                // lprintf(LO_WARN, "Sector with more than 20 adjoining sectors\n");
+                break;
+            }
+        }
+
+        // Find lowest height in list
+        if (!h) {
+            // cph - my guess at doom v1.2 - 1.4beta compatibility here.
+            // If there are no higher neighbouring sectors, Heretic just returned
+            // heightlist[0] (local variable), i.e. noise off the stack. 0 is right for
+            // RETURN01 E1M2, so let's take that.
+            //
+            // SmileTheory's response:
+            // It's not *quite* random stack noise. If this function is called
+            // as part of a loop, heightlist will be at the same location as in
+            // the previous call. Doing it this way fixes 1_ON_1.WAD.
+            return (m_game->m_compLevel < doom_1666_compatibility ? last_height_0 : Fixed(currentheight));
+        }
+
+        last_height_0 = heightlist[0];
+        min = heightlist[0];
+
+        // Range checking?
+        for (i = 1; i < h; i++) {
+            if (heightlist[i] < min)
+                min = heightlist[i];
+        }
+
+        return min;
+    }
+
+    for (i = 0; i < sec->m_lines.size(); i++)
+        if ((other = getNextSector(sec->m_lines[i], sec)) && other->floorheight > currentheight) {
+            int height = other->floorheight;
+            while (++i < sec->m_lines.size())
+                if ((other = getNextSector(sec->m_lines[i], sec)) && other->floorheight < height &&
+                    other->floorheight > currentheight)
+                    height = other->floorheight;
+            return height;
+        }
+    /* cph - my guess at doom v1.2 - 1.4beta compatibility here.
+   * If there are no higher neighbouring sectors, Heretic just returned
+   * heightlist[0] (local variable), i.e. noise off the stack. 0 is right for
+   * RETURN01 E1M2, so let's take that. */
+    return (m_game->m_compLevel < doom_1666_compatibility ? 0 : currentheight);
+}
+
 Sector* PlayManager::getNextSector(Linedef* line, Sector* sec) {
     //jff 1/26/98 check unneeded since line->backsector already
     //returns NULL if the line is not two sided, and does so from
@@ -1624,14 +1865,14 @@ bool PlayManager::useSpecialLine(Mobj* thing, Linedef* line, int side, bool boss
 
     case 14:
         // Raise Floor 32 and change texture
-        // if (EV_DoPlat(line, raiseAndChange, 32))
-        //     P_ChangeSwitchTexture(line, 0);
+        if (doPlat(line, raiseAndChange, 32))
+            changeSwitchTexture(line, 0);
         return true;
 
     case 15:
         // Raise Floor 24 and change texture
-        // if (EV_DoPlat(line, raiseAndChange, 24))
-        //     P_ChangeSwitchTexture(line, 0);
+        if (doPlat(line, raiseAndChange, 24))
+            changeSwitchTexture(line, 0);
         return true;
 
     case 18:
@@ -1642,14 +1883,14 @@ bool PlayManager::useSpecialLine(Mobj* thing, Linedef* line, int side, bool boss
 
     case 20:
         // Raise Plat next highest floor and change texture
-        // if (EV_DoPlat(line, raiseToNearestAndChange, 0))
-        //     P_ChangeSwitchTexture(line, 0);
+        if (doPlat(line, raiseToNearestAndChange, 0))
+            changeSwitchTexture(line, 0);
         return true;
 
     case 21:
         // PlatDownWaitUpStay
-        // if (EV_DoPlat(line, downWaitUpStay, 0))
-        //     P_ChangeSwitchTexture(line, 0);
+        if (doPlat(line, downWaitUpStay, 0))
+            changeSwitchTexture(line, 0);
         return true;
 
     case 23:
@@ -1745,8 +1986,8 @@ bool PlayManager::useSpecialLine(Mobj* thing, Linedef* line, int side, bool boss
 
     case 122:
         // Blazing PlatDownWaitUpStay
-        // if (EV_DoPlat(line, blazeDWUS, 0))
-        //     P_ChangeSwitchTexture(line, 0);
+        if (doPlat(line, blazeDWUS, 0))
+            changeSwitchTexture(line, 0);
         return true;
 
     case 127:
@@ -1817,14 +2058,14 @@ bool PlayManager::useSpecialLine(Mobj* thing, Linedef* line, int side, bool boss
             case 162:
                 // Moving floor min n to max n
                 // 162 S1  EV_DoPlat(perpetualRaise,0)
-                // if (EV_DoPlat(line, perpetualRaise, 0))
-                //     P_ChangeSwitchTexture(line, 0);
+                if (doPlat(line, perpetualRaise, 0))
+                    changeSwitchTexture(line, 0);
                 return true;
 
             case 163:
                 // Stop Moving floor
                 // 163 S1  EV_DoPlat(perpetualRaise,0)
-                // EV_StopPlat(line);
+                stopPlat(line);
                 changeSwitchTexture(line, 0);
                 return true;
 
@@ -2026,14 +2267,14 @@ bool PlayManager::useSpecialLine(Mobj* thing, Linedef* line, int side, bool boss
                 // Moving floor min n to max n
                 // 181 SR  EV_DoPlat(perpetualRaise,0)
 
-                // EV_DoPlat(line, perpetualRaise, 0);
+                doPlat(line, perpetualRaise, 0);
                 changeSwitchTexture(line, 1);
                 return true;
 
             case 182:
                 // Stop Moving floor
                 // 182 SR  EV_DoPlat(perpetualRaise,0)
-                // EV_StopPlat(line);
+                stopPlat(line);
                 changeSwitchTexture(line, 1);
                 return true;
 
@@ -2152,8 +2393,8 @@ bool PlayManager::useSpecialLine(Mobj* thing, Linedef* line, int side, bool boss
             case 211: //jff 3/14/98 create instant toggle floor type
                 // Toggle Floor Between C and F Instantly
                 // 211 SR Toggle Floor Instant
-                // if (EV_DoPlat(line, toggleUpDn, 0))
-                //     P_ChangeSwitchTexture(line, 1);
+                if (doPlat(line, toggleUpDn, 0))
+                    changeSwitchTexture(line, 1);
                 return true;
 
             case 222:
@@ -2235,8 +2476,8 @@ bool PlayManager::useSpecialLine(Mobj* thing, Linedef* line, int side, bool boss
 
     case 62:
         // PlatDownWaitUpStay
-        // if (EV_DoPlat(line, downWaitUpStay, 1))
-        //     P_ChangeSwitchTexture(line, 1);
+        if (doPlat(line, downWaitUpStay, 1))
+            changeSwitchTexture(line, 1);
         return true;
 
     case 63:
@@ -2253,14 +2494,14 @@ bool PlayManager::useSpecialLine(Mobj* thing, Linedef* line, int side, bool boss
 
     case 66:
         // Raise Floor 24 and change texture
-        // if (EV_DoPlat(line, raiseAndChange, 24))
-        // P_ChangeSwitchTexture(line, 1);
+        if (doPlat(line, raiseAndChange, 24))
+            changeSwitchTexture(line, 1);
         return true;
 
     case 67:
         // Raise Floor 32 and change texture
-        // if (EV_DoPlat(line, raiseAndChange, 32))
-        //     P_ChangeSwitchTexture(line, 1);
+        if (doPlat(line, raiseAndChange, 32))
+            changeSwitchTexture(line, 1);
         return true;
 
     case 65:
@@ -2271,8 +2512,8 @@ bool PlayManager::useSpecialLine(Mobj* thing, Linedef* line, int side, bool boss
 
     case 68:
         // Raise Plat to next highest floor and change texture
-        // if (EV_DoPlat(line, raiseToNearestAndChange, 0))
-        //     P_ChangeSwitchTexture(line, 1);
+        if (doPlat(line, raiseToNearestAndChange, 0))
+            changeSwitchTexture(line, 1);
         return true;
 
     case 69:
@@ -2307,8 +2548,8 @@ bool PlayManager::useSpecialLine(Mobj* thing, Linedef* line, int side, bool boss
 
     case 123:
         // Blazing PlatDownWaitUpStay
-        // if (EV_DoPlat(line, blazeDWUS, 0))
-        //     P_ChangeSwitchTexture(line, 1);
+        if (doPlat(line, blazeDWUS, 0))
+            changeSwitchTexture(line, 1);
         return true;
 
     case 132:
@@ -2369,6 +2610,159 @@ void PlayManager::spawnPuff(Fixed x, Fixed y, Fixed z) {
 
     if (m_game->m_map.m_attackRange == MELEERANGE)
         th->setState(S_PUFF3);
+}
+
+void PlayManager::removeActivePlat(Plat* plat) {
+    plat->sector->m_floordata = nullptr;
+    // P_TagFinished(plat->sector->tag); TODO acs
+    removeThinker(plat->shared_from_this());
+    std::erase(m_activePlats, plat);
+}
+
+int PlayManager::stopPlat(Linedef* line) {
+    for (Plat* plat : m_activePlats) {
+        if (!(plat->status != in_stasis && plat->tag == line->special_args[0]))
+            continue;
+        plat->oldstatus = plat->status;
+        plat->status = in_stasis;
+    }
+    return 1;
+}
+
+void PlayManager::activateInStasis(int tag) {
+    for (Plat* plat : m_activePlats) {
+        if (!(plat->tag == tag && plat->status == in_stasis))
+            continue;
+        if (plat->type == toggleUpDn)
+            plat->status = plat->oldstatus == up ? down : up;
+        else
+            plat->status = plat->oldstatus;
+    }
+}
+
+int PlayManager::doPlat(Linedef* line, PlatType type, int amount) {
+    int rtn = 0;
+
+    // Activate all <type> plats that are in_stasis
+    switch (type) {
+    case perpetualRaise:
+        activateInStasis(line->special_args[0]);
+        break;
+
+    case toggleUpDn:
+        activateInStasis(line->special_args[0]);
+        rtn = 1;
+        break;
+
+    default:
+        break;
+    }
+
+    // act on all sectors tagged the same as the activating linedef
+    for (Sector* sec : m_game->m_map.getSectorsForTag(line->special_args[0])) {
+        // don't start a second floor function if already moving
+        if (floorActive(sec)) //jff 2/23/98 multiple thinkers
+            continue;
+
+        // Create a thinker
+        rtn = 1;
+        auto plat = std::make_shared<Plat>(m_game);
+        addThinker(plat);
+
+        plat->type = type;
+        plat->sector = sec;
+        plat->sector->m_floordata = plat.get(); //jff 2/23/98 multiple thinkers
+        plat->crush = NO_CRUSH;
+        plat->tag = line->special_args[0];
+
+        //jff 1/26/98 Avoid raise plat bouncing a head off a ceiling and then
+        //going down forever -- default low to plat height when triggered
+        plat->low = sec->floorheight; // heretic_note: not in heretic
+
+        // set up plat according to type
+        switch (type) {
+        case raiseToNearestAndChange:
+            plat->speed = PLATSPEED / 2;
+            sec->floorpic = m_game->m_map.m_sidedefs[line->sidenum[0]].sector->floorpic;
+            plat->high = findNextHighestFloor(sec, sec->floorheight);
+            plat->wait = 0;
+            plat->status = up;
+            sec->resetSpecial();
+
+            // S_StartSectorSound(sec, g_sfx_stnmov_plats);
+            break;
+
+        case raiseAndChange:
+            plat->speed = PLATSPEED / 2;
+            sec->floorpic = m_game->m_map.m_sidedefs[line->sidenum[0]].sector->floorpic;
+            plat->high = sec->floorheight + amount * FRACUNIT;
+            plat->wait = 0;
+            plat->status = up;
+
+            // S_StartSectorSound(sec, g_sfx_stnmov_plats);
+            break;
+
+        case downWaitUpStay:
+            plat->speed = PLATSPEED * 4;
+            plat->low = findLowestFloorSurrounding(sec);
+
+            if (plat->low > sec->floorheight)
+                plat->low = sec->floorheight;
+
+            plat->high = sec->floorheight;
+            plat->wait = 35 * PLATWAIT;
+            plat->status = down;
+            // S_StartSectorSound(sec, g_sfx_pstart);
+            break;
+
+        case blazeDWUS:
+            plat->speed = PLATSPEED * 8;
+            plat->low = findLowestFloorSurrounding(sec);
+
+            if (plat->low > sec->floorheight)
+                plat->low = sec->floorheight;
+
+            plat->high = sec->floorheight;
+            plat->wait = 35 * PLATWAIT;
+            plat->status = down;
+            // S_StartSectorSound(sec, sfx_pstart);
+            break;
+
+        case perpetualRaise:
+            plat->speed = PLATSPEED;
+            plat->low = findLowestFloorSurrounding(sec);
+
+            if (plat->low > sec->floorheight)
+                plat->low = sec->floorheight;
+
+            plat->high = findHighestFloorSurrounding(sec);
+
+            if (plat->high < sec->floorheight)
+                plat->high = sec->floorheight;
+
+            plat->wait = 35 * PLATWAIT;
+            plat->status = PlatStatus(m_game->m_rng.random(pr_plats) & 1);
+
+            // S_StartSectorSound(sec, g_sfx_pstart);
+            break;
+
+        case toggleUpDn: //jff 3/14/98 add new type to support instant toggle
+            plat->speed = PLATSPEED; //not used
+            plat->wait = 35 * PLATWAIT; //not used
+            plat->crush = DOOM_CRUSH; //jff 3/14/98 crush anything in the way
+
+            // set up toggling between ceiling, floor inclusive
+            plat->low = sec->ceilingheight;
+            plat->high = sec->floorheight;
+            plat->status = down;
+            break;
+
+        default:
+            break;
+        }
+        m_activePlats.push_back(plat.get()); // add plat to list of active plats
+    }
+    return rtn;
 }
 
 }

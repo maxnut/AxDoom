@@ -11,6 +11,7 @@ constexpr int VF_ZDOOM =   0x08;
 
 class Player;
 class Door;
+class Plat;
 
 class MapFormat {
 public:
@@ -38,7 +39,7 @@ public:
     // virtual void tMoveFloor(floormoveT *) = 0;
     // virtual void tMoveCeiling(ceilingT *) = 0;
     // virtual void tBuildPillar(pillarT *) = 0;
-    // virtual void tPlatRaise(platT *) = 0;
+    virtual void platRaise(Plat *) = 0;
     virtual int evTeleport(short, int, Linedef *, int, Mobj *, int) = 0;
     virtual void playerThrust(Player* player, Angle angle, Fixed move) = 0;
     virtual void buildMobjhingIdList(void) = 0;
@@ -102,7 +103,7 @@ public:
     // virtual void tMoveFloor(floormoveT *) {};
     // virtual void tMoveCeiling(ceilingT *) {};
     // virtual void tBuildPillar(pillarT *) {};
-    // virtual void tPlatRaise(platT *) {};
+    void platRaise(Plat *) override;
     int evTeleport(short, int, Linedef *, int, Mobj *, int) override { return -1; };
     void playerThrust(Player* player, Angle angle, Fixed move) override;
     void buildMobjhingIdList(void) override {};

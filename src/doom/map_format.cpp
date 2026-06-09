@@ -3,6 +3,7 @@
 #include "doom/info.hpp"
 #include "doom/game.hpp"
 #include "doom/play/door.hpp"
+#include "doom/play/plat.hpp"
 #include "doom/specials.hpp"
 
 namespace doom {
@@ -336,6 +337,131 @@ void DoomMapFormat::verticalDoor(Door* door) {
             //     m_game->m_compLevel < mbf_compatibility)
             //     EV_LightTurnOnPartway(door->line, FRACUNIT); TODO lighting
         }
+        break;
+    }
+}
+
+void DoomMapFormat::platRaise(Plat* plat) {
+    CrushResult res;
+
+    PlayManager& p = m_game->m_playManager;
+
+    // handle plat moving, up, down, waiting, or in stasis,
+    switch (plat->status) {
+    case up: // plat moving up
+        res = p.moveFloorPlane(plat->sector, plat->speed, plat->high, plat->crush, 1, false);
+
+        // if (heretic && !(leveltime & 31)) { TODO sound
+        //     S_LoopSectorSound(plat->sector, g_sfx_stnmov_plats, 32);
+        // }
+
+        // if a pure raise type, make the plat moving sound
+        // if (plat->type == raiseAndChange || plat->type == raiseToNearestAndChange) {
+        //     if (!(p.m_levelTime & 7))
+        //         S_LoopSectorSound(plat->sector, g_sfx_stnmov_plats, 8);
+        // }
+
+        // if encountered an obstacle, and not a crush type, reverse direction
+        if (res == crushed && plat->crush == NO_CRUSH) {
+            plat->count = plat->wait;
+            plat->status = down;
+            // S_StartSectorSound(plat->sector, g_sfx_pstart);
+
+            if (m_game->hasDemoCompatibility() && (plat->type == raiseToNearestAndChange || plat->type == raiseAndChange)) {
+                // For these types vanilla did not initialize plat->low in EV_DoPlat,
+                // so they may descend to any depth, or not at all.
+                // See https://sourceforge.net/p/prboom-plus/bugs/211/ .
+                // lprintf(LO_WARN,
+                //         "T_PlatRaise: raise-and-change type has reversed "
+                //         "direction in compatibility mode - may lead to desync\n"
+                //         " gametic: %d sector: %d complevel: %d\n",
+                //         gametic,
+                //         plat->sector->iSectorID,
+                //         compatibility_level);
+            }
+        } else // else handle reaching end of up stroke
+        {
+            if (res == pastdest) // end of stroke
+            {
+                // if not an instant toggle type, wait, make plat stop sound
+                if (plat->type != toggleUpDn) {
+                    plat->count = plat->wait;
+                    plat->status = waiting;
+                    // S_StartSectorSound(plat->sector, g_sfx_pstop);
+                } else // else go into stasis awaiting next toggle activation
+                {
+                    plat->oldstatus = plat->status; //jff 3/14/98 after action wait
+                    plat->status = in_stasis; //for reactivation of toggle
+                }
+
+                // lift types and pure raise types are done at end of up stroke
+                // only the perpetual type waits then goes back up
+                switch (plat->type) {
+                case blazeDWUS:
+                case downWaitUpStay:
+                case raiseAndChange:
+                case raiseToNearestAndChange:
+                case genLift:
+                    if (m_game->isHeretic() && plat->type == raiseToNearestAndChange)
+                        break;
+                    p.removeActivePlat(plat); // killough
+                default:
+                    break;
+                }
+            }
+        }
+        break;
+
+    case down: // plat moving down
+        res = p.moveFloorPlane(plat->sector, plat->speed, plat->low, NO_CRUSH, -1, false);
+
+        // handle reaching end of down stroke
+        if (res == pastdest) {
+            // if not an instant toggle, start waiting, make plat stop sound
+            if (plat->type != toggleUpDn) //jff 3/14/98 toggle up down
+            { // is silent, instant, no waiting
+                plat->count = plat->wait;
+                plat->status = waiting;
+                // S_StartSectorSound(plat->sector, g_sfx_pstop);
+            } else // instant toggles go into stasis awaiting next activation
+            {
+                plat->oldstatus = plat->status; //jff 3/14/98 after action wait
+                plat->status = in_stasis; //for reactivation of toggle
+            }
+
+            //jff 1/26/98 remove the plat if it bounced so it can be tried again
+            //only affects plats that raise and bounce
+            //killough 1/31/98: relax compatibility to demo_compatibility
+
+            // remove the plat if its a pure raise type
+            // if (!comp[comp_floors]) { TODO comp
+                switch (plat->type) {
+                case raiseAndChange:
+                case raiseToNearestAndChange:
+                    p.removeActivePlat(plat);
+                default:
+                    break;
+                }
+            // }
+        } else if (m_game->isHeretic() && !(p.m_levelTime & 31)) {
+            // S_LoopSectorSound(plat->sector, g_sfx_stnmov_plats, 32);
+        }
+        break;
+
+    case waiting: // plat is waiting
+        if (!--plat->count) // downcount and check for delay elapsed
+        {
+            if (plat->sector->floorheight == plat->low)
+                plat->status = up; // if at bottom, start up
+            else
+                plat->status = down; // if at top, start down
+
+            // make plat start sound
+            // S_StartSectorSound(plat->sector, g_sfx_pstart);
+        }
+        break; //jff 1/27/98 don't pickup code added later to in_stasis
+
+    case in_stasis: // do nothing if in stasis
         break;
     }
 }

@@ -208,6 +208,40 @@ enum DoorType {
     DREV_RAISEIN5MINS,
 };
 
+enum PlatStatus { up, down, waiting, in_stasis };
+enum PlatType {
+    perpetualRaise,
+    downWaitUpStay,
+    raiseAndChange,
+    raiseToNearestAndChange,
+    blazeDWUS,
+    genLift, //jff added to support generalized Plat types
+    genPerpetual,
+    toggleUpDn, //jff 3/14/98 added to support instant toggle type
+
+    // hexen - can probably be merged
+    PLAT_PERPETUALRAISE,
+    PLAT_DOWNWAITUPSTAY,
+    PLAT_DOWNBYVALUEWAITUPSTAY,
+    PLAT_UPWAITDOWNSTAY,
+    PLAT_UPBYVALUEWAITDOWNSTAY,
+
+    // zdoom
+    platPerpetualRaise,
+    platDownWaitUpStay,
+    platDownWaitUpStayStone,
+    platDownByValue,
+    platUpByValue,
+    platUpWaitDownStay,
+    platUpNearestWaitDownStay,
+    platRaiseAndStay,
+    platRaiseAndStayLockout,
+    platUpByValueStay,
+    platToggle,
+    platDownToNearestFloor,
+    platDownToLowestCeiling,
+};
+
 // texture type enum
 enum ButtonWhere {
     top,
@@ -231,14 +265,14 @@ struct Button {
 
 constexpr int NO_CRUSH = -1;
 constexpr int DOOM_CRUSH = 10;
-constexpr int TELF_DESTFOG =           0x01;
-constexpr int TELF_SOURCEFOG =         0x02;
-constexpr int TELF_KEEPORIENTATION =   0x04;
-constexpr int TELF_KEEPVELOCITY =      0x08;
-constexpr int TELF_KEEPHEIGHT =        0x10;
-constexpr int TELF_ROTATEBOOM =        0x20;
+constexpr int TELF_DESTFOG = 0x01;
+constexpr int TELF_SOURCEFOG = 0x02;
+constexpr int TELF_KEEPORIENTATION = 0x04;
+constexpr int TELF_KEEPVELOCITY = 0x08;
+constexpr int TELF_KEEPHEIGHT = 0x10;
+constexpr int TELF_ROTATEBOOM = 0x20;
 constexpr int TELF_ROTATEBOOMINVERSE = 0x40;
-constexpr int TELF_VANILLA = (TELF_SOURCEFOG|TELF_DESTFOG);
-constexpr int TELF_SILENT = (TELF_KEEPORIENTATION|TELF_ROTATEBOOM|TELF_KEEPHEIGHT);
+constexpr int TELF_VANILLA = (TELF_SOURCEFOG | TELF_DESTFOG);
+constexpr int TELF_SILENT = (TELF_KEEPORIENTATION | TELF_ROTATEBOOM | TELF_KEEPHEIGHT);
 
 }
