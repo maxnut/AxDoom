@@ -29,7 +29,7 @@ void PSMain(
 	out float4 o_col : SV_Target0
 ) {
     float4 color = g_texture.Sample(g_sampler, i_uv);
-    const float gamma = 1.5f;
+    const float gamma = 1.2f;
     const float brightness = 1.0f;
     const float contrast = 1.0f;
     const float saturation = 1.0f;
