@@ -75,6 +75,11 @@ struct ObjectConstants {
 
 DECLARE_PUSH_CONSTANTS(ObjectConstants, g_obj, 1, 1);
 
+struct SectorData {
+    uint lightLevel;
+};
+StructuredBuffer<SectorData> g_sectorBuf : register(t1);
+
 void VSMain(
 	float3 i_pos : POSITION,
     float2 i_uv : TEXCOORD0,
@@ -97,9 +102,10 @@ void PSMain(
     nointerpolation in uint i_sectorIdx : TEXCOORD1,
 	out float4 o_col : SV_Target0
 ) {
-    float4 tex = g_texture.Sample(g_sampler, i_uv);
-    if (tex.a == 0) discard;
-    o_col = tex;
+    float light = g_sectorBuf[NonUniformResourceIndex(i_sectorIdx)].lightLevel / 256.0f;
+    float4 col = g_texture.Sample(g_sampler, i_uv);
+    if (col.a == 0) discard;
+    o_col = float4(col.r * light, col.g * light, col.b * light, col.a);
 }
 )";
 
@@ -114,8 +120,14 @@ cbuffer SceneConstants : register(b0) {
 struct SData {
     float4x4 model;
     uint index;
+    uint sectorIndex;
 };
 StructuredBuffer<SData> g_buf : register(t1, space1);
+
+struct SectorData {
+    uint lightLevel;
+};
+StructuredBuffer<SectorData> g_sectorBuf : register(t2, space1);
 
 void VSMain(
 	float3 i_pos : POSITION,
@@ -123,12 +135,14 @@ void VSMain(
     uint instanceID : SV_InstanceID,
 	out float4 o_pos : SV_Position,
 	out float2 o_uv : TEXCOORD0,
-    nointerpolation out uint o_index : TEXCOORD1
+    nointerpolation out uint o_index : TEXCOORD1,
+    nointerpolation out uint o_sectorIndex : TEXCOORD2
 ) {
     SData data = g_buf[instanceID];
     o_pos = mul(proj, mul(view, mul(data.model, float4(i_pos, 1))));
     o_uv = i_uv;
     o_index = data.index;
+    o_sectorIndex = data.sectorIndex;
 }
 
 SamplerState g_sampler : register(s0);
@@ -139,11 +153,13 @@ void PSMain(
 	in float4 i_pos : SV_Position,
 	in float2 i_uv : TEXCOORD0,
     nointerpolation in uint i_index : TEXCOORD1,
+    nointerpolation in uint i_sectorIndex : TEXCOORD2,
 	out float4 o_col : SV_Target0
 ) {
+    float light = g_sectorBuf[NonUniformResourceIndex(i_sectorIndex)].lightLevel / 256.0f;
     float4 col = g_textures[NonUniformResourceIndex(i_index)].Sample(g_sampler, i_uv);
     if(col.a == 0) discard;
-    o_col = col;
+    o_col = float4(col.r * light, col.g * light, col.b * light, col.a);
 }
 )";
 

@@ -9,7 +9,8 @@
 #include "instance_group.hpp"
 #include "nvrhi/utils.h"
 
-static std::string s_shader = R"(void VSMain(
+static std::string s_shader = R"(
+void VSMain(
 	float3 i_pos : POSITION,
     float2 i_uv : TEXCOORD0,
 	out float4 o_pos : SV_Position,
@@ -27,8 +28,22 @@ void PSMain(
 	in float2 i_uv : TEXCOORD0,
 	out float4 o_col : SV_Target0
 ) {
-    o_col = g_texture.Sample(g_sampler, i_uv);
-})";
+    float4 color = g_texture.Sample(g_sampler, i_uv);
+    const float gamma = 1.5f;
+    const float brightness = 1.0f;
+    const float contrast = 1.0f;
+    const float saturation = 1.0f;
+
+    color.rgb *= brightness;
+    color.rgb = (color.rgb - 0.5) * contrast + 0.5;
+    float luminance = dot(color.rgb, float3(0.299, 0.587, 0.114));
+    color.rgb = lerp(luminance.xxx, color.rgb, saturation);
+
+    color.rgb = pow(max(color.rgb, 0.0), 1.0 / gamma);
+
+    o_col = color;
+}
+)";
 
 DoomSceneRenderer::DoomSceneRenderer(Scene& scene, DoomLayer& doomLayer)
     : m_scene(scene), m_doomLayer(doomLayer) {

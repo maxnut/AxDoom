@@ -2,12 +2,17 @@
 
 #include "doom/game.hpp"
 #include "doom_scene_renderer.hpp"
+#include "engine/render/buffer.hpp"
 #include "map_canvas.hpp"
 #include "mesher.hpp"
 #include "engine/core/layer.hpp"
 #include "engine/world/scene.hpp"
 
 namespace wad { class Map; }
+
+struct SectorData {
+	uint32_t m_lightLevel = 255;
+};
 
 class DoomLayer : public Layer {
 public:
@@ -25,6 +30,7 @@ public:
 	Scene m_scene;
 	DoomSceneRenderer m_sceneRenderer{m_scene, *this};
 	MapCanvas m_mapCanvas;
+	Buffer m_sectorBuffer;
 	GameObject* m_camera = nullptr;
 	GameObject* m_pspriteWp = nullptr, *m_pspriteFl = nullptr;
 	const wad::Map& m_map;

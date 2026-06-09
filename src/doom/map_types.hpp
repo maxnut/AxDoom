@@ -69,7 +69,7 @@ struct SecNode {
 
 struct Sector {
     Sector() = default;
-    Sector(const wad::Sector& sector);
+    Sector(const wad::Sector& sector, uint32_t idx);
 
     void addLine(Linedef* line);
     bool isSpecialSector() const { return special || flags & SECF_SECRET || damage.amount; }
@@ -161,6 +161,8 @@ struct Sector {
     Fixed ceiling_yscale = FRACUNIT;
 
     std::pair<Split, Split> m_splits;
+
+    uint32_t m_sectorIndex = 0;
 };
 
 // //

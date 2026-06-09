@@ -32,8 +32,9 @@ Map::Map(Game* game, const wad::Map& map)
         m_vertices.emplace_back(wadVtx);
 
     m_sectors.reserve(map.getSectors().size());
-    for (auto& wadSec : map.getSectors())
-        m_sectors.emplace_back(wadSec);
+    for (size_t i = 0; i < map.getSectors().size(); i++) {
+        m_sectors.emplace_back(map.getSectors()[i], i);
+    }
 
     for (Sector& sector : m_sectors) {
         m_sectorsForTag[sector.tag].push_back(&sector);

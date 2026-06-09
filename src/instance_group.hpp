@@ -12,6 +12,7 @@
 struct alignas(16) InstanceData {
     glm::mat4x4 m_model;
     uint32_t m_textureIndex = 0;
+    uint32_t m_sectorIndex = 0;
 };
 
 struct MobjData {
@@ -21,7 +22,7 @@ struct MobjData {
 
 class InstanceGroup {
 public:
-    InstanceGroup(Buffer sceneConstants, doom::Game* game, nvrhi::BindingSetHandle sceneSet);
+    InstanceGroup(Buffer sectorBuffer, doom::Game* game, nvrhi::BindingSetHandle sceneSet);
 
     void draw(nvrhi::ICommandList* cmd, nvrhi::GraphicsState& state);
 

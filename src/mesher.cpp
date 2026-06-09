@@ -39,9 +39,10 @@ static std::unordered_set<int16_t> s_moving{
 
 static std::unordered_set<int16_t> s_manualDoors{1, 26, 27, 28, 31, 32, 33, 34, 117, 118};
 
-Mesher::Mesher(const wad::Map& map, const doom::Map& dmap)
+Mesher::Mesher(const wad::Map& map, const doom::Map& dmap, Buffer sectorBuffer)
     : m_map(map)
-    , m_dmap(dmap) {
+    , m_dmap(dmap)
+    , m_sectorBuffer(sectorBuffer) {
     auto assetManager = App::get()->getAssetManager();
     m_vs = Shaders::getBaseVertexShader();
     m_ps = Shaders::getBasePixelShader();
@@ -167,6 +168,7 @@ void Mesher::assignMaterial(WallResult& res, std::shared_ptr<Texture> tex) {
     material->setTexture("g_texture", tex);
     material->setSampler("g_sampler",
                          nvrhi::SamplerDesc().setAllFilters(false).setAllAddressModes(nvrhi::SamplerAddressMode::Wrap));
+    material->replaceStructuredBuffer("g_sectorBuf", m_sectorBuffer, m_dmap.m_sectors.size());
     res.m_material = material;
 
     m_cachedMaterials[tex.get()] = material;
@@ -182,6 +184,7 @@ void Mesher::assignMaterial(GroundResult& res, std::shared_ptr<Texture> tex) {
     material->setTexture("g_texture", tex);
     material->setSampler("g_sampler",
                          nvrhi::SamplerDesc().setAllFilters(false).setAllAddressModes(nvrhi::SamplerAddressMode::Wrap));
+    material->replaceStructuredBuffer("g_sectorBuf", m_sectorBuffer, m_dmap.m_sectors.size());
     res.m_material = material;
 
     m_cachedMaterials[tex.get()] = material;

@@ -14,9 +14,9 @@ public:
     void onAdd() override;
 
     void updateTexture();
+    void updateSector();
 
-    void setPsp(doom::PspDef* psp) { m_psp = psp; }
-    void setGame(doom::Game* game) { m_game = game; }
+    void setup(doom::Player* player, doom::PsprNum psp, Buffer sectorBuffer);
     void saveBasePosition();
 
 public:
@@ -24,16 +24,17 @@ public:
 
 private:
     doom::PspDef* m_psp = nullptr;
-    doom::Game* m_game = nullptr;
+    doom::Player* m_player = nullptr;
     std::shared_ptr<Material> m_material = nullptr;
+    std::shared_ptr<DoomMesh> m_mesh = nullptr;
     MeshRenderer* m_meshRenderer = nullptr;
     ParameterHandle m_textureParameter = nullptr;
     doom::Spritenum m_prevNum = doom::DOOM_NUMSPRITES;
     int m_prevFrame = -1;
+    uint32_t m_prevSector = UINT_MAX;
     glm::vec3 m_basePos;
 
     static std::shared_ptr<Texture> s_dummyTexture;
-    static std::shared_ptr<DoomMesh> s_mesh;
     static std::shared_ptr<Shader> s_vs, s_ps;
 
 COMPONENT_BASE(PspriteComponent)

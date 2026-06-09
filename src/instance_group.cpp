@@ -11,7 +11,8 @@ nvrhi::DescriptorTableHandle InstanceGroup::s_textureTable = nullptr;
 uint64_t InstanceGroup::s_textureTableHash = 0;
 nvrhi::BindingLayoutHandle InstanceGroup::s_bindingLayout = nullptr;
 
-InstanceGroup::InstanceGroup(Buffer sceneConstants, doom::Game* game, nvrhi::BindingSetHandle sceneSet) : m_sceneBindingSet(sceneSet) {
+InstanceGroup::InstanceGroup(Buffer sectorBuffer, doom::Game* game, nvrhi::BindingSetHandle sceneSet)
+    : m_sceneBindingSet(sceneSet) {
     auto device = App::get()->getDeviceManager()->getDevice();
 
     if (!s_textureTable || s_textureTableHash != WadManager::get()->getWadHash()) {
@@ -50,14 +51,15 @@ InstanceGroup::InstanceGroup(Buffer sceneConstants, doom::Game* game, nvrhi::Bin
         nvrhi::BindingLayoutDesc layoutDesc;
         layoutDesc.setVisibility(nvrhi::ShaderType::All);
         layoutDesc.addItem(nvrhi::BindingLayoutItem::StructuredBuffer_SRV(1));
+        layoutDesc.addItem(nvrhi::BindingLayoutItem::StructuredBuffer_SRV(2));
         s_bindingLayout = device->createBindingLayout(layoutDesc);
     }
 
     auto vs = Shaders::getInstanceVertexShader();
     auto ps = Shaders::getInstancePixelShader();
 
-    nvrhi::InputLayoutHandle inputLayout = device->createInputLayout(
-        Vertex::attributes.data(), uint32_t(Vertex::attributes.size()), vs->getHandle());
+    nvrhi::InputLayoutHandle inputLayout =
+        device->createInputLayout(Vertex::attributes.data(), uint32_t(Vertex::attributes.size()), vs->getHandle());
 
     nvrhi::GraphicsPipelineDesc pipelineDesc;
     pipelineDesc.setPrimType(nvrhi::PrimitiveType::TriangleList);
@@ -80,20 +82,23 @@ InstanceGroup::InstanceGroup(Buffer sceneConstants, doom::Game* game, nvrhi::Bin
 
     nvrhi::BindingSetDesc setDesc;
     setDesc.addItem(nvrhi::BindingSetItem::StructuredBuffer_SRV(1, m_instanceBuffer.getHandle()));
+    setDesc.addItem(nvrhi::BindingSetItem::StructuredBuffer_SRV(2, sectorBuffer.getHandle()));
     m_bindingSet = device->createBindingSet(setDesc, s_bindingLayout);
 }
 
 void InstanceGroup::draw(nvrhi::ICommandList* cmd, nvrhi::GraphicsState& state) {
     cmd->clearState();
 
-    if(m_instances.size() != m_mobjs.size()) {
+    if (m_instances.size() != m_mobjs.size()) {
         m_instances.resize(m_mobjs.size());
     }
 
     for (size_t i = 0; i < m_mobjs.size(); i++) {
         MobjData& entry = m_mobjs[i];
-        m_instances[i] = InstanceData{entry.m_comp->getGameObject()->getTransform().getGlobalMatrix(),
-                          entry.m_comp->getSpriteIdx()};
+        uint32_t sIdx =
+            entry.m_comp->getMobj()->subsector ? entry.m_comp->getMobj()->subsector->sector->m_sectorIndex : 0;
+        m_instances[i] = InstanceData{
+            entry.m_comp->getGameObject()->getTransform().getGlobalMatrix(), entry.m_comp->getSpriteIdx(), sIdx};
     }
 
     m_instanceBuffer.write(cmd, m_instances.data(), sizeof(InstanceData) * m_mobjs.size());

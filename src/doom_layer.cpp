@@ -24,8 +24,16 @@ void DoomLayer::onInit() {
     m_game->loadMap(m_map);
     auto deviceManager = App::get()->getDeviceManager();
 
+    std::vector<SectorData> sectorData;
+    sectorData.reserve(m_game->m_map.m_sectors.size());
+    for(auto& sector : m_game->m_map.m_sectors) {
+        sectorData.emplace_back(sector.lightlevel);
+    }
+    m_sectorBuffer = deviceManager->getStructuredBuffer<SectorData>(m_game->m_map.m_sectors.size(), sectorData.data());
+
     m_camera = m_scene.addGameObject();
     auto cameraComponent = m_camera->addComponent<CameraComponent>();
+    cameraComponent->setFOV(90.f);
     cameraComponent->resize(App::get()->getWindow()->getResolution());
 
     std::vector<MobjComponent*> mobjs;
@@ -37,16 +45,16 @@ void DoomLayer::onInit() {
         mobjs.push_back(comp);
     }
 
-    m_sceneRenderer.m_pass->createInstanceGroups(mobjs, m_game.get());
+    m_sceneRenderer.m_pass->createInstanceGroups(mobjs, m_game.get(), m_sectorBuffer);
 
+    doom::Player* player = m_game->m_playerInfo[m_game->m_displayPlayer].m_player;
     {
         m_pspriteWp = m_scene.addGameObject();
         m_pspriteWp->addComponent<MeshRenderer>();
         auto ps = m_pspriteWp->addComponent<PspriteComponent>();
-        ps->setPsp(&m_game->m_playerInfo[m_game->m_displayPlayer].m_player->psprites[doom::ps_weapon]);
-        ps->setGame(m_game.get());
+        ps->setup(player, doom::PsprNum::ps_weapon, m_sectorBuffer);
         m_camera->getTransform().addChild(&m_pspriteWp->getTransform());
-        m_pspriteWp->getTransform().setPosition({0, -0.35f, 1});
+        m_pspriteWp->getTransform().setPosition({0, -0.25f, 1});
         m_pspriteWp->getTransform().setEulerAngles({0, 180, 0});
         ps->saveBasePosition();
     }
@@ -54,15 +62,14 @@ void DoomLayer::onInit() {
         m_pspriteFl = m_scene.addGameObject();
         m_pspriteFl->addComponent<MeshRenderer>();
         auto ps = m_pspriteFl->addComponent<PspriteComponent>();
-        ps->setPsp(&m_game->m_playerInfo[m_game->m_displayPlayer].m_player->psprites[doom::ps_flash]);
-        ps->setGame(m_game.get());
+        ps->setup(player, doom::PsprNum::ps_weapon, m_sectorBuffer);
         m_camera->getTransform().addChild(&m_pspriteFl->getTransform());
-        m_pspriteFl->getTransform().setPosition({0, -0.35f, 0.99f});
+        m_pspriteFl->getTransform().setPosition({0, -0.25f, 0.99f});
         m_pspriteFl->getTransform().setEulerAngles({0, 180, 0});
         ps->saveBasePosition();
     }
 
-    Mesher mesher(m_map, m_game->m_map);
+    Mesher mesher(m_map, m_game->m_map, m_sectorBuffer);
 
     // for(size_t i = 0; i < m_map.m_sectors.size(); i++) {
     //     m_shapes.push_back(mesher.detectShapesNew(i));

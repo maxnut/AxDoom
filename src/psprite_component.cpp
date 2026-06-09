@@ -10,7 +10,6 @@
 #include "doom/game.hpp"
 #include <memory>
 
-std::shared_ptr<DoomMesh> PspriteComponent::s_mesh = nullptr;
 std::shared_ptr<Texture> PspriteComponent::s_dummyTexture = nullptr;
 std::shared_ptr<Shader> PspriteComponent::s_vs = nullptr;
 std::shared_ptr<Shader> PspriteComponent::s_ps = nullptr;
@@ -31,6 +30,9 @@ void PspriteComponent::update() {
     if(m_prevFrame != frame || m_prevNum != num) {
         updateTexture();
     }
+    if(m_player->subsector && m_prevSector != m_player->subsector->sector->m_sectorIndex) {
+        updateSector();
+    }
     m_prevNum = num;
     m_prevFrame = frame;
 }
@@ -43,7 +45,7 @@ void PspriteComponent::updateTexture() {
     int framenum = m_psp->state->m_frame;
     doom::Spritenum num = (doom::Spritenum)m_psp->state->m_sprite;
 
-    doom::SpriteDef& def = m_game->m_spriteDefs[num];
+    doom::SpriteDef& def = m_player->getGame()->m_spriteDefs[num];
     doom::SpriteFrame& frame = def.m_spriteFrames[framenum & FF_FRAMEMASK];
 
     size_t idx = 0;
@@ -65,16 +67,14 @@ void PspriteComponent::onAdd() {
         std::array<unsigned char, 16> pixels {0, 0, 0, 255, 255, 0, 255, 255, 255, 0, 255, 255, 0, 0, 0, 255};
         s_dummyTexture = App::get()->getAssetManager()->getTexture(pixels, 2, 2);
     }
-    if(!s_mesh) {
-        s_mesh = std::make_shared<DoomMesh>();
-        s_mesh->addVertex({ { -1.0f,  -1.0f, 0.0f }, { 1.0f, 1.0f } });
-        s_mesh->addVertex({ {  1.0f,  -1.0f, 0.0f }, { 0.0f, 1.0f } });
-        s_mesh->addVertex({ {  1.0f,  1.0f, 0.0f }, { 0.0f, 0.0f } });
-        s_mesh->addVertex({ { -1.0f,  1.0f, 0.0f }, { 1.0f, 0.0f } });
-        s_mesh->addIndex(0); s_mesh->addIndex(1); s_mesh->addIndex(2);
-        s_mesh->addIndex(0); s_mesh->addIndex(2); s_mesh->addIndex(3);
-        s_mesh->build(true);
-    }
+    m_mesh = std::make_shared<DoomMesh>();
+    m_mesh->addVertex({ { -1.0f,  -1.0f, 0.0f }, { 1.0f, 1.0f } });
+    m_mesh->addVertex({ {  1.0f,  -1.0f, 0.0f }, { 0.0f, 1.0f } });
+    m_mesh->addVertex({ {  1.0f,  1.0f, 0.0f }, { 0.0f, 0.0f } });
+    m_mesh->addVertex({ { -1.0f,  1.0f, 0.0f }, { 1.0f, 0.0f } });
+    m_mesh->addIndex(0); m_mesh->addIndex(1); m_mesh->addIndex(2);
+    m_mesh->addIndex(0); m_mesh->addIndex(2); m_mesh->addIndex(3);
+    m_mesh->build(true);
 
     m_material = std::make_shared<Material>(Shaders::getBaseVertexShader(), Shaders::getBasePixelShader());
     m_textureParameter = m_material->getParameter("g_texture");
@@ -82,7 +82,7 @@ void PspriteComponent::onAdd() {
     m_material->setSampler("g_sampler", nvrhi::SamplerDesc().setAllFilters(false).setAllAddressModes(nvrhi::SamplerAddressMode::Wrap));
     m_meshRenderer = getGameObject()->getComponent<MeshRenderer>();
     m_meshRenderer->setMaterial(m_material);
-    m_meshRenderer->setMesh(s_mesh);
+    m_meshRenderer->setMesh(m_mesh);
 
     auto& tr = getGameObject()->getTransform();
     tr.setScale({1, 1, 1});
@@ -90,4 +90,17 @@ void PspriteComponent::onAdd() {
 
 void PspriteComponent::saveBasePosition() {
     m_basePos = getGameObject()->getTransform().getPosition();
+}
+
+void PspriteComponent::updateSector() {
+    for(auto& vertex : m_mesh->getVertices()) {
+        vertex.m_sectorIndex = m_player->subsector->sector->m_sectorIndex;
+    }
+    m_mesh->updateVertices();
+}
+
+void PspriteComponent::setup(doom::Player* player, doom::PsprNum psp, Buffer sectorBuffer) {
+    m_player = player;
+    m_psp = &player->psprites[psp];
+    m_material->replaceStructuredBuffer("g_sectorBuf", sectorBuffer, player->getGame()->m_map.m_sectors.size());
 }
