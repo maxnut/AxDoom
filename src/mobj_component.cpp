@@ -13,7 +13,7 @@ void MobjComponent::update() {
     m_prevFrame = m_mobj->frame;
     
     glm::vec3 ang = m_camera->getTransform().getEulerAngles();
-    tr.setEulerAngles({ang.x, ang.y + 180.f, 0});
+    tr.setEulerAngles({0, ang.y + 180.f, 0});
 }
 
 void MobjComponent::updateTexture() {

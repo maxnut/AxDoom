@@ -40,6 +40,7 @@ void Game::tick(bool canMove) {
     }
 
     m_playManager.tick();
+    m_ticCmdBuilder.m_mouseLookY = 0;
 
     m_gameTic++;
 }
@@ -1901,8 +1902,7 @@ void Game::interpolateView(Player* player, Fixed frac) {
 
             player->prev_viewz = player->viewz;
             player->prev_viewangle = player->angle;
-            // player->prev_viewpitch = dsda_PlayerPitch(player); TODO free aim
-            player->prev_viewpitch = -(Angle)(player->lookdir * ANG1 / M_PI);
+            player->prev_viewpitch = player->getPitch();
 
             resetWalkcam();
         }
@@ -1923,9 +1923,7 @@ void Game::interpolateView(Player* player, Fixed frac) {
         } else {
             // m_viewAngle = player->prev_viewangle + Fixed::mul(frac, R_SmoothPlaying_Get(player) - player->prev_viewangle); TODO smooth playing
             m_viewAngle = player->prev_viewangle + Fixed::mul(frac, (player->angle) - player->prev_viewangle);
-            // m_viewPitch = player->prev_viewpitch + Fixed::mul(frac, dsda_PlayerPitch(player) - player->prev_viewpitch); TODO free aim
-            m_viewPitch = player->prev_viewpitch +
-                Fixed::mul(frac, (-(Angle)(player->lookdir * ANG1 / M_PI)) - player->prev_viewpitch);
+            m_viewPitch = player->prev_viewpitch + Fixed::mul(frac, player->getPitch() - player->prev_viewpitch);
         }
     } else {
         if (m_walkCamera.type != 2) {
@@ -1985,6 +1983,20 @@ Fixed Game::getTimeFrac(double doomAccumulator) {
     Fixed frac = (Fixed)(doomAccumulator * FRACUNIT);
     frac = between(0, FRACUNIT, frac);
     return frac;
+}
+
+static const int upViewPitchLimit = -ANG90 + (1 << ANGLETOFINESHIFT);
+static const int downViewPitchLimit = ANG90 - (1 << ANGLETOFINESHIFT);
+
+void Game::checkPitch(signed int* pitch) {
+    if (*pitch < upViewPitchLimit)
+        *pitch = upViewPitchLimit;
+
+    if (*pitch > downViewPitchLimit)
+        *pitch = downViewPitchLimit;
+
+    (*pitch) >>= 16;
+    (*pitch) <<= 16;
 }
 
 }

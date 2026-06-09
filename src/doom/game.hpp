@@ -53,6 +53,7 @@ public:
     void resetWalkcam();
     void interpolateView(Player* player, Fixed frac);
     void resetViewInterpolation();
+    void checkPitch(signed int* pitch);
 
     Subsector* pointInSubsector(Fixed x, Fixed y);
     Sector* pointInSector(Fixed x, Fixed y) { return pointInSubsector(x, y)->sector; };

@@ -42,7 +42,6 @@ public:
 
     Fixed toFixed() const;
     Fixed toSlope(const Game& game) const;
-    float toDegrees() const { return (90.f - (float)(m_value>>ANGLETOFINESHIFT) * 360.f / FINEANGLES)/* * (float)M_PI / 180.f*/; }
 
 public:
     unsigned m_value;

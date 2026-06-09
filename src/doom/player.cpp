@@ -331,8 +331,33 @@ void Player::thrust(Angle angle, Fixed move) {
     m_game->m_mapFormat->playerThrust(this, angle, move);
 }
 
+void Player::handleExCmdLook() {
+    int look = cmd.ex.look;
+    if (look) {
+        if (look == XC_LOOK_RESET) {
+            pitch = 0;
+        } else {
+            pitch.m_value += look << 16;
+            m_game->checkPitch((signed int*)&pitch.m_value);
+        }
+    }
+}
+
+Angle Player::getPitch() const {
+    return m_game->m_freeAim ? Angle(pitch) : Angle(-(Angle)(lookdir * ANG1 / M_PI));
+}
+
 void Player::move() {
-    // P_HandleExCmdLook(player);
+    // handleExCmdLook();
+    int look = cmd.ex.look;
+    if (look) {
+        if (look == XC_LOOK_RESET) {
+            pitch = 0;
+        } else {
+            pitch.m_value += look << 16;
+            m_game->checkPitch((signed int*)&pitch.m_value);
+        }
+    }
 
     // if (m_game->isRaven()) return Raven_P_MovePlayer(player);
 
@@ -550,8 +575,7 @@ void Player::playerThink() {
         prev_viewz = viewz;
         // prev_viewangle = R_SmoothPlaying_Get(player); TODO smooth playing
         prev_viewangle = angle;
-        // prev_viewpitch = dsda_PlayerPitch(player); TODO free aim
-        prev_viewpitch = -(Angle)(lookdir * ANG1 / M_PI);
+        prev_viewpitch = getPitch();
 
         if (m_game->m_playerInfo[m_game->m_displayPlayer].m_player == this) {
             m_game->resetWalkcam();
@@ -1259,32 +1283,32 @@ void Player::fireShotgun2(Player& player, PspDef& psp) {
         int t = rng.random(pr_shotgun);
         angle.m_value += (t - rng.random(pr_shotgun)) << 19;
         t = rng.random(pr_shotgun);
-        player.m_game->m_map.lineAttack(&player, angle, MISSILERANGE, s_bulletSlope + ((t - rng.random(pr_shotgun)) << 5), damage);
+        player.m_game->m_map.lineAttack(
+            &player, angle, MISSILERANGE, s_bulletSlope + ((t - rng.random(pr_shotgun)) << 5), damage);
     }
 }
 
 void Player::fireCGun(Player& player, PspDef& psp) {
-  bool has_ammo;
+    bool has_ammo;
 
-//   CHECK_WEAPON_CODEPOINTER("A_FireCGun", player);
+    //   CHECK_WEAPON_CODEPOINTER("A_FireCGun", player);
 
-  has_ammo = player.ammo[player.m_game->m_weaponInfo[player.readyweapon].ammo] ||
-             player.cheats & CF_INFINITE_AMMO;
+    has_ammo = player.ammo[player.m_game->m_weaponInfo[player.readyweapon].ammo] || player.cheats & CF_INFINITE_AMMO;
 
-//   if (has_ammo || comp[comp_sound]) TODO comp
-//     S_StartMobjSound(player.mo, sfx_pistol); TODO sound
+    //   if (has_ammo || comp[comp_sound]) TODO comp
+    //     S_StartMobjSound(player.mo, sfx_pistol); TODO sound
 
-  if (!has_ammo)
-    return;
+    if (!has_ammo)
+        return;
 
-  player.setState(S_PLAY_ATK2);
-  player.subtractAmmo(1);
+    player.setState(S_PLAY_ATK2);
+    player.subtractAmmo(1);
 
-  player.fireSomething(psp.state - &player.m_game->m_states[S_CHAIN1]);           // phares
+    player.fireSomething(psp.state - &player.m_game->m_states[S_CHAIN1]); // phares
 
-  player.bulletSlope();
+    player.bulletSlope();
 
-  player.gunShot(!player.refire);
+    player.gunShot(!player.refire);
 }
 
 }

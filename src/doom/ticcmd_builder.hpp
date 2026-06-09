@@ -63,7 +63,7 @@ public:
     int m_dClicks = 0;
     int m_stroller = 0;
 
-    double m_mouseStrafeDivisor = 4;
+    double m_mouseStrafeDivisor = 16;
 
     ExCmd m_exCmdQueue;
 

@@ -153,6 +153,9 @@ public:
     void bulletSlope();
     void fireSomething(int adder);
     void gunShot(bool accurate);
+    void handleExCmdLook();
+
+    Angle getPitch() const;
 
     static void weaponReady(Player& player, PspDef& psp);
     static void raise(Player& player, PspDef& psp);

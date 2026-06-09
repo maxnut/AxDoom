@@ -34,6 +34,7 @@ void DoomLayer::onInit() {
     m_camera = m_scene.addGameObject();
     auto cameraComponent = m_camera->addComponent<CameraComponent>();
     cameraComponent->setFOV(90.f);
+    cameraComponent->setFOVAspectRatio(1.6f);
     cameraComponent->resize(App::get()->getWindow()->getResolution());
 
     std::vector<MobjComponent*> mobjs;
@@ -54,7 +55,7 @@ void DoomLayer::onInit() {
         auto ps = m_pspriteWp->addComponent<PspriteComponent>();
         ps->setup(player, doom::PsprNum::ps_weapon, m_sectorBuffer);
         m_camera->getTransform().addChild(&m_pspriteWp->getTransform());
-        m_pspriteWp->getTransform().setPosition({0, -0.30f, 1});
+        m_pspriteWp->getTransform().setPosition({0, -0.30f, 0.8f});
         m_pspriteWp->getTransform().setEulerAngles({0, 180, 0});
         ps->saveBasePosition();
     }
@@ -64,7 +65,7 @@ void DoomLayer::onInit() {
         auto ps = m_pspriteFl->addComponent<PspriteComponent>();
         ps->setup(player, doom::PsprNum::ps_weapon, m_sectorBuffer);
         m_camera->getTransform().addChild(&m_pspriteFl->getTransform());
-        m_pspriteFl->getTransform().setPosition({0, -0.30f, 0.99f});
+        m_pspriteFl->getTransform().setPosition({0, -0.30f, 0.79f});
         m_pspriteFl->getTransform().setEulerAngles({0, 180, 0});
         ps->saveBasePosition();
     }
@@ -174,7 +175,11 @@ void DoomLayer::update() {
 
     auto& tr = m_camera->getTransform();
     tr.setPosition({m_game->m_viewX.toFloat(), m_game->m_viewZ.toFloat(), m_game->m_viewY.toFloat()});
-    tr.setEulerAngles({0, m_game->m_viewAngle.toDegrees(), 0});
+
+    float yAng = (90.f - (float)(m_game->m_viewAngle.m_value>>doom::ANGLETOFINESHIFT) * 360.f / doom::FINEANGLES);
+    float xAng = ((float)(m_game->m_viewPitch.m_value>>doom::ANGLETOFINESHIFT) * 360.f / doom::FINEANGLES);
+
+    tr.setEulerAngles({xAng, yAng, 0});
 
     if (input.isKeyPressed(Key::Tab)) {
         m_canMove = !m_canMove;

@@ -2,6 +2,7 @@
 #include "doom/event.hpp"
 #include "doom/ticcmd.hpp"
 #include "game.hpp"
+#include <iostream>
 
 namespace doom {
 
@@ -33,12 +34,12 @@ void TicCmdBuilder::buildTicCmd(TicCmd& cmd) {
     auto& input = m_game->m_input;
 
     bool autoRun = true;
-    bool strafe = input.isKeyHeld(Key::Left_alt);
-    bool speed = input.isKeyHeld(Key::Left_shift) ? !autoRun : autoRun;
+    bool strafe = input.isMouseHeld(MouseButton::Right);
+    bool speed = input.isKeyHeld(Key::Left_control) ? !autoRun : autoRun;
 
     int forward = 0, side = 0;
 
-    if (input.isKeyHeld(Key::Left) || input.isKeyHeld(Key::Right)) {
+    if (input.isKeyHeld(Key::Space) || input.isKeyHeld(Key::Left_shift)) {
         m_turnHeld++;
     } else {
         m_turnHeld = 0;
@@ -64,14 +65,14 @@ void TicCmdBuilder::buildTicCmd(TicCmd& cmd) {
     // let movement keys cancel each other out
 
     if (strafe) {
-        if (input.isKeyHeld(Key::Right))
+        if (input.isKeyHeld(Key::Space))
             side += m_sideMove[speed];
-        if (input.isKeyHeld(Key::Left))
+        if (input.isKeyHeld(Key::Left_shift))
             side -= m_sideMove[speed];
     } else {
-        if (input.isKeyHeld(Key::Right))
+        if (input.isKeyHeld(Key::Space))
             cmd.angleturn -= m_angleTurn[tspeed];
-        if (input.isKeyHeld(Key::Left))
+        if (input.isKeyHeld(Key::Left_shift))
             cmd.angleturn += m_angleTurn[tspeed];
     }
 
@@ -227,9 +228,7 @@ void TicCmdBuilder::buildTicCmd(TicCmd& cmd) {
     //     }
     // }
 
-    bool mouseLook = true;
-
-    if (consolePlayer.m_player && consolePlayer.m_player->pitch && !mouseLook) {
+    if (consolePlayer.m_player && consolePlayer.m_player->pitch && !m_game->m_freeAim) {
         queueExCmdLook(XC_LOOK_RESET);
     }
 
@@ -395,9 +394,7 @@ void TicCmdBuilder::buildTicCmd(TicCmd& cmd) {
     //     }
     // }
 
-    bool verticalMouseMovement = false;
-
-    if (verticalMouseMovement) {
+    if (m_game->m_verticalMouseMovement) {
         forward += m_mousey;
     }
 
@@ -597,12 +594,10 @@ static int carryDouble(DoubleCarry c, double value) {
 
 void TicCmdBuilder::responder() {
     auto& input = m_game->m_input;
-    double mouseSensH = 20, mouseSensV = 20, mouseSensM = 20;
-    bool mouseLook = false;
-
+    double mouseSensH = 20, mouseSensV = 5, mouseSensM = 20;
     double value = input.getMouseDelta().x * mouseSensH;
     m_mousex += carryDouble(carry_mousex, value);
-    if (mouseLook) {
+    if (m_game->m_freeAim) {
         value = mouseSensM * input.getMouseDelta().y;
         // if (dsda_IntConfig(dsda_config_movement_mouseinvert))
         //     mlooky += G_CarryDouble(carry_mousey, value);
