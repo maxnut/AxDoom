@@ -54,7 +54,7 @@ void DoomLayer::onInit() {
         auto ps = m_pspriteWp->addComponent<PspriteComponent>();
         ps->setup(player, doom::PsprNum::ps_weapon, m_sectorBuffer);
         m_camera->getTransform().addChild(&m_pspriteWp->getTransform());
-        m_pspriteWp->getTransform().setPosition({0, -0.25f, 1});
+        m_pspriteWp->getTransform().setPosition({0, -0.30f, 1});
         m_pspriteWp->getTransform().setEulerAngles({0, 180, 0});
         ps->saveBasePosition();
     }
@@ -64,7 +64,7 @@ void DoomLayer::onInit() {
         auto ps = m_pspriteFl->addComponent<PspriteComponent>();
         ps->setup(player, doom::PsprNum::ps_weapon, m_sectorBuffer);
         m_camera->getTransform().addChild(&m_pspriteFl->getTransform());
-        m_pspriteFl->getTransform().setPosition({0, -0.25f, 0.99f});
+        m_pspriteFl->getTransform().setPosition({0, -0.30f, 0.99f});
         m_pspriteFl->getTransform().setEulerAngles({0, 180, 0});
         ps->saveBasePosition();
     }
@@ -327,18 +327,22 @@ void DoomLayer::recalculateV(Split::Entry& entry) {
         case 0:
         case 1:
             entry.m_vertex->m_texCoord.y = oy;
+            break;
         case 2:
         case 3:
             entry.m_vertex->m_texCoord.y = v + oy;
+            break;
         }
     } else {
         switch (entry.m_uvIdx) {
         case 0:
         case 1:
             entry.m_vertex->m_texCoord.y = 1.f - v + oy;
+            break;
         case 2:
         case 3:
             entry.m_vertex->m_texCoord.y = 1.f + oy;
+            break;
         }
     }
 }

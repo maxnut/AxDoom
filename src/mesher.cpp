@@ -498,10 +498,10 @@ OptimizedWalls Mesher::optimizeWalls(std::vector<WallResult> meshes) {
                     break;
 
                 case WallType::LOWER:
-                    add(floor, v - 2, Split::OnlyPosition, 0);
-                    add(floor, v - 1, Split::OnlyPosition, 1);
-                    add(floor, v - 4, Split::OnlyUV, 2);
-                    add(floor, v - 3, Split::OnlyUV, 3);
+                    add(floor, v - 4, Split::OnlyUV, 0);
+                    add(floor, v - 3, Split::OnlyUV, 1);
+                    add(floor, v - 2, Split::OnlyPosition, 2);
+                    add(floor, v - 1, Split::OnlyPosition, 3);
                     break;
 
                 case WallType::MIDDLE:
@@ -790,7 +790,7 @@ std::vector<GroundResult> Mesher::generateGroundNew() {
             for (auto& shapeWithHoles : pairs) {
                 auto mesh = triangulateShapeNew(shapeWithHoles.first, shapeWithHoles.second);
                 if (!mesh) {
-                    std::cout << "Failed to trianglulate shape!" << std::endl;
+                    std::cout << "Failed to triangulate shape!" << std::endl;
                     continue;
                 }
                 auto pair = makeGroundResult(mesh, secIdx);
