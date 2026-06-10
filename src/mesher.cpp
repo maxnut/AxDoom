@@ -284,7 +284,7 @@ std::vector<WallResult> Mesher::wallsFromLinedef(const wad::Linedef& linedef) {
                                          texOffset,
                                          upperUnpegged,
                                          WallType::UPPER,
-                                         frontSide->m_sectorNumber);
+                                         backSide->m_sectorNumber);
         mesh.m_frontSector = frontSector ? frontSide->m_sectorNumber : -1;
         mesh.m_backSector = backSector ? backSide->m_sectorNumber : -1;
         mesh.m_floorHeight = &dFrontSector->ceilingheight;
@@ -330,7 +330,7 @@ std::vector<WallResult> Mesher::wallsFromLinedef(const wad::Linedef& linedef) {
                                          texOffset,
                                          lowerUnpegged,
                                          WallType::LOWER,
-                                         frontSide->m_sectorNumber);
+                                         backSide->m_sectorNumber);
         mesh.m_frontSector = frontSector ? frontSide->m_sectorNumber : -1;
         mesh.m_backSector = backSector ? backSide->m_sectorNumber : -1;
         mesh.m_floorHeight = &dBackSector->floorheight;
@@ -380,7 +380,7 @@ std::vector<WallResult> Mesher::wallsFromLinedef(const wad::Linedef& linedef) {
                                          texOffset,
                                          lowerUnpegged,
                                          WallType::MIDDLE_FLOATING,
-                                         frontSide->m_sectorNumber);
+                                         backSide->m_sectorNumber);
         mesh.m_frontSector = frontSector ? frontSide->m_sectorNumber : -1;
         mesh.m_backSector = backSector ? backSide->m_sectorNumber : -1;
 

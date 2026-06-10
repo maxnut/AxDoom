@@ -11,7 +11,7 @@ void MobjComponent::update() {
     }
     m_prevNum = m_mobj->spritenum;
     m_prevFrame = m_mobj->frame;
-    
+
     glm::vec3 ang = m_camera->getTransform().getEulerAngles();
     tr.setEulerAngles({0, ang.y + 180.f, 0});
 }
