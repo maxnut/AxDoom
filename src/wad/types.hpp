@@ -151,6 +151,14 @@ namespace wad {
         void read(Reader& reader);
     };
 
+    struct Colormap {
+        std::array<uint8_t, 256> m_indices;
+
+        Colormap() = default;
+        Colormap(Reader& reader);
+        void read(Reader& reader);
+    };
+
     //https://doomwiki.org/wiki/Picture_format
 
     struct Post {

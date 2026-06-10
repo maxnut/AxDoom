@@ -94,6 +94,8 @@ void VSMain(
 }
 
 Texture2D g_texture : register(t0);
+Texture2D g_palettes : register(t2, space1);
+Texture2D g_colormaps : register(t3, space1);
 SamplerState g_sampler : register(s0);
 
 void PSMain(
@@ -146,6 +148,8 @@ void VSMain(
 }
 
 SamplerState g_sampler : register(s0);
+Texture2D g_palettes : register(t3);
+Texture2D g_colormaps : register(t4);
 Texture2D g_textures[] : register(t0, space2);
 
 
@@ -157,9 +161,13 @@ void PSMain(
 	out float4 o_col : SV_Target0
 ) {
     float light = g_sectorBuf[NonUniformResourceIndex(i_sectorIndex)].lightLevel / 256.0f;
-    float4 col = g_textures[NonUniformResourceIndex(i_index)].Sample(g_sampler, i_uv);
-    if(col.a == 0) discard;
-    o_col = float4(col.r * light, col.g * light, col.b * light, col.a);
+    uint colormapIndex = g_textures[NonUniformResourceIndex(i_index)].Sample(g_sampler, i_uv);
+    // uint paletteIndex = g_colormaps.Load(int3(colormapIndex, 0, 0));
+    // float4 col = g_palettes.Load(int3(paletteIndex, 0, 0));
+    // if(col.a == 0) discard;
+    // o_col = float4(col.r * light, col.g * light, col.b * light, col.a);
+    float lol = colormapIndex / 255.f;
+    o_col = float4(lol, 1, 1, 1);
 }
 )";
 

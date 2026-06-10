@@ -81,6 +81,8 @@ Wad::Wad(const std::string& path)
             currentMap->m_sectorsLump = &lumpEntry;
         } else if (lumpEntry.m_name.starts_with("PLAYPAL")) {
             addLumpToArray<Playpal>(768, m_palettes, lumpEntry.m_size);
+        } else if (lumpEntry.m_name.starts_with("COLORMAP")) {
+            addLumpToArray<Colormap>(256, m_colomaps, lumpEntry.m_size);
         } else if (lumpEntry.m_name == "BLOCKMAP") {
             currentMap->m_blockmapLump = &lumpEntry;
         } else if (lumpEntry.m_name == "PNAMES") {
@@ -147,10 +149,10 @@ void Wad::addLump(const std::string& name, LumpEntry& entry) {
     m_directory[newName] = m_directoryFastAccess.back();
 }
 
-std::vector<unsigned char> Wad::getPatchAsPixels(const Patch& patch, const Playpal& palette) {
+std::vector<uint8_t> Wad::getPatchAsPixels(const Patch& patch, const Playpal& palette) {
     const int channels = 4;
 
-    std::vector<unsigned char> pixels;
+    std::vector<uint8_t> pixels;
     pixels.resize(patch.m_width * patch.m_height * channels, 0);
 
     for (int x = 0; x < patch.m_width; x++) {
@@ -173,12 +175,12 @@ std::vector<unsigned char> Wad::getPatchAsPixels(const Patch& patch, const Playp
     return pixels;
 }
 
-std::vector<unsigned char> Wad::getFlatAsPixels(const Flat& flat, const Playpal& palette) {
+std::vector<uint8_t> Wad::getFlatAsPixels(const Flat& flat, const Playpal& palette) {
     const int channels = 4;
     const int w = 64, h = 64;
 
-    std::vector<unsigned char> pixels;
-    pixels.resize(64 * w * channels, 0);
+    std::vector<uint8_t> pixels;
+    pixels.resize(w * h * channels, 0);
 
     for (int x = 0; x < w; x++) {
         for (int y = 0; y < h; y++) {
@@ -196,6 +198,40 @@ std::vector<unsigned char> Wad::getFlatAsPixels(const Flat& flat, const Playpal&
 
     return pixels;
 }
+
+std::vector<uint8_t> Wad::getPatchAsIndices(const Patch& patch) {
+    std::vector<uint8_t> pixels;
+    pixels.resize(patch.m_width * patch.m_height);
+
+    for (int x = 0; x < patch.m_width; x++) {
+        for (const Post& p : patch.m_posts.at(x)) {
+            for (int y = 0; y < p.m_paletteIndices.size(); y++) {
+                int yOffsetted = p.m_topDelta + y;
+
+                uint8_t index = p.m_paletteIndices.at(y);
+                int dataIndex = (yOffsetted * patch.m_width + x);
+                pixels[dataIndex] = index;
+            }
+        }
+    }
+    return pixels;
+}
+
+std::vector<uint8_t> Wad::getFlatAsIndices(const Flat& flat) {
+    const int w = 64, h = 64;
+
+    std::vector<uint8_t> pixels;
+    pixels.resize(w * h, 0);
+
+    for (int x = 0; x < w; x++) {
+        for (int y = 0; y < h; y++) {
+            int paletteIdx = y * w + x;
+            pixels[paletteIdx] = flat.m_paletteIndices.at(paletteIdx);
+        }
+    }
+    return pixels;
+}
+
 
 void Wad::determineNodeVersion(Map& map) {
     map.m_nodeVersion = NodeVersion::DefaultBspNodes;

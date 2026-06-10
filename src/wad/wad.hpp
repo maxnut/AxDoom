@@ -94,6 +94,7 @@ public:
     const std::vector<LumpEntry>& getDirectory() const { return m_directoryFastAccess; }
     std::vector<Map>& getMaps() { return m_maps; }
     const std::vector<Playpal>& getPalettes() const { return m_palettes; }
+    const std::vector<Colormap>& getColormaps() const { return m_colomaps; }
     const std::unordered_map<std::string, Patch>& getPatches() const { return m_patches; }
     const std::unordered_map<std::string, Flat>& getFlats() const { return m_flats; }
     const std::vector<std::pair<LumpEntry*, Patch*>>& getSprites() const { return m_sprites; }
@@ -106,8 +107,10 @@ public:
         return &m_directory.at(name);
     }
 
-    static std::vector<unsigned char> getPatchAsPixels(const Patch& patch, const Playpal& palette);
-    static std::vector<unsigned char> getFlatAsPixels(const Flat& flat, const Playpal& palette);
+    static std::vector<uint8_t> getPatchAsPixels(const Patch& patch, const Playpal& palette);
+    static std::vector<uint8_t> getFlatAsPixels(const Flat& flat, const Playpal& palette);
+    static std::vector<uint8_t> getPatchAsIndices(const Patch& patch);
+    static std::vector<uint8_t> getFlatAsIndices(const Flat& flat);
 
 private:
     void addLump(const std::string& name, LumpEntry& lump);
@@ -129,6 +132,7 @@ private:
     //lumps
     std::vector<Map> m_maps;
     std::vector<Playpal> m_palettes;
+    std::vector<Colormap> m_colomaps;
     std::vector<Switch> m_switches;
     std::vector<std::pair<LumpEntry*, Patch*>> m_sprites;
     std::unordered_map<std::string, Patch> m_patches;

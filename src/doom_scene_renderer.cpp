@@ -180,7 +180,8 @@ void DoomSceneRenderer::draw() {
                          });
     }
 
-    auto cmd = App::get()->getRenderer()->getCommandList();
+    // auto cmd = App::get()->getRenderer()->getCommandList();
+    nvrhi::ICommandList* cmd = App::get()->getDeviceManager()->getCommandList();
     glm::mat4x4 vp[2] = { m_renderScene.m_camera.m_view, m_renderScene.m_camera.m_proj };
     m_sceneConstants.write(cmd, vp, sizeof(glm::mat4x4) * 2);
 

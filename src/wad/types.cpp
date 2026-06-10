@@ -210,6 +210,16 @@ void Playpal::read(Reader& reader) {
     }
 }
 
+Colormap::Colormap(Reader& reader) {
+    read(reader);
+}
+
+void Colormap::read(Reader& reader) {
+    for (int i = 0; i < 256; i++) {
+        m_indices[i] = reader.readByte();
+    }
+}
+
 Post::Post(Reader& reader) {
     read(reader);
 }

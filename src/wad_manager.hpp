@@ -38,6 +38,9 @@ public:
     LumpTexture getTexture(const std::string& name);
     uint64_t getWadHash() const;
 
+    std::shared_ptr<Texture> getPalettesTexture();
+    std::shared_ptr<Texture> getColormapTexture();
+
 private:
     WadManager() = default;
 
@@ -46,9 +49,9 @@ private:
 private:
     std::optional<wad::Wad> m_iwad{};
     std::vector<wad::Wad> m_pwads{};
-
     std::unordered_map<std::string, LumpTexture> m_cachedTextures;
-
     std::vector<SpriteEntry> m_cachedSprites;
     std::vector<wad::Switch> m_switchList;
+    std::shared_ptr<Texture> m_palettesTexture = nullptr;
+    std::shared_ptr<Texture> m_colormapTexture = nullptr;
 };

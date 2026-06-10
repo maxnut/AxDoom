@@ -11,6 +11,8 @@ void WadManager::loadIWAD(const std::string& path) {
         return;
     m_iwad.emplace(path);
     m_cachedSprites.clear();
+    m_colormapTexture = nullptr;
+    m_palettesTexture = nullptr;
 }
 
 void WadManager::loadPWAD(const std::string& path) {
@@ -18,6 +20,8 @@ void WadManager::loadPWAD(const std::string& path) {
         return;
     m_pwads.emplace_back(path);
     m_cachedSprites.clear();
+    m_colormapTexture = nullptr;
+    m_palettesTexture = nullptr;
 }
 
 bool WadManager::hasMaps() {
@@ -68,9 +72,10 @@ const std::vector<SpriteEntry>& WadManager::getSprites() {
 
     for (wad::Wad* wad : wads) {
         for (auto& sprite : wad->getSprites()) {
-            std::vector<unsigned char> pixels = wad->getPatchAsPixels(*sprite.second, *palette);
+            // std::vector<unsigned char> pixels = wad->getPatchAsPixels(*sprite.second, *palette);
+            std::vector<uint8_t> indices = wad->getPatchAsIndices(*sprite.second);
             auto texture =
-                App::get()->getAssetManager()->getTexture(pixels, sprite.second->m_width, sprite.second->m_height);
+                App::get()->getAssetManager()->getTexture(indices, sprite.second->m_width, sprite.second->m_height, nvrhi::Format::R8_UINT, 1);
             m_cachedSprites.push_back(SpriteEntry{sprite.first, sprite.second, texture});
         }
     }
@@ -83,8 +88,8 @@ LumpTexture WadManager::getTexture(const std::string& name) {
     if (m_cachedTextures.count(name) > 0)
         return m_cachedTextures.at(name);
 
-    if(name == "TEKWALL4") {
-        int abc = 1+1;
+    if (name == "TEKWALL4") {
+        int abc = 1 + 1;
     }
 
     std::vector<unsigned char> data;
@@ -166,6 +171,10 @@ LumpTexture WadManager::getTexture(const std::string& name) {
 
 void WadManager::clear() {
     m_cachedTextures.clear();
+    m_cachedSprites.clear();
+    m_switchList.clear();
+    m_colormapTexture = nullptr;
+    m_palettesTexture = nullptr;
 
     if (m_iwad)
         m_iwad.reset();
@@ -251,7 +260,8 @@ uint64_t WadManager::getWadHash() const {
     return seed;
 }
 
-std::vector<unsigned char> WadManager::getTextureAsPixels(wad::Wad& source, wad::MapTexture& texture, const wad::Playpal& palette) {
+std::vector<unsigned char>
+WadManager::getTextureAsPixels(wad::Wad& source, wad::MapTexture& texture, const wad::Playpal& palette) {
     const int channels = 4;
 
     std::vector<unsigned char> pixels;
@@ -267,14 +277,16 @@ std::vector<unsigned char> WadManager::getTextureAsPixels(wad::Wad& source, wad:
 
     for (wad::MapPatch& mappatch : texture.m_patches) {
         const std::string& patchName = source.getPatchNames().m_patches.at(mappatch.m_patchIndex);
-        for(auto& wad : wads) {
+        for (auto& wad : wads) {
             std::string nameUpper = patchName;
             std::transform(patchName.begin(), patchName.end(), nameUpper.begin(), ::toupper);
 
             bool upper = false;
             if (!wad->getPatches().contains(patchName)) {
-                if(wad->getPatches().contains(nameUpper)) upper = true;
-                else continue;
+                if (wad->getPatches().contains(nameUpper))
+                    upper = true;
+                else
+                    continue;
             }
 
             const wad::Patch& patch = wad->getPatches().at(upper ? nameUpper : patchName);
@@ -303,4 +315,71 @@ std::vector<unsigned char> WadManager::getTextureAsPixels(wad::Wad& source, wad:
     }
 
     return pixels;
+}
+
+std::shared_ptr<Texture> WadManager::getPalettesTexture() {
+    if (m_palettesTexture)
+        return m_palettesTexture;
+    std::vector<wad::Wad*> wads;
+    wads.push_back(&m_iwad.value());
+    for (auto& wad : m_pwads)
+        wads.push_back(&wad);
+    std::reverse(wads.begin(), wads.end());
+    const wad::Wad* selected = nullptr;
+    for (wad::Wad* wad : wads) {
+        if (wad->getPalettes().size() > 0) {
+            selected = wad;
+            break;
+        }
+    }
+    if (!selected)
+        return nullptr;
+
+    std::vector<uint8_t> pixels;
+    pixels.reserve(256 * selected->getPalettes().size() * 4);
+    for (auto& palette : selected->getPalettes()) {
+        for (auto& color : palette.m_color) {
+            pixels.push_back(color.m_red);
+            pixels.push_back(color.m_green);
+            pixels.push_back(color.m_blue);
+            pixels.push_back(255);
+        }
+    }
+
+    m_palettesTexture = App::get()->getAssetManager()->getTexture(
+        pixels, 256, selected->getPalettes().size(), nvrhi::Format::RGBA8_UNORM, 4
+    );
+
+    return m_palettesTexture;
+}
+
+std::shared_ptr<Texture> WadManager::getColormapTexture() {
+    if (m_colormapTexture)
+        return m_colormapTexture;
+    std::vector<wad::Wad*> wads;
+    wads.push_back(&m_iwad.value());
+    for (auto& wad : m_pwads)
+        wads.push_back(&wad);
+    std::reverse(wads.begin(), wads.end());
+    const wad::Wad* selected = nullptr;
+    for (wad::Wad* wad : wads) {
+        if (wad->getPalettes().size() > 0) {
+            selected = wad;
+            break;
+        }
+    }
+    if (!selected)
+        return nullptr;
+
+    std::vector<uint8_t> pixels;
+    pixels.reserve(256 * selected->getColormaps().size());
+    for (auto& map : selected->getColormaps()) {
+        pixels.insert(pixels.begin(), map.m_indices.begin(), map.m_indices.end());
+    }
+
+    m_colormapTexture = App::get()->getAssetManager()->getTexture(
+        pixels, 256, selected->getColormaps().size(), nvrhi::Format::R8_UINT, 1
+    );
+
+    return m_colormapTexture;
 }
