@@ -45,6 +45,7 @@ private:
     WadManager() = default;
 
     std::vector<unsigned char> getTextureAsPixels(wad::Wad& source, wad::MapTexture& texture, const wad::Playpal& palette);
+    std::vector<uint16_t> getTextureAsIndices(wad::Wad& source, wad::MapTexture& texture);
 
 private:
     std::optional<wad::Wad> m_iwad{};

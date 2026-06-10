@@ -166,8 +166,8 @@ void Mesher::assignMaterial(WallResult& res, std::shared_ptr<Texture> tex) {
 
     std::shared_ptr<Material> material = std::make_shared<Material>(m_vs, m_ps);
     material->setTexture("g_texture", tex);
-    material->setSampler("g_sampler",
-                         nvrhi::SamplerDesc().setAllFilters(false).setAllAddressModes(nvrhi::SamplerAddressMode::Wrap));
+    material->setTexture("g_palettes", WadManager::get()->getPalettesTexture());
+    material->setTexture("g_colormaps", WadManager::get()->getColormapTexture());
     material->replaceStructuredBuffer("g_sectorBuf", m_sectorBuffer, m_dmap.m_sectors.size());
     res.m_material = material;
 
@@ -182,8 +182,8 @@ void Mesher::assignMaterial(GroundResult& res, std::shared_ptr<Texture> tex) {
 
     std::shared_ptr<Material> material = std::make_shared<Material>(m_vs, m_ps);
     material->setTexture("g_texture", tex);
-    material->setSampler("g_sampler",
-                         nvrhi::SamplerDesc().setAllFilters(false).setAllAddressModes(nvrhi::SamplerAddressMode::Wrap));
+    material->setTexture("g_palettes", WadManager::get()->getPalettesTexture());
+    material->setTexture("g_colormaps", WadManager::get()->getColormapTexture());
     material->replaceStructuredBuffer("g_sectorBuf", m_sectorBuffer, m_dmap.m_sectors.size());
     res.m_material = material;
 

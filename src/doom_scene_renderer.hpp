@@ -13,6 +13,12 @@ class Scene;
 class MeshRenderer;
 class DoomLayer;
 
+struct alignas(16) SceneConstants {
+    glm::mat4x4 m_view;
+    glm::mat4x4 m_projection;
+    uint32_t m_palette = 0;
+};
+
 class DoomSceneRenderer {
 public:
     DoomSceneRenderer(Scene& scene, DoomLayer& doomLayer);

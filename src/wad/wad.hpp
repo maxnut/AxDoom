@@ -109,8 +109,8 @@ public:
 
     static std::vector<uint8_t> getPatchAsPixels(const Patch& patch, const Playpal& palette);
     static std::vector<uint8_t> getFlatAsPixels(const Flat& flat, const Playpal& palette);
-    static std::vector<uint8_t> getPatchAsIndices(const Patch& patch);
-    static std::vector<uint8_t> getFlatAsIndices(const Flat& flat);
+    static std::vector<uint16_t> getPatchAsIndices(const Patch& patch);
+    static std::vector<uint16_t> getFlatAsIndices(const Flat& flat);
 
 private:
     void addLump(const std::string& name, LumpEntry& lump);

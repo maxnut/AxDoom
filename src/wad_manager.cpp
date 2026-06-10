@@ -73,9 +73,9 @@ const std::vector<SpriteEntry>& WadManager::getSprites() {
     for (wad::Wad* wad : wads) {
         for (auto& sprite : wad->getSprites()) {
             // std::vector<unsigned char> pixels = wad->getPatchAsPixels(*sprite.second, *palette);
-            std::vector<uint8_t> indices = wad->getPatchAsIndices(*sprite.second);
-            auto texture =
-                App::get()->getAssetManager()->getTexture(indices, sprite.second->m_width, sprite.second->m_height, nvrhi::Format::R8_UINT, 1);
+            std::vector<uint16_t> indices = wad->getPatchAsIndices(*sprite.second);
+            auto texture = App::get()->getAssetManager()->getTexture(
+                (uint8_t*)indices.data(), sprite.second->m_width, sprite.second->m_height, nvrhi::Format::R16_UINT, 2);
             m_cachedSprites.push_back(SpriteEntry{sprite.first, sprite.second, texture});
         }
     }
@@ -92,7 +92,7 @@ LumpTexture WadManager::getTexture(const std::string& name) {
         int abc = 1 + 1;
     }
 
-    std::vector<unsigned char> data;
+    std::vector<uint16_t> data;
     std::string foundName;
     int width = -1;
     int height = -1;
@@ -109,15 +109,6 @@ LumpTexture WadManager::getTexture(const std::string& name) {
 
     std::reverse(wads.begin(), wads.end());
 
-    const wad::Playpal* palette;
-
-    for (wad::Wad* wad : wads) {
-        if (wad->getPalettes().size() > 0) {
-            palette = &wad->getPalettes().at(0);
-            break;
-        }
-    }
-
     for (wad::Wad* wad : wads) {
         bool isLowercase = false;
 
@@ -126,7 +117,7 @@ LumpTexture WadManager::getTexture(const std::string& name) {
             wad::MapTexture texture = wad->getTexture1().m_textures.at(isLowercase ? name : nameUpper);
             width = texture.m_width;
             height = texture.m_height;
-            data = getTextureAsPixels(*wad, texture, *palette);
+            data = getTextureAsIndices(*wad, texture);
             foundName = isLowercase ? name : nameUpper;
 
             break;
@@ -135,7 +126,7 @@ LumpTexture WadManager::getTexture(const std::string& name) {
             wad::MapTexture texture = wad->getTexture2().m_textures.at(isLowercase ? name : nameUpper);
             width = texture.m_width;
             height = texture.m_height;
-            data = getTextureAsPixels(*wad, texture, *palette);
+            data = getTextureAsIndices(*wad, texture);
             foundName = isLowercase ? name : nameUpper;
 
             break;
@@ -144,7 +135,7 @@ LumpTexture WadManager::getTexture(const std::string& name) {
             wad::Patch patch = wad->getPatches().at(isLowercase ? name : nameUpper);
             width = patch.m_width;
             height = patch.m_height;
-            data = wad->getPatchAsPixels(patch, *palette);
+            data = wad->getPatchAsIndices(patch);
             foundName = isLowercase ? name : nameUpper;
 
             break;
@@ -152,7 +143,7 @@ LumpTexture WadManager::getTexture(const std::string& name) {
             wad::Flat flat = wad->getFlats().at(isLowercase ? name : nameUpper);
             width = 64;
             height = 64;
-            data = wad->getFlatAsPixels(flat, *palette);
+            data = wad->getFlatAsIndices(flat);
             foundName = isLowercase ? name : nameUpper;
 
             break;
@@ -162,7 +153,8 @@ LumpTexture WadManager::getTexture(const std::string& name) {
     if (data.empty())
         return {};
 
-    auto texture = App::get()->getAssetManager()->getTexture(data, width, height);
+    auto texture =
+        App::get()->getAssetManager()->getTexture((uint8_t*)data.data(), width, height, nvrhi::Format::R16_UINT, 2);
     LumpTexture entry = {foundName, texture};
     m_cachedTextures.insert({name, entry});
 
@@ -317,6 +309,57 @@ WadManager::getTextureAsPixels(wad::Wad& source, wad::MapTexture& texture, const
     return pixels;
 }
 
+std::vector<uint16_t> WadManager::getTextureAsIndices(wad::Wad& source, wad::MapTexture& texture) {
+    std::vector<uint16_t> pixels;
+    pixels.resize(texture.m_width * texture.m_height);
+
+    std::vector<wad::Wad*> wads;
+    wads.push_back(&m_iwad.value());
+
+    for (auto& wad : m_pwads)
+        wads.push_back(&wad);
+
+    std::reverse(wads.begin(), wads.end());
+
+    for (wad::MapPatch& mappatch : texture.m_patches) {
+        const std::string& patchName = source.getPatchNames().m_patches.at(mappatch.m_patchIndex);
+        for (auto& wad : wads) {
+            std::string nameUpper = patchName;
+            std::transform(patchName.begin(), patchName.end(), nameUpper.begin(), ::toupper);
+
+            bool upper = false;
+            if (!wad->getPatches().contains(patchName)) {
+                if (wad->getPatches().contains(nameUpper))
+                    upper = true;
+                else
+                    continue;
+            }
+
+            const wad::Patch& patch = wad->getPatches().at(upper ? nameUpper : patchName);
+            std::vector<uint16_t> patchPixels = wad->getPatchAsIndices(patch);
+
+            for (int x = 0; x < patch.m_width; x++) {
+                for (int y = 0; y < patch.m_height; y++) {
+                    int pixelX = mappatch.m_xOrigin + x;
+                    int pixelY = mappatch.m_yOrigin + y;
+
+                    if (pixelX < 0 || pixelX >= texture.m_width || pixelY < 0 || pixelY >= texture.m_height)
+                        continue;
+
+                    int textureIndex = (pixelY * texture.m_width + pixelX);
+
+                    int flippedY = patch.m_height - 1 - y;
+                    int patchIndex = (flippedY * patch.m_width + x);
+
+                    pixels[textureIndex] = patchPixels.at(patchIndex);
+                }
+            }
+        }
+    }
+
+    return pixels;
+}
+
 std::shared_ptr<Texture> WadManager::getPalettesTexture() {
     if (m_palettesTexture)
         return m_palettesTexture;
@@ -347,8 +390,7 @@ std::shared_ptr<Texture> WadManager::getPalettesTexture() {
     }
 
     m_palettesTexture = App::get()->getAssetManager()->getTexture(
-        pixels, 256, selected->getPalettes().size(), nvrhi::Format::RGBA8_UNORM, 4
-    );
+        pixels, 256, selected->getPalettes().size(), nvrhi::Format::RGBA8_UNORM, 4);
 
     return m_palettesTexture;
 }
@@ -374,12 +416,11 @@ std::shared_ptr<Texture> WadManager::getColormapTexture() {
     std::vector<uint8_t> pixels;
     pixels.reserve(256 * selected->getColormaps().size());
     for (auto& map : selected->getColormaps()) {
-        pixels.insert(pixels.begin(), map.m_indices.begin(), map.m_indices.end());
+        pixels.insert(pixels.end(), map.m_indices.begin(), map.m_indices.end());
     }
 
     m_colormapTexture = App::get()->getAssetManager()->getTexture(
-        pixels, 256, selected->getColormaps().size(), nvrhi::Format::R8_UINT, 1
-    );
+        pixels, 256, selected->getColormaps().size(), nvrhi::Format::R8_UINT, 1);
 
     return m_colormapTexture;
 }

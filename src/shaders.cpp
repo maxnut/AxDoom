@@ -63,10 +63,12 @@ static std::string s_baseShaderCode = R"(
 #endif // BINDING_HELPERS_HLSLI
 
 #pragma pack_matrix(column_major)
+#define DOOMLIGHTFACTOR 200.0
 
 cbuffer SceneConstants : register(b0, space1) {
     float4x4 view;
     float4x4 proj;
+    uint palette;
 };
 
 struct ObjectConstants {
@@ -86,37 +88,64 @@ void VSMain(
     uint i_sectorIdx : TEXCOORD1,
 	out float4 o_pos : SV_Position,
 	out float2 o_uv : TEXCOORD0,
-    nointerpolation out uint o_sectorIdx : TEXCOORD1
+    nointerpolation out float o_lightLevel : TEXCOORD1
 ) {
     o_pos = mul(proj, mul(view, mul(g_obj.model, float4(i_pos, 1))));
     o_uv = i_uv;
-    o_sectorIdx = i_sectorIdx;
+    o_lightLevel = g_sectorBuf[NonUniformResourceIndex(i_sectorIdx)].lightLevel / 256.f;
 }
 
-Texture2D g_texture : register(t0);
-Texture2D g_palettes : register(t2, space1);
-Texture2D g_colormaps : register(t3, space1);
-SamplerState g_sampler : register(s0);
+Texture2D<uint> g_texture : register(t0);
+Texture2D g_palettes : register(t2);
+Texture2D<uint> g_colormaps : register(t3);
+
+float indexLight(float z, float lightlevel) {
+    float L = floor(63.0 * lightlevel + 0.5);
+    float min_L = clamp(36.0 - L, 0.0, 31.0);
+    return clamp(59.0 + DOOMLIGHTFACTOR - L - DOOMLIGHTFACTOR / max(0.0, z), min_L, 31.0);
+}
+
+uint indexColor(float2 uv) {
+    uint2 texSize;
+    g_texture.GetDimensions(texSize.x, texSize.y);
+    uint2 pixel = uint2(uv * texSize);
+    uint colormapValue = g_texture.Load(int3(pixel, 0));
+    bool transparent = (colormapValue & 0x100) == 0;
+    if(transparent) discard;
+    return colormapValue & 0xFF;
+}
+
+float4 indexRGB(uint colorIndex, float lightIndex) {
+    uint li = uint(clamp(floor(lightIndex + 0.5), 0.0, 31.0));
+    uint paletteIndex = g_colormaps.Load(int3(colorIndex, li, 0));
+    return g_palettes.Load(int3(paletteIndex, palette, 0));
+}
+
+float linearizeDepth(float z, float nearZ, float farZ)
+{
+    return nearZ / (farZ - z * (farZ - nearZ));
+}
 
 void PSMain(
 	in float4 i_pos : SV_Position,
 	in float2 i_uv : TEXCOORD0,
-    nointerpolation in uint i_sectorIdx : TEXCOORD1,
+    nointerpolation in float i_lightLevel : TEXCOORD1,
 	out float4 o_col : SV_Target0
 ) {
-    float light = g_sectorBuf[NonUniformResourceIndex(i_sectorIdx)].lightLevel / 256.0f;
-    float4 col = g_texture.Sample(g_sampler, i_uv);
-    if (col.a == 0) discard;
-    o_col = float4(col.r * light, col.g * light, col.b * light, col.a);
+    float light = indexLight(linearizeDepth(i_pos.z, 0.01f, 1.f), i_lightLevel);
+    uint colormapIndex = indexColor(frac(i_uv));
+    o_col = indexRGB(colormapIndex, light);
 }
 )";
 
 static std::string s_instanceShaderCode = R"(
 #pragma pack_matrix(column_major)
+#define DOOMLIGHTFACTOR 200.0
 
 cbuffer SceneConstants : register(b0) {
     float4x4 view;
     float4x4 proj;
+    uint palette;
 };
 
 struct SData {
@@ -138,36 +167,56 @@ void VSMain(
 	out float4 o_pos : SV_Position,
 	out float2 o_uv : TEXCOORD0,
     nointerpolation out uint o_index : TEXCOORD1,
-    nointerpolation out uint o_sectorIndex : TEXCOORD2
+    nointerpolation out float o_lightLevel : TEXCOORD2
 ) {
     SData data = g_buf[instanceID];
     o_pos = mul(proj, mul(view, mul(data.model, float4(i_pos, 1))));
     o_uv = i_uv;
     o_index = data.index;
-    o_sectorIndex = data.sectorIndex;
+    o_lightLevel = g_sectorBuf[NonUniformResourceIndex(data.sectorIndex)].lightLevel / 256.0f;
 }
 
-SamplerState g_sampler : register(s0);
 Texture2D g_palettes : register(t3);
-Texture2D g_colormaps : register(t4);
-Texture2D g_textures[] : register(t0, space2);
+Texture2D<uint> g_colormaps : register(t4);
+Texture2D<uint> g_textures[] : register(t0, space2);
 
+float indexLight(float z, float lightlevel) {
+    float L = floor(63.0 * lightlevel + 0.5);
+    float min_L = clamp(36.0 - L, 0.0, 31.0);
+    return clamp(59.0 + DOOMLIGHTFACTOR - L - DOOMLIGHTFACTOR / max(0.0, z), min_L, 31.0);
+}
+
+uint indexColor(float2 uv, uint index) {
+    uint2 texSize;
+    g_textures[index].GetDimensions(texSize.x, texSize.y);
+    uint2 pixel = uint2(uv * texSize);
+    uint colormapValue = g_textures[index].Load(int3(pixel, 0));
+    bool transparent = (colormapValue & 0x100) == 0;
+    if(transparent) discard;
+    return colormapValue & 0xFF;
+}
+
+float4 indexRGB(uint colorIndex, float lightIndex) {
+    uint li = uint(clamp(floor(lightIndex + 0.5), 0.0, 31.0));
+    uint paletteIndex = g_colormaps.Load(int3(colorIndex, li, 0));
+    return g_palettes.Load(int3(paletteIndex, palette, 0));
+}
+
+float linearizeDepth(float z, float nearZ, float farZ)
+{
+    return nearZ / (farZ - z * (farZ - nearZ));
+}
 
 void PSMain(
 	in float4 i_pos : SV_Position,
 	in float2 i_uv : TEXCOORD0,
     nointerpolation in uint i_index : TEXCOORD1,
-    nointerpolation in uint i_sectorIndex : TEXCOORD2,
+    nointerpolation in float i_lightLevel : TEXCOORD2,
 	out float4 o_col : SV_Target0
 ) {
-    float light = g_sectorBuf[NonUniformResourceIndex(i_sectorIndex)].lightLevel / 256.0f;
-    uint colormapIndex = g_textures[NonUniformResourceIndex(i_index)].Sample(g_sampler, i_uv);
-    // uint paletteIndex = g_colormaps.Load(int3(colormapIndex, 0, 0));
-    // float4 col = g_palettes.Load(int3(paletteIndex, 0, 0));
-    // if(col.a == 0) discard;
-    // o_col = float4(col.r * light, col.g * light, col.b * light, col.a);
-    float lol = colormapIndex / 255.f;
-    o_col = float4(lol, 1, 1, 1);
+    float light = indexLight(linearizeDepth(i_pos.z, 0.01f, 1.f), i_lightLevel);
+    uint colormapIndex = indexColor(frac(i_uv), i_index);
+    o_col = indexRGB(colormapIndex, light);
 }
 )";
 

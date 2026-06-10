@@ -17,13 +17,9 @@ DoomForwardPass::DoomForwardPass(DeviceManager* deviceManager, Buffer sceneConst
     nvrhi::BindingSetDesc setDesc;
 
     layoutDesc.setVisibility(nvrhi::ShaderType::All)
-        .addItem(nvrhi::BindingLayoutItem::Texture_SRV(2))
-        .addItem(nvrhi::BindingLayoutItem::Texture_SRV(3))
         .addItem(nvrhi::BindingLayoutItem::ConstantBuffer(0))
         .addItem(nvrhi::BindingLayoutItem::PushConstants(1, sizeof(glm::mat4x4)));
 
-    setDesc.addItem(nvrhi::BindingSetItem::Texture_SRV(2, WadManager::get()->getPalettesTexture()->getHandle()));
-    setDesc.addItem(nvrhi::BindingSetItem::Texture_SRV(3, WadManager::get()->getColormapTexture()->getHandle()));
     setDesc.addItem(nvrhi::BindingSetItem::ConstantBuffer(0, m_sceneConstants.getHandle()));
     setDesc.addItem(nvrhi::BindingSetItem::PushConstants(1, sizeof(glm::mat4x4)));
 
@@ -130,16 +126,11 @@ void DoomForwardPass::createInstanceGroups(const std::vector<MobjComponent*>& mo
     nvrhi::BindingLayoutDesc layoutDesc;
     layoutDesc.setVisibility(nvrhi::ShaderType::All);
     layoutDesc.addItem(nvrhi::BindingLayoutItem::ConstantBuffer(0));
-    layoutDesc.addItem(nvrhi::BindingLayoutItem::Sampler(0));
     layoutDesc.addItem(nvrhi::BindingLayoutItem::Texture_SRV(3));
     layoutDesc.addItem(nvrhi::BindingLayoutItem::Texture_SRV(4));
 
-    auto sampler = App::get()->getDeviceManager()->getDevice()->createSampler(
-        nvrhi::SamplerDesc().setAllAddressModes(nvrhi::SamplerAddressMode::Wrap).setAllFilters(false));
-
     nvrhi::BindingSetDesc setDesc;
     setDesc.addItem(nvrhi::BindingSetItem::ConstantBuffer(0, m_sceneConstants.getHandle()));
-    setDesc.addItem(nvrhi::BindingSetItem::Sampler(0, sampler));
     setDesc.addItem(nvrhi::BindingSetItem::Texture_SRV(3, WadManager::get()->getPalettesTexture()->getHandle()));
     setDesc.addItem(nvrhi::BindingSetItem::Texture_SRV(4, WadManager::get()->getColormapTexture()->getHandle()));
 

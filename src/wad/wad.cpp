@@ -199,34 +199,35 @@ std::vector<uint8_t> Wad::getFlatAsPixels(const Flat& flat, const Playpal& palet
     return pixels;
 }
 
-std::vector<uint8_t> Wad::getPatchAsIndices(const Patch& patch) {
-    std::vector<uint8_t> pixels;
-    pixels.resize(patch.m_width * patch.m_height);
+std::vector<uint16_t> Wad::getPatchAsIndices(const Patch& patch) {
+    std::vector<uint16_t> pixels;
+    pixels.resize(patch.m_width * patch.m_height, 0);
 
     for (int x = 0; x < patch.m_width; x++) {
         for (const Post& p : patch.m_posts.at(x)) {
             for (int y = 0; y < p.m_paletteIndices.size(); y++) {
                 int yOffsetted = p.m_topDelta + y;
 
-                uint8_t index = p.m_paletteIndices.at(y);
+                uint16_t index = p.m_paletteIndices.at(y);
                 int dataIndex = (yOffsetted * patch.m_width + x);
-                pixels[dataIndex] = index;
+                pixels[dataIndex] = index | 0x100;
             }
         }
     }
     return pixels;
 }
 
-std::vector<uint8_t> Wad::getFlatAsIndices(const Flat& flat) {
+std::vector<uint16_t> Wad::getFlatAsIndices(const Flat& flat) {
     const int w = 64, h = 64;
 
-    std::vector<uint8_t> pixels;
-    pixels.resize(w * h, 0);
+    std::vector<uint16_t> pixels;
+    pixels.resize(w * h, 0x100);
 
     for (int x = 0; x < w; x++) {
         for (int y = 0; y < h; y++) {
             int paletteIdx = y * w + x;
-            pixels[paletteIdx] = flat.m_paletteIndices.at(paletteIdx);
+            uint16_t value = flat.m_paletteIndices.at(paletteIdx);
+            pixels[paletteIdx] = value | 0x100;
         }
     }
     return pixels;

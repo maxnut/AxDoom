@@ -29,7 +29,7 @@ void PSMain(
 	out float4 o_col : SV_Target0
 ) {
     float4 color = g_texture.Sample(g_sampler, i_uv);
-    const float gamma = 1.2f;
+    const float gamma = 1.1f;
     const float brightness = 1.0f;
     const float contrast = 1.0f;
     const float saturation = 1.0f;
@@ -50,7 +50,7 @@ DoomSceneRenderer::DoomSceneRenderer(Scene& scene, DoomLayer& doomLayer)
     DeviceManager* deviceManager = App::get()->getDeviceManager();
     AssetManager* assetManager = App::get()->getAssetManager();
 
-    m_sceneConstants = deviceManager->getConstantBuffer(sizeof(glm::mat4x4) * 2);
+    m_sceneConstants = deviceManager->getConstantBuffer(sizeof(SceneConstants));
     auto pass = std::make_unique<DoomForwardPass>(deviceManager, m_sceneConstants);
     m_pass = pass.get();
     m_renderGraph.addRenderPass(std::move(pass));
@@ -182,8 +182,8 @@ void DoomSceneRenderer::draw() {
 
     // auto cmd = App::get()->getRenderer()->getCommandList();
     nvrhi::ICommandList* cmd = App::get()->getDeviceManager()->getCommandList();
-    glm::mat4x4 vp[2] = { m_renderScene.m_camera.m_view, m_renderScene.m_camera.m_proj };
-    m_sceneConstants.write(cmd, vp, sizeof(glm::mat4x4) * 2);
+    SceneConstants con{m_renderScene.m_camera.m_view, m_renderScene.m_camera.m_proj, 0 };
+    m_sceneConstants.write(cmd, &con);
 
     RenderContext ctx{*request.m_scene, cmd};
     m_renderGraph.draw(ctx);

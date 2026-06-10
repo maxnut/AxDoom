@@ -64,8 +64,8 @@ void PspriteComponent::updateTexture() {
 
 void PspriteComponent::onAdd() {
     if(!s_dummyTexture) {
-        std::array<unsigned char, 16> pixels {0, 0, 0, 255, 255, 0, 255, 255, 255, 0, 255, 255, 0, 0, 0, 255};
-        s_dummyTexture = App::get()->getAssetManager()->getTexture(pixels, 2, 2);
+        std::array<uint16_t, 4> pixels {0x102, 0x102, 0x102, 0x102};
+        s_dummyTexture = App::get()->getAssetManager()->getTexture((uint8_t*)pixels.data(), 2, 2, nvrhi::Format::R16_UINT, 2);
     }
     m_mesh = std::make_shared<DoomMesh>();
     m_mesh->addVertex({ { -1.0f,  -1.0f, 0.0f }, { 1.0f, 1.0f } });
@@ -79,7 +79,8 @@ void PspriteComponent::onAdd() {
     m_material = std::make_shared<Material>(Shaders::getBaseVertexShader(), Shaders::getBasePixelShader());
     m_textureParameter = m_material->getParameter("g_texture");
     m_material->setTexture(m_textureParameter, s_dummyTexture);
-    m_material->setSampler("g_sampler", nvrhi::SamplerDesc().setAllFilters(false).setAllAddressModes(nvrhi::SamplerAddressMode::Wrap));
+    m_material->setTexture("g_palettes", WadManager::get()->getPalettesTexture());
+    m_material->setTexture("g_colormaps", WadManager::get()->getColormapTexture());
     m_meshRenderer = getGameObject()->getComponent<MeshRenderer>();
     m_meshRenderer->setMaterial(m_material);
     m_meshRenderer->setMesh(m_mesh);
