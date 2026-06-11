@@ -46,6 +46,13 @@ void Sector::transferSpecial(NewSpecial& newSpecial) {
     flags |= newSpecial.flags & SECF_TRANSFERMASK;
 }
 
+void Sector::copySpecial(Sector& other) {
+    special = other.special;
+    damage = other.damage;
+    flags &= ~SECF_TRANSFERMASK;
+    flags |= other.flags & SECF_TRANSFERMASK;
+}
+
 static float GetTexelDistance(int dx, int dy) {
     float fx = (float)(dx) / FRACUNIT, fy = (float)(dy) / FRACUNIT;
     return (float)((int)(0.5f + (float)std::sqrt(fx * fx + fy * fy)));

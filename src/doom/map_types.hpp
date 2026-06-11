@@ -75,6 +75,7 @@ struct Sector {
     void addLine(Linedef* line);
     void resetSpecial();
     void transferSpecial(NewSpecial& newSpecial);
+    void copySpecial(Sector& other);
     bool isSpecialSector() const { return special || flags & SECF_SECRET || damage.amount; }
     
     unsigned int flags;    //e6y: instead of .no_toptextures and .no_bottomtextures
@@ -271,7 +272,7 @@ using RFlags = byte;
 
 struct Linedef {
     Linedef(const wad::Linedef& linedef, Map& map);
-        
+
     Vertex *v1, *v2;     // Vertices, from v1 to v2.
     Fixed dx, dy;        // Precalculated v2 - v1 for side checking.
     float texel_length;

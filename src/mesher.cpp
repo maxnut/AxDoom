@@ -249,7 +249,7 @@ std::vector<WallResult> Mesher::wallsFromLinedef(const wad::Linedef& linedef) {
 
     std::vector<WallResult> meshes;
 
-    if (frontSector->m_ceilingHeight > backSector->m_ceilingHeight && frontSide->m_upperTextureName != "-") {
+    if (/*frontSector->m_ceilingHeight >= backSector->m_ceilingHeight && */frontSide->m_upperTextureName != "-") {
         std::shared_ptr<Texture> tex = manager->getTexture(frontSide->m_upperTextureName).m_texture;
         glm::vec2 texOffset = {frontSide->m_xOffset, upperUnpegged ? frontSide->m_yOffset : -frontSide->m_yOffset};
 
@@ -272,7 +272,7 @@ std::vector<WallResult> Mesher::wallsFromLinedef(const wad::Linedef& linedef) {
         meshes.push_back(mesh);
     }
 
-    if (frontSector->m_ceilingHeight < backSector->m_ceilingHeight && backSide->m_upperTextureName != "-") {
+    if (/*frontSector->m_ceilingHeight <= backSector->m_ceilingHeight && */backSide->m_upperTextureName != "-") {
         std::shared_ptr<Texture> tex = manager->getTexture(backSide->m_upperTextureName).m_texture;
         glm::vec2 texOffset = {backSide->m_xOffset, upperUnpegged ? backSide->m_yOffset : -backSide->m_yOffset};
 
@@ -295,7 +295,7 @@ std::vector<WallResult> Mesher::wallsFromLinedef(const wad::Linedef& linedef) {
         meshes.push_back(mesh);
     }
 
-    if (frontSector->m_floorHeight < backSector->m_floorHeight && frontSide->m_lowerTextureName != "-") {
+    if (/*frontSector->m_floorHeight <= backSector->m_floorHeight && */frontSide->m_lowerTextureName != "-") {
         std::shared_ptr<Texture> tex = manager->getTexture(frontSide->m_lowerTextureName).m_texture;
         glm::vec2 texOffset = {frontSide->m_xOffset, frontSide->m_yOffset};
 
@@ -318,7 +318,7 @@ std::vector<WallResult> Mesher::wallsFromLinedef(const wad::Linedef& linedef) {
         meshes.push_back(mesh);
     }
 
-    if (frontSector->m_floorHeight > backSector->m_floorHeight && backSide->m_lowerTextureName != "-") {
+    if (/*frontSector->m_floorHeight >= backSector->m_floorHeight && */backSide->m_lowerTextureName != "-") {
         std::shared_ptr<Texture> tex = manager->getTexture(backSide->m_lowerTextureName).m_texture;
         glm::vec2 texOffset = {backSide->m_xOffset, backSide->m_yOffset}; //check this for bugs
 
@@ -482,9 +482,6 @@ OptimizedWalls Mesher::optimizeWalls(std::vector<WallResult> meshes) {
             const auto v = mesh->getVertices().size();
 
             auto processSector = [&](int sector) {
-                if (sector == -1)
-                    return;
-
                 auto& pair = splits[sector];
                 auto& floor = pair.first.m_affected[mesh];
                 auto& ceiling = pair.second.m_affected[mesh];
@@ -520,8 +517,12 @@ OptimizedWalls Mesher::optimizeWalls(std::vector<WallResult> meshes) {
                 }
             };
 
-            processSector(oldMesh.m_frontSector);
-            processSector(oldMesh.m_backSector);
+            if(m_movingSectors.contains(oldMesh.m_frontSector)) {
+                processSector(oldMesh.m_frontSector);
+            }
+            if(m_movingSectors.contains(oldMesh.m_backSector)) {
+                processSector(oldMesh.m_backSector);
+            }
         }
 
         mesh->build(true);

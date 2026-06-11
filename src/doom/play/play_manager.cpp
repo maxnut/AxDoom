@@ -1,10 +1,12 @@
 #include "play_manager.hpp"
 #include "cast.hpp"
 #include "doom/game.hpp"
+#include "doom/map_format.hpp"
 #include "doom/map_types.hpp"
 #include "doom/play/door.hpp"
 #include "doom/play/map.hpp"
 #include "doom/play/plat.hpp"
+#include "doom/play/floor.hpp"
 #include "doom/play/thinker.hpp"
 #include "doom/specials.hpp"
 #include "doom/type.hpp"
@@ -1437,7 +1439,7 @@ Fixed PlayManager::findHighestFloorSurrounding(Sector* sec) {
     //jff 1/26/98 Fix initial value for floor to not act differently
     //in sections of wad that are below -500 units
     // if (!comp[comp_model]) /* jff 3/12/98 avoid ovf */ TODO comp
-        floor = -32000 * FRACUNIT; // in height calculations
+    floor = -32000 * FRACUNIT; // in height calculations
 
     for (Linedef* check : sec->m_lines) {
         Sector* other = getNextSector(check, sec);
@@ -1568,6 +1570,21 @@ Fixed PlayManager::findNextHighestFloor(Sector* sec, int currentheight) {
     return (m_game->m_compLevel < doom_1666_compatibility ? 0 : currentheight);
 }
 
+Fixed PlayManager::findNextLowestFloor(Sector* sec, int currentheight) {
+    for (size_t i = 0; i < sec->m_lines.size(); i++) {
+        Sector* other;
+        if ((other = getNextSector(sec->m_lines[i], sec)) && other->floorheight < currentheight) {
+            int height = other->floorheight;
+            while (++i < sec->m_lines.size())
+                if ((other = getNextSector(sec->m_lines[i], sec)) && other->floorheight > height &&
+                    other->floorheight < currentheight)
+                    height = other->floorheight;
+            return height;
+        }
+    }
+    return currentheight;
+}
+
 Sector* PlayManager::getNextSector(Linedef* line, Sector* sec) {
     //jff 1/26/98 check unneeded since line->backsector already
     //returns NULL if the line is not two sided, and does so from
@@ -1585,6 +1602,27 @@ Sector* PlayManager::getNextSector(Linedef* line, Sector* sec) {
             return nullptr; // like floor->highest floor
     }
     return line->frontsector;
+}
+
+Sector* PlayManager::findModelFloorSector(Fixed floordestheight, Sector* sec) {
+    //jff 5/23/98 don't disturb sec->linecount while searching
+    // but allow early exit in old demos
+    int linecount = sec->m_lines.size();
+    for (size_t i = 0;
+         i < (m_game->hasDemoCompatibility() && sec->m_lines.size() < linecount ? sec->m_lines.size() : linecount);
+         i++) {
+        Linedef* line = sec->m_lines[i];
+        if (isTwoSided(line)) {
+            if (getSide(line, 0)->sector->m_sectorIndex == sec->m_sectorIndex)
+                sec = getSide(line, 1)->sector;
+            else
+                sec = getSide(line, 0)->sector;
+
+            if (m_game->isHeretic() || sec->floorheight == floordestheight)
+                return sec;
+        }
+    }
+    return nullptr;
 }
 
 void PlayManager::changeSwitchTexture(Linedef* line, int useAgain) {
@@ -1877,8 +1915,8 @@ bool PlayManager::useSpecialLine(Mobj* thing, Linedef* line, int side, bool boss
 
     case 18:
         // Raise Floor to next highest floor
-        // if (EV_DoFloor(line, raiseFloorToNearest))
-        //     P_ChangeSwitchTexture(line, 0);
+        if (doFloor(line, raiseFloorToNearest))
+            changeSwitchTexture(line, 0);
         return true;
 
     case 20:
@@ -1895,8 +1933,8 @@ bool PlayManager::useSpecialLine(Mobj* thing, Linedef* line, int side, bool boss
 
     case 23:
         // Lower Floor to Lowest
-        // if (EV_DoFloor(line, lowerFloorToLowest))
-        //     P_ChangeSwitchTexture(line, 0);
+        if (doFloor(line, lowerFloorToLowest))
+            changeSwitchTexture(line, 0);
         return true;
 
     case 29:
@@ -1913,8 +1951,8 @@ bool PlayManager::useSpecialLine(Mobj* thing, Linedef* line, int side, bool boss
 
     case 71:
         // Turbo Lower Floor
-        // if (EV_DoFloor(line, turboLower))
-        //     P_ChangeSwitchTexture(line, 0);
+        if (doFloor(line, turboLower))
+            changeSwitchTexture(line, 0);
         return true;
 
     case 49:
@@ -1944,20 +1982,20 @@ bool PlayManager::useSpecialLine(Mobj* thing, Linedef* line, int side, bool boss
 
     case 55:
         // Raise Floor Crush
-        // if (EV_DoFloor(line, raiseFloorCrush))
-        //     P_ChangeSwitchTexture(line, 0);
+        if (doFloor(line, raiseFloorCrush))
+            changeSwitchTexture(line, 0);
         return true;
 
     case 101:
         // Raise Floor
-        // if (EV_DoFloor(line, raiseFloor))
-        //     P_ChangeSwitchTexture(line, 0);
+        if (doFloor(line, raiseFloor))
+            changeSwitchTexture(line, 0);
         return true;
 
     case 102:
         // Lower Floor to Surrounding floor height
-        // if (EV_DoFloor(line, lowerFloor))
-        //     P_ChangeSwitchTexture(line, 0);
+        if (doFloor(line, lowerFloor))
+            changeSwitchTexture(line, 0);
         return true;
 
     case 103:
@@ -1998,8 +2036,8 @@ bool PlayManager::useSpecialLine(Mobj* thing, Linedef* line, int side, bool boss
 
     case 131:
         // Raise Floor Turbo
-        // if (EV_DoFloor(line, raiseFloorTurbo))
-        //     P_ChangeSwitchTexture(line, 0);
+        if (doFloor(line, raiseFloorTurbo))
+            changeSwitchTexture(line, 0);
         return true;
 
     case 133:
@@ -2014,8 +2052,8 @@ bool PlayManager::useSpecialLine(Mobj* thing, Linedef* line, int side, bool boss
 
     case 140:
         // Raise Floor 512
-        // if (EV_DoFloor(line, raiseFloor512))
-        //     P_ChangeSwitchTexture(line, 0);
+        if (doFloor(line, raiseFloor512))
+            changeSwitchTexture(line, 0);
         return true;
 
         // killough 1/31/98: factored out compatibility check;
@@ -2030,29 +2068,29 @@ bool PlayManager::useSpecialLine(Mobj* thing, Linedef* line, int side, bool boss
             case 158:
                 // Raise Floor to shortest lower texture
                 // 158 S1  EV_DoFloor(raiseToTexture), CSW(0)
-                // if (EV_DoFloor(line, raiseToTexture))
-                //     P_ChangeSwitchTexture(line, 0);
+                if (doFloor(line, raiseToTexture))
+                    changeSwitchTexture(line, 0);
                 return true;
 
             case 159:
                 // Raise Floor to shortest lower texture
                 // 159 S1  EV_DoFloor(lowerAndChange)
-                // if (EV_DoFloor(line, lowerAndChange))
-                //     P_ChangeSwitchTexture(line, 0);
+                if (doFloor(line, lowerAndChange))
+                    changeSwitchTexture(line, 0);
                 return true;
 
             case 160:
                 // Raise Floor 24 and change
                 // 160 S1  EV_DoFloor(raiseFloor24AndChange)
-                // if (EV_DoFloor(line, raiseFloor24AndChange))
-                //     P_ChangeSwitchTexture(line, 0);
+                if (doFloor(line, raiseFloor24AndChange))
+                    changeSwitchTexture(line, 0);
                 return true;
 
             case 161:
                 // Raise Floor 24
                 // 161 S1  EV_DoFloor(raiseFloor24)
-                // if (EV_DoFloor(line, raiseFloor24))
-                //     P_ChangeSwitchTexture(line, 0);
+                if (doFloor(line, raiseFloor24))
+                    changeSwitchTexture(line, 0);
                 return true;
 
             case 162:
@@ -2191,8 +2229,8 @@ bool PlayManager::useSpecialLine(Mobj* thing, Linedef* line, int side, bool boss
             case 221:
                 // Lower floor to next lowest floor
                 // 221 S1 Lower Floor To Nearest Floor
-                // if (EV_DoFloor(line, lowerFloorToNearest))
-                //     P_ChangeSwitchTexture(line, 0);
+                if (doFloor(line, lowerFloorToNearest))
+                    changeSwitchTexture(line, 0);
                 return true;
 
             case 229:
@@ -2231,36 +2269,36 @@ bool PlayManager::useSpecialLine(Mobj* thing, Linedef* line, int side, bool boss
             case 176:
                 // Raise Floor to shortest lower texture
                 // 176 SR  EV_DoFloor(raiseToTexture), CSW(1)
-                // if (EV_DoFloor(line, raiseToTexture))
-                //     P_ChangeSwitchTexture(line, 1);
+                if (doFloor(line, raiseToTexture))
+                    changeSwitchTexture(line, 1);
                 return true;
 
             case 177:
                 // Raise Floor to shortest lower texture
                 // 177 SR  EV_DoFloor(lowerAndChange)
-                // if (EV_DoFloor(line, lowerAndChange))
-                //     P_ChangeSwitchTexture(line, 1);
+                if (doFloor(line, lowerAndChange))
+                    changeSwitchTexture(line, 1);
                 return true;
 
             case 178:
                 // Raise Floor 512
                 // 178 SR  EV_DoFloor(raiseFloor512)
-                // if (EV_DoFloor(line, raiseFloor512))
-                //     P_ChangeSwitchTexture(line, 1);
+                if (doFloor(line, raiseFloor512))
+                    changeSwitchTexture(line, 1);
                 return true;
 
             case 179:
                 // Raise Floor 24 and change
                 // 179 SR  EV_DoFloor(raiseFloor24AndChange)
-                // if (EV_DoFloor(line, raiseFloor24AndChange))
-                //     P_ChangeSwitchTexture(line, 1);
+                if (doFloor(line, raiseFloor24AndChange))
+                    changeSwitchTexture(line, 1);
                 return true;
 
             case 180:
                 // Raise Floor 24
                 // 180 SR  EV_DoFloor(raiseFloor24)
-                // if (EV_DoFloor(line, raiseFloor24))
-                //     P_ChangeSwitchTexture(line, 1);
+                if (doFloor(line, raiseFloor24))
+                    changeSwitchTexture(line, 1);
                 return true;
 
             case 181:
@@ -2400,8 +2438,8 @@ bool PlayManager::useSpecialLine(Mobj* thing, Linedef* line, int side, bool boss
             case 222:
                 // Lower floor to next lowest floor
                 // 222 SR Lower Floor To Nearest Floor
-                // if (EV_DoFloor(line, lowerFloorToNearest))
-                //     P_ChangeSwitchTexture(line, 1);
+                if (doFloor(line, lowerFloorToNearest))
+                    changeSwitchTexture(line, 1);
                 return true;
 
             case 230:
@@ -2458,14 +2496,14 @@ bool PlayManager::useSpecialLine(Mobj* thing, Linedef* line, int side, bool boss
 
     case 45:
         // Lower Floor to Surrounding floor height
-        // if (EV_DoFloor(line, lowerFloor))
-        //     P_ChangeSwitchTexture(line, 1);
+        if (doFloor(line, lowerFloor))
+            changeSwitchTexture(line, 1);
         return true;
 
     case 60:
         // Lower Floor to Lowest
-        // if (EV_DoFloor(line, lowerFloorToLowest))
-        //     P_ChangeSwitchTexture(line, 1);
+        if (doFloor(line, lowerFloorToLowest))
+            changeSwitchTexture(line, 1);
         return true;
 
     case 61:
@@ -2488,8 +2526,8 @@ bool PlayManager::useSpecialLine(Mobj* thing, Linedef* line, int side, bool boss
 
     case 64:
         // Raise Floor to ceiling
-        // if (EV_DoFloor(line, raiseFloor))
-        //     P_ChangeSwitchTexture(line, 1);
+        if (doFloor(line, raiseFloor))
+            changeSwitchTexture(line, 1);
         return true;
 
     case 66:
@@ -2506,8 +2544,8 @@ bool PlayManager::useSpecialLine(Mobj* thing, Linedef* line, int side, bool boss
 
     case 65:
         // Raise Floor Crush
-        // if (EV_DoFloor(line, raiseFloorCrush))
-        //     P_ChangeSwitchTexture(line, 1);
+        if (doFloor(line, raiseFloorCrush))
+            changeSwitchTexture(line, 1);
         return true;
 
     case 68:
@@ -2518,14 +2556,14 @@ bool PlayManager::useSpecialLine(Mobj* thing, Linedef* line, int side, bool boss
 
     case 69:
         // Raise Floor to next highest floor
-        // if (EV_DoFloor(line, raiseFloorToNearest))
-        //     P_ChangeSwitchTexture(line, 1);
+        if (doFloor(line, raiseFloorToNearest))
+            changeSwitchTexture(line, 1);
         return true;
 
     case 70:
         // Turbo Lower Floor
-        // if (EV_DoFloor(line, turboLower))
-        //     P_ChangeSwitchTexture(line, 1);
+        if (doFloor(line, turboLower))
+            changeSwitchTexture(line, 1);
         return true;
 
     case 114:
@@ -2554,8 +2592,8 @@ bool PlayManager::useSpecialLine(Mobj* thing, Linedef* line, int side, bool boss
 
     case 132:
         // Raise Floor Turbo
-        // if (EV_DoFloor(line, raiseFloorTurbo))
-        //     P_ChangeSwitchTexture(line, 1);
+        if (doFloor(line, raiseFloorTurbo))
+            changeSwitchTexture(line, 1);
         return true;
 
     case 99:
@@ -2761,6 +2799,197 @@ int PlayManager::doPlat(Linedef* line, PlatType type, int amount) {
             break;
         }
         m_activePlats.push_back(plat.get()); // add plat to list of active plats
+    }
+    return rtn;
+}
+
+bool PlayManager::isTwoSided(Linedef* line) {
+    return /*(comp[comp_model]) ? line->flags & ML_TWOSIDED
+                              : TODO comp*/
+        line->sidenum[1] != NO_INDEX;
+}
+
+Sidedef* PlayManager::getSide(Linedef* line, int side) {
+    return &m_game->m_map.m_sidedefs[line->sidenum[side]];
+}
+
+int PlayManager::doFloor(Linedef* line, FloorMoveType floortype) {
+    int rtn = 0;
+
+    for (Sector* sec : m_game->m_map.getSectorsForTag(line->special_args[0])) {
+        if (floorActive(sec))
+            continue;
+        rtn = 1;
+        auto floor = std::make_shared<Floor>(m_game);
+        addThinker(floor);
+        sec->m_floordata = floor.get(); //jff 2/22/98
+        floor->type = floortype;
+        floor->crush = NO_CRUSH;
+
+        // setup the thinker according to the linedef type
+        switch (floortype) {
+        case lowerFloor:
+            floor->direction = -1;
+            floor->sector = sec;
+            floor->speed = FLOORSPEED;
+            floor->floordestheight = findHighestFloorSurrounding(sec);
+            break;
+
+            //jff 02/03/30 support lowering floor by 24 absolute
+        case lowerFloor24:
+            floor->direction = -1;
+            floor->sector = sec;
+            floor->speed = FLOORSPEED;
+            floor->floordestheight = floor->sector->floorheight + 24 * FRACUNIT;
+            break;
+
+            //jff 02/03/30 support lowering floor by 32 absolute (fast)
+        case lowerFloor32Turbo:
+            floor->direction = -1;
+            floor->sector = sec;
+            floor->speed = FLOORSPEED * 4;
+            floor->floordestheight = floor->sector->floorheight + 32 * FRACUNIT;
+            break;
+
+        case lowerFloorToLowest:
+            floor->direction = -1;
+            floor->sector = sec;
+            floor->speed = FLOORSPEED;
+            floor->floordestheight = findLowestFloorSurrounding(sec);
+            break;
+
+            //jff 02/03/30 support lowering floor to next lowest floor
+        case lowerFloorToNearest:
+            floor->direction = -1;
+            floor->sector = sec;
+            floor->speed = FLOORSPEED;
+            floor->floordestheight = findNextLowestFloor(sec, floor->sector->floorheight);
+            break;
+
+        case turboLower:
+            floor->direction = -1;
+            floor->sector = sec;
+            floor->speed = FLOORSPEED * 4;
+            floor->floordestheight = findHighestFloorSurrounding(sec);
+            if (m_game->m_compLevel == doom_12_compatibility || floor->floordestheight != sec->floorheight)
+                floor->floordestheight += 8 * FRACUNIT;
+            break;
+
+        case raiseFloorCrush:
+            floor->crush = DOOM_CRUSH;
+            // fallthrough
+        case raiseFloor:
+            floor->direction = 1;
+            floor->sector = sec;
+            floor->speed = FLOORSPEED;
+            floor->floordestheight = findLowestCeilingSurrounding(sec);
+            if (floor->floordestheight > sec->ceilingheight)
+                floor->floordestheight = sec->ceilingheight;
+            floor->floordestheight -= (8 * FRACUNIT) * (floortype == raiseFloorCrush);
+            break;
+
+        case raiseFloorTurbo:
+            floor->direction = 1;
+            floor->sector = sec;
+            floor->speed = FLOORSPEED * 4;
+            floor->floordestheight = findNextHighestFloor(sec, sec->floorheight);
+            break;
+
+        case raiseFloorToNearest:
+            floor->direction = 1;
+            floor->sector = sec;
+            floor->speed = FLOORSPEED;
+            floor->floordestheight = findNextHighestFloor(sec, sec->floorheight);
+            break;
+
+        case raiseFloor24:
+            floor->direction = 1;
+            floor->sector = sec;
+            floor->speed = FLOORSPEED;
+            floor->floordestheight = floor->sector->floorheight + 24 * FRACUNIT;
+            break;
+
+            // jff 2/03/30 support straight raise by 32 (fast)
+        case raiseFloor32Turbo:
+            floor->direction = 1;
+            floor->sector = sec;
+            floor->speed = FLOORSPEED * 4;
+            floor->floordestheight = floor->sector->floorheight + 32 * FRACUNIT;
+            break;
+
+        case raiseFloor512:
+            floor->direction = 1;
+            floor->sector = sec;
+            floor->speed = FLOORSPEED;
+            floor->floordestheight = floor->sector->floorheight + 512 * FRACUNIT;
+            break;
+
+        case raiseFloor24AndChange:
+            floor->direction = 1;
+            floor->sector = sec;
+            floor->speed = FLOORSPEED;
+            floor->floordestheight = floor->sector->floorheight + 24 * FRACUNIT;
+            sec->floorpic = line->frontsector->floorpic;
+            sec->copySpecial(*line->frontsector);
+            break;
+
+        case raiseToTexture: {
+            int minsize = INT_MAX;
+            Sidedef* side;
+
+            /* jff 3/13/98 no ovf */
+            // if (!comp[comp_model]) TODO comp
+            minsize = 32000 << FRACBITS;
+            floor->direction = 1;
+            floor->sector = sec;
+            floor->speed = FLOORSPEED;
+            for (Linedef* line : sec->m_lines) {
+                if (isTwoSided(line)) { // TODO comp
+                    side = getSide(line, 0);
+                    // jff 8/14/98 don't scan texture 0, its not real
+                    // TODO
+                    // if (side->bottomtexture > 0 || (comp[comp_model] && !side->bottomtexture))
+                    if ((side->bottomtexture.m_texture->getHeight() << FRACBITS) < minsize)
+                        minsize = side->bottomtexture.m_texture->getHeight() << FRACBITS;
+                    side = getSide(line, 1);
+                    // jff 8/14/98 don't scan texture 0, its not real
+                    // if (side->bottomtexture > 0 || (comp[comp_model] && !side->bottomtexture))
+                    if ((side->bottomtexture.m_texture->getHeight() << FRACBITS) < minsize)
+                        minsize = side->bottomtexture.m_texture->getHeight() << FRACBITS;
+                }
+            }
+            // if (comp[comp_model]) TODO comp
+            //     floor->floordestheight = floor->sector->floorheight + minsize;
+            // else {
+            floor->floordestheight = (floor->sector->floorheight >> FRACBITS) + (minsize >> FRACBITS);
+            if (floor->floordestheight > 32000)
+                floor->floordestheight = 32000; //jff 3/13/98 do not
+            floor->floordestheight.m_value <<= FRACBITS; // allow height overflow
+            // }
+        } break;
+
+        case lowerAndChange:
+            floor->direction = -1;
+            floor->sector = sec;
+            floor->speed = FLOORSPEED;
+            floor->floordestheight = findLowestFloorSurrounding(sec);
+            floor->texture = sec->floorpic;
+
+            // jff 1/24/98 make sure floor->newspecial gets initialized
+            // in case no surrounding sector is at floordestheight
+            // --> should not affect compatibility <--
+            floor->newspecial.copySpecial(*sec);
+
+            //jff 5/23/98 use model subroutine to unify fixes and handling
+            sec = findModelFloorSector(floor->floordestheight, sec);
+            if (sec) {
+                floor->texture = sec->floorpic;
+                floor->newspecial.copySpecial(*sec);
+            }
+            break;
+        default:
+            break;
+        }
     }
     return rtn;
 }

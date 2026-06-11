@@ -49,20 +49,25 @@ public:
     int doDoor(Linedef* line, DoorType type);
     int doPlat(Linedef* line, PlatType type, int amount);
     int stopPlat(Linedef* line);
+    int doFloor(Linedef* line, FloorMoveType type);
 
     bool useSpecialLine(Mobj* thing, Linedef* line, int side, bool bossaction);
     bool checkTag(Linedef* line);
+    bool isTwoSided(Linedef* line);
     bool ceilingActive(const Sector* sector) const;
     bool floorActive(const Sector* sector) const;
     bool planeActive(const Sector* sector) const { return sector->m_ceilingdata != nullptr || sector->m_floordata != nullptr; }
     bool lightingActive(const Sector* sector) const { return sector->m_lightingdata != nullptr; }
 
     Sector* getNextSector(Linedef* line, Sector* sec);
+    Sector* findModelFloorSector(Fixed floordestheight, Sector* sector);
+    Sidedef* getSide(Linedef* line, int side);
 
     Fixed findLowestCeilingSurrounding(Sector* sec);
     Fixed findLowestFloorSurrounding(Sector* sec);
     Fixed findHighestFloorSurrounding(Sector* sec);
     Fixed findNextHighestFloor(Sector* sec, int currentheight);
+    Fixed findNextLowestFloor(Sector* sec, int currentheight);
 
 private:
     // P_RunThinkers

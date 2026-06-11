@@ -264,6 +264,13 @@ struct Button {
 };
 
 struct NewSpecial {
+    void copySpecial(Sector& sector) {
+        special = sector.special;
+        damage = sector.damage;
+        flags &= ~SECF_TRANSFERMASK;
+        flags |= sector.flags & SECF_TRANSFERMASK;
+    }
+
     short special = 0;
     unsigned int flags = 0;
     Damage damage;
