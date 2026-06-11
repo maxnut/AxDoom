@@ -15,6 +15,7 @@ namespace doom {
 
 class Mobj;
 class Map;
+class NewSpecial;
 
 using byte = unsigned char;
 
@@ -55,9 +56,9 @@ constexpr int SECF_TRANSFERMASK = (SECF_SECRET|SECF_WASSECRET|SECF_DAMAGEFLAGS|S
 
 struct Damage
 {
-  short amount;
-  byte leakrate;
-  byte interval;
+  short amount = 0;
+  byte leakrate = 0;
+  byte interval = 0;
 };
 
 class Linedef;
@@ -73,6 +74,7 @@ struct Sector {
 
     void addLine(Linedef* line);
     void resetSpecial();
+    void transferSpecial(NewSpecial& newSpecial);
     bool isSpecialSector() const { return special || flags & SECF_SECRET || damage.amount; }
     
     unsigned int flags;    //e6y: instead of .no_toptextures and .no_bottomtextures

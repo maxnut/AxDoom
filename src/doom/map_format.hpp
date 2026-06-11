@@ -12,6 +12,8 @@ constexpr int VF_ZDOOM =   0x08;
 class Player;
 class Door;
 class Plat;
+class Floor;
+class Ceiling;
 
 class MapFormat {
 public:
@@ -36,7 +38,7 @@ public:
     virtual void translateLineFlags(unsigned int *, LineActivation *) = 0;
     virtual void applySectorMovementSpecial(Mobj *, int) = 0;
     virtual void verticalDoor(Door *) = 0;
-    // virtual void tMoveFloor(floormoveT *) = 0;
+    virtual void moveFloor(Floor *) = 0;
     // virtual void tMoveCeiling(ceilingT *) = 0;
     // virtual void tBuildPillar(pillarT *) = 0;
     virtual void platRaise(Plat *) = 0;
@@ -100,7 +102,7 @@ public:
     void translateLineFlags(unsigned int *, LineActivation *) override {};
     void applySectorMovementSpecial(Mobj *, int) override {};
     void verticalDoor(Door *) override;
-    // virtual void tMoveFloor(floormoveT *) {};
+    void moveFloor(Floor *) override;
     // virtual void tMoveCeiling(ceilingT *) {};
     // virtual void tBuildPillar(pillarT *) {};
     void platRaise(Plat *) override;

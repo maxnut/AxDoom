@@ -263,6 +263,110 @@ struct Button {
     DegenMobj* m_soundOrg = nullptr;
 };
 
+struct NewSpecial {
+    short special = 0;
+    unsigned int flags = 0;
+    Damage damage;
+};
+
+enum FloorMoveType {
+    // lower floor to highest surrounding floor
+    lowerFloor,
+
+    // lower floor to lowest surrounding floor
+    lowerFloorToLowest,
+
+    // lower floor to highest surrounding floor VERY FAST
+    turboLower,
+
+    // raise floor to lowest surrounding CEILING
+    raiseFloor,
+
+    // raise floor to next highest surrounding floor
+    raiseFloorToNearest,
+
+    //jff 02/03/98 lower floor to next lowest neighbor
+    lowerFloorToNearest,
+
+    //jff 02/03/98 lower floor 24 absolute
+    lowerFloor24,
+
+    //jff 02/03/98 lower floor 32 absolute
+    lowerFloor32Turbo,
+
+    // raise floor to shortest height texture around it
+    raiseToTexture,
+
+    // lower floor to lowest surrounding floor
+    //  and change floorpic
+    lowerAndChange,
+
+    raiseFloor24,
+
+    //jff 02/03/98 raise floor 32 absolute
+    raiseFloor32Turbo,
+
+    raiseFloor24AndChange,
+    raiseFloorCrush,
+
+    // raise to next highest floor, turbo-speed
+    raiseFloorTurbo,
+    donutRaise,
+    raiseFloor512,
+
+    //jff 02/04/98  add types for generalized floor mover
+    genFloor,
+    genFloorChg,
+    genFloorChg0,
+    genFloorChgT,
+
+    //new types for stair builders
+    buildStair,
+    genBuildStair,
+
+    // hexen
+    FLEV_LOWERFLOOR, // lower floor to highest surrounding floor
+    FLEV_LOWERFLOORTOLOWEST, // lower floor to lowest surrounding floor
+    FLEV_LOWERFLOORBYVALUE,
+    FLEV_RAISEFLOOR, // raise floor to lowest surrounding CEILING
+    FLEV_RAISEFLOORTONEAREST, // raise floor to next highest surrounding floor
+    FLEV_RAISEFLOORBYVALUE,
+    FLEV_RAISEFLOORCRUSH,
+    FLEV_RAISEBUILDSTEP, // One step of a staircase
+    FLEV_RAISEBYVALUETIMES8,
+    FLEV_LOWERBYVALUETIMES8,
+    FLEV_LOWERTIMES8INSTANT,
+    FLEV_RAISETIMES8INSTANT,
+    FLEV_MOVETOVALUETIMES8,
+
+    // zdoom
+    floorLowerByValue,
+    floorLowerToLowest,
+    floorLowerToHighest,
+    floorLowerToNearest,
+    floorRaiseByValue,
+    floorRaiseToHighest,
+    floorRaiseToNearest,
+    floorRaiseToLowest,
+    floorRaiseAndCrush,
+    floorRaiseAndCrushDoom,
+    floorLowerInstant,
+    floorRaiseInstant,
+    floorLowerToCeiling,
+    floorMoveToValue,
+    floorRaiseToLowestCeiling,
+    floorLowerToLowestCeiling,
+    floorRaiseByTexture,
+    floorLowerByTexture,
+    floorRaiseToCeiling,
+    floorRaiseAndChange,
+    floorLowerAndChange,
+
+    floorBuildStair,
+    floorWaitStair,
+    floorResetStair,
+};
+
 constexpr int NO_CRUSH = -1;
 constexpr int DOOM_CRUSH = 10;
 constexpr int TELF_DESTFOG = 0x01;

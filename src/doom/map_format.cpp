@@ -3,6 +3,7 @@
 #include "doom/info.hpp"
 #include "doom/game.hpp"
 #include "doom/play/door.hpp"
+#include "doom/play/floor.hpp"
 #include "doom/play/plat.hpp"
 #include "doom/specials.hpp"
 
@@ -367,7 +368,8 @@ void DoomMapFormat::platRaise(Plat* plat) {
             plat->status = down;
             // S_StartSectorSound(plat->sector, g_sfx_pstart);
 
-            if (m_game->hasDemoCompatibility() && (plat->type == raiseToNearestAndChange || plat->type == raiseAndChange)) {
+            if (m_game->hasDemoCompatibility() &&
+                (plat->type == raiseToNearestAndChange || plat->type == raiseAndChange)) {
                 // For these types vanilla did not initialize plat->low in EV_DoPlat,
                 // so they may descend to any depth, or not at all.
                 // See https://sourceforge.net/p/prboom-plus/bugs/211/ .
@@ -435,13 +437,13 @@ void DoomMapFormat::platRaise(Plat* plat) {
 
             // remove the plat if its a pure raise type
             // if (!comp[comp_floors]) { TODO comp
-                switch (plat->type) {
-                case raiseAndChange:
-                case raiseToNearestAndChange:
-                    p.removeActivePlat(plat);
-                default:
-                    break;
-                }
+            switch (plat->type) {
+            case raiseAndChange:
+            case raiseToNearestAndChange:
+                p.removeActivePlat(plat);
+            default:
+                break;
+            }
             // }
         } else if (m_game->isHeretic() && !(p.m_levelTime & 31)) {
             // S_LoopSectorSound(plat->sector, g_sfx_stnmov_plats, 32);
@@ -463,6 +465,126 @@ void DoomMapFormat::platRaise(Plat* plat) {
 
     case in_stasis: // do nothing if in stasis
         break;
+    }
+}
+
+void DoomMapFormat::moveFloor(Floor* floor) {
+    PlayManager& p = m_game->m_playManager;
+
+    CrushResult res;
+
+    // [RH] Handle resetting stairs
+    if (floor->type == floorBuildStair || floor->type == floorWaitStair) {
+        if (floor->resetDelayCount) {
+            floor->resetDelayCount--;
+            if (!floor->resetDelayCount) {
+                floor->floordestheight = floor->resetHeight;
+                floor->direction = -floor->direction;
+                floor->type = floorResetStair;
+                floor->delayCount = 0;
+            }
+        }
+        if (floor->delayCount) {
+            floor->delayCount--;
+            return;
+        }
+
+        if (floor->type == floorWaitStair)
+            return;
+    }
+
+    res = p.moveFloorPlane(
+        floor->sector, floor->speed, floor->floordestheight, floor->crush, floor->direction, floor->hexencrush);
+
+    if (floor->delayTotal && floor->type == floorBuildStair) {
+        if ((floor->direction == 1 && floor->sector->floorheight >= floor->stairsDelayHeight) ||
+            (floor->direction == -1 && floor->sector->floorheight <= floor->stairsDelayHeight)) {
+            floor->delayCount = floor->delayTotal;
+            floor->stairsDelayHeight += floor->stairsDelayHeightDelta;
+        }
+    }
+
+    // if (!(p.m_levelTime & 7)) // make the floormove sound TODO sound
+    //     S_LoopSectorSound(floor->sector, g_sfx_stnmov, 8);
+
+    if (res == pastdest) // if destination height is reached
+    {
+        // if (heretic && floor->type == buildStair) {
+        //     S_StartSectorSound(floor->sector, heretic_sfx_pstop);
+        // }
+
+        if (floor->type == floorBuildStair)
+            floor->type = floorWaitStair;
+
+        if (floor->type != floorWaitStair || !floor->resetDelayCount) {
+            if (floor->direction == 1) // going up
+            {
+                switch (floor->type) // handle texture/type changes
+                {
+                case donutRaise:
+                case genFloorChgT:
+                case genFloorChg0:
+                    floor->sector->transferSpecial(floor->newspecial);
+                    //fall thru
+                case genFloorChg:
+                    floor->sector->floorpic = floor->texture;
+                    break;
+                default:
+                    break;
+                }
+            } else if (floor->direction == -1) // going down
+            {
+                switch (floor->type) // handle texture/type changes
+                {
+                case floorLowerAndChange:
+                case lowerAndChange:
+                case genFloorChgT:
+                case genFloorChg0:
+                    floor->sector->transferSpecial(floor->newspecial);
+                    //fall thru
+                case genFloorChg:
+                    floor->sector->floorpic = floor->texture;
+                    break;
+                default:
+                    break;
+                }
+            }
+
+            floor->sector->m_floordata = nullptr;
+            p.removeThinker(floor->shared_from_this());
+
+            //jff 2/26/98 implement stair retrigger lockout while still building
+            // note this only applies to the retriggerable generalized stairs
+
+            if (floor->sector->stairlock == -2) // if this sector is stairlocked
+            {
+                Sector* sec = floor->sector;
+                sec->stairlock = -1; // thinker done, promote lock to -1
+
+                while (sec->prevsec != -1 && m_game->m_map.m_sectors[sec->prevsec].stairlock != -2)
+                    sec = &m_game->m_map.m_sectors[sec->prevsec]; // search for a non-done thinker
+                if (sec->prevsec == -1) // if all thinkers previous are done
+                {
+                    sec = floor->sector; // search forward
+                    while (sec->nextsec != -1 && m_game->m_map.m_sectors[sec->nextsec].stairlock != -2)
+                        sec = &m_game->m_map.m_sectors[sec->nextsec];
+                    if (sec->nextsec == -1) // if all thinkers ahead are done too
+                    {
+                        while (sec->prevsec != -1) // clear all locks
+                        {
+                            sec->stairlock = 0;
+                            sec = &m_game->m_map.m_sectors[sec->prevsec];
+                        }
+                        sec->stairlock = 0;
+                    }
+                }
+            }
+
+            // Moving floors (but not plats) in versions <= v1.2 did not
+            // make floor stop sound
+            // if (m_game->m_compLevel > doom_12_compatibility)
+            //     S_StartSectorSound(floor->sector, sfx_pstop);
+        }
     }
 }
 
