@@ -153,6 +153,8 @@ void DoomLayer::update() {
         mesh->updateVertices();
     }
 
+    m_game->m_dirtyHeightSectors.clear();
+
     auto& tr = m_camera->getTransform();
     tr.setPosition({m_game->m_viewX.toFloat(), m_game->m_viewZ.toFloat(), m_game->m_viewY.toFloat()});
 

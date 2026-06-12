@@ -14,8 +14,6 @@
 namespace doom {
 
 void Game::tick(bool canMove) {
-    m_dirtyHeightSectors.clear();
-
     if (canMove)
         m_ticCmdBuilder.responder();
 
