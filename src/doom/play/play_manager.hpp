@@ -54,6 +54,11 @@ public:
     int doFloor(Linedef* line, FloorMoveType type);
     int doCeiling(Linedef* line, CeilingType type);
     int activateInStasisCeiling(int tag);
+    int doGenFloor(Linedef* line);
+    int doGenCeiling(Linedef* line);
+    int ceilingCrushStop(Linedef* line);
+    int doGenDoor(Linedef* line);
+    int doGenLift(Linedef* line);
 
     bool useSpecialLine(Mobj* thing, Linedef* line, int side, bool bossaction);
     bool checkTag(Linedef* line);
@@ -62,9 +67,11 @@ public:
     bool floorActive(const Sector* sector) const;
     bool planeActive(const Sector* sector) const { return sector->m_ceilingdata != nullptr || sector->m_floordata != nullptr; }
     bool lightingActive(const Sector* sector) const { return sector->m_lightingdata != nullptr; }
+    bool canUnlockGenDoor(Linedef* line, Player* player);
 
     Sector* getNextSector(Linedef* line, Sector* sec);
     Sector* findModelFloorSector(Fixed floordestheight, Sector* sector);
+    Sector* findModelCeilingSector(Fixed ceildeshheight, Sector* sector);
     Sidedef* getSide(Linedef* line, int side);
 
     Fixed findLowestCeilingSurrounding(Sector* sec);
@@ -73,6 +80,12 @@ public:
     Fixed findHighestCeilingSurrounding(Sector* sec);
     Fixed findNextHighestFloor(Sector* sec, int currentheight);
     Fixed findNextLowestFloor(Sector* sec, int currentheight);
+    Fixed findNextHighestCeiling(Sector* sec, int currentheight);
+    Fixed findNextLowestCeiling(Sector* sec, int currentheight);
+    Fixed findShortestTextureAround(Sector* sec);
+    Fixed findShortestUpperAround(Sector* sec);
+
+    std::vector<Sector*> findGenLinSectors(TriggerKind trig, Linedef* line);
 
 private:
     // P_RunThinkers

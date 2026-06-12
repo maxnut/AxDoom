@@ -13,6 +13,8 @@
 #include "doom/type.hpp"
 #include "wad_manager.hpp"
 
+#include <array>
+#include <functional>
 #include <memory>
 
 namespace doom {
@@ -1459,7 +1461,7 @@ Fixed PlayManager::findHighestCeilingSurrounding(Sector* sec) {
    * in sections of wad that are below 0 units
    * jff 3/12/98 avoid ovf in height calculations */
     // if (!comp[comp_model]) TODO comp
-        height = -32000 * FRACUNIT;
+    height = -32000 * FRACUNIT;
 
     for (size_t i = 0; i < sec->m_lines.size(); i++) {
         Linedef* check = sec->m_lines[i];
@@ -1606,6 +1608,80 @@ Fixed PlayManager::findNextLowestFloor(Sector* sec, int currentheight) {
     return currentheight;
 }
 
+Fixed PlayManager::findNextHighestCeiling(Sector* sec, int currentheight) {
+    for (size_t i = 0; i < sec->m_lines.size(); i++) {
+        Sector* other;
+        if ((other = getNextSector(sec->m_lines[i], sec)) && other->ceilingheight > currentheight) {
+            int height = other->ceilingheight;
+            while (++i < sec->m_lines.size())
+                if ((other = getNextSector(sec->m_lines[i], sec)) && other->ceilingheight < height &&
+                    other->ceilingheight > currentheight)
+                    height = other->ceilingheight;
+            return height;
+        }
+    }
+    return currentheight;
+}
+
+Fixed PlayManager::findNextLowestCeiling(Sector* sec, int currentheight) {
+    for (size_t i = 0; i < sec->m_lines.size(); i++) {
+        Sector* other;
+        if ((other = getNextSector(sec->m_lines[i], sec)) && other->ceilingheight < currentheight) {
+            int height = other->ceilingheight;
+            while (++i < sec->m_lines.size())
+                if ((other = getNextSector(sec->m_lines[i], sec)) && other->ceilingheight > height &&
+                    other->ceilingheight < currentheight)
+                    height = other->ceilingheight;
+            return height;
+        }
+    }
+    return currentheight;
+}
+
+Fixed PlayManager::findShortestTextureAround(Sector* sec) {
+    int minsize = INT_MAX;
+    int i;
+
+    // if (!comp[comp_model]) TODO comp
+    minsize = 32000 << FRACBITS; //jff 3/13/98 prevent overflow in height calcs
+
+    for (Linedef* line : sec->m_lines) {
+        if (isTwoSided(line)) {
+            Sidedef* side = getSide(line, 0);
+            // TODO
+            // if (side->bottomtexture > 0) //jff 8/14/98 texture 0 is a placeholder
+            if (side->bottomtexture.m_texture->getHeight() < minsize)
+                minsize = side->bottomtexture.m_texture->getHeight();
+            side = getSide(line, 1);
+            // if (side->bottomtexture > 0) //jff 8/14/98 texture 0 is a placeholder
+            if (side->bottomtexture.m_texture->getHeight() < minsize)
+                minsize = side->bottomtexture.m_texture->getHeight();
+        }
+    }
+    return minsize;
+}
+
+Fixed PlayManager::findShortestUpperAround(Sector* sec) {
+    int minsize = INT_MAX;
+    // if (!comp[comp_model]) TODO comp
+    minsize = 32000 << FRACBITS; //jff 3/13/98 prevent overflow
+    // in height calcs
+    for (Linedef* line : sec->m_lines) {
+        if (isTwoSided(line)) {
+            Sidedef* side = getSide(line, 0);
+            // TODO
+            // if (side->toptexture > 0) //jff 8/14/98 texture 0 is a placeholder
+            if (side->toptexture.m_texture->getHeight() < minsize)
+                minsize = side->toptexture.m_texture->getHeight();
+            side = getSide(line, 1);
+            // if (side->toptexture > 0) //jff 8/14/98 texture 0 is a placeholder
+            if (side->toptexture.m_texture->getHeight() < minsize)
+                minsize = side->toptexture.m_texture->getHeight();
+        }
+    }
+    return minsize;
+}
+
 Sector* PlayManager::getNextSector(Linedef* line, Sector* sec) {
     //jff 1/26/98 check unneeded since line->backsector already
     //returns NULL if the line is not two sided, and does so from
@@ -1644,6 +1720,39 @@ Sector* PlayManager::findModelFloorSector(Fixed floordestheight, Sector* sec) {
         }
     }
     return nullptr;
+}
+
+Sector* PlayManager::findModelCeilingSector(Fixed ceildeshheight, Sector* sec) {
+    //jff 5/23/98 don't disturb sec->linecount while searching
+    // but allow early exit in old demos
+    int linecount = sec->m_lines.size();
+    for (size_t i = 0;
+         i < (m_game->hasDemoCompatibility() && sec->m_lines.size() < linecount ? sec->m_lines.size() : linecount);
+         i++) {
+        Linedef* line = sec->m_lines[i];
+        if (isTwoSided(line)) {
+            if (getSide(line, 0)->sector->m_sectorIndex == sec->m_sectorIndex)
+                sec = getSide(line, 1)->sector;
+            else
+                sec = getSide(line, 0)->sector;
+
+            if (sec->ceilingheight == ceildeshheight)
+                return sec;
+        }
+    }
+    return nullptr;
+}
+
+std::vector<Sector*> PlayManager::findGenLinSectors(TriggerKind trig, Linedef* line) {
+    if (trig == PushOnce || trig == PushMany) {
+        Sector* sec = line->backsector;
+        if (!sec)
+            return {};
+
+        return {sec};
+    }
+
+    return m_game->m_map.getSectorsForTag(line->special_args[0]);
 }
 
 void PlayManager::changeSwitchTexture(Linedef* line, int useAgain) {
@@ -1733,96 +1842,96 @@ bool PlayManager::useSpecialLine(Mobj* thing, Linedef* line, int side, bool boss
     // if (m_game->isHeretic())
     //     return Heretic_P_UseSpecialLine(thing, line, side, bossaction); TODO heretic
 
-    //jff 02/04/98 add check here for generalized floor/ceil mover
-    // if (!m_game->hasDemoCompatibility()) { TODO generalized actions
-    //     // pointer to line function is NULL by default, set non-null if
-    //     // line special is push or switch generalized linedef type
-    //     int (*linefunc)(Linedef* line) = NULL;
-
-    //     // check each range of generalized linedefs
-    //     if ((unsigned)line->special >= GenEnd) {
-    //         // Out of range for GenFloors
-    //     } else if ((unsigned)line->special >= GenFloorBase) {
-    //         if (!thing->player && !bossaction)
-    //             if ((line->special & FloorChange) || !(line->special & FloorModel))
-    //                 return false; // FloorModel is "Allow Monsters" if FloorChange is 0
-    //         if (!line->special_args[0] && ((line->special & 6) != 6)) //jff 2/27/98 all non-manual
-    //             return false; // generalized types require tag
-    //         linefunc = EV_DoGenFloor;
-    //     } else if ((unsigned)line->special >= GenCeilingBase) {
-    //         if (!thing->player && !bossaction)
-    //             if ((line->special & CeilingChange) || !(line->special & CeilingModel))
-    //                 return false; // CeilingModel is "Allow Monsters" if CeilingChange is 0
-    //         if (!line->special_args[0] && ((line->special & 6) != 6)) //jff 2/27/98 all non-manual
-    //             return false; // generalized types require tag
-    //         linefunc = EV_DoGenCeiling;
-    //     } else if ((unsigned)line->special >= GenDoorBase) {
-    //         if (!thing->player && !bossaction) {
-    //             if (!(line->special & DoorMonster))
-    //                 return false; // monsters disallowed from this door
-    //             if (line->flags & ML_SECRET) // they can't open secret doors either
-    //                 return false;
-    //         }
-    //         if (!line->special_args[0] && ((line->special & 6) != 6)) //jff 3/2/98 all non-manual
-    //             return false; // generalized types require tag
-    //         linefunc = EV_DoGenDoor;
-    //     } else if ((unsigned)line->special >= GenLockedBase) {
-    //         if (!thing->player || bossaction)
-    //             return false; // monsters disallowed from unlocking doors
-    //         if (!P_CanUnlockGenDoor(line, thing->player))
-    //             return false;
-    //         if (!line->special_args[0] && ((line->special & 6) != 6)) //jff 2/27/98 all non-manual
-    //             return false; // generalized types require tag
-
-    //         linefunc = EV_DoGenLockedDoor;
-    //     } else if ((unsigned)line->special >= GenLiftBase) {
-    //         if (!thing->player && !bossaction)
-    //             if (!(line->special & LiftMonster))
-    //                 return false; // monsters disallowed
-    //         if (!line->special_args[0] && ((line->special & 6) != 6)) //jff 2/27/98 all non-manual
-    //             return false; // generalized types require tag
-    //         linefunc = EV_DoGenLift;
-    //     } else if ((unsigned)line->special >= GenStairsBase) {
-    //         if (!thing->player && !bossaction)
-    //             if (!(line->special & StairMonster))
-    //                 return false; // monsters disallowed
-    //         if (!line->special_args[0] && ((line->special & 6) != 6)) //jff 2/27/98 all non-manual
-    //             return false; // generalized types require tag
-    //         linefunc = EV_DoGenStairs;
-    //     } else if ((unsigned)line->special >= GenCrusherBase) {
-    //         if (!thing->player && !bossaction)
-    //             if (!(line->special & CrusherMonster))
-    //                 return false; // monsters disallowed
-    //         if (!line->special_args[0] && ((line->special & 6) != 6)) //jff 2/27/98 all non-manual
-    //             return false; // generalized types require tag
-    //         linefunc = EV_DoGenCrusher;
-    //     }
-
-    //     if (linefunc)
-    //         switch ((line->special & TriggerType) >> TriggerTypeShift) {
-    //         case PushOnce:
-    //             if (!side)
-    //                 if (linefunc(line))
-    //                     line->special = 0;
-    //             return true;
-    //         case PushMany:
-    //             if (!side)
-    //                 linefunc(line);
-    //             return true;
-    //         case SwitchOnce:
-    //             if (linefunc(line))
-    //                 P_ChangeSwitchTexture(line, 0);
-    //             return true;
-    //         case SwitchMany:
-    //             if (linefunc(line))
-    //                 P_ChangeSwitchTexture(line, 1);
-    //             return true;
-    //         default: // if not a switch/push type, do nothing here
-    //             return false;
-    //         }
-    // }
-
     Player* thingPlayer = dyn_cast<Player>(thing);
+
+    //jff 02/04/98 add check here for generalized floor/ceil mover
+    if (!m_game->hasDemoCompatibility()) {
+        // pointer to line function is NULL by default, set non-null if
+        // line special is push or switch generalized linedef type
+        std::function<int(Linedef*)> linefunc = nullptr;
+
+        // check each range of generalized linedefs
+        if ((unsigned)line->special >= GenEnd) {
+            // Out of range for GenFloors
+        } else if ((unsigned)line->special >= GenFloorBase) {
+            if (!thingPlayer && !bossaction)
+                if ((line->special & FloorChange) || !(line->special & FloorModel))
+                    return false; // FloorModel is "Allow Monsters" if FloorChange is 0
+            if (!line->special_args[0] && ((line->special & 6) != 6)) //jff 2/27/98 all non-manual
+                return false; // generalized types require tag
+            linefunc = [&](Linedef* line) { return doGenFloor(line); };
+        } else if ((unsigned)line->special >= GenCeilingBase) {
+            if (!thingPlayer && !bossaction)
+                if ((line->special & CeilingChange) || !(line->special & CeilingModel))
+                    return false; // CeilingModel is "Allow Monsters" if CeilingChange is 0
+            if (!line->special_args[0] && ((line->special & 6) != 6)) //jff 2/27/98 all non-manual
+                return false; // generalized types require tag
+            linefunc = [&](Linedef* line) { return doGenCeiling(line); };
+        } else if ((unsigned)line->special >= GenDoorBase) {
+            if (!thingPlayer && !bossaction) {
+                if (!(line->special & DoorMonster))
+                    return false; // monsters disallowed from this door
+                if (line->flags & ML_SECRET) // they can't open secret doors either
+                    return false;
+            }
+            if (!line->special_args[0] && ((line->special & 6) != 6)) //jff 3/2/98 all non-manual
+                return false; // generalized types require tag
+            linefunc = [&](Linedef* line) { return doGenDoor(line); };
+        } else if ((unsigned)line->special >= GenLockedBase) {
+            if (!thingPlayer || bossaction)
+                return false; // monsters disallowed from unlocking doors
+            if (!canUnlockGenDoor(line, thingPlayer))
+                return false;
+            if (!line->special_args[0] && ((line->special & 6) != 6)) //jff 2/27/98 all non-manual
+                return false; // generalized types require tag
+
+            // linefunc = EV_DoGenLockedDoor;
+        } else if ((unsigned)line->special >= GenLiftBase) {
+            if (!thingPlayer && !bossaction)
+                if (!(line->special & LiftMonster))
+                    return false; // monsters disallowed
+            if (!line->special_args[0] && ((line->special & 6) != 6)) //jff 2/27/98 all non-manual
+                return false; // generalized types require tag
+            linefunc = [&](Linedef* line) { return doGenLift(line); };
+        } else if ((unsigned)line->special >= GenStairsBase) {
+            if (!thingPlayer && !bossaction)
+                if (!(line->special & StairMonster))
+                    return false; // monsters disallowed
+            if (!line->special_args[0] && ((line->special & 6) != 6)) //jff 2/27/98 all non-manual
+                return false; // generalized types require tag
+            // linefunc = EV_DoGenStairs;
+        } else if ((unsigned)line->special >= GenCrusherBase) {
+            if (!thingPlayer && !bossaction)
+                if (!(line->special & CrusherMonster))
+                    return false; // monsters disallowed
+            if (!line->special_args[0] && ((line->special & 6) != 6)) //jff 2/27/98 all non-manual
+                return false; // generalized types require tag
+            // linefunc = EV_DoGenCrusher;
+        }
+
+        if (linefunc)
+            switch ((line->special & TriggerType) >> TriggerTypeShift) {
+            case PushOnce:
+                if (!side)
+                    if (linefunc(line))
+                        line->special = 0;
+                return true;
+            case PushMany:
+                if (!side)
+                    linefunc(line);
+                return true;
+            case SwitchOnce:
+                if (linefunc(line))
+                    changeSwitchTexture(line, 0);
+                return true;
+            case SwitchMany:
+                if (linefunc(line))
+                    changeSwitchTexture(line, 1);
+                return true;
+            default: // if not a switch/push type, do nothing here
+                return false;
+            }
+    }
 
     // Switches that other things can activate.
     if (!thingPlayer && !bossaction) {
@@ -2159,8 +2268,8 @@ bool PlayManager::useSpecialLine(Mobj* thing, Linedef* line, int side, bool boss
             case 168:
                 // Stop crusher
                 // 168 S1 EV_CeilingCrushStop()
-                // if (EV_CeilingCrushStop(line))
-                //     P_ChangeSwitchTexture(line, 0);
+                if (ceilingCrushStop(line))
+                    changeSwitchTexture(line, 0);
                 return true;
 
             case 169:
@@ -2375,8 +2484,8 @@ bool PlayManager::useSpecialLine(Mobj* thing, Linedef* line, int side, bool boss
             case 188:
                 // Stop crusher
                 // 188 SR EV_CeilingCrushStop()
-                // if (EV_CeilingCrushStop(line))
-                //     P_ChangeSwitchTexture(line, 1);
+                if (ceilingCrushStop(line))
+                    changeSwitchTexture(line, 1);
                 return true;
 
             case 190: //jff 3/15/98 create texture change no motion type
@@ -2648,6 +2757,91 @@ bool PlayManager::ceilingActive(const Sector* sector) const {
 
 bool PlayManager::floorActive(const Sector* sector) const {
     return sector->m_floordata != nullptr || (m_game->hasDemoCompatibility() && sector->m_ceilingdata != nullptr);
+}
+
+bool PlayManager::canUnlockGenDoor(Linedef* line, Player* player) {
+    // does this line special distinguish between skulls and keys?
+    int skulliscard = (line->special & LockedNKeys) >> LockedNKeysShift;
+
+    // determine for each case of lock type if player's keys are adequate
+    switch ((line->special & LockedKey) >> LockedKeyShift) {
+    case AnyKey:
+        if (!player->cards[it_redcard] && !player->cards[it_redskull] && !player->cards[it_bluecard] &&
+            !player->cards[it_blueskull] && !player->cards[it_yellowcard] && !player->cards[it_yellowskull]) {
+            // dsda_AddPlayerMessage(s_PD_ANY, player); TODO sound
+            // S_StartMobjSound(player->mo, sfx_oof); // killough 3/20/98
+            return false;
+        }
+        break;
+    case RCard:
+        if (!player->cards[it_redcard] && (!skulliscard || !player->cards[it_redskull])) {
+            // dsda_AddPlayerMessage(skulliscard ? s_PD_REDK : s_PD_REDC, player);
+            // S_StartMobjSound(player->mo, sfx_oof); // killough 3/20/98
+            return false;
+        }
+        break;
+    case BCard:
+        if (!player->cards[it_bluecard] && (!skulliscard || !player->cards[it_blueskull])) {
+            // dsda_AddPlayerMessage(skulliscard ? s_PD_BLUEK : s_PD_BLUEC, player);
+            // S_StartMobjSound(player->mo, sfx_oof); // killough 3/20/98
+            return false;
+        }
+        break;
+    case YCard:
+        if (!player->cards[it_yellowcard] && (!skulliscard || !player->cards[it_yellowskull])) {
+            // dsda_AddPlayerMessage(skulliscard ? s_PD_YELLOWK : s_PD_YELLOWC, player);
+            // S_StartMobjSound(player->mo, sfx_oof); // killough 3/20/98
+            return false;
+        }
+        break;
+    case RSkull:
+        if (!player->cards[it_redskull] && (!skulliscard || !player->cards[it_redcard])) {
+            // dsda_AddPlayerMessage(skulliscard ? s_PD_REDK : s_PD_REDS, player);
+            // S_StartMobjSound(player->mo, sfx_oof); // killough 3/20/98
+            return false;
+        }
+        break;
+    case BSkull:
+        if (!player->cards[it_blueskull] && (!skulliscard || !player->cards[it_bluecard])) {
+            // dsda_AddPlayerMessage(skulliscard ? s_PD_BLUEK : s_PD_BLUES, player);
+            // S_StartMobjSound(player->mo, sfx_oof); // killough 3/20/98
+            return false;
+        }
+        break;
+    case YSkull:
+        if (!player->cards[it_yellowskull] && (!skulliscard || !player->cards[it_yellowcard])) {
+            // dsda_AddPlayerMessage(skulliscard ? s_PD_YELLOWK : s_PD_YELLOWS, player);
+            // S_StartMobjSound(player->mo, sfx_oof); // killough 3/20/98
+            return false;
+        }
+        break;
+    case AllKeys:
+        if (!skulliscard &&
+            (!player->cards[it_redcard] || !player->cards[it_redskull] || !player->cards[it_bluecard] ||
+             !player->cards[it_blueskull] || !player->cards[it_yellowcard] || !player->cards[it_yellowskull])) {
+            // dsda_AddPlayerMessage(s_PD_ALL6, player);
+            // S_StartMobjSound(player->mo, sfx_oof); // killough 3/20/98
+            return false;
+        }
+        if (skulliscard &&
+            ((!player->cards[it_redcard] && !player->cards[it_redskull]) ||
+             (!player->cards[it_bluecard] && !player->cards[it_blueskull]) ||
+             // e6y
+             // Compatibility with buggy MBF behavior when 3-key door works with only 2 keys
+             // There is no more desync on 10sector.wad\ts27-137.lmp
+             // http://www.doomworld.com/tas/ts27-137.zip
+             (!player->cards[it_yellowcard] &&
+              (m_game->m_compLevel == mbf_compatibility /*&&
+                       !prboom_comp[PC_FORCE_CORRECT_CODE_FOR_3_KEYS_DOORS_IN_MBF].state TODO prboom comp */
+                   ? player->cards[it_yellowskull]
+                   : !player->cards[it_yellowskull])))) {
+            // dsda_AddPlayerMessage(s_PD_ALL3, player);
+            // S_StartMobjSound(player->mo, sfx_oof); // killough 3/20/98
+            return false;
+        }
+        break;
+    }
+    return true;
 }
 
 void PlayManager::spawnPuff(Fixed x, Fixed y, Fixed z) {
@@ -3114,6 +3308,526 @@ int PlayManager::doCeiling(Linedef* line, CeilingType type) {
         m_activeCeilings.push_back(ceiling.get());
     }
 
+    return rtn;
+}
+
+int PlayManager::doGenFloor(Linedef* line) {
+    unsigned value = (unsigned)line->special - GenFloorBase;
+
+    // parse the bit fields in the line's special type
+
+    int Crsh = (value & FloorCrush) >> FloorCrushShift;
+    int ChgT = (value & FloorChange) >> FloorChangeShift;
+    int Targ = (value & FloorTarget) >> FloorTargetShift;
+    int Dirn = (value & FloorDirection) >> FloorDirectionShift;
+    int ChgM = (value & FloorModel) >> FloorModelShift;
+    int Sped = (value & FloorSpeed) >> FloorSpeedShift;
+    int Trig = (value & TriggerType) >> TriggerTypeShift;
+
+    int rtn = 0;
+
+    if ((Trig == PushOnce || Trig == PushMany) && !(line->backsector)) {
+        return rtn;
+    }
+
+    for (Sector* sec : findGenLinSectors((TriggerKind)Trig, line)) {
+        // Do not start another function if floor already moving
+        if (floorActive(sec))
+            continue;
+
+        // new floor thinker
+        rtn = 1;
+        auto floor = std::make_shared<Floor>(m_game);
+        addThinker(floor);
+        sec->m_floordata = floor.get();
+        floor->crush = (Crsh ? DOOM_CRUSH : NO_CRUSH);
+        floor->direction = Dirn ? 1 : -1;
+        floor->sector = sec;
+        floor->texture = sec->floorpic;
+        floor->newspecial.copySpecial(*sec);
+        floor->type = genFloor;
+
+        // set the speed of motion
+        switch (Sped) {
+        case SpeedSlow:
+            floor->speed = FLOORSPEED;
+            break;
+        case SpeedNormal:
+            floor->speed = FLOORSPEED * 2;
+            break;
+        case SpeedFast:
+            floor->speed = FLOORSPEED * 4;
+            break;
+        case SpeedTurbo:
+            floor->speed = FLOORSPEED * 8;
+            break;
+        default:
+            break;
+        }
+
+        // set the destination height
+        switch (Targ) {
+        case FtoHnF:
+            floor->floordestheight = findHighestFloorSurrounding(sec);
+            break;
+        case FtoLnF:
+            floor->floordestheight = findLowestFloorSurrounding(sec);
+            break;
+        case FtoNnF:
+            floor->floordestheight =
+                Dirn ? findNextHighestFloor(sec, sec->floorheight) : findNextLowestFloor(sec, sec->floorheight);
+            break;
+        case FtoLnC:
+            floor->floordestheight = findLowestCeilingSurrounding(sec);
+            break;
+        case FtoC:
+            floor->floordestheight = sec->ceilingheight;
+            break;
+        case FbyST:
+            floor->floordestheight = (floor->sector->floorheight >> FRACBITS) +
+                floor->direction * (findShortestTextureAround(sec) >> FRACBITS);
+            if (floor->floordestheight > 32000) //jff 3/13/98 prevent overflow
+                floor->floordestheight = 32000; // wraparound in floor height
+            if (floor->floordestheight < -32000)
+                floor->floordestheight = -32000;
+            floor->floordestheight.m_value <<= FRACBITS;
+            break;
+        case Fby24:
+            floor->floordestheight = floor->sector->floorheight + floor->direction * 24 * FRACUNIT;
+            break;
+        case Fby32:
+            floor->floordestheight = floor->sector->floorheight + floor->direction * 32 * FRACUNIT;
+            break;
+        default:
+            break;
+        }
+
+        // set texture/type change properties
+        if (ChgT) // if a texture change is indicated
+        {
+            if (ChgM) // if a numeric model change
+            {
+                //jff 5/23/98 find model with ceiling at target height if target
+                //is a ceiling type
+                Sector* sec2 = (Targ == FtoLnC || Targ == FtoC) ? findModelCeilingSector(floor->floordestheight, sec)
+                                                                : findModelFloorSector(floor->floordestheight, sec);
+                if (sec2) {
+                    floor->texture = sec2->floorpic;
+                    switch (ChgT) {
+                    case FChgZero: // zero type
+                        floor->newspecial.resetSpecial();
+                        floor->type = genFloorChg0;
+                        break;
+                    case FChgTyp: // copy type
+                        floor->newspecial.copySpecial(*sec2);
+                        floor->type = genFloorChgT;
+                        break;
+                    case FChgTxt: // leave type be
+                        floor->type = genFloorChg;
+                        break;
+                    default:
+                        break;
+                    }
+                }
+            } else // else if a trigger model change
+            {
+                floor->texture = line->frontsector->floorpic;
+                switch (ChgT) {
+                case FChgZero: // zero type
+                    floor->newspecial.resetSpecial();
+                    floor->type = genFloorChg0;
+                    break;
+                case FChgTyp: // copy type
+                    floor->newspecial.copySpecial(*line->frontsector);
+                    floor->type = genFloorChgT;
+                    break;
+                case FChgTxt: // leave type be
+                    floor->type = genFloorChg;
+                default:
+                    break;
+                }
+            }
+        }
+    }
+    return rtn;
+}
+
+int PlayManager::doGenCeiling(Linedef* line) {
+    unsigned value = (unsigned)line->special - GenCeilingBase;
+
+    // parse the bit fields in the line's special type
+
+    int Crsh = (value & CeilingCrush) >> CeilingCrushShift;
+    int ChgT = (value & CeilingChange) >> CeilingChangeShift;
+    int Targ = (value & CeilingTarget) >> CeilingTargetShift;
+    int Dirn = (value & CeilingDirection) >> CeilingDirectionShift;
+    int ChgM = (value & CeilingModel) >> CeilingModelShift;
+    int Sped = (value & CeilingSpeed) >> CeilingSpeedShift;
+    int Trig = (value & TriggerType) >> TriggerTypeShift;
+
+    int rtn = 0;
+
+    if ((Trig == PushOnce || Trig == PushMany) && !(line->backsector)) {
+        return rtn;
+    }
+
+    for (Sector* sec : findGenLinSectors((TriggerKind)Trig, line)) {
+        // Do not start another function if ceiling already moving
+        if (ceilingActive(sec)) //jff 2/22/98
+            continue;
+
+        // new ceiling thinker
+        rtn = 1;
+        auto ceiling = std::make_shared<Ceiling>(m_game);
+        addThinker(ceiling);
+        sec->m_ceilingdata = ceiling.get(); //jff 2/22/98
+        ceiling->crush = (Crsh ? DOOM_CRUSH : NO_CRUSH);
+        ceiling->direction = Dirn ? 1 : -1;
+        ceiling->sector = sec;
+        ceiling->texture = sec->ceilingpic;
+        ceiling->newspecial.copySpecial(*sec);
+        ceiling->tag = sec->tag;
+        ceiling->type = genCeiling;
+
+        // set speed of motion
+        switch (Sped) {
+        case SpeedSlow:
+            ceiling->speed = CEILSPEED;
+            break;
+        case SpeedNormal:
+            ceiling->speed = CEILSPEED * 2;
+            break;
+        case SpeedFast:
+            ceiling->speed = CEILSPEED * 4;
+            break;
+        case SpeedTurbo:
+            ceiling->speed = CEILSPEED * 8;
+            break;
+        default:
+            break;
+        }
+
+        // set destination target height
+        Fixed targheight = sec->ceilingheight;
+        switch (Targ) {
+        case CtoHnC:
+            targheight = findHighestCeilingSurrounding(sec);
+            break;
+        case CtoLnC:
+            targheight = findLowestCeilingSurrounding(sec);
+            break;
+        case CtoNnC:
+            targheight =
+                Dirn ? findNextHighestCeiling(sec, sec->ceilingheight) : findNextLowestCeiling(sec, sec->ceilingheight);
+            break;
+        case CtoHnF:
+            targheight = findHighestFloorSurrounding(sec);
+            break;
+        case CtoF:
+            targheight = sec->floorheight;
+            break;
+        case CbyST:
+            targheight = (ceiling->sector->ceilingheight >> FRACBITS) +
+                ceiling->direction * (findShortestUpperAround(sec) >> FRACBITS);
+            if (targheight > 32000) //jff 3/13/98 prevent overflow
+                targheight = 32000; // wraparound in ceiling height
+            if (targheight < -32000)
+                targheight = -32000;
+            targheight.m_value <<= FRACBITS;
+            break;
+        case Cby24:
+            targheight = ceiling->sector->ceilingheight + ceiling->direction * 24 * FRACUNIT;
+            break;
+        case Cby32:
+            targheight = ceiling->sector->ceilingheight + ceiling->direction * 32 * FRACUNIT;
+            break;
+        default:
+            break;
+        }
+        if (Dirn)
+            ceiling->topheight = targheight;
+        else
+            ceiling->bottomheight = targheight;
+
+        // set texture/type change properties
+        if (ChgT) // if a texture change is indicated
+        {
+            if (ChgM) // if a numeric model change
+            {
+                //jff 5/23/98 find model with floor at target height if target
+                //is a floor type
+                Sector* sec2 = (Targ == CtoHnF || Targ == CtoF) ? findModelFloorSector(targheight, sec)
+                                                                : findModelCeilingSector(targheight, sec);
+                if (sec2) {
+                    ceiling->texture = sec->ceilingpic;
+                    switch (ChgT) {
+                    case CChgZero: // type is zeroed
+                        ceiling->newspecial.resetSpecial();
+                        ceiling->type = genCeilingChg0;
+                        break;
+                    case CChgTyp: // type is copied
+                        ceiling->newspecial.copySpecial(*sec2);
+                        ceiling->type = genCeilingChgT;
+                        break;
+                    case CChgTxt: // type is left alone
+                        ceiling->type = genCeilingChg;
+                        break;
+                    default:
+                        break;
+                    }
+                }
+            } else // else if a trigger model change
+            {
+                ceiling->texture = line->frontsector->ceilingpic;
+                switch (ChgT) {
+                case CChgZero: // type is zeroed
+                    ceiling->newspecial.resetSpecial();
+                    ceiling->type = genCeilingChg0;
+                    break;
+                case CChgTyp: // type is copied
+                    ceiling->newspecial.copySpecial(*line->frontsector);
+                    ceiling->type = genCeilingChgT;
+                    break;
+                case CChgTxt: // type is left alone
+                    ceiling->type = genCeilingChg;
+                    break;
+                default:
+                    break;
+                }
+            }
+        }
+        m_activeCeilings.push_back(ceiling.get());
+    }
+    return rtn;
+}
+
+int PlayManager::ceilingCrushStop(Linedef* line) {
+    int rtn = 0;
+
+    for (Ceiling* ceiling : m_activeCeilings) {
+        if (ceiling->direction != 0 && ceiling->tag == line->special_args[0]) {
+            ceiling->olddirection = ceiling->direction;
+            ceiling->direction = 0;
+            rtn = 1;
+        }
+    }
+    return rtn;
+}
+
+int PlayManager::doGenDoor(Linedef* line) {
+    unsigned value = (unsigned)line->special - GenDoorBase;
+
+    // parse the bit fields in the line's special type
+
+    int Dely = (value & DoorDelay) >> DoorDelayShift;
+    int Kind = (value & DoorKind) >> DoorKindShift;
+    int Sped = (value & DoorSpeed) >> DoorSpeedShift;
+    int Trig = (value & TriggerType) >> TriggerTypeShift;
+
+    int rtn = 0;
+
+    if ((Trig == PushOnce || Trig == PushMany) && !(line->backsector)) {
+        return rtn;
+    }
+
+    for (Sector* sec : findGenLinSectors((TriggerKind)Trig, line)) {
+        // Do not start another function if ceiling already moving
+        if (ceilingActive(sec)) //jff 2/22/98
+            continue;
+
+        // new door thinker
+        rtn = 1;
+        auto door = std::make_shared<Door>(m_game);
+        addThinker(door);
+        sec->m_ceilingdata = door.get(); //jff 2/22/98
+
+        door->sector = sec;
+        // setup delay for door remaining open/closed
+        switch (Dely) {
+        default:
+        case 0:
+            door->topwait = 35;
+            break;
+        case 1:
+            door->topwait = VDOORWAIT;
+            break;
+        case 2:
+            door->topwait = 2 * VDOORWAIT;
+            break;
+        case 3:
+            door->topwait = 7 * VDOORWAIT;
+            break;
+        }
+
+        // setup speed of door motion
+        switch (Sped) {
+        default:
+        case SpeedSlow:
+            door->speed = VDOORSPEED;
+            break;
+        case SpeedNormal:
+            door->speed = VDOORSPEED * 2;
+            break;
+        case SpeedFast:
+            door->speed = VDOORSPEED * 4;
+            break;
+        case SpeedTurbo:
+            door->speed = VDOORSPEED * 8;
+            break;
+        }
+        door->line = line; // jff 1/31/98 remember line that triggered us
+
+        /* killough 10/98: implement gradual lighting */
+        // TODO
+        door->lighttag = /*!comp[comp_doorlight] && */ (line->special & 6) == 6 && line->special > GenLockedBase
+            ? line->special_args[0]
+            : 0;
+
+        // set kind of door, whether it opens then close, opens, closes etc.
+        // assign target heights accordingly
+        switch (Kind) {
+        case OdCDoor:
+            door->direction = 1;
+            door->topheight = findLowestCeilingSurrounding(sec);
+            door->topheight -= 4 * FRACUNIT;
+            // if (door->topheight != sec->ceilingheight) TODO sound
+            //     S_StartSectorSound(door->sector, Sped >= SpeedFast || comp[comp_sound] ? sfx_bdopn : sfx_doropn);
+            door->type = Sped >= SpeedFast ? genBlazeRaise : genRaise;
+            break;
+        case ODoor:
+            door->direction = 1;
+            door->topheight = findLowestCeilingSurrounding(sec);
+            door->topheight -= 4 * FRACUNIT;
+            // if (door->topheight != sec->ceilingheight)
+            //     S_StartSectorSound(door->sector, Sped >= SpeedFast || comp[comp_sound] ? sfx_bdopn : sfx_doropn);
+            door->type = Sped >= SpeedFast ? genBlazeOpen : genOpen;
+            break;
+        case CdODoor:
+            door->topheight = sec->ceilingheight;
+            door->direction = -1;
+            // S_StartSectorSound(door->sector, Sped >= SpeedFast && !comp[comp_sound] ? sfx_bdcls : sfx_dorcls);
+            door->type = Sped >= SpeedFast ? genBlazeCdO : genCdO;
+            break;
+        case CDoor:
+            door->topheight = findLowestCeilingSurrounding(sec);
+            door->topheight -= 4 * FRACUNIT;
+            door->direction = -1;
+            // S_StartSectorSound(door->sector, Sped >= SpeedFast && !comp[comp_sound] ? sfx_bdcls : sfx_dorcls);
+            door->type = Sped >= SpeedFast ? genBlazeClose : genClose;
+            break;
+        default:
+            break;
+        }
+    }
+    return rtn;
+}
+
+int PlayManager::doGenLift(Linedef* line) {
+    unsigned value = (unsigned)line->special - GenLiftBase;
+
+    // parse the bit fields in the line's special type
+
+    int Targ = (value & LiftTarget) >> LiftTargetShift;
+    int Dely = (value & LiftDelay) >> LiftDelayShift;
+    int Sped = (value & LiftSpeed) >> LiftSpeedShift;
+    int Trig = (value & TriggerType) >> TriggerTypeShift;
+
+    int rtn = 0;
+
+    // Activate all <type> plats that are in_stasis
+
+    if (Targ == LnF2HnF)
+        activateInStasis(line->special_args[0]);
+
+    if ((Trig == PushOnce || Trig == PushMany) && !(line->backsector)) {
+        return rtn;
+    }
+
+    for (Sector* sec : findGenLinSectors((TriggerKind)Trig, line)) {
+        // Do not start another function if floor already moving
+        if (floorActive(sec))
+            continue;
+
+        // Setup the plat thinker
+        rtn = 1;
+        auto plat = std::make_shared<Plat>(m_game);
+        addThinker(plat);
+
+        plat->sector = sec;
+        plat->sector->m_floordata = plat.get();
+        plat->crush = NO_CRUSH;
+        plat->tag = line->special_args[0];
+
+        plat->type = genLift;
+        plat->high = sec->floorheight;
+        plat->status = down;
+
+        // setup the target destination height
+        switch (Targ) {
+        case F2LnF:
+            plat->low = findLowestFloorSurrounding(sec);
+            if (plat->low > sec->floorheight)
+                plat->low = sec->floorheight;
+            break;
+        case F2NnF:
+            plat->low = findNextLowestFloor(sec, sec->floorheight);
+            break;
+        case F2LnC:
+            plat->low = findLowestCeilingSurrounding(sec);
+            if (plat->low > sec->floorheight)
+                plat->low = sec->floorheight;
+            break;
+        case LnF2HnF:
+            plat->type = genPerpetual;
+            plat->low = findLowestFloorSurrounding(sec);
+            if (plat->low > sec->floorheight)
+                plat->low = sec->floorheight;
+            plat->high = findHighestFloorSurrounding(sec);
+            if (plat->high < sec->floorheight)
+                plat->high = sec->floorheight;
+            plat->status = PlatStatus(m_game->m_rng.random(pr_genlift) & 1);
+            break;
+        default:
+            break;
+        }
+
+        // setup the speed of motion
+        switch (Sped) {
+        case SpeedSlow:
+            plat->speed = PLATSPEED * 2;
+            break;
+        case SpeedNormal:
+            plat->speed = PLATSPEED * 4;
+            break;
+        case SpeedFast:
+            plat->speed = PLATSPEED * 8;
+            break;
+        case SpeedTurbo:
+            plat->speed = PLATSPEED * 16;
+            break;
+        default:
+            break;
+        }
+
+        // setup the delay time before the floor returns
+        switch (Dely) {
+        case 0:
+            plat->wait = 1 * 35;
+            break;
+        case 1:
+            plat->wait = PLATWAIT * 35;
+            break;
+        case 2:
+            plat->wait = 5 * 35;
+            break;
+        case 3:
+            plat->wait = 10 * 35;
+            break;
+        }
+
+        // S_StartSectorSound(sec, sfx_pstart); TODO sound
+        m_activePlats.push_back(plat.get()); // add this plat to the list of active plats
+    }
     return rtn;
 }
 

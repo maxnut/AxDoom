@@ -91,7 +91,885 @@ void DoomMapFormat::iterateSpechit(Mobj* thing, Fixed oldx, Fixed oldy) {
 }
 
 void DoomMapFormat::crossSpecialLine(Linedef* line, int side, Mobj* thing, bool bossaction) {
-    // TODO cross special line
+    int ok;
+    auto& p = m_game->m_playManager;
+
+    // dsda_WatchLineActivation(line, thing);
+
+    Player* thingPlayer = dyn_cast<Player>(thing);
+
+    //  Things that should never trigger lines
+    //
+    // e6y: Improved support for Doom v1.2
+    if (m_game->m_compLevel == doom_12_compatibility) {
+        if (line->special > 98 && line->special != 104) {
+            return;
+        }
+    } else {
+        if (!thingPlayer && !bossaction) {
+            // Things that should NOT trigger specials...
+            switch (thing->type) {
+            case MT_ROCKET:
+            case MT_PLASMA:
+            case MT_BFG:
+            case MT_TROOPSHOT:
+            case MT_HEADSHOT:
+            case MT_BRUISERSHOT:
+                return;
+                break;
+
+            default:
+                break;
+            }
+        }
+    }
+
+    //jff 02/04/98 add check here for generalized lindef types
+    if (!m_game->m_compLevel) // generalized types not recognized if old demo
+    {
+        // pointer to line function is NULL by default, set non-null if
+        // line special is walkover generalized linedef type
+        std::function<int(Linedef*)> linefunc = nullptr;
+
+        // check each range of generalized linedefs
+        if ((unsigned)line->special >= GenEnd) {
+            // Out of range for GenFloors
+        } else if ((unsigned)line->special >= GenFloorBase) {
+            if (!thingPlayer && !bossaction)
+                if ((line->special & FloorChange) || !(line->special & FloorModel))
+                    return; // FloorModel is "Allow Monsters" if FloorChange is 0
+            if (!line->special_args[0]) //jff 2/27/98 all walk generalized types require tag
+                return;
+            linefunc = [&](Linedef* line) { return p.doGenFloor(line); };
+        } else if ((unsigned)line->special >= GenCeilingBase) {
+            if (!thingPlayer && !bossaction)
+                if ((line->special & CeilingChange) || !(line->special & CeilingModel))
+                    return; // CeilingModel is "Allow Monsters" if CeilingChange is 0
+            if (!line->special_args[0]) //jff 2/27/98 all walk generalized types require tag
+                return;
+            linefunc = [&](Linedef* line) { return p.doGenCeiling(line); };
+        } else if ((unsigned)line->special >= GenDoorBase) {
+            if (!thingPlayer && !bossaction) {
+                if (!(line->special & DoorMonster))
+                    return; // monsters disallowed from this door
+                if (line->flags & ML_SECRET) // they can't open secret doors either
+                    return;
+            }
+            if (!line->special_args[0]) //3/2/98 move outside the monster check
+                return;
+            linefunc = [&](Linedef* line) { return p.doGenDoor(line); };
+        } else if ((unsigned)line->special >= GenLockedBase) {
+            if (!thingPlayer || bossaction) // boss actions can't handle locked doors
+                return; // monsters disallowed from unlocking doors
+            if (((line->special & TriggerType) == WalkOnce) ||
+                ((line->special & TriggerType) ==
+                 WalkMany)) { //jff 4/1/98 check for being a walk type before reporting door type
+                if (!p.canUnlockGenDoor(line, thingPlayer))
+                    return;
+            } else
+                return;
+            // linefunc = EV_DoGenLockedDoor;
+        } else if ((unsigned)line->special >= GenLiftBase) {
+            if (!thingPlayer && !bossaction)
+                if (!(line->special & LiftMonster))
+                    return; // monsters disallowed
+            if (!line->special_args[0]) //jff 2/27/98 all walk generalized types require tag
+                return;
+            linefunc = [&](Linedef* line) { return p.doGenLift(line); };
+        } else if ((unsigned)line->special >= GenStairsBase) {
+            if (!thingPlayer && !bossaction)
+                if (!(line->special & StairMonster))
+                    return; // monsters disallowed
+            if (!line->special_args[0]) //jff 2/27/98 all walk generalized types require tag
+                return;
+            // linefunc = EV_DoGenStairs;
+        } else if (m_game->isMBF21() && (unsigned)line->special >= GenCrusherBase) {
+            // haleyjd 06/09/09: This was completely forgotten in BOOM, disabling
+            // all generalized walk-over crusher types!
+            if (!thingPlayer && !bossaction)
+                if (!(line->special & StairMonster))
+                    return; // monsters disallowed
+            if (!line->special_args[0]) //jff 2/27/98 all walk generalized types require tag
+                return;
+            // linefunc = EV_DoGenCrusher;
+        }
+
+        if (linefunc) // if it was a valid generalized type
+            switch ((line->special & TriggerType) >> TriggerTypeShift) {
+            case WalkOnce:
+                if (linefunc(line))
+                    line->special = 0; // clear special if a walk once type
+                return;
+            case WalkMany:
+                linefunc(line);
+                return;
+            default: // if not a walk type, do nothing here
+                return;
+            }
+    }
+
+    if (!thingPlayer || bossaction) {
+        ok = bossaction;
+        switch (line->special) {
+        // teleporters are blocked for boss actions.
+        case 39: // teleport trigger
+        case 97: // teleport retrigger
+        case 125: // teleport monsteronly trigger
+        case 126: // teleport monsteronly retrigger
+            //jff 3/5/98 add ability of monsters etc. to use teleporters
+        case 208: //silent thing teleporters
+        case 207:
+        case 243: //silent line-line teleporter
+        case 244: //jff 3/6/98 make fit within DCK's 256 linedef types
+        case 262: //jff 4/14/98 add monster only
+        case 263: //jff 4/14/98 silent thing,line,line rev types
+        case 264: //jff 4/14/98 plus player/monster silent line
+        case 265: //            reversed types
+        case 266:
+        case 267:
+        case 268:
+        case 269:
+            if (bossaction)
+                return;
+
+        case 4: // raise door
+        case 10: // plat down-wait-up-stay trigger
+        case 88: // plat down-wait-up-stay retrigger
+            ok = 1;
+            break;
+        }
+        if (!ok)
+            return;
+    }
+
+    if (!p.checkTag(line)) //jff 2/27/98 disallow zero tag on some types
+        return;
+
+    // Dispatch on the line special value to the line's action routine
+    // If a once only function, and successful, clear the line special
+
+    switch (line->special) {
+        // Regular walk once triggers
+
+    case 2:
+        // Open Door
+        if (p.doDoor(line, openDoor) || m_game->hasDemoCompatibility())
+            line->special = 0;
+        break;
+
+    case 3:
+        // Close Door
+        if (p.doDoor(line, closeDoor) || m_game->hasDemoCompatibility())
+            line->special = 0;
+        break;
+
+    case 4:
+        // Raise Door
+        if (p.doDoor(line, normal) || m_game->hasDemoCompatibility())
+            line->special = 0;
+        break;
+
+    case 5:
+        // Raise Floor
+        if (p.doFloor(line, raiseFloor) || m_game->hasDemoCompatibility())
+            line->special = 0;
+        break;
+
+    case 6:
+        // Fast Ceiling Crush & Raise
+        if (p.doCeiling(line, fastCrushAndRaise) || m_game->hasDemoCompatibility())
+            line->special = 0;
+        break;
+
+    case 8:
+        // Build Stairs
+        // if (EV_BuildStairs(line, build8) || m_game->hasDemoCompatibility())
+        //     line->special = 0;
+        break;
+
+    case 10:
+        // PlatDownWaitUp
+        if (p.doPlat(line, downWaitUpStay, 0) || m_game->hasDemoCompatibility())
+            line->special = 0;
+        break;
+
+    case 12:
+        // Light Turn On - brightest near
+        // if (EV_LightTurnOn(line, 0) || m_game->hasDemoCompatibility()) TODO light turn on
+        //     line->special = 0;
+        break;
+
+    case 13:
+        // Light Turn On 255
+        // if (EV_LightTurnOn(line, 255) || m_game->hasDemoCompatibility())
+        //     line->special = 0;
+        break;
+
+    case 16:
+        // Close Door 30
+        if (p.doDoor(line, close30ThenOpen) || m_game->hasDemoCompatibility())
+            line->special = 0;
+        break;
+
+    case 17:
+        // Start Light Strobing
+        // if (EV_StartLightStrobing(line) || m_game->hasDemoCompatibility())
+        //     line->special = 0;
+        break;
+
+    case 19:
+        // Lower Floor
+        if (p.doFloor(line, lowerFloor) || m_game->hasDemoCompatibility())
+            line->special = 0;
+        break;
+
+    case 22:
+        // Raise floor to nearest height and change texture
+        if (p.doPlat(line, raiseToNearestAndChange, 0) || m_game->hasDemoCompatibility())
+            line->special = 0;
+        break;
+
+    case 25:
+        // Ceiling Crush and Raise
+        if (p.doCeiling(line, crushAndRaise) || m_game->hasDemoCompatibility())
+            line->special = 0;
+        break;
+
+    case 30:
+        // Raise floor to shortest texture height
+        //  on either side of lines.
+        if (p.doFloor(line, raiseToTexture) || m_game->hasDemoCompatibility())
+            line->special = 0;
+        break;
+
+    case 35:
+        // Lights Very Dark
+        // if (EV_LightTurnOn(line, 35) || m_game->hasDemoCompatibility())
+        //     line->special = 0;
+        break;
+
+    case 36:
+        // Lower Floor (TURBO)
+        if (p.doFloor(line, turboLower) || m_game->hasDemoCompatibility())
+            line->special = 0;
+        break;
+
+    case 37:
+        // LowerAndChange
+        if (p.doFloor(line, lowerAndChange) || m_game->hasDemoCompatibility())
+            line->special = 0;
+        break;
+
+    case 38:
+        // Lower Floor To Lowest
+        if (p.doFloor(line, lowerFloorToLowest) || m_game->hasDemoCompatibility())
+            line->special = 0;
+        break;
+
+    case 39:
+        // TELEPORT! //jff 02/09/98 fix using up with wrong side crossing
+        if (m_game->m_mapFormat->evTeleport(0, line->special_args[0], line, side, thing, TELF_VANILLA) || m_game->hasDemoCompatibility())
+            line->special = 0;
+        break;
+
+    case 40:
+        // RaiseCeilingLowerFloor
+        if (m_game->hasDemoCompatibility()) {
+            p.doCeiling(line, raiseToHighest);
+            p.doFloor(line, lowerFloorToLowest); //jff 02/12/98 doesn't work
+            line->special = 0;
+        } else if (p.doCeiling(line, raiseToHighest))
+            line->special = 0;
+        break;
+
+    case 44:
+        // Ceiling Crush
+        if (p.doCeiling(line, lowerAndCrush) || m_game->hasDemoCompatibility())
+            line->special = 0;
+        break;
+
+    case 52:
+        // EXIT!
+        // killough 10/98: prevent zombies from exiting levels
+        // if (bossaction || (!(thingPlayer && thingPlayer->health <= 0 /*&& !comp[comp_zombie] TODO comp*/)))
+            // G_ExitLevel(0);
+        break;
+
+    case 53:
+        // Perpetual Platform Raise
+        if (p.doPlat(line, perpetualRaise, 0) || m_game->hasDemoCompatibility())
+            line->special = 0;
+        break;
+
+    case 54:
+        // Platform Stop
+        if (p.stopPlat(line) || m_game->hasDemoCompatibility())
+            line->special = 0;
+        break;
+
+    case 56:
+        // Raise Floor Crush
+        if (p.doFloor(line, raiseFloorCrush) || m_game->hasDemoCompatibility())
+            line->special = 0;
+        break;
+
+    case 57:
+        // Ceiling Crush Stop
+        if (p.ceilingCrushStop(line) || m_game->hasDemoCompatibility())
+            line->special = 0;
+        break;
+
+    case 58:
+        // Raise Floor 24
+        if (p.doFloor(line, raiseFloor24) || m_game->hasDemoCompatibility())
+            line->special = 0;
+        break;
+
+    case 59:
+        // Raise Floor 24 And Change
+        if (p.doFloor(line, raiseFloor24AndChange) || m_game->hasDemoCompatibility())
+            line->special = 0;
+        break;
+
+    case 100:
+        // Build Stairs Turbo 16
+        // if (EV_BuildStairs(line, turbo16) || m_game->hasDemoCompatibility())
+        //     line->special = 0;
+        break;
+
+    case 104:
+        // Turn lights off in sector(tag)
+        // if (EV_TurnTagLightsOff(line) || m_game->hasDemoCompatibility())
+        //     line->special = 0;
+        break;
+
+    case 108:
+        // Blazing Door Raise (faster than TURBO!)
+        if (p.doDoor(line, blazeRaise) || m_game->hasDemoCompatibility())
+            line->special = 0;
+        break;
+
+    case 109:
+        // Blazing Door Open (faster than TURBO!)
+        if (p.doDoor(line, blazeOpen) || m_game->hasDemoCompatibility())
+            line->special = 0;
+        break;
+
+    case 110:
+        // Blazing Door Close (faster than TURBO!)
+        if (p.doDoor(line, blazeClose) || m_game->hasDemoCompatibility())
+            line->special = 0;
+        break;
+
+    case 119:
+        // Raise floor to nearest surr. floor
+        if (p.doFloor(line, raiseFloorToNearest) || m_game->hasDemoCompatibility())
+            line->special = 0;
+        break;
+
+    case 121:
+        // Blazing PlatDownWaitUpStay
+        if (p.doPlat(line, blazeDWUS, 0) || m_game->hasDemoCompatibility())
+            line->special = 0;
+        break;
+
+    case 124:
+        // Secret EXIT
+        // killough 10/98: prevent zombies from exiting levels
+        // CPhipps - change for lxdoom's compatibility handling
+        // if (bossaction || (!(thingPlayer && thingPlayer->health <= 0 /*&& !comp[comp_zombie] TODO comp */)))
+            // G_SecretExitLevel(0);
+        break;
+
+    case 125:
+        // TELEPORT MonsterONLY
+        if (!thingPlayer &&
+            (m_game->m_mapFormat->evTeleport(0, line->special_args[0], line, side, thing, TELF_VANILLA) || m_game->hasDemoCompatibility()))
+            line->special = 0;
+        break;
+
+    case 130:
+        // Raise Floor Turbo
+        if (p.doFloor(line, raiseFloorTurbo) || m_game->hasDemoCompatibility())
+            line->special = 0;
+        break;
+
+    case 141:
+        // Silent Ceiling Crush & Raise
+        if (p.doCeiling(line, silentCrushAndRaise) || m_game->hasDemoCompatibility())
+            line->special = 0;
+        break;
+
+        // Regular walk many retriggerable
+
+    case 72:
+        // Ceiling Crush
+        p.doCeiling(line, lowerAndCrush);
+        break;
+
+    case 73:
+        // Ceiling Crush and Raise
+        p.doCeiling(line, crushAndRaise);
+        break;
+
+    case 74:
+        // Ceiling Crush Stop
+        p.ceilingCrushStop(line);
+        break;
+
+    case 75:
+        // Close Door
+        p.doDoor(line, closeDoor);
+        break;
+
+    case 76:
+        // Close Door 30
+        p.doDoor(line, close30ThenOpen);
+        break;
+
+    case 77:
+        // Fast Ceiling Crush & Raise
+        p.doCeiling(line, fastCrushAndRaise);
+        break;
+
+    case 79:
+        // Lights Very Dark
+        // EV_LightTurnOn(line, 35);
+        break;
+
+    case 80:
+        // Light Turn On - brightest near
+        // EV_LightTurnOn(line, 0);
+        break;
+
+    case 81:
+        // Light Turn On 255
+        // EV_LightTurnOn(line, 255);
+        break;
+
+    case 82:
+        // Lower Floor To Lowest
+        p.doFloor(line, lowerFloorToLowest);
+        break;
+
+    case 83:
+        // Lower Floor
+        p.doFloor(line, lowerFloor);
+        break;
+
+    case 84:
+        // LowerAndChange
+        p.doFloor(line, lowerAndChange);
+        break;
+
+    case 86:
+        // Open Door
+        p.doDoor(line, openDoor);
+        break;
+
+    case 87:
+        // Perpetual Platform Raise
+        p.doPlat(line, perpetualRaise, 0);
+        break;
+
+    case 88:
+        // PlatDownWaitUp
+        p.doPlat(line, downWaitUpStay, 0);
+        break;
+
+    case 89:
+        // Platform Stop
+        p.stopPlat(line);
+        break;
+
+    case 90:
+        // Raise Door
+        p.doDoor(line, normal);
+        break;
+
+    case 91:
+        // Raise Floor
+        p.doFloor(line, raiseFloor);
+        break;
+
+    case 92:
+        // Raise Floor 24
+        p.doFloor(line, raiseFloor24);
+        break;
+
+    case 93:
+        // Raise Floor 24 And Change
+        p.doFloor(line, raiseFloor24AndChange);
+        break;
+
+    case 94:
+        // Raise Floor Crush
+        p.doFloor(line, raiseFloorCrush);
+        break;
+
+    case 95:
+        // Raise floor to nearest height
+        // and change texture.
+        p.doPlat(line, raiseToNearestAndChange, 0);
+        break;
+
+    case 96:
+        // Raise floor to shortest texture height
+        // on either side of lines.
+        p.doFloor(line, raiseToTexture);
+        break;
+
+    case 97:
+        // TELEPORT!
+        m_game->m_mapFormat->evTeleport(0, line->special_args[0], line, side, thing, TELF_VANILLA);
+        break;
+
+    case 98:
+        // Lower Floor (TURBO)
+        p.doFloor(line, turboLower);
+        break;
+
+    case 105:
+        // Blazing Door Raise (faster than TURBO!)
+        p.doDoor(line, blazeRaise);
+        break;
+
+    case 106:
+        // Blazing Door Open (faster than TURBO!)
+        p.doDoor(line, blazeOpen);
+        break;
+
+    case 107:
+        // Blazing Door Close (faster than TURBO!)
+        p.doDoor(line, blazeClose);
+        break;
+
+    case 120:
+        // Blazing PlatDownWaitUpStay.
+        p.doPlat(line, blazeDWUS, 0);
+        break;
+
+    case 126:
+        // TELEPORT MonsterONLY.
+        if (!thingPlayer)
+            m_game->m_mapFormat->evTeleport(0, line->special_args[0], line, side, thing, TELF_VANILLA);
+        break;
+
+    case 128:
+        // Raise To Nearest Floor
+        p.doFloor(line, raiseFloorToNearest);
+        break;
+
+    case 129:
+        // Raise Floor Turbo
+        p.doFloor(line, raiseFloorTurbo);
+        break;
+
+        // Extended walk triggers
+
+        // jff 1/29/98 added new linedef types to fill all functions out so that
+        // all have varieties SR, S1, WR, W1
+
+        // killough 1/31/98: "factor out" compatibility test, by
+        // adding inner switch qualified by compatibility flag.
+        // relax test to m_game->hasDemoCompatibility()
+
+        // killough 2/16/98: Fix problems with W1 types being cleared too early
+
+    default:
+        if (!m_game->hasDemoCompatibility())
+            switch (line->special) {
+                // Extended walk once triggers
+
+            case 142:
+                // Raise Floor 512
+                // 142 W1  p.doFloor(raiseFloor512)
+                if (p.doFloor(line, raiseFloor512))
+                    line->special = 0;
+                break;
+
+            case 143:
+                // Raise Floor 24 and change
+                // 143 W1  p.doPlat(raiseAndChange,24)
+                if (p.doPlat(line, raiseAndChange, 24))
+                    line->special = 0;
+                break;
+
+            case 144:
+                // Raise Floor 32 and change
+                // 144 W1  p.doPlat(raiseAndChange,32)
+                if (p.doPlat(line, raiseAndChange, 32))
+                    line->special = 0;
+                break;
+
+            case 145:
+                // Lower Ceiling to Floor
+                // 145 W1  p.doCeiling(lowerToFloor)
+                if (p.doCeiling(line, lowerToFloor))
+                    line->special = 0;
+                break;
+
+            case 146:
+                // Lower Pillar, Raise Donut
+                // 146 W1  EV_DoDonut()
+                // if (EV_DoDonut(line))
+                //     line->special = 0;
+                break;
+
+            case 199:
+                // Lower ceiling to lowest surrounding ceiling
+                // 199 W1 p.doCeiling(lowerToLowest)
+                if (p.doCeiling(line, lowerToLowest))
+                    line->special = 0;
+                break;
+
+            case 200:
+                // Lower ceiling to highest surrounding floor
+                // 200 W1 p.doCeiling(lowerToMaxFloor)
+                if (p.doCeiling(line, lowerToMaxFloor))
+                    line->special = 0;
+                break;
+
+            case 207:
+                // killough 2/16/98: W1 silent teleporter (normal kind)
+                if (m_game->m_mapFormat->evTeleport(0, line->special_args[0], line, side, thing, TELF_SILENT))
+                    line->special = 0;
+                break;
+
+                //jff 3/16/98 renumber 215->153
+            case 153: //jff 3/15/98 create texture change no motion type
+                // Texture/Type Change Only (Trig)
+                // 153 W1 Change Texture/Type Only
+                // if (EV_DoChange(line, trigChangeOnly, line->special_args[0]))
+                //     line->special = 0;
+                break;
+
+            case 239: //jff 3/15/98 create texture change no motion type
+                // Texture/Type Change Only (Numeric)
+                // 239 W1 Change Texture/Type Only
+                // if (EV_DoChange(line, numChangeOnly, line->special_args[0]))
+                //     line->special = 0;
+                break;
+
+            case 219:
+                // Lower floor to next lower neighbor
+                // 219 W1 Lower Floor Next Lower Neighbor
+                if (p.doFloor(line, lowerFloorToNearest))
+                    line->special = 0;
+                break;
+
+            case 227:
+                // Raise elevator next floor
+                // 227 W1 Raise Elevator next floor
+                // if (EV_DoElevator(line, elevateUp))
+                //     line->special = 0;
+                break;
+
+            case 231:
+                // Lower elevator next floor
+                // 231 W1 Lower Elevator next floor
+                // if (EV_DoElevator(line, elevateDown))
+                //     line->special = 0;
+                break;
+
+            case 235:
+                // Elevator to current floor
+                // 235 W1 Elevator to current floor
+                // if (EV_DoElevator(line, elevateCurrent))
+                //     line->special = 0;
+                break;
+
+            case 243: //jff 3/6/98 make fit within DCK's 256 linedef types
+                // killough 2/16/98: W1 silent teleporter (linedef-linedef kind)
+                // if (EV_SilentLineTeleport(line, side, thing, line->special_args[0], false))
+                //     line->special = 0;
+                break;
+
+            case 262: //jff 4/14/98 add silent line-line reversed
+                // if (EV_SilentLineTeleport(line, side, thing, line->special_args[0], true))
+                //     line->special = 0;
+                break;
+
+            case 264: //jff 4/14/98 add monster-only silent line-line reversed
+                // if (!thingPlayer && EV_SilentLineTeleport(line, side, thing, line->special_args[0], true))
+                //     line->special = 0;
+                break;
+
+            case 266: //jff 4/14/98 add monster-only silent line-line
+                // if (!thingPlayer && EV_SilentLineTeleport(line, side, thing, line->special_args[0], false))
+                //     line->special = 0;
+                break;
+
+            case 268: //jff 4/14/98 add monster-only silent
+                if (!thingPlayer && m_game->m_mapFormat->evTeleport(0, line->special_args[0], line, side, thing, TELF_SILENT))
+                    line->special = 0;
+                break;
+
+                //jff 1/29/98 end of added W1 linedef types
+
+                // Extended walk many retriggerable
+
+                //jff 1/29/98 added new linedef types to fill all functions
+                //out so that all have varieties SR, S1, WR, W1
+
+            case 147:
+                // Raise Floor 512
+                // 147 WR  p.doFloor(raiseFloor512)
+                p.doFloor(line, raiseFloor512);
+                break;
+
+            case 148:
+                // Raise Floor 24 and Change
+                // 148 WR  p.doPlat(raiseAndChange,24)
+                p.doPlat(line, raiseAndChange, 24);
+                break;
+
+            case 149:
+                // Raise Floor 32 and Change
+                // 149 WR  p.doPlat(raiseAndChange,32)
+                p.doPlat(line, raiseAndChange, 32);
+                break;
+
+            case 150:
+                // Start slow silent crusher
+                // 150 WR  p.doCeiling(silentCrushAndRaise)
+                p.doCeiling(line, silentCrushAndRaise);
+                break;
+
+            case 151:
+                // RaiseCeilingLowerFloor
+                // 151 WR  p.doCeiling(raiseToHighest),
+                //         p.doFloor(lowerFloortoLowest)
+                p.doCeiling(line, raiseToHighest);
+                p.doFloor(line, lowerFloorToLowest);
+                break;
+
+            case 152:
+                // Lower Ceiling to Floor
+                // 152 WR  p.doCeiling(lowerToFloor)
+                p.doCeiling(line, lowerToFloor);
+                break;
+
+                //jff 3/16/98 renumber 153->256
+            case 256:
+                // Build stairs, step 8
+                // 256 WR EV_BuildStairs(build8)
+                // EV_BuildStairs(line, build8);
+                break;
+
+                //jff 3/16/98 renumber 154->257
+            case 257:
+                // Build stairs, step 16
+                // 257 WR EV_BuildStairs(turbo16)
+                // EV_BuildStairs(line, turbo16);
+                break;
+
+            case 155:
+                // Lower Pillar, Raise Donut
+                // 155 WR  EV_DoDonut()
+                // EV_DoDonut(line);
+                break;
+
+            case 156:
+                // Start lights strobing
+                // 156 WR Lights EV_StartLightStrobing()
+                // EV_StartLightStrobing(line);
+                break;
+
+            case 157:
+                // Lights to dimmest near
+                // 157 WR Lights EV_TurnTagLightsOff()
+                // EV_TurnTagLightsOff(line);
+                break;
+
+            case 201:
+                // Lower ceiling to lowest surrounding ceiling
+                // 201 WR p.doCeiling(lowerToLowest)
+                p.doCeiling(line, lowerToLowest);
+                break;
+
+            case 202:
+                // Lower ceiling to highest surrounding floor
+                // 202 WR p.doCeiling(lowerToMaxFloor)
+                p.doCeiling(line, lowerToMaxFloor);
+                break;
+
+            case 208:
+                // killough 2/16/98: WR silent teleporter (normal kind)
+                m_game->m_mapFormat->evTeleport(0, line->special_args[0], line, side, thing, TELF_SILENT);
+                break;
+
+            case 212: //jff 3/14/98 create instant toggle floor type
+                // Toggle floor between C and F instantly
+                // 212 WR Instant Toggle Floor
+                p.doPlat(line, toggleUpDn, 0);
+                break;
+
+            //jff 3/16/98 renumber 216->154
+            case 154: //jff 3/15/98 create texture change no motion type
+                // Texture/Type Change Only (Trigger)
+                // 154 WR Change Texture/Type Only
+                // EV_DoChange(line, trigChangeOnly, line->special_args[0]);
+                break;
+
+            case 240: //jff 3/15/98 create texture change no motion type
+                // Texture/Type Change Only (Numeric)
+                // 240 WR Change Texture/Type Only
+                // EV_DoChange(line, numChangeOnly, line->special_args[0]);
+                break;
+
+            case 220:
+                // Lower floor to next lower neighbor
+                // 220 WR Lower Floor Next Lower Neighbor
+                p.doFloor(line, lowerFloorToNearest);
+                break;
+
+            case 228:
+                // Raise elevator next floor
+                // 228 WR Raise Elevator next floor
+                // EV_DoElevator(line, elevateUp);
+                break;
+
+            case 232:
+                // Lower elevator next floor
+                // 232 WR Lower Elevator next floor
+                // EV_DoElevator(line, elevateDown);
+                break;
+
+            case 236:
+                // Elevator to current floor
+                // 236 WR Elevator to current floor
+                // EV_DoElevator(line, elevateCurrent);
+                break;
+
+            case 244: //jff 3/6/98 make fit within DCK's 256 linedef types
+                // killough 2/16/98: WR silent teleporter (linedef-linedef kind)
+                // EV_SilentLineTeleport(line, side, thing, line->special_args[0], false);
+                break;
+
+            case 263: //jff 4/14/98 add silent line-line reversed
+                // EV_SilentLineTeleport(line, side, thing, line->special_args[0], true);
+                break;
+
+            case 265: //jff 4/14/98 add monster-only silent line-line reversed
+                // if (!thingPlayer)
+                //     EV_SilentLineTeleport(line, side, thing, line->special_args[0], true);
+                break;
+
+            case 267: //jff 4/14/98 add monster-only silent line-line
+                // if (!thingPlayer)
+                //     EV_SilentLineTeleport(line, side, thing, line->special_args[0], false);
+                break;
+
+            case 269: //jff 4/14/98 add monster-only silent
+                if (!thingPlayer)
+                    m_game->m_mapFormat->evTeleport(0, line->special_args[0], line, side, thing, TELF_SILENT);
+                break;
+
+                //jff 1/29/98 end of added WR linedef types
+            }
+        break;
+    }
 }
 
 int DoomMapFormat::pointOnDivlineSide(Fixed x, Fixed y, const Divline& line) {
@@ -371,7 +1249,7 @@ void DoomMapFormat::platRaise(Plat* plat) {
 
             if (m_game->hasDemoCompatibility() &&
                 (plat->type == raiseToNearestAndChange || plat->type == raiseAndChange)) {
-                // For these types vanilla did not initialize plat->low in EV_DoPlat,
+                // For these types vanilla did not initialize plat->low in p.doPlat,
                 // so they may descend to any depth, or not at all.
                 // See https://sourceforge.net/p/prboom-plus/bugs/211/ .
                 // lprintf(LO_WARN,

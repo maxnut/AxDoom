@@ -63,7 +63,8 @@ Mesher::Mesher(const wad::Map& map, const doom::Map& dmap, Buffer sectorBuffer)
     }
 
     for (auto& line : map.getLinedefs()) {
-        if (s_moving.contains(line.m_type) || line.m_type >= doom::GenCrusherBase) {
+        if(line.m_type == 0) continue;
+        if (s_moving.contains(line.m_type) || (line.m_type >= doom::GenCrusherBase && ((int)line.m_type < doom::GenLockedBase || (int)line.m_type >= doom::GenCeilingBase))) {
             for (auto& sec : tags.at(line.m_sectorTag))
                 m_movingSectors.insert(sec);
         } else if (line.m_backSidedef != 0xFFFF && s_manualDoors.contains(line.m_type)) {
@@ -581,12 +582,12 @@ OptimizedWalls Mesher::optimizeWalls(std::vector<WallResult> meshes) {
 
 struct GroundKey {
     bool operator==(const GroundKey& other) const {
-        return m_material == other.m_material && m_floor == other.m_floor &&
+        return m_material == other.m_material && m_ceiling == other.m_ceiling &&
             m_sectorIdentifier == other.m_sectorIdentifier;
     }
 
     Material* m_material = nullptr;
-    bool m_floor = false;
+    bool m_ceiling = false;
     int64_t m_sectorIdentifier = 0;
 };
 
@@ -594,7 +595,7 @@ template <> struct std::hash<GroundKey> {
     std::size_t operator()(GroundKey const& s) const noexcept {
         size_t seed = 0;
         nvrhi::hash_combine(seed, s.m_material);
-        nvrhi::hash_combine(seed, s.m_floor);
+        nvrhi::hash_combine(seed, s.m_ceiling);
         nvrhi::hash_combine(seed, s.m_sectorIdentifier);
         return seed;
     }

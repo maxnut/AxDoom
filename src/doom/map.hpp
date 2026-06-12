@@ -50,7 +50,7 @@ public:
     bool tryMove(Mobj* thing, Fixed x, Fixed y, bool dropoff);
     int untouched(Linedef& line);
     int getMoveFactor(Mobj* mo, int* frictionp);
-    const std::vector<Sector*> getSectorsForTag(int64_t tag) { return m_sectorsForTag.at(tag); }
+    const std::vector<Sector*>& getSectorsForTag(int64_t tag) { return m_sectorsForTag.at(tag); }
     Fixed aimLineAttack(Mobj* t1, Angle angle, Fixed distance, uint64_t mask);
 
 private:

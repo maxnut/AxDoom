@@ -271,6 +271,12 @@ struct NewSpecial {
         flags |= sector.flags & SECF_TRANSFERMASK;
     }
 
+    void resetSpecial() {
+        special = 0;
+        damage = {0};
+        flags &= ~SECF_TRANSFERMASK;
+    }
+
     short special = 0;
     unsigned int flags = 0;
     Damage damage;
@@ -432,6 +438,127 @@ enum CrushMode {
     crushDoom = 0,
     crushHexen = 1,
     crushSlowdown = 2,
+};
+
+enum TriggerKind {
+    WalkOnce,
+    WalkMany,
+    SwitchOnce,
+    SwitchMany,
+    GunOnce,
+    GunMany,
+    PushOnce,
+    PushMany,
+};
+
+enum MotionSpeed {
+    SpeedSlow,
+    SpeedNormal,
+    SpeedFast,
+    SpeedTurbo,
+};
+
+enum FloorTarget {
+    FtoHnF,
+    FtoLnF,
+    FtoNnF,
+    FtoLnC,
+    FtoC,
+    FbyST,
+    Fby24,
+    Fby32,
+};
+
+enum FloorChange {
+    FNoChg,
+    FChgZero,
+    FChgTxt,
+    FChgTyp,
+};
+
+enum CeilingTarget {
+    CtoHnC,
+    CtoLnC,
+    CtoNnC,
+    CtoHnF,
+    CtoF,
+    CbyST,
+    Cby24,
+    Cby32,
+};
+
+// define names for the Changer Type field of the general ceiling
+
+enum CeilingChange {
+    CNoChg,
+    CChgZero,
+    CChgTxt,
+    CChgTyp,
+};
+
+// define names for the Change Model field of the general ceiling
+
+enum CeilingModel {
+    CTriggerModel,
+    CNumericModel,
+};
+
+// define names for the Target field of the general lift
+
+enum LiftTarget {
+    F2LnF,
+    F2NnF,
+    F2LnC,
+    LnF2HnF,
+};
+
+// define names for the door Kind field of the general ceiling
+
+enum DoorKind {
+    OdCDoor,
+    ODoor,
+    CdODoor,
+    CDoor,
+};
+
+// define names for the locked door Kind field of the general ceiling
+
+enum KeyKind {
+    AnyKey,
+    RCard,
+    BCard,
+    YCard,
+    RSkull,
+    BSkull,
+    YSkull,
+    AllKeys,
+};
+
+enum StairType {
+    build8, // slowly build by 8
+    turbo16, // quickly build by 16
+
+    // heretic
+    heretic_build8,
+    heretic_turbo16,
+
+    // zdoom
+    stairBuildDown,
+    stairBuildUp,
+};
+
+#define STAIR_USE_SPECIALS 1
+#define STAIR_SYNC 2
+#define STAIR_CRUSH 4
+
+enum ElevatorType {
+    elevateUp,
+    elevateDown,
+    elevateCurrent,
+
+    // zdoom
+    elevateLower,
+    elevateRaise,
 };
 
 constexpr int NO_CRUSH = -1;

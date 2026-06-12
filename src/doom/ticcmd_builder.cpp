@@ -2,12 +2,16 @@
 #include "doom/event.hpp"
 #include "doom/ticcmd.hpp"
 #include "game.hpp"
-#include <iostream>
 
 namespace doom {
 
 constexpr int SLOWTURNTICS = 6;
 constexpr short QUICKREVERSE = (short)32768;
+
+constexpr Key TURN_LEFT = Key::E;
+constexpr Key TURN_RIGHT = Key::Q;
+constexpr Key WALK = Key::Left_shift;
+constexpr Key USE = Key::Space;
 
 static inline signed char fudgef(signed char b) {
     /*e6y
@@ -35,11 +39,11 @@ void TicCmdBuilder::buildTicCmd(TicCmd& cmd) {
 
     bool autoRun = true;
     bool strafe = input.isMouseHeld(MouseButton::Right);
-    bool speed = input.isKeyHeld(Key::Left_control) ? !autoRun : autoRun;
+    bool speed = input.isKeyHeld(WALK) ? !autoRun : autoRun;
 
     int forward = 0, side = 0;
 
-    if (input.isKeyHeld(Key::Space) || input.isKeyHeld(Key::Left_shift)) {
+    if (input.isKeyHeld(TURN_LEFT) || input.isKeyHeld(TURN_RIGHT)) {
         m_turnHeld++;
     } else {
         m_turnHeld = 0;
@@ -65,14 +69,14 @@ void TicCmdBuilder::buildTicCmd(TicCmd& cmd) {
     // let movement keys cancel each other out
 
     if (strafe) {
-        if (input.isKeyHeld(Key::Space))
+        if (input.isKeyHeld(TURN_RIGHT))
             side += m_sideMove[speed];
-        if (input.isKeyHeld(Key::Left_shift))
+        if (input.isKeyHeld(TURN_LEFT))
             side -= m_sideMove[speed];
     } else {
-        if (input.isKeyHeld(Key::Space))
+        if (input.isKeyHeld(TURN_RIGHT))
             cmd.angleturn -= m_angleTurn[tspeed];
-        if (input.isKeyHeld(Key::Left_shift))
+        if (input.isKeyHeld(TURN_LEFT))
             cmd.angleturn += m_angleTurn[tspeed];
     }
 
@@ -255,7 +259,7 @@ void TicCmdBuilder::buildTicCmd(TicCmd& cmd) {
     }
 
     // if (dsda_InputActive(dsda_input_use) || dsda_InputTickActivated(dsda_input_use)) { TODO what?
-    if (input.isKeyPressed(Key::Space)) {
+    if (input.isKeyPressed(USE)) {
         // if (!dsda_DeathUseNothingInDemo())
         cmd.buttons |= BT_USE;
         // clear double clicks if hit use button
