@@ -164,7 +164,7 @@ struct Sector {
     Fixed ceiling_xscale = FRACUNIT;
     Fixed ceiling_yscale = FRACUNIT;
 
-    std::pair<Split, Split> m_splits;
+    Split m_split;
 
     uint32_t m_sectorIndex = 0;
 };

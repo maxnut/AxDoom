@@ -17,16 +17,24 @@
 
 struct SplitPrepare {
     struct Entry {
-        uint64_t m_idx = 0;
-        Split::VertexMode m_mode = Split::Both;
-        uint8_t m_uvIdx = 0;
+        Split::Entry toSplitEntry(DoomMesh* mesh) {
+            auto& v = mesh->getVertices();
+            return Split::Entry{{&v[m_vertices[0]], &v[m_vertices[1]], &v[m_vertices[2]], &v[m_vertices[3]]},
+                                m_type,
+                                m_texResY,
+                                m_texOffY,
+                                m_floorHeight,
+                                m_ceilingHeight,
+                                m_unpegged};
+        }
+
+        std::array<uint64_t, 4> m_vertices;
         WallType m_type;
         float m_texResY = 0;
         float m_texOffY = 0;
         const doom::Fixed* m_floorHeight = nullptr;
         const doom::Fixed* m_ceilingHeight = nullptr;
         bool m_unpegged = false;
-        const doom::Sector* m_constraint = nullptr;
     };
     ankerl::unordered_dense::map<std::shared_ptr<DoomMesh>, std::vector<Entry>> m_affected;
 };
@@ -107,7 +115,12 @@ WallResult Mesher::wallFromHeight(float floorHeight,
 
     float len =
         glm::distance(glm::vec2(start.m_xPosition, start.m_yPosition), glm::vec2(end.m_xPosition, end.m_yPosition));
-    float height = ceilingHeight - floorHeight;
+    float height = std::max(ceilingHeight - floorHeight, 0.f);
+
+    if(height == 0) {
+        ceilingHeight = floorHeight;
+    }
+
     float u = len / texRes.x;
     float v = height / texRes.y;
     float ox = texOff.x / texRes.x;
@@ -503,7 +516,7 @@ OptimizedWalls Mesher::optimizeWalls(std::vector<WallResult> meshes) {
         materialMeshes[key].push_back(mesh);
     }
 
-    ankerl::unordered_dense::map<int64_t, std::pair<SplitPrepare, SplitPrepare>> splits;
+    ankerl::unordered_dense::map<int64_t, SplitPrepare> splits;
 
     for (auto& pair : materialMeshes) {
         auto& vec = pair.second;
@@ -523,59 +536,24 @@ OptimizedWalls Mesher::optimizeWalls(std::vector<WallResult> meshes) {
             mesh->getVertices().insert(
                 mesh->getVertices().end(), oldMesh.m_mesh->getVertices().begin(), oldMesh.m_mesh->getVertices().end());
 
-            auto add =
-                [&](auto& dst, size_t vertex, Split::VertexMode split, uint8_t corner, const doom::Sector* constraint) {
-                    dst.push_back({vertex,
-                                   split,
-                                   corner,
-                                   oldMesh.m_wallType,
-                                   oldMesh.m_texResY,
-                                   oldMesh.m_texOffY,
-                                   oldMesh.m_floorHeight,
-                                   oldMesh.m_ceilingHeight,
-                                   oldMesh.m_unpegged,
-                                   constraint});
-                };
-
             const auto v = mesh->getVertices().size();
 
+            auto addToSector = [&](size_t sector) {
+                SplitPrepare::Entry& entry = splits[sector].m_affected[mesh].emplace_back();
+                entry.m_floorHeight = oldMesh.m_floorHeight;
+                entry.m_ceilingHeight = oldMesh.m_ceilingHeight;
+                entry.m_texOffY = oldMesh.m_texOffY;
+                entry.m_texResY = oldMesh.m_texResY;
+                entry.m_type = oldMesh.m_wallType;
+                entry.m_unpegged = oldMesh.m_unpegged;
+                entry.m_vertices = { v-4,v-3,v-2,v-1 };
+            };
+
             if (m_movingSectors.contains(oldMesh.m_floorSector)) {
-                auto& pair = splits[oldMesh.m_floorSector];
-                auto& floor = pair.first.m_affected[mesh];
-                auto& ceiling = pair.second.m_affected[mesh];
-                switch (oldMesh.m_wallType) {
-                case WallType::UPPER:
-                    break;
-
-                case WallType::LOWER:
-                    add(floor, v - 4, Split::OnlyPosition, 0, &m_dmap.m_sectors[oldMesh.m_ceilingSector]);
-                    add(floor, v - 3, Split::OnlyPosition, 1, &m_dmap.m_sectors[oldMesh.m_ceilingSector]);
-                    break;
-
-                case WallType::MIDDLE:
-                    break;
-
-                case WallType::MIDDLE_FLOATING:
-                    break;
-                }
+                addToSector(oldMesh.m_floorSector);
             }
-            if (m_movingSectors.contains(oldMesh.m_ceilingSector)) {
-                auto& pair = splits[oldMesh.m_ceilingSector];
-                auto& floor = pair.first.m_affected[mesh];
-                auto& ceiling = pair.second.m_affected[mesh];
-                switch (oldMesh.m_wallType) {
-                case WallType::UPPER:
-                    break;
-
-                case WallType::LOWER:
-                    break;
-
-                case WallType::MIDDLE:
-                    break;
-
-                case WallType::MIDDLE_FLOATING:
-                    break;
-                }
+            if (oldMesh.m_ceilingSector != oldMesh.m_floorSector && m_movingSectors.contains(oldMesh.m_ceilingSector)) {
+                addToSector(oldMesh.m_ceilingSector);
             }
         }
 
@@ -584,30 +562,18 @@ OptimizedWalls Mesher::optimizeWalls(std::vector<WallResult> meshes) {
         out.m_walls.push_back(res);
     }
 
-    auto transferSplits = [&](SplitPrepare& prepare, Split& split, float height) {
-        split.m_baseHeight = height;
+    auto transferSplits = [&](SplitPrepare& prepare, Split& split) {
         for (auto& affectedPair : prepare.m_affected) {
             split.m_affectedMeshes.push_back(affectedPair.first);
             for (auto& entry : affectedPair.second) {
-                split.m_affectedVertices.push_back({&affectedPair.first->getVertices()[entry.m_idx],
-                                                    entry.m_mode,
-                                                    entry.m_uvIdx,
-                                                    entry.m_type,
-                                                    entry.m_texResY,
-                                                    entry.m_texOffY,
-                                                    entry.m_floorHeight,
-                                                    entry.m_ceilingHeight,
-                                                    entry.m_unpegged,
-                                                    entry.m_constraint});
-                split.m_baseHeights.push_back(affectedPair.first->getVertices()[entry.m_idx].m_position.y);
+                split.m_affectedLinedefs.push_back(entry.toSplitEntry(affectedPair.first.get()));
             }
         }
     };
 
     for (auto& splitPair : splits) {
         auto& split = out.m_splits[splitPair.first];
-        transferSplits(splitPair.second.first, split.first, m_map.getSectors()[splitPair.first].m_floorHeight);
-        transferSplits(splitPair.second.second, split.second, m_map.getSectors()[splitPair.first].m_ceilingHeight);
+        transferSplits(splitPair.second, split);
     }
 
     return out;

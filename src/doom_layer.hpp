@@ -23,9 +23,6 @@ public:
 	void draw() override;
 	void gui() override;
 
-private:
-	void recalculateV(Split::Entry& entry);
-
 public:
 	Scene m_scene;
 	DoomSceneRenderer m_sceneRenderer{m_scene, *this};

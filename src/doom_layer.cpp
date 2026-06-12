@@ -99,7 +99,7 @@ void DoomLayer::onInit() {
     }
 
     for (auto& splitPair : walls.m_splits) {
-        m_game->m_map.m_sectors[splitPair.first].m_splits = splitPair.second;
+        m_game->m_map.m_sectors[splitPair.first].m_split = splitPair.second;
     }
 }
 
@@ -143,34 +143,9 @@ void DoomLayer::update() {
 
     ankerl::unordered_dense::set<DoomMesh*> resendMeshes;
     for (auto& sector : m_game->m_dirtyHeightSectors) {
-        auto& floor = sector->m_splits.first;
-        if (floor.m_dirty) {
-            float fdelta = sector->floorheight.toFloat() - floor.m_baseHeight;
-            for (size_t i = 0; i < floor.m_affectedVertices.size(); i++) {
-                auto& entry = floor.m_affectedVertices[i];
-                if (entry.m_mode > Split::OnlyPosition)
-                    recalculateV(entry);
-                if (entry.m_mode != Split::OnlyUV) {
-                    entry.m_vertex->m_position.y = floor.m_baseHeights[i] + fdelta;
-                    entry.applyConstraint();
-                }
-            }
-            for (auto& mesh : floor.m_affectedMeshes)
-                resendMeshes.insert(mesh.get());
-        }
-
-        auto& ceiling = sector->m_splits.second;
-        if (ceiling.m_dirty) {
-            float cdelta = sector->ceilingheight.toFloat() - ceiling.m_baseHeight;
-            for (size_t i = 0; i < ceiling.m_affectedVertices.size(); i++) {
-                auto& entry = ceiling.m_affectedVertices[i];
-                if (entry.m_mode > Split::OnlyPosition)
-                    recalculateV(entry);
-                if (entry.m_mode != Split::OnlyUV)
-                    entry.m_vertex->m_position.y = ceiling.m_baseHeights[i] + cdelta;
-            }
-            for (auto& mesh : ceiling.m_affectedMeshes)
-                resendMeshes.insert(mesh.get());
+        sector->m_split.recalculate();
+        for(auto& mesh : sector->m_split.m_affectedMeshes) {
+            resendMeshes.insert(mesh.get());
         }
     }
 
@@ -307,52 +282,4 @@ void DoomLayer::gui() {
     // }
 
     // ImGui::End();
-}
-
-void DoomLayer::recalculateV(Split::Entry& entry) {
-    float floorHeight = entry.m_floorHeight->toFloat();
-    float ceilingHeight = entry.m_ceilingHeight->toFloat();
-
-    float height = ceilingHeight - floorHeight;
-    float v = height / entry.m_texResY;
-    float oy = entry.m_texOffY / entry.m_texResY;
-
-    if (entry.m_unpegged && entry.m_type == WallType::LOWER) {
-        float sheight = ceilingHeight - floorHeight;
-        float sv = sheight / entry.m_texResY;
-
-        switch (entry.m_uvIdx) {
-        case 0:
-        case 1:
-            entry.m_vertex->m_texCoord.y = 1.f - sv;
-            break;
-        case 2:
-        case 3:
-            entry.m_vertex->m_texCoord.y = 1.f - sv + v;
-            break;
-        }
-    } else if ((!entry.m_unpegged && entry.m_type == WallType::UPPER) ||
-               (entry.m_unpegged && (entry.m_type == WallType::MIDDLE))) {
-        switch (entry.m_uvIdx) {
-        case 0:
-        case 1:
-            entry.m_vertex->m_texCoord.y = oy;
-            break;
-        case 2:
-        case 3:
-            entry.m_vertex->m_texCoord.y = v + oy;
-            break;
-        }
-    } else {
-        switch (entry.m_uvIdx) {
-        case 0:
-        case 1:
-            entry.m_vertex->m_texCoord.y = 1.f - v + oy;
-            break;
-        case 2:
-        case 3:
-            entry.m_vertex->m_texCoord.y = 1.f + oy;
-            break;
-        }
-    }
 }

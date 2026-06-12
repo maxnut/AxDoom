@@ -138,7 +138,7 @@ struct Graph {
 
 struct OptimizedWalls {
     std::vector<WallResult> m_walls;
-    ankerl::unordered_dense::map<int64_t, std::pair<Split, Split>> m_splits;
+    ankerl::unordered_dense::map<int64_t, Split> m_splits;
 };
 
 class Mesher {

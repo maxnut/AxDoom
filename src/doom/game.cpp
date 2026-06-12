@@ -14,10 +14,6 @@
 namespace doom {
 
 void Game::tick(bool canMove) {
-    for (auto& sec : m_dirtyHeightSectors) {
-        sec->m_splits.first.m_dirty = false;
-        sec->m_splits.second.m_dirty = false;
-    }
     m_dirtyHeightSectors.clear();
 
     if (canMove)
