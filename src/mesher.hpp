@@ -108,6 +108,9 @@ private:
     const doom::Fixed* m_floorHeight = nullptr;
     const doom::Fixed* m_ceilingHeight = nullptr;
     bool m_unpegged = false;
+    bool m_inverted = false;
+    int64_t m_floorSector = -1;
+    int64_t m_ceilingSector = -1;
 
     friend class Mesher;
 };
@@ -156,7 +159,8 @@ private:
                               glm::vec2 texOff,
                               bool unpegged,
                               WallType type,
-                              size_t sectorIdx);
+                              size_t sectorIdx,
+                              bool inverted);
 
     void assignMaterial(WallResult& res, std::shared_ptr<Texture> tex);
     void assignMaterial(GroundResult& res, std::shared_ptr<Texture> tex);

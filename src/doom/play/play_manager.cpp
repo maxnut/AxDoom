@@ -3,6 +3,7 @@
 #include "doom/game.hpp"
 #include "doom/map_format.hpp"
 #include "doom/map_types.hpp"
+#include "doom/play/ceiling.hpp"
 #include "doom/play/door.hpp"
 #include "doom/play/map.hpp"
 #include "doom/play/plat.hpp"
@@ -1453,6 +1454,28 @@ Fixed PlayManager::findHighestFloorSurrounding(Sector* sec) {
     return floor;
 }
 
+Fixed PlayManager::findHighestCeilingSurrounding(Sector* sec) {
+    Fixed height = 0;
+
+    /* jff 1/26/98 Fix initial value for floor to not act differently
+   * in sections of wad that are below 0 units
+   * jff 3/12/98 avoid ovf in height calculations */
+    // if (!comp[comp_model]) TODO comp
+        height = -32000 * FRACUNIT;
+
+    for (size_t i = 0; i < sec->m_lines.size(); i++) {
+        Linedef* check = sec->m_lines[i];
+        Sector* other = getNextSector(check, sec);
+
+        if (!other)
+            continue;
+
+        if (other->ceilingheight > height)
+            height = other->ceilingheight;
+    }
+    return height;
+}
+
 Fixed PlayManager::findNextHighestFloor(Sector* sec, int currentheight) {
     Sector* other;
     int i;
@@ -1945,8 +1968,8 @@ bool PlayManager::useSpecialLine(Mobj* thing, Linedef* line, int side, bool boss
 
     case 41:
         // Lower Ceiling to Floor
-        // if (EV_DoCeiling(line, lowerToFloor))
-        //     P_ChangeSwitchTexture(line, 0);
+        if (doCeiling(line, lowerToFloor))
+            changeSwitchTexture(line, 0);
         return true;
 
     case 71:
@@ -1957,8 +1980,8 @@ bool PlayManager::useSpecialLine(Mobj* thing, Linedef* line, int side, bool boss
 
     case 49:
         // Ceiling Crush And Raise
-        // if (EV_DoCeiling(line, crushAndRaise))
-        //     P_ChangeSwitchTexture(line, 0);
+        if (doCeiling(line, crushAndRaise))
+            changeSwitchTexture(line, 0);
         return true;
 
     case 50:
@@ -2110,29 +2133,29 @@ bool PlayManager::useSpecialLine(Mobj* thing, Linedef* line, int side, bool boss
             case 164:
                 // Start fast crusher
                 // 164 S1  EV_DoCeiling(fastCrushAndRaise)
-                // if (EV_DoCeiling(line, fastCrushAndRaise))
-                //     P_ChangeSwitchTexture(line, 0);
+                if (doCeiling(line, fastCrushAndRaise))
+                    changeSwitchTexture(line, 0);
                 return true;
 
             case 165:
                 // Start slow silent crusher
                 // 165 S1  EV_DoCeiling(silentCrushAndRaise)
-                // if (EV_DoCeiling(line, silentCrushAndRaise))
-                //     P_ChangeSwitchTexture(line, 0);
+                if (doCeiling(line, silentCrushAndRaise))
+                    changeSwitchTexture(line, 0);
                 return true;
 
             case 166:
                 // Raise ceiling, Lower floor
                 // 166 S1 EV_DoCeiling(raiseToHighest), EV_DoFloor(lowerFloortoLowest)
-                // if (EV_DoCeiling(line, raiseToHighest) || EV_DoFloor(line, lowerFloorToLowest))
-                //     P_ChangeSwitchTexture(line, 0);
+                if (doCeiling(line, raiseToHighest) || doFloor(line, lowerFloorToLowest))
+                    changeSwitchTexture(line, 0);
                 return true;
 
             case 167:
                 // Lower floor and Crush
                 // 167 S1 EV_DoCeiling(lowerAndCrush)
-                // if (EV_DoCeiling(line, lowerAndCrush))
-                //     P_ChangeSwitchTexture(line, 0);
+                if (doCeiling(line, lowerAndCrush))
+                    changeSwitchTexture(line, 0);
                 return true;
 
             case 168:
@@ -2201,15 +2224,15 @@ bool PlayManager::useSpecialLine(Mobj* thing, Linedef* line, int side, bool boss
             case 203:
                 // Lower ceiling to lowest surrounding ceiling
                 // 203 S1 EV_DoCeiling(lowerToLowest)
-                // if (EV_DoCeiling(line, lowerToLowest))
-                // P_ChangeSwitchTexture(line, 0);
+                if (doCeiling(line, lowerToLowest))
+                    changeSwitchTexture(line, 0);
                 return true;
 
             case 204:
                 // Lower ceiling to highest surrounding floor
                 // 204 S1 EV_DoCeiling(lowerToMaxFloor)
-                // if (EV_DoCeiling(line, lowerToMaxFloor))
-                //     P_ChangeSwitchTexture(line, 0);
+                if (doCeiling(line, lowerToMaxFloor))
+                    changeSwitchTexture(line, 0);
                 return true;
 
             case 209:
@@ -2319,36 +2342,36 @@ bool PlayManager::useSpecialLine(Mobj* thing, Linedef* line, int side, bool boss
             case 183:
                 // Start fast crusher
                 // 183 SR  EV_DoCeiling(fastCrushAndRaise)
-                // if (EV_DoCeiling(line, fastCrushAndRaise))
-                //     P_ChangeSwitchTexture(line, 1);
+                if (doCeiling(line, fastCrushAndRaise))
+                    changeSwitchTexture(line, 1);
                 return true;
 
             case 184:
                 // Start slow crusher
                 // 184 SR  EV_DoCeiling(crushAndRaise)
-                // if (EV_DoCeiling(line, crushAndRaise))
-                //     P_ChangeSwitchTexture(line, 1);
+                if (doCeiling(line, crushAndRaise))
+                    changeSwitchTexture(line, 1);
                 return true;
 
             case 185:
                 // Start slow silent crusher
                 // 185 SR  EV_DoCeiling(silentCrushAndRaise)
-                // if (EV_DoCeiling(line, silentCrushAndRaise))
-                //     P_ChangeSwitchTexture(line, 1);
+                if (doCeiling(line, silentCrushAndRaise))
+                    changeSwitchTexture(line, 1);
                 return true;
 
             case 186:
                 // Raise ceiling, Lower floor
                 // 186 SR EV_DoCeiling(raiseToHighest), EV_DoFloor(lowerFloortoLowest)
-                // if (EV_DoCeiling(line, raiseToHighest) || EV_DoFloor(line, lowerFloorToLowest))
-                //     P_ChangeSwitchTexture(line, 1);
+                if (doCeiling(line, raiseToHighest) || doFloor(line, lowerFloorToLowest))
+                    changeSwitchTexture(line, 1);
                 return true;
 
             case 187:
                 // Lower floor and Crush
                 // 187 SR EV_DoCeiling(lowerAndCrush)
-                // if (EV_DoCeiling(line, lowerAndCrush))
-                //     P_ChangeSwitchTexture(line, 1);
+                if (doCeiling(line, lowerAndCrush))
+                    changeSwitchTexture(line, 1);
                 return true;
 
             case 188:
@@ -2410,15 +2433,15 @@ bool PlayManager::useSpecialLine(Mobj* thing, Linedef* line, int side, bool boss
             case 205:
                 // Lower ceiling to lowest surrounding ceiling
                 // 205 SR EV_DoCeiling(lowerToLowest)
-                // if (EV_DoCeiling(line, lowerToLowest))
-                //     P_ChangeSwitchTexture(line, 1);
+                if (doCeiling(line, lowerToLowest))
+                    changeSwitchTexture(line, 1);
                 return true;
 
             case 206:
                 // Lower ceiling to highest surrounding floor
                 // 206 SR EV_DoCeiling(lowerToMaxFloor)
-                // if (EV_DoCeiling(line, lowerToMaxFloor))
-                //     P_ChangeSwitchTexture(line, 1);
+                if (doCeiling(line, lowerToMaxFloor))
+                    changeSwitchTexture(line, 1);
                 return true;
 
             case 210:
@@ -2490,8 +2513,8 @@ bool PlayManager::useSpecialLine(Mobj* thing, Linedef* line, int side, bool boss
 
     case 43:
         // Lower Ceiling to Floor
-        // if (EV_DoCeiling(line, lowerToFloor))
-        //     P_ChangeSwitchTexture(line, 1);
+        if (doCeiling(line, lowerToFloor))
+            changeSwitchTexture(line, 1);
         return true;
 
     case 45:
@@ -2657,6 +2680,13 @@ void PlayManager::removeActivePlat(Plat* plat) {
     std::erase(m_activePlats, plat);
 }
 
+void PlayManager::removeActiveCeiling(Ceiling* ceiling) {
+    ceiling->sector->m_ceilingdata = nullptr;
+    removeThinker(ceiling->shared_from_this());
+    // P_TagFinished(plat->sector->tag); TODO acs
+    std::erase(m_activeCeilings, ceiling);
+}
+
 int PlayManager::stopPlat(Linedef* line) {
     for (Plat* plat : m_activePlats) {
         if (!(plat->status != in_stasis && plat->tag == line->special_args[0]))
@@ -2676,6 +2706,19 @@ void PlayManager::activateInStasis(int tag) {
         else
             plat->status = plat->oldstatus;
     }
+}
+
+int PlayManager::activateInStasisCeiling(int tag) {
+    int rtn = 0;
+
+    for (Ceiling* ceiling : m_activeCeilings) {
+        if (ceiling->tag == tag && ceiling->direction == 0) {
+            ceiling->direction = ceiling->olddirection;
+            rtn = 1;
+        }
+    }
+
+    return rtn;
 }
 
 int PlayManager::doPlat(Linedef* line, PlatType type, int amount) {
@@ -2991,6 +3034,88 @@ int PlayManager::doFloor(Linedef* line, FloorMoveType floortype) {
             break;
         }
     }
+    return rtn;
+}
+
+int PlayManager::doCeiling(Linedef* line, CeilingType type) {
+    int rtn = 0;
+
+    // Reactivate in-stasis ceilings...for certain types.
+    // This restarts a crusher after it has been stopped
+    switch (type) {
+    case fastCrushAndRaise:
+    case silentCrushAndRaise:
+    case crushAndRaise:
+        //jff 4/5/98 return if activated
+        rtn = activateInStasisCeiling(line->special_args[0]); // heretic_note: rtn not set in heretic
+    default:
+        break;
+    }
+
+    for (auto& sec : m_game->m_map.getSectorsForTag(line->special_args[0])) {
+        if (ceilingActive(sec)) {
+            continue;
+        }
+        rtn = 1;
+        auto ceiling = std::make_shared<Ceiling>(m_game);
+        addThinker(ceiling);
+        sec->m_ceilingdata = ceiling.get(); //jff 2/22/98
+        ceiling->sector = sec;
+        ceiling->crush = NO_CRUSH;
+
+        // setup ceiling structure according to type of function
+        switch (type) {
+        case fastCrushAndRaise:
+            ceiling->crush = DOOM_CRUSH;
+            ceiling->topheight = sec->ceilingheight;
+            ceiling->bottomheight = sec->floorheight + (8 * FRACUNIT);
+            ceiling->direction = -1;
+            ceiling->speed = CEILSPEED * 2;
+            break;
+
+        case silentCrushAndRaise:
+            ceiling->silent = 1;
+        case crushAndRaise:
+            ceiling->crush = DOOM_CRUSH;
+            ceiling->topheight = sec->ceilingheight;
+            // fallthrough
+        case lowerAndCrush:
+        case lowerToFloor:
+            ceiling->bottomheight = sec->floorheight;
+            if (type != lowerToFloor)
+                ceiling->bottomheight += 8 * FRACUNIT;
+            ceiling->direction = -1;
+            ceiling->speed = CEILSPEED;
+            break;
+
+        case raiseToHighest:
+            ceiling->topheight = findHighestCeilingSurrounding(sec);
+            ceiling->direction = 1;
+            ceiling->speed = CEILSPEED;
+            break;
+
+        case lowerToLowest:
+            ceiling->bottomheight = findLowestCeilingSurrounding(sec);
+            ceiling->direction = -1;
+            ceiling->speed = CEILSPEED;
+            break;
+
+        case lowerToMaxFloor:
+            ceiling->bottomheight = findHighestFloorSurrounding(sec);
+            ceiling->direction = -1;
+            ceiling->speed = CEILSPEED;
+            break;
+
+        default:
+            break;
+        }
+
+        // add the ceiling to the active list
+        ceiling->tag = sec->tag;
+        ceiling->type = type;
+        m_activeCeilings.push_back(ceiling.get());
+    }
+
     return rtn;
 }
 

@@ -374,6 +374,66 @@ enum FloorMoveType {
     floorResetStair,
 };
 
+enum CeilingType {
+    lowerToFloor,
+    raiseToHighest,
+    lowerToLowest,
+    lowerToMaxFloor,
+    lowerAndCrush,
+    crushAndRaise,
+    fastCrushAndRaise,
+    silentCrushAndRaise,
+
+    //jff 02/04/98 add types for generalized ceiling mover
+    genCeiling,
+    genCeilingChg,
+    genCeilingChg0,
+    genCeilingChgT,
+
+    //jff 02/05/98 add types for generalized ceiling mover
+    genCrusher,
+    genSilentCrusher,
+
+    // hexen - can probably be merged
+    CLEV_LOWERTOFLOOR,
+    CLEV_RAISETOHIGHEST,
+    CLEV_LOWERANDCRUSH,
+    CLEV_CRUSHANDRAISE,
+    CLEV_LOWERBYVALUE,
+    CLEV_RAISEBYVALUE,
+    CLEV_CRUSHRAISEANDSTAY,
+    CLEV_MOVETOVALUETIMES8,
+
+    // zdoom
+    ceilLowerByValue,
+    ceilRaiseByValue,
+    ceilMoveToValue,
+    ceilLowerToHighestFloor,
+    ceilLowerInstant,
+    ceilRaiseInstant,
+    ceilCrushAndRaise,
+    ceilLowerAndCrush,
+    ceil_placeholder,
+    ceilCrushRaiseAndStay,
+    ceilRaiseToNearest,
+    ceilLowerToLowest,
+    ceilLowerToFloor,
+    ceilRaiseToHighest,
+    ceilLowerToHighest,
+    ceilRaiseToLowest,
+    ceilLowerToNearest,
+    ceilRaiseToHighestFloor,
+    ceilRaiseToFloor,
+    ceilRaiseByTexture,
+    ceilLowerByTexture,
+};
+
+enum CrushMode {
+    crushDoom = 0,
+    crushHexen = 1,
+    crushSlowdown = 2,
+};
+
 constexpr int NO_CRUSH = -1;
 constexpr int DOOM_CRUSH = 10;
 constexpr int TELF_DESTFOG = 0x01;

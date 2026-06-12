@@ -13,6 +13,7 @@
 namespace doom {
 
 class Plat;
+class Ceiling;
 
 class PlayManager : Manager {
 public:
@@ -40,6 +41,7 @@ public:
     void changeSwitchTexture(Linedef* line, int useAgain);
     void spawnPuff(Fixed x, Fixed y, Fixed z);
     void removeActivePlat(Plat* plat);
+    void removeActiveCeiling(Ceiling* ceiling);
     void activateInStasis(int tag);
 
     CrushResult moveFloorPlane(Sector* sector, Fixed speed, Fixed dest, int crush, int direction, bool hexencrush);
@@ -50,6 +52,8 @@ public:
     int doPlat(Linedef* line, PlatType type, int amount);
     int stopPlat(Linedef* line);
     int doFloor(Linedef* line, FloorMoveType type);
+    int doCeiling(Linedef* line, CeilingType type);
+    int activateInStasisCeiling(int tag);
 
     bool useSpecialLine(Mobj* thing, Linedef* line, int side, bool bossaction);
     bool checkTag(Linedef* line);
@@ -66,6 +70,7 @@ public:
     Fixed findLowestCeilingSurrounding(Sector* sec);
     Fixed findLowestFloorSurrounding(Sector* sec);
     Fixed findHighestFloorSurrounding(Sector* sec);
+    Fixed findHighestCeilingSurrounding(Sector* sec);
     Fixed findNextHighestFloor(Sector* sec, int currentheight);
     Fixed findNextLowestFloor(Sector* sec, int currentheight);
 
@@ -89,6 +94,7 @@ public:
     std::vector<Thing> m_deathmatchStarts;
     std::vector<Linedef*> m_specHits;
     std::vector<Plat*> m_activePlats;
+    std::vector<Ceiling*> m_activeCeilings;
     std::array<Button, MAXBUTTONS> m_buttonList;
     size_t m_levelTime = 0;
 };

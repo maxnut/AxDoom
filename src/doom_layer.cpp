@@ -148,10 +148,12 @@ void DoomLayer::update() {
             float fdelta = sector->floorheight.toFloat() - floor.m_baseHeight;
             for (size_t i = 0; i < floor.m_affectedVertices.size(); i++) {
                 auto& entry = floor.m_affectedVertices[i];
-                if (entry.m_mode > 0)
+                if (entry.m_mode > Split::OnlyPosition)
                     recalculateV(entry);
-                if (entry.m_mode != 1)
+                if (entry.m_mode != Split::OnlyUV) {
                     entry.m_vertex->m_position.y = floor.m_baseHeights[i] + fdelta;
+                    entry.applyConstraint();
+                }
             }
             for (auto& mesh : floor.m_affectedMeshes)
                 resendMeshes.insert(mesh.get());
@@ -162,9 +164,9 @@ void DoomLayer::update() {
             float cdelta = sector->ceilingheight.toFloat() - ceiling.m_baseHeight;
             for (size_t i = 0; i < ceiling.m_affectedVertices.size(); i++) {
                 auto& entry = ceiling.m_affectedVertices[i];
-                if (entry.m_mode > 0)
+                if (entry.m_mode > Split::OnlyPosition)
                     recalculateV(entry);
-                if (entry.m_mode != 1)
+                if (entry.m_mode != Split::OnlyUV)
                     entry.m_vertex->m_position.y = ceiling.m_baseHeights[i] + cdelta;
             }
             for (auto& mesh : ceiling.m_affectedMeshes)

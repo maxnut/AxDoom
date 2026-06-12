@@ -2,6 +2,7 @@
 #include "doom/fixed.hpp"
 #include "doom/info.hpp"
 #include "doom/game.hpp"
+#include "doom/play/ceiling.hpp"
 #include "doom/play/door.hpp"
 #include "doom/play/floor.hpp"
 #include "doom/play/plat.hpp"
@@ -585,6 +586,172 @@ void DoomMapFormat::moveFloor(Floor* floor) {
             // if (m_game->m_compLevel > doom_12_compatibility)
             //     S_StartSectorSound(floor->sector, sfx_pstop);
         }
+    }
+}
+
+void DoomMapFormat::moveCeiling(Ceiling* ceiling) {
+    PlayManager& p = m_game->m_playManager;
+
+    CrushResult res;
+
+    switch (ceiling->direction) {
+    case 0:
+        // If ceiling in stasis, do nothing
+        break;
+
+    case 1:
+        // Ceiling is moving up
+        res = p.moveCeilingPlane(
+            ceiling->sector, ceiling->speed, ceiling->topheight, NO_CRUSH, ceiling->direction, false);
+
+        // if not silent, make moving sound
+        // if (!(p.m_levelTime & 7) && !ceiling->silent) TODO sound
+        //     S_LoopSectorSound(ceiling->sector, g_sfx_stnmov, 8);
+
+        // handle reaching destination height
+        if (res == pastdest) {
+            switch (ceiling->type) {
+            // plain movers are just removed
+            case raiseToHighest:
+            case genCeiling:
+                p.removeActiveCeiling(ceiling);
+                break;
+
+            // movers with texture change, change the texture then get removed
+            case genCeilingChgT:
+            case genCeilingChg0:
+                ceiling->sector->transferSpecial(ceiling->newspecial);
+                // fallthrough
+            case genCeilingChg:
+                ceiling->sector->ceilingpic = ceiling->texture;
+                p.removeActiveCeiling(ceiling);
+                break;
+
+            // crushers reverse direction at the top
+            case silentCrushAndRaise:
+                // S_StartSectorSound(ceiling->sector, sfx_pstop); TODO sound
+                // fallthrough
+            case genSilentCrusher:
+            case genCrusher:
+            case fastCrushAndRaise:
+            case crushAndRaise:
+                ceiling->direction = -1;
+                break;
+
+            case ceilCrushAndRaise:
+                ceiling->direction = -1;
+                ceiling->speed = ceiling->oldspeed;
+                // if (ceiling->silent == 1)
+                //     S_StartSectorSound(ceiling->sector, sfx_pstop);
+                break;
+
+            default:
+                if (m_game->m_mapFormat->zdoom)
+                    p.removeActiveCeiling(ceiling);
+                break;
+            }
+        }
+        break;
+
+    case -1:
+        // Ceiling moving down
+        res = p.moveCeilingPlane(ceiling->sector,
+                                 ceiling->speed,
+                                 ceiling->bottomheight,
+                                 ceiling->crush,
+                                 ceiling->direction,
+                                 ceiling->crushmode == crushHexen);
+
+        // if not silent, make moving sound
+        // if (!(p.m_levelTime & 7) && !ceiling->silent)
+        //     S_LoopSectorSound(ceiling->sector, g_sfx_stnmov, 8);
+
+        // handle reaching destination height
+        if (res == pastdest) {
+            switch (ceiling->type) {
+            // 02/09/98 jff change slow crushers' speed back to normal
+            // start back up
+            case genSilentCrusher:
+            case genCrusher:
+                if (ceiling->oldspeed < CEILSPEED * 3)
+                    ceiling->speed = ceiling->oldspeed;
+                ceiling->direction = 1; //jff 2/22/98 make it go back up!
+                break;
+
+            // make platform stop at bottom of all crusher strokes
+            // except generalized ones, reset speed, start back up
+            case silentCrushAndRaise:
+                // S_StartSectorSound(ceiling->sector, sfx_pstop);
+                // fallthrough
+            case crushAndRaise:
+                ceiling->speed = CEILSPEED;
+                // fallthrough
+            case fastCrushAndRaise:
+                ceiling->direction = 1;
+                break;
+
+            // in the case of ceiling mover/changer, change the texture
+            // then remove the active ceiling
+            case genCeilingChgT:
+            case genCeilingChg0:
+                ceiling->sector->transferSpecial(ceiling->newspecial);
+                // fallthrough
+            case genCeilingChg:
+                ceiling->sector->ceilingpic = ceiling->texture;
+                p.removeActiveCeiling(ceiling);
+                break;
+
+            // all other case, just remove the active ceiling
+            case lowerAndCrush:
+            case lowerToFloor:
+            case lowerToLowest:
+            case lowerToMaxFloor:
+            case genCeiling:
+                p.removeActiveCeiling(ceiling);
+                break;
+
+            case ceilCrushAndRaise:
+            case ceilCrushRaiseAndStay:
+                ceiling->speed = ceiling->speed2;
+                ceiling->direction = 1;
+                // if (ceiling->silent == 1)
+                //     S_StartSectorSound(ceiling->sector, sfx_pstop);
+                break;
+
+            default:
+                if (m_game->m_mapFormat->zdoom)
+                    p.removeActiveCeiling(ceiling);
+                break;
+            }
+        } else // ( res != pastdest )
+        {
+            // handle the crusher encountering an obstacle
+            if (res == crushed) {
+                switch (ceiling->type) {
+                //jff 02/08/98 slow down slow crushers on obstacle
+                case genCrusher:
+                case genSilentCrusher:
+                    if (ceiling->oldspeed < CEILSPEED * 3)
+                        ceiling->speed = CEILSPEED / 8;
+                    break;
+                case silentCrushAndRaise:
+                case crushAndRaise:
+                case lowerAndCrush:
+                    ceiling->speed = CEILSPEED / 8;
+                    break;
+
+                case ceilCrushAndRaise:
+                case ceilLowerAndCrush:
+                    if (ceiling->crushmode == crushSlowdown)
+                        ceiling->speed = FRACUNIT / 8;
+                    break;
+
+                default:
+                    break;
+                }
+            }
+        }
+        break;
     }
 }
 

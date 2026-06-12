@@ -26,6 +26,7 @@ struct SplitPrepare {
         const doom::Fixed* m_floorHeight = nullptr;
         const doom::Fixed* m_ceilingHeight = nullptr;
         bool m_unpegged = false;
+        const doom::Sector* m_constraint = nullptr;
     };
     ankerl::unordered_dense::map<std::shared_ptr<DoomMesh>, std::vector<Entry>> m_affected;
 };
@@ -88,7 +89,8 @@ WallResult Mesher::wallFromHeight(float floorHeight,
                                   glm::vec2 texOff,
                                   bool unpegged,
                                   WallType type,
-                                  size_t sectorIdx) {
+                                  size_t sectorIdx,
+                                  bool inverted) {
     std::shared_ptr<DoomMesh> mesh = std::make_shared<DoomMesh>();
 
     std::array<glm::vec2, 4> uvs;
@@ -155,6 +157,7 @@ WallResult Mesher::wallFromHeight(float floorHeight,
     res.m_texResY = texRes.y;
     res.m_unpegged = unpegged;
     res.m_wallType = type;
+    res.m_inverted = inverted;
     return res;
 }
 
@@ -233,11 +236,15 @@ std::vector<WallResult> Mesher::wallsFromLinedef(const wad::Linedef& linedef) {
                                              texOffset,
                                              upperUnpegged,
                                              WallType::MIDDLE,
-                                             frontSide->m_sectorNumber);
+                                             frontSide->m_sectorNumber,
+                                             false);
             mesh.m_frontSector = frontSector ? frontSide->m_sectorNumber : -1;
             mesh.m_backSector = backSector ? backSide->m_sectorNumber : -1;
             mesh.m_floorHeight = &dFrontSector->floorheight;
             mesh.m_ceilingHeight = &dFrontSector->ceilingheight;
+
+            mesh.m_floorSector = frontSector ? frontSide->m_sectorNumber : -1;
+            mesh.m_ceilingSector = frontSector ? frontSide->m_sectorNumber : -1;
 
             assignMaterial(mesh, tex);
 
@@ -249,92 +256,136 @@ std::vector<WallResult> Mesher::wallsFromLinedef(const wad::Linedef& linedef) {
 
     std::vector<WallResult> meshes;
 
-    if (/*frontSector->m_ceilingHeight >= backSector->m_ceilingHeight && */frontSide->m_upperTextureName != "-") {
+    if (/*frontSector->m_ceilingHeight >= backSector->m_ceilingHeight && */ frontSide->m_upperTextureName != "-") {
         std::shared_ptr<Texture> tex = manager->getTexture(frontSide->m_upperTextureName).m_texture;
         glm::vec2 texOffset = {frontSide->m_xOffset, upperUnpegged ? frontSide->m_yOffset : -frontSide->m_yOffset};
 
-        WallResult mesh = wallFromHeight(backSector->m_ceilingHeight,
-                                         frontSector->m_ceilingHeight,
+        bool invert = frontSector->m_ceilingHeight < backSector->m_ceilingHeight;
+
+        WallResult mesh = wallFromHeight(invert ? frontSector->m_ceilingHeight : backSector->m_ceilingHeight,
+                                         invert ? backSector->m_ceilingHeight : frontSector->m_ceilingHeight,
                                          start,
                                          end,
                                          {tex->getWidth(), tex->getHeight()},
                                          texOffset,
                                          upperUnpegged,
                                          WallType::UPPER,
-                                         frontSide->m_sectorNumber);
+                                         frontSide->m_sectorNumber,
+                                         invert);
         mesh.m_frontSector = frontSector ? frontSide->m_sectorNumber : -1;
         mesh.m_backSector = backSector ? backSide->m_sectorNumber : -1;
         mesh.m_floorHeight = &dBackSector->ceilingheight;
         mesh.m_ceilingHeight = &dFrontSector->ceilingheight;
 
+        if (invert) {
+            mesh.m_floorSector = frontSector ? frontSide->m_sectorNumber : -1;
+            mesh.m_ceilingSector = backSector ? backSide->m_sectorNumber : -1;
+        } else {
+            mesh.m_floorSector = backSector ? backSide->m_sectorNumber : -1;
+            mesh.m_ceilingSector = frontSector ? frontSide->m_sectorNumber : -1;
+        }
+
         assignMaterial(mesh, tex);
 
         meshes.push_back(mesh);
     }
 
-    if (/*frontSector->m_ceilingHeight <= backSector->m_ceilingHeight && */backSide->m_upperTextureName != "-") {
+    if (/*frontSector->m_ceilingHeight <= backSector->m_ceilingHeight && */ backSide->m_upperTextureName != "-") {
         std::shared_ptr<Texture> tex = manager->getTexture(backSide->m_upperTextureName).m_texture;
         glm::vec2 texOffset = {backSide->m_xOffset, upperUnpegged ? backSide->m_yOffset : -backSide->m_yOffset};
 
-        WallResult mesh = wallFromHeight(frontSector->m_ceilingHeight,
-                                         backSector->m_ceilingHeight,
+        bool invert = frontSector->m_ceilingHeight > backSector->m_ceilingHeight;
+
+        WallResult mesh = wallFromHeight(invert ? backSector->m_ceilingHeight : frontSector->m_ceilingHeight,
+                                         invert ? frontSector->m_ceilingHeight : backSector->m_ceilingHeight,
                                          end,
                                          start,
                                          {tex->getWidth(), tex->getHeight()},
                                          texOffset,
                                          upperUnpegged,
                                          WallType::UPPER,
-                                         backSide->m_sectorNumber);
+                                         backSide->m_sectorNumber,
+                                         invert);
         mesh.m_frontSector = frontSector ? frontSide->m_sectorNumber : -1;
         mesh.m_backSector = backSector ? backSide->m_sectorNumber : -1;
         mesh.m_floorHeight = &dFrontSector->ceilingheight;
         mesh.m_ceilingHeight = &dBackSector->ceilingheight;
 
+        if (invert) {
+            mesh.m_floorSector = backSector ? backSide->m_sectorNumber : -1;
+            mesh.m_ceilingSector = frontSector ? frontSide->m_sectorNumber : -1;
+        } else {
+            mesh.m_floorSector = frontSector ? frontSide->m_sectorNumber : -1;
+            mesh.m_ceilingSector = backSector ? backSide->m_sectorNumber : -1;
+        }
+
         assignMaterial(mesh, tex);
 
         meshes.push_back(mesh);
     }
 
-    if (/*frontSector->m_floorHeight <= backSector->m_floorHeight && */frontSide->m_lowerTextureName != "-") {
+    if (/*frontSector->m_floorHeight <= backSector->m_floorHeight && */ frontSide->m_lowerTextureName != "-") {
         std::shared_ptr<Texture> tex = manager->getTexture(frontSide->m_lowerTextureName).m_texture;
         glm::vec2 texOffset = {frontSide->m_xOffset, frontSide->m_yOffset};
 
-        WallResult mesh = wallFromHeight(frontSector->m_floorHeight,
-                                         backSector->m_floorHeight,
+        bool invert = frontSector->m_floorHeight > backSector->m_floorHeight;
+
+        WallResult mesh = wallFromHeight(invert ? backSector->m_floorHeight : frontSector->m_floorHeight,
+                                         invert ? frontSector->m_floorHeight : backSector->m_floorHeight,
                                          start,
                                          end,
                                          {tex->getWidth(), tex->getHeight()},
                                          texOffset,
                                          lowerUnpegged,
                                          WallType::LOWER,
-                                         frontSide->m_sectorNumber);
+                                         frontSide->m_sectorNumber,
+                                         invert);
         mesh.m_frontSector = frontSector ? frontSide->m_sectorNumber : -1;
         mesh.m_backSector = backSector ? backSide->m_sectorNumber : -1;
         mesh.m_floorHeight = &dFrontSector->floorheight;
         mesh.m_ceilingHeight = &dBackSector->floorheight;
 
+        if (invert) {
+            mesh.m_floorSector = backSector ? backSide->m_sectorNumber : -1;
+            mesh.m_ceilingSector = frontSector ? frontSide->m_sectorNumber : -1;
+        } else {
+            mesh.m_floorSector = frontSector ? frontSide->m_sectorNumber : -1;
+            mesh.m_ceilingSector = backSector ? backSide->m_sectorNumber : -1;
+        }
+
         assignMaterial(mesh, tex);
 
         meshes.push_back(mesh);
     }
 
-    if (/*frontSector->m_floorHeight >= backSector->m_floorHeight && */backSide->m_lowerTextureName != "-") {
+    if (/*frontSector->m_floorHeight >= backSector->m_floorHeight && */ backSide->m_lowerTextureName != "-") {
         std::shared_ptr<Texture> tex = manager->getTexture(backSide->m_lowerTextureName).m_texture;
         glm::vec2 texOffset = {backSide->m_xOffset, backSide->m_yOffset}; //check this for bugs
 
-        WallResult mesh = wallFromHeight(backSector->m_floorHeight,
-                                         frontSector->m_floorHeight,
+        bool invert = frontSector->m_floorHeight < backSector->m_floorHeight;
+
+        WallResult mesh = wallFromHeight(invert ? frontSector->m_floorHeight : backSector->m_floorHeight,
+                                         invert ? backSector->m_floorHeight : frontSector->m_floorHeight,
                                          end,
                                          start,
                                          {tex->getWidth(), tex->getHeight()},
                                          texOffset,
                                          lowerUnpegged,
                                          WallType::LOWER,
-                                         backSide->m_sectorNumber);
+                                         backSide->m_sectorNumber,
+                                         invert);
         mesh.m_frontSector = frontSector ? frontSide->m_sectorNumber : -1;
         mesh.m_backSector = backSector ? backSide->m_sectorNumber : -1;
         mesh.m_floorHeight = &dBackSector->floorheight;
         mesh.m_ceilingHeight = &dFrontSector->floorheight;
+
+        if (invert) {
+            mesh.m_floorSector = frontSector ? frontSide->m_sectorNumber : -1;
+            mesh.m_ceilingSector = backSector ? backSide->m_sectorNumber : -1;
+        } else {
+            mesh.m_floorSector = backSector ? backSide->m_sectorNumber : -1;
+            mesh.m_ceilingSector = frontSector ? frontSide->m_sectorNumber : -1;
+        }
 
         assignMaterial(mesh, tex);
 
@@ -356,9 +407,12 @@ std::vector<WallResult> Mesher::wallsFromLinedef(const wad::Linedef& linedef) {
                                          texOffset,
                                          lowerUnpegged,
                                          WallType::MIDDLE_FLOATING,
-                                         frontSide->m_sectorNumber);
+                                         frontSide->m_sectorNumber,
+                                         false);
         mesh.m_frontSector = frontSector ? frontSide->m_sectorNumber : -1;
         mesh.m_backSector = backSector ? backSide->m_sectorNumber : -1;
+
+        mesh.m_floorSector = frontSide->m_sectorNumber;
 
         assignMaterial(mesh, tex);
 
@@ -380,9 +434,12 @@ std::vector<WallResult> Mesher::wallsFromLinedef(const wad::Linedef& linedef) {
                                          texOffset,
                                          lowerUnpegged,
                                          WallType::MIDDLE_FLOATING,
-                                         backSide->m_sectorNumber);
+                                         backSide->m_sectorNumber,
+                                         false);
         mesh.m_frontSector = frontSector ? frontSide->m_sectorNumber : -1;
         mesh.m_backSector = backSector ? backSide->m_sectorNumber : -1;
+
+        mesh.m_floorSector = backSide->m_sectorNumber;
 
         assignMaterial(mesh, tex);
 
@@ -435,7 +492,6 @@ template <> struct std::hash<WallKey> {
     }
 };
 
-//TODO: remove all shared vertices and retriangulate
 OptimizedWalls Mesher::optimizeWalls(std::vector<WallResult> meshes) {
     OptimizedWalls out;
 
@@ -467,61 +523,59 @@ OptimizedWalls Mesher::optimizeWalls(std::vector<WallResult> meshes) {
             mesh->getVertices().insert(
                 mesh->getVertices().end(), oldMesh.m_mesh->getVertices().begin(), oldMesh.m_mesh->getVertices().end());
 
-            auto add = [&](auto& dst, size_t vertex, Split::VertexMode split, uint8_t corner) {
-                dst.push_back({vertex,
-                               split,
-                               corner,
-                               oldMesh.m_wallType,
-                               oldMesh.m_texResY,
-                               oldMesh.m_texOffY,
-                               oldMesh.m_floorHeight,
-                               oldMesh.m_ceilingHeight,
-                               oldMesh.m_unpegged});
-            };
+            auto add =
+                [&](auto& dst, size_t vertex, Split::VertexMode split, uint8_t corner, const doom::Sector* constraint) {
+                    dst.push_back({vertex,
+                                   split,
+                                   corner,
+                                   oldMesh.m_wallType,
+                                   oldMesh.m_texResY,
+                                   oldMesh.m_texOffY,
+                                   oldMesh.m_floorHeight,
+                                   oldMesh.m_ceilingHeight,
+                                   oldMesh.m_unpegged,
+                                   constraint});
+                };
 
             const auto v = mesh->getVertices().size();
 
-            auto processSector = [&](int sector) {
-                auto& pair = splits[sector];
+            if (m_movingSectors.contains(oldMesh.m_floorSector)) {
+                auto& pair = splits[oldMesh.m_floorSector];
                 auto& floor = pair.first.m_affected[mesh];
                 auto& ceiling = pair.second.m_affected[mesh];
-
                 switch (oldMesh.m_wallType) {
                 case WallType::UPPER:
-                    add(ceiling, v - 4, Split::OnlyPosition, 0);
-                    add(ceiling, v - 3, Split::OnlyPosition, 1);
-                    add(ceiling, v - 2, Split::OnlyUV, 2);
-                    add(ceiling, v - 1, Split::OnlyUV, 3);
                     break;
 
                 case WallType::LOWER:
-                    add(floor, v - 4, Split::OnlyUV, 0);
-                    add(floor, v - 3, Split::OnlyUV, 1);
-                    add(floor, v - 2, Split::OnlyPosition, 2);
-                    add(floor, v - 1, Split::OnlyPosition, 3);
+                    add(floor, v - 4, Split::OnlyPosition, 0, &m_dmap.m_sectors[oldMesh.m_ceilingSector]);
+                    add(floor, v - 3, Split::OnlyPosition, 1, &m_dmap.m_sectors[oldMesh.m_ceilingSector]);
                     break;
 
                 case WallType::MIDDLE:
-                    add(floor, v - 4, Split::Both, 0);
-                    add(floor, v - 3, Split::Both, 1);
-                    add(ceiling, v - 2, Split::Both, 2);
-                    add(ceiling, v - 1, Split::Both, 3);
                     break;
 
                 case WallType::MIDDLE_FLOATING:
-                    add(floor, v - 4, Split::OnlyPosition, 0);
-                    add(floor, v - 3, Split::OnlyPosition, 1);
-                    add(ceiling, v - 2, Split::OnlyPosition, 2);
-                    add(ceiling, v - 1, Split::OnlyPosition, 3);
                     break;
                 }
-            };
-
-            if(m_movingSectors.contains(oldMesh.m_frontSector)) {
-                processSector(oldMesh.m_frontSector);
             }
-            if(m_movingSectors.contains(oldMesh.m_backSector)) {
-                processSector(oldMesh.m_backSector);
+            if (m_movingSectors.contains(oldMesh.m_ceilingSector)) {
+                auto& pair = splits[oldMesh.m_ceilingSector];
+                auto& floor = pair.first.m_affected[mesh];
+                auto& ceiling = pair.second.m_affected[mesh];
+                switch (oldMesh.m_wallType) {
+                case WallType::UPPER:
+                    break;
+
+                case WallType::LOWER:
+                    break;
+
+                case WallType::MIDDLE:
+                    break;
+
+                case WallType::MIDDLE_FLOATING:
+                    break;
+                }
             }
         }
 
@@ -543,7 +597,8 @@ OptimizedWalls Mesher::optimizeWalls(std::vector<WallResult> meshes) {
                                                     entry.m_texOffY,
                                                     entry.m_floorHeight,
                                                     entry.m_ceilingHeight,
-                                                    entry.m_unpegged});
+                                                    entry.m_unpegged,
+                                                    entry.m_constraint});
                 split.m_baseHeights.push_back(affectedPair.first->getVertices()[entry.m_idx].m_position.y);
             }
         }

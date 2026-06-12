@@ -188,9 +188,9 @@ float indexLight(float z, float lightlevel) {
 
 uint indexColor(float2 uv, uint index) {
     uint2 texSize;
-    g_textures[index].GetDimensions(texSize.x, texSize.y);
+    g_textures[NonUniformResourceIndex(index)].GetDimensions(texSize.x, texSize.y);
     uint2 pixel = uint2(uv * texSize);
-    uint colormapValue = g_textures[index].Load(int3(pixel, 0));
+    uint colormapValue = g_textures[NonUniformResourceIndex(index)].Load(int3(pixel, 0));
     bool transparent = (colormapValue & 0x100) == 0;
     if(transparent) discard;
     return colormapValue & 0xFF;

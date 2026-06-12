@@ -39,7 +39,7 @@ public:
     virtual void applySectorMovementSpecial(Mobj *, int) = 0;
     virtual void verticalDoor(Door *) = 0;
     virtual void moveFloor(Floor *) = 0;
-    // virtual void tMoveCeiling(ceilingT *) = 0;
+    virtual void moveCeiling(Ceiling *) = 0;
     // virtual void tBuildPillar(pillarT *) = 0;
     virtual void platRaise(Plat *) = 0;
     virtual int evTeleport(short, int, Linedef *, int, Mobj *, int) = 0;
@@ -103,7 +103,7 @@ public:
     void applySectorMovementSpecial(Mobj *, int) override {};
     void verticalDoor(Door *) override;
     void moveFloor(Floor *) override;
-    // virtual void tMoveCeiling(ceilingT *) {};
+    void moveCeiling(Ceiling *) override;
     // virtual void tBuildPillar(pillarT *) {};
     void platRaise(Plat *) override;
     int evTeleport(short, int, Linedef *, int, Mobj *, int) override { return -1; };
