@@ -4,7 +4,6 @@
 #include "engine/core/app.hpp"
 #include "engine/core/window.hpp"
 #include "mesher.hpp"
-#include "mobj_component.hpp"
 #include "plane_component.hpp"
 #include "psprite_component.hpp"
 #include "select_layer.hpp"
@@ -13,8 +12,10 @@
 #include "engine/world/components/mesh_renderer.hpp"
 #include "wad_manager.hpp"
 
+#include <algorithm>
 #include <imgui.h>
 #include <ankerl/unordered_dense.h>
+#include <iterator>
 
 DoomLayer::DoomLayer(const wad::Map& map)
     : m_map(map) {}
@@ -41,32 +42,29 @@ void DoomLayer::onInit() {
     cameraComponent->setFOVAspectRatio(1.6f);
     cameraComponent->resize(App::get()->getWindow()->getResolution());
 
-    std::vector<MobjComponent*> mobjs;
+    std::vector<doom::Mobj*> mobjs;
     for (auto& mobj : m_game->m_mobjList) {
         if(auto player = dyn_cast<doom::Player>(mobj)) {
             if(m_game->getPlayerID(player.get()) != -1) continue;
         }
-        GameObject* obj = m_scene.addGameObject();
-        auto comp = obj->addComponent<MobjComponent>();
-        comp->setMobj(mobj);
-        comp->setCamera(m_camera);
-        mobjs.push_back(comp);
+        mobjs.push_back(mobj.get());
     }
 
     m_sceneRenderer.m_pass->createInstanceGroups(mobjs, m_game.get(), m_sectorBuffer);
 
     m_game->m_addMobjCallback = [&](doom::Mobj* mobj) {
-        GameObject* obj = m_scene.addGameObject();
-        auto comp = obj->addComponent<MobjComponent>();
-        comp->setMobj(mobj->ref());
-        comp->setCamera(m_camera);
-        m_sceneRenderer.m_pass->getGroups().back().m_mobjs.push_back({comp});
+        m_sceneRenderer.m_pass->getGroups().back().m_mobjs.push_back({mobj});
     };
 
     m_game->m_removeMobjCallback = [&](doom::Mobj* mobj) {
         for(auto rit = m_sceneRenderer.m_pass->getGroups().rbegin(); rit != m_sceneRenderer.m_pass->getGroups().rend(); rit++) {
             auto& group = *rit;
-            if(std::erase_if(group.m_mobjs, [mobj](MobjData& data){return data.m_comp->getMobj().get() == mobj;}) > 0) {
+
+            auto it = std::find_if(group.m_mobjs.begin(), group.m_mobjs.end(), [mobj](MobjData& data) {return data.m_mobj == mobj;});
+            if(it != group.m_mobjs.end()) {
+                int64_t index = std::distance(group.m_mobjs.begin(), it);
+                group.m_mobjs.erase(group.m_mobjs.begin() + index);
+                group.m_instances.erase(group.m_instances.begin() + index);
                 break;
             }
         }

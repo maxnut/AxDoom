@@ -41,6 +41,11 @@ void SelectLayer::gui() {
         WadManager::get()->loadIWAD("Doom2.wad");
     }
 
+    if(ImGui::Button("Ti setuppo abandon")) {
+        WadManager::get()->loadIWAD("Doom2.wad");
+        WadManager::get()->loadPWAD("Abandon.wad");
+    }
+
     if(ImGui::Button("Clear"))
         WadManager::get()->clear();
 

@@ -10,7 +10,7 @@ public:
 
     void draw(const RenderContext& ctx) override;
     void compile(glm::vec2 resolution) override;
-    void createInstanceGroups(const std::vector<MobjComponent*>& mobjs, doom::Game* game, Buffer sectorBuffer);
+    void createInstanceGroups(const std::vector<doom::Mobj*>& mobjs, doom::Game* game, Buffer sectorBuffer);
 
     nvrhi::FramebufferHandle getFramebuffer() { return m_framebuffer; }
     nvrhi::TextureHandle getOutput() { return m_out; }

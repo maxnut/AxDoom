@@ -137,10 +137,12 @@ void DoomSceneRenderer::resize(const glm::vec2& size) {
 void DoomSceneRenderer::draw() {
     assert(m_fb && m_out && m_scene.getCameras().size() > 0);
 
+    const Camera& cam = *m_scene.getCameras().back();
+
     RenderRequest request;
     request.m_target = m_fb;
     request.m_scene = &m_renderScene;
-    m_renderScene.m_camera = *m_scene.getCameras().back();
+    m_renderScene.m_camera = cam;
 
     bool needsSort = false;
     if (m_renderScene.m_entries.size() != m_meshRenderers.size()) {
@@ -182,7 +184,7 @@ void DoomSceneRenderer::draw() {
 
     // auto cmd = App::get()->getRenderer()->getCommandList();
     nvrhi::ICommandList* cmd = App::get()->getDeviceManager()->getCommandList();
-    SceneConstants con{m_renderScene.m_camera.m_view, m_renderScene.m_camera.m_proj, 0 };
+    SceneConstants con{cam.m_view, cam.m_proj, cam.m_cameraRight, 0 };
     m_sceneConstants.write(cmd, &con);
 
     RenderContext ctx{*request.m_scene, cmd};

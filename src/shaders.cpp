@@ -68,6 +68,7 @@ static std::string s_baseShaderCode = R"(
 cbuffer SceneConstants : register(b0, space1) {
     float4x4 view;
     float4x4 proj;
+    float3 right;
     uint palette;
 };
 
@@ -92,7 +93,7 @@ void VSMain(
 ) {
     o_pos = mul(proj, mul(view, mul(g_obj.model, float4(i_pos, 1))));
     o_uv = i_uv;
-    o_lightLevel = g_sectorBuf[NonUniformResourceIndex(i_sectorIdx)].lightLevel / 256.f;
+    o_lightLevel = g_sectorBuf[i_sectorIdx].lightLevel / 256.f;
 }
 
 Texture2D<uint> g_texture : register(t0);
@@ -145,11 +146,13 @@ static std::string s_instanceShaderCode = R"(
 cbuffer SceneConstants : register(b0) {
     float4x4 view;
     float4x4 proj;
+    float3 right;
     uint palette;
 };
 
 struct SData {
-    float4x4 model;
+    float3 position;
+    float2 size;
     uint index;
     uint sectorIndex;
 };
@@ -170,10 +173,16 @@ void VSMain(
     nointerpolation out float o_lightLevel : TEXCOORD2
 ) {
     SData data = g_buf[instanceID];
-    o_pos = mul(proj, mul(view, mul(data.model, float4(i_pos, 1))));
+
+    float3 worldPos =
+        data.position +
+        right * (i_pos.x * data.size.x) +
+        float3(0, 1, 0) * (i_pos.y * data.size.y);
+
+    o_pos = mul(proj, mul(view, float4(worldPos, 1)));
     o_uv = i_uv;
     o_index = data.index;
-    o_lightLevel = g_sectorBuf[NonUniformResourceIndex(data.sectorIndex)].lightLevel / 256.0f;
+    o_lightLevel = g_sectorBuf[data.sectorIndex].lightLevel / 256.0f;
 }
 
 Texture2D g_palettes : register(t3);

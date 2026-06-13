@@ -6,7 +6,6 @@
 #include "engine/world/render_scene.hpp"
 #include "glm/vec2.hpp"
 #include "instance_group.hpp"
-#include "mobj_component.hpp"
 #include "nvrhi/nvrhi.h"
 
 class Scene;
@@ -16,8 +15,13 @@ class DoomLayer;
 struct alignas(16) SceneConstants {
     glm::mat4x4 m_view;
     glm::mat4x4 m_projection;
+    glm::vec3 m_right;
     uint32_t m_palette = 0;
 };
+
+static_assert(sizeof(SceneConstants) == 144);
+static_assert(offsetof(SceneConstants, m_right) == 128);
+static_assert(offsetof(SceneConstants, m_palette) == 140);
 
 class DoomSceneRenderer {
 public:

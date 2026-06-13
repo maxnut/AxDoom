@@ -38,12 +38,12 @@ InstanceGroup::InstanceGroup(Buffer sectorBuffer, doom::Game* game, nvrhi::Bindi
         s_mesh->addVertex({{1.0f, 0.0f, 0.0f}, {1.0f, 1.0f}});
         s_mesh->addVertex({{1.0f, 2.0f, 0.0f}, {1.0f, 0.0f}});
         s_mesh->addVertex({{-1.0f, 2.0f, 0.0f}, {0.0f, 0.0f}});
-        s_mesh->addIndex(0);
+        s_mesh->addIndex(2);
         s_mesh->addIndex(1);
+        s_mesh->addIndex(0);
+        s_mesh->addIndex(3);
         s_mesh->addIndex(2);
         s_mesh->addIndex(0);
-        s_mesh->addIndex(2);
-        s_mesh->addIndex(3);
         s_mesh->build(true);
     }
 
@@ -87,7 +87,8 @@ InstanceGroup::InstanceGroup(Buffer sectorBuffer, doom::Game* game, nvrhi::Bindi
 }
 
 void InstanceGroup::draw(nvrhi::ICommandList* cmd, nvrhi::GraphicsState& state) {
-    if(m_mobjs.empty()) return;
+    if (m_mobjs.empty())
+        return;
 
     cmd->clearState();
 
@@ -97,10 +98,18 @@ void InstanceGroup::draw(nvrhi::ICommandList* cmd, nvrhi::GraphicsState& state) 
 
     for (size_t i = 0; i < m_mobjs.size(); i++) {
         MobjData& entry = m_mobjs[i];
+        InstanceData& data = m_instances[i];
+
+        if (entry.m_prevFrame != entry.m_mobj->frame || entry.m_prevNum != entry.m_mobj->spritenum) {
+            entry.updateTexture(data);
+        }
+        entry.m_prevNum = entry.m_mobj->spritenum;
+        entry.m_prevFrame = entry.m_mobj->frame;
+
         uint32_t sIdx =
-            entry.m_comp->getMobj()->subsector ? entry.m_comp->getMobj()->subsector->sector->m_sectorIndex : 0;
-        m_instances[i] = InstanceData{
-            entry.m_comp->getGameObject()->getTransform().getGlobalMatrix(), entry.m_comp->getSpriteIdx(), sIdx};
+            entry.m_mobj->subsector ? entry.m_mobj->subsector->sector->m_sectorIndex : 0;
+        data.m_position = {entry.m_mobj->x.toFloat(), entry.m_mobj->z.toFloat(), entry.m_mobj->y.toFloat()};
+        data.m_sectorIndex = sIdx;
     }
 
     m_instanceBuffer.write(cmd, m_instances.data(), sizeof(InstanceData) * m_mobjs.size());
@@ -114,4 +123,25 @@ void InstanceGroup::draw(nvrhi::ICommandList* cmd, nvrhi::GraphicsState& state) 
     args.setVertexCount(6);
     args.setInstanceCount(m_mobjs.size());
     cmd->drawIndexed(args);
+}
+
+void MobjData::updateTexture(InstanceData& instance) {
+    constexpr int FF_FRAMEMASK = 0x7fff;
+    auto& sprites = WadManager::get()->getSprites();
+
+    doom::SpriteDef& def = m_mobj->getGame()->m_spriteDefs[m_mobj->spritenum];
+    doom::SpriteFrame& frame = def.m_spriteFrames[m_mobj->frame & FF_FRAMEMASK];
+
+    uint32_t idx = 0;
+
+    if (frame.m_rotate) {
+        idx = frame.m_idx[0];
+    } else {
+        idx = frame.m_idx[0];
+    }
+
+    const SpriteEntry& entry = sprites[idx];
+
+    instance.m_textureIndex = idx;
+    instance.m_size = {entry.m_texture->getWidth() / 2, entry.m_texture->getHeight() / 2};
 }

@@ -3,21 +3,29 @@
 #include "doom/game.hpp"
 #include "engine/render/buffer.hpp"
 #include "engine/render/mesh.hpp"
-#include "engine/render/shader.hpp"
-#include "mobj_component.hpp"
 #include "nvrhi/nvrhi.h"
 
 #include <memory>
 
 struct alignas(16) InstanceData {
-    glm::mat4x4 m_model;
+    glm::vec3 m_position;
+    float m_pad;
+    glm::vec2 m_size;
     uint32_t m_textureIndex = 0;
     uint32_t m_sectorIndex = 0;
 };
 
+static_assert(offsetof(InstanceData, m_size) == 16);
+static_assert(offsetof(InstanceData, m_textureIndex) == 24);
+static_assert(offsetof(InstanceData, m_sectorIndex) == 28);
+static_assert(sizeof(InstanceData) == 32);
+
 struct MobjData {
-    MobjComponent* m_comp;
-    uint64_t m_previousIdx = 0;
+    void updateTexture(InstanceData& instance);
+
+    doom::Mobj* m_mobj = nullptr;
+    doom::Spritenum m_prevNum = doom::DOOM_NUMSPRITES;
+    int m_prevFrame = -1;
 };
 
 class InstanceGroup {
@@ -28,6 +36,7 @@ public:
 
 public:
     std::vector<MobjData> m_mobjs;
+    std::vector<InstanceData> m_instances;
     
     static constexpr size_t INSTANCE_SIZE = 1<<14;
 
@@ -36,7 +45,6 @@ private:
     nvrhi::BindingSetHandle m_sceneBindingSet = nullptr;
     nvrhi::GraphicsPipelineHandle m_pipeline;
     Buffer m_instanceBuffer;
-    std::vector<InstanceData> m_instances;
 
     static std::shared_ptr<Mesh> s_mesh;
     static nvrhi::DescriptorTableHandle s_textureTable;

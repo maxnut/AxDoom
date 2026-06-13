@@ -122,7 +122,7 @@ void DoomForwardPass::draw(const RenderContext& ctx) {
     }
 }
 
-void DoomForwardPass::createInstanceGroups(const std::vector<MobjComponent*>& mobjs, doom::Game* game, Buffer sectorBuffer) {
+void DoomForwardPass::createInstanceGroups(const std::vector<doom::Mobj*>& mobjs, doom::Game* game, Buffer sectorBuffer) {
     nvrhi::BindingLayoutDesc layoutDesc;
     layoutDesc.setVisibility(nvrhi::ShaderType::All);
     layoutDesc.addItem(nvrhi::BindingLayoutItem::ConstantBuffer(0));
@@ -141,7 +141,7 @@ void DoomForwardPass::createInstanceGroups(const std::vector<MobjComponent*>& mo
     for (size_t i = 0; i < mobjs.size(); i += InstanceGroup::INSTANCE_SIZE) {
         InstanceGroup group(sectorBuffer, game, set);
         for (size_t j = i; j < std::min(size_t(i + InstanceGroup::INSTANCE_SIZE), mobjs.size()); j++) {
-            group.m_mobjs.push_back({mobjs[j], 0});
+            group.m_mobjs.push_back({mobjs[j]});
         }
         m_groups.push_back(group);
     }
