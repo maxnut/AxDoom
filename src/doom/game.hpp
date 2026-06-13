@@ -176,6 +176,7 @@ public:
     bool m_freeAim = false;
     bool m_verticalMouseMovement = false;
     bool m_weaponRecoil = false;
+    bool m_skipBlStart = false;
     std::array<int, NUMAMMO> m_maxAmmo = {200, 50, 300, 50, 0, 0};
     std::array<int, NUMAMMO> m_clipAmmo = { 10,  4,  20,  1, 0, 0};
 

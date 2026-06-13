@@ -130,6 +130,13 @@ Map::Map(Game* game, const wad::Map& map)
     m_things.reserve(map.getThings().size());
     for (auto& wadThing : map.getThings())
         m_things.emplace_back(wadThing);
+    
+    m_game->m_skipBlStart = true;
+    for(auto& list : m_blockmap.m_blocklist) {
+        if(list.empty() || list[0] == 0) continue;
+        m_game->m_skipBlStart = false;
+        break;
+    }
 }
 
 void Map::loadGLZSegs(Game* game, const wad::Map& map, int type) {
@@ -866,9 +873,9 @@ bool Map::blockLinesIterator(int x, int y, std::function<bool(Linedef&)> func) {
 
     auto& list = m_blockmap.m_blocklist.at(idx);
     size_t i = 0;
-    // if ((!m_game->hasDemoCompatibility() && !m_game->isMBF21()) || (m_game->isMBF21() && skipblstart)) {
-    //     i++;
-    // }
+    if ((!m_game->hasDemoCompatibility() && !m_game->isMBF21()) || (m_game->isMBF21() && m_game->m_skipBlStart)) {
+        i++;
+    }
     for (; i < list.size(); i++) {
         Linedef& line = m_linedefs[list[i]];
         if (line.validcount == m_validCount)
@@ -891,9 +898,9 @@ bool Map::blockLinesIterator2(int x, int y, std::function<bool(Linedef&)> func) 
 
     auto& list = m_blockmap.m_blocklist.at(idx);
     size_t i = 0;
-    // if ((!m_game->hasDemoCompatibility() && !m_game->isMBF21()) || (m_game->isMBF21() && skipblstart)) {
-    //     i++;
-    // }
+    if ((!m_game->hasDemoCompatibility() && !m_game->isMBF21()) || (m_game->isMBF21() && m_game->m_skipBlStart)) {
+        i++;
+    }
     for (; i < list.size(); i++) {
         Linedef& line = m_linedefs[i];
         if (line.validcount2 == m_validCount2)

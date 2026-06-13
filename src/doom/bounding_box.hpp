@@ -34,7 +34,7 @@ public:
     }
 
 public:
-    std::array<Fixed, 4> m_box;
+    std::array<Fixed, 4> m_box{};
 };
 
 }

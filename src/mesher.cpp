@@ -70,6 +70,7 @@ Mesher::Mesher(const wad::Map& map, const doom::Map& dmap, Buffer sectorBuffer)
     for (auto& line : map.getLinedefs()) {
         if(line.m_type == 0) continue;
         if (s_moving.contains(line.m_type) || (line.m_type >= doom::GenCrusherBase && ((int)line.m_type < doom::GenLockedBase || (int)line.m_type >= doom::GenCeilingBase))) {
+            if(!tags.contains(line.m_sectorTag)) continue;
             for (auto& sec : tags.at(line.m_sectorTag))
                 m_movingSectors.insert(sec);
         } else if (line.m_backSidedef != 0xFFFF && s_manualDoors.contains(line.m_type)) {

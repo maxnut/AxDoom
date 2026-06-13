@@ -405,7 +405,7 @@ std::shared_ptr<Texture> WadManager::getColormapTexture() {
     std::reverse(wads.begin(), wads.end());
     const wad::Wad* selected = nullptr;
     for (wad::Wad* wad : wads) {
-        if (wad->getPalettes().size() > 0) {
+        if (wad->getColormaps().size() > 0) {
             selected = wad;
             break;
         }

@@ -24,12 +24,12 @@ struct Vertex {
     Vertex() = default;
     Vertex(const wad::Vertex& vertex);
 
-    Fixed m_x, m_y;
+    Fixed m_x = 0, m_y = 0;
     // Fixed m_px, m_py; not sure what this is used for
 };
 
 struct DegenMobj {
-    Fixed m_x, m_y, m_z;
+    Fixed m_x = 0, m_y = 0, m_z = 0;
 };
 
 constexpr int NO_TOPTEXTURES =             0x00000001;
@@ -79,15 +79,15 @@ struct Sector {
     void copySpecial(Sector& other);
     bool isSpecialSector() const { return special || flags & SECF_SECRET || damage.amount; }
     
-    unsigned int flags;    //e6y: instead of .no_toptextures and .no_bottomtextures
-    Fixed floorheight;
-    Fixed ceilingheight;
-    byte soundtraversed;   // 0 = untraversed, 1,2 = sndlines-1
-    Mobj *soundtarget;   // thing that made a sound (or null)
+    unsigned int flags = 0;    //e6y: instead of .no_toptextures and .no_bottomtextures
+    Fixed floorheight = 0;
+    Fixed ceilingheight = 0;
+    byte soundtraversed = 0;   // 0 = untraversed, 1,2 = sndlines-1
+    Mobj *soundtarget = nullptr;   // thing that made a sound (or null)
     BoundingBox blockbox;       // mapblock bounding box for height changes
     BoundingBox bbox;           // bounding box in map units
     DegenMobj soundorg;  // origin for any sounds played by the sector
-    int validcount;        // if == validcount, already checked
+    int validcount = 0;        // if == validcount, already checked
     // Needed by GL path to register flats in sector for rendering only once
     //   int gl_validcount;
     std::list<Mobj*> m_mobjs;
@@ -135,20 +135,20 @@ struct Sector {
 
     LumpTexture floorpic;
     LumpTexture ceilingpic;
-    short lightlevel;
-    short special;
-    short tag;
+    short lightlevel = 0;
+    short special = 0;
+    short tag = 0;
 
     // [kb] For R_FixWiggle
     int cachedheight = 0;
     int scaleindex = 0;
 
     //e6y
-    int INTERP_SectorFloor;
-    int INTERP_SectorCeiling;
-    int INTERP_FloorPanning;
-    int INTERP_CeilingPanning;
-    int fakegroup[2];
+    int INTERP_SectorFloor = 0;
+    int INTERP_SectorCeiling = 0;
+    int INTERP_FloorPanning = 0;
+    int INTERP_CeilingPanning = 0;
+    std::array<int, 2> fakegroup{};
 
     // hexen
     // seqtype_t seqType;          // stone, metal, heavy, etc...
@@ -156,8 +156,8 @@ struct Sector {
     // zdoom
     Fixed gravity = FRACUNIT;
     Damage damage;
-    short lightlevel_floor;
-    short lightlevel_ceiling;
+    short lightlevel_floor = 0;
+    short lightlevel_ceiling = 0;
     Angle floor_rotation = 0;
     Angle ceiling_rotation = 0;
     Fixed floor_xscale = FRACUNIT;
@@ -189,40 +189,40 @@ struct Sidedef {
     Sidedef() = default;
     Sidedef(const wad::Sidedef& sidedef, Map& map);
 
-    Fixed textureoffset; // add this to the calculated texture column
-    Fixed rowoffset;     // add this to the calculated texture top
+    Fixed textureoffset = 0; // add this to the calculated texture column
+    Fixed rowoffset = 0;     // add this to the calculated texture top
     LumpTexture toptexture;
     LumpTexture bottomtexture;
     LumpTexture midtexture;
-    Sector* sector;      // Sector the SideDef is facing.
+    Sector* sector = nullptr;      // Sector the SideDef is facing.
 
     // killough 4/4/98, 4/11/98: highest referencing special linedef's type,
     // or lump number of special effect. Allows texture names to be overloaded
     // for other functions.
 
-    int special;
+    int special = 0;
 
-    int INTERP_WallPanning;
+    int INTERP_WallPanning = 0;
 
-    Fixed textureoffset_top;
-    Fixed textureoffset_mid;
-    Fixed textureoffset_bottom;
-    Fixed rowoffset_top;
-    Fixed rowoffset_mid;
-    Fixed rowoffset_bottom;
+    Fixed textureoffset_top = 0;
+    Fixed textureoffset_mid = 0;
+    Fixed textureoffset_bottom = 0;
+    Fixed rowoffset_top = 0;
+    Fixed rowoffset_mid = 0;
+    Fixed rowoffset_bottom = 0;
 
-    Fixed scalex_top;
-    Fixed scaley_top;
-    Fixed scalex_mid;
-    Fixed scaley_mid;
-    Fixed scalex_bottom;
-    Fixed scaley_bottom;
+    Fixed scalex_top = 0;
+    Fixed scaley_top = 0;
+    Fixed scalex_mid = 0;
+    Fixed scaley_mid = 0;
+    Fixed scalex_bottom = 0;
+    Fixed scaley_bottom = 0;
 
-    int lightlevel;
-    int lightlevel_top;
-    int lightlevel_mid;
-    int lightlevel_bottom;
-    unsigned short flags;
+    int lightlevel = 0;
+    int lightlevel_top = 0;
+    int lightlevel_mid = 0;
+    int lightlevel_bottom = 0;
+    unsigned short flags = 0;
 };
 
 //
@@ -274,38 +274,38 @@ using RFlags = byte;
 struct Linedef {
     Linedef(const wad::Linedef& linedef, Map& map);
 
-    Vertex *v1, *v2;     // Vertices, from v1 to v2.
-    Fixed dx, dy;        // Precalculated v2 - v1 for side checking.
-    float texel_length;
-    LineFlags flags;           // Animation related.
-    short special;
-    short id;
-    int32_t sidenum[2];    // Visual appearance: SideDefs.
+    Vertex *v1 = nullptr, *v2 = nullptr;     // Vertices, from v1 to v2.
+    Fixed dx = 0, dy = 0;        // Precalculated v2 - v1 for side checking.
+    float texel_length = 0;
+    LineFlags flags = 0;           // Animation related.
+    short special = 0;
+    short id = 0;
+    std::array<int32_t, 2> sidenum;    // Visual appearance: SideDefs.
     BoundingBox m_bbox;       // A bounding box, for the linedef's extent
-    SlopeType slopetype; // To aid move clipping.
-    Sector *frontsector; // Front and back sector.
-    Sector *backsector;
-    int validcount;        // if == validcount, already checked
-    int validcount2;
-    Thinker* specialdata;     // thinker_t for reversable actions
-    int r_validcount;      // cph: if == gametic, r_flags already done
-    RFlags r_flags;     // cph
+    SlopeType slopetype = ST_HORIZONTAL; // To aid move clipping.
+    Sector *frontsector = nullptr; // Front and back sector.
+    Sector *backsector = nullptr;
+    int validcount = 0;        // if == validcount, already checked
+    int validcount2 = 0;
+    Thinker* specialdata = nullptr;     // thinker_t for reversable actions
+    int r_validcount = 0;      // cph: if == gametic, r_flags already done
+    RFlags r_flags = 0;     // cph
     DegenMobj soundorg;  // sound origin for switches/buttons
 
     // dsda
-    byte player_activations;
+    byte player_activations = 0;
 
     // hexen
     // also used in UDMF -- tag -> arg0/id split
-    int special_args[5];
+    std::array<int, 5> special_args;
 
     // zdoom
-    LineActivation activation;
-    byte locknumber;
-    AutomapStyle automap_style;
-    int health;
-    int healthgroup;
-    const byte* tranmap;
+    LineActivation activation = 0;
+    byte locknumber = 0;
+    AutomapStyle automap_style = ams_default;
+    int health = 0;
+    int healthgroup = 0;
+    const byte* tranmap = nullptr;
     float alpha = 1.f;
 };
 
@@ -417,10 +417,10 @@ struct Blockmap {
     Blockmap() = default;
     Blockmap(const wad::Blockmap& blockmap);
 
-    Fixed m_xOrigin;
-    Fixed m_yOrigin;
-    int m_columns;
-    int m_rows;
+    Fixed m_xOrigin = 0;
+    Fixed m_yOrigin = 0;
+    int m_columns = 0;
+    int m_rows = 0;
     std::vector<std::vector<int>> m_blocklist;
     std::vector<std::list<Mobj*>> m_mobjs;
 };
@@ -429,18 +429,18 @@ struct Thing {
     Thing() = default;
     Thing(const wad::Thing& thing);
 
-    short tid;
-    Fixed x;
-    Fixed y;
-    Fixed height;
-    short angle;
-    short type;
-    int options;
-    int special;
-    int special_args[5];
-    Fixed gravity;
-    Fixed health;
-    float alpha;
+    short tid = 0;
+    Fixed x = 0;
+    Fixed y = 0;
+    Fixed height = 0;
+    short angle = 0;
+    short type = 0;
+    int options = 0;
+    int special = 0;
+    std::array<int, 5> special_args{};
+    Fixed gravity = 0;
+    Fixed health = 0;
+    float alpha = 0;
 };
 
 struct Subsector {
@@ -449,8 +449,8 @@ struct Subsector {
     void initializeZNodes(const wad::Subsector& seg, Map& map);
 
     Sector* sector = nullptr;
-    int numlines;
-    int firstline;
+    int numlines = 0;
+    int firstline = 0;
 };
 
 struct Seg {
@@ -460,24 +460,24 @@ struct Seg {
     void initializeZNodes(const wad::Seg& seg, Map& map);
 
     Vertex *v1 = nullptr, *v2 = nullptr;
-    Sidedef* sidedef;
-    Linedef* linedef;
+    Sidedef* sidedef = nullptr;
+    Linedef* linedef = nullptr;
     // Sector references.
     // Could be retrieved from linedef, too
     // (but that would be slower -- killough)
     // backsector is NULL for one sided lines
     Sector *frontsector = nullptr, *backsector = nullptr;
-    Fixed offset;
-    Angle angle;
-    Angle pangle; // re-calculated angle used for rendering
-    uint32_t halflength; // fix long wall wobble
+    Fixed offset = 0;
+    Angle angle = 0;
+    Angle pangle = 0; // re-calculated angle used for rendering
+    uint32_t halflength = 0; // fix long wall wobble
 };
 
 struct Ssline {
-    Seg* seg;
-    Linedef* linedef;
-    Fixed x1, y1;
-    Fixed x2, y2;
+    Seg* seg = nullptr;
+    Linedef* linedef = nullptr;
+    Fixed x1 = 0, y1 = 0;
+    Fixed x2 = 0, y2 = 0;
     BoundingBox bbox;
 };
 
@@ -487,38 +487,38 @@ struct Node {
     void initializeZNodes(const wad::Node& node, Map& map);
     void initializeZNodes2(const wad::Node& node, Map& map);
 
-    Fixed x, y, dx, dy;
-    Fixed bbox[2][4];
-    int children[2];
+    Fixed x = 0, y = 0, dx = 0, dy = 0;
+    std::array<std::array<Fixed, 4>, 2> bbox{};
+    std::array<int, 2> children{};
 };
     
 using LineActication = unsigned short;
 
 struct LineOpening {
-    Fixed m_top;
-    Fixed m_bottom;
-    Fixed m_range;
-    Fixed m_lowfloor;
-    Sector* m_frontsector;
-    Sector* m_backsector;
+    Fixed m_top = 0;
+    Fixed m_bottom = 0;
+    Fixed m_range = 0;
+    Fixed m_lowfloor = 0;
+    Sector* m_frontsector = nullptr;
+    Sector* m_backsector = nullptr;
 
-    bool m_touchmidtex;
-    bool m_abovemidtex;
+    bool m_touchmidtex = 0;
+    bool m_abovemidtex = 0;
 };
 
 struct Divline {
     Divline() = default;
     Divline(const Linedef& line);
 
-    Fixed m_x;
-    Fixed m_y;
-    Fixed m_dx;
-    Fixed m_dy;
+    Fixed m_x = 0;
+    Fixed m_y = 0;
+    Fixed m_dx = 0;
+    Fixed m_dy = 0;
 };
 
 struct Intercept {
-    Fixed m_frac;           /* along trace line */
-    bool m_isaline;
+    Fixed m_frac = 0;           /* along trace line */
+    bool m_isaline = 0;
     union {
         Mobj *thing;
         Linedef *line;
