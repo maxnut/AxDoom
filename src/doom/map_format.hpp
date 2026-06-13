@@ -92,7 +92,7 @@ public:
     void spawnPusher(Linedef*) override {};
     void spawnExtra(Linedef*, int) override {};
     void crossSpecialLine(Linedef *, int, Mobj *, bool) override;
-    void shootSpecialLine(Mobj *, Linedef *) override {};
+    void shootSpecialLine(Mobj *, Linedef *) override;
     bool testActivateLine(Linedef *, Mobj *, int, LineActivation) override { return false; };
     bool executeLineSpecial(int, int *, Linedef *, int, Mobj *) override { return false; };
     void postProcessLineSpecial(Linedef *) override {};

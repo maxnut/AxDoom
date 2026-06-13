@@ -29,6 +29,9 @@ constexpr int MAX_PLAYER_STARTS = 8;
 constexpr int BASETHRESHOLD = 100;
 constexpr int NUMCOLORMAPS = 32;
 constexpr int INVERSECOLORMAP = 32;
+constexpr int BONUSADD = 6;
+constexpr int MAXCHICKENHEALTH = 30;
+constexpr int MAXMORPHHEALTH = 30;
 
 using SlopeDivFn = int(*)(unsigned int num, unsigned int den);
 
@@ -149,6 +152,7 @@ public:
     int m_newTorch = 0;
     int m_newTorchDelta = 0;
     int m_demoVer = 0;
+    int m_doorOpen = 0;
     int m_thrustFactor;
     int m_bloodSplatterShift;
     int m_bloodSplatterWeight;
@@ -160,7 +164,7 @@ public:
     doom::WeaponType m_wpChainsaw;
     Statenum m_nullState;
     bool m_netGame = false;
-    bool m_deathmatch = false;
+    int m_deathmatch = 0;
     bool m_nomonsters = false;
     bool m_demoRecording = false;
     bool m_demoPlayback = false;
@@ -191,6 +195,8 @@ public:
     TicVars m_ticVars;
     Input m_input;
     ankerl::unordered_dense::set<Sector*> m_dirtyHeightSectors;
+    std::function<void(Mobj*)> m_addMobjCallback = nullptr;
+    std::function<void(Mobj*)> m_removeMobjCallback = nullptr;
 
 private:
     std::unordered_map<std::string, int> m_terrainTypes;

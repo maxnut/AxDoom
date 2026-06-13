@@ -4,6 +4,7 @@
 #include "doom/info.hpp"
 #include "doom/map_types.hpp"
 #include "doom/play/thinker.hpp"
+#include <list>
 #include <memory>
 #include <vector>
 
@@ -162,7 +163,7 @@ public:
     byte color = 0;
     const byte* tranmap = nullptr;
 
-    std::vector<Mobj*>* m_bmapList = nullptr;
+    std::list<Mobj*>* m_bmapList = nullptr;
 };
 
 constexpr int MAXMOVE =         (30*FRACUNIT);

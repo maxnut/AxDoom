@@ -6,6 +6,7 @@
 #include "doom/game.hpp"
 #include "doom/math.hpp"
 #include "doom/play/map.hpp"
+#include "sounds.hpp"
 
 static const int g_recoilValues[] = {
     // phares
@@ -1309,6 +1310,615 @@ void Player::fireCGun(Player& player, PspDef& psp) {
     player.bulletSlope();
 
     player.gunShot(!player.refire);
+}
+
+int Player::armorIncrease(int value) {
+    if (m_game->m_skillInfo.armor_factor)
+        value = Fixed::mul(value, m_game->m_skillInfo.armor_factor);
+
+    return value;
+}
+
+int Player::healthIncrease(int value) {
+    if (m_game->m_skillInfo.health_factor)
+        value = Fixed::mul(value, m_game->m_skillInfo.health_factor);
+
+    return value;
+}
+
+bool Player::giveArmor(int aclass) {
+    int hits = armorIncrease(aclass * 100);
+    if (armorpoints[ARMOR_ARMOR] >= hits)
+        return false; // don't pick up
+    armortype = aclass;
+    armorpoints[ARMOR_ARMOR] = hits;
+    return true;
+}
+
+void Player::giveCard(CardType card) {
+    if (cards[card])
+        return;
+    bonuscount = BONUSADD;
+    cards[card] = 1;
+
+    if (this == m_game->m_playerInfo[m_game->m_consolePlayer].m_player)
+        ravenkeys |= 1 << card;
+
+    // dsda_WatchCard(card);
+}
+
+bool Player::giveBody(int num) {
+    int max = m_game->m_maxHealth;
+    if (chickenTics) {
+        max = MAXCHICKENHEALTH;
+    }
+    if (morphTics) {
+        max = MAXMORPHHEALTH;
+    }
+    if (health >= max) {
+        return (false);
+    }
+    playerHealth += healthIncrease(num);
+    if (health > max) {
+        health = max;
+    }
+    health = health;
+    return true;
+}
+
+bool Player::givePower(int power) {
+    static const int tics[NUMPOWERS] = {INVULNTICS,
+                                        1 /* strength */,
+                                        INVISTICS,
+                                        IRONTICS,
+                                        1 /* allmap */,
+                                        INFRATICS,
+                                        WPNLEV2TICS,
+                                        FLIGHTTICS,
+                                        1 /* shield */,
+                                        1 /* health2 */,
+                                        SPEEDTICS,
+                                        MAULATORTICS};
+
+    if (m_game->isRaven() && tics[power] > 1 && power != pw_ironfeet && power != pw_minotaur &&
+        powers[power] > BLINKTHRESHOLD)
+        return false;
+
+    switch (power) {
+    case pw_invulnerability:
+        if (m_game->isHexen()) {
+            flags2 |= MF2_INVULNERABLE;
+            if (pclass == PCLASS_MAGE) {
+                flags2 |= MF2_REFLECTIVE;
+            }
+        }
+        break;
+    case pw_invisibility:
+        flags |= MF_SHADOW;
+        break;
+    case pw_allmap:
+        if (powers[pw_allmap])
+            return false;
+        break;
+    case pw_strength:
+        giveBody(100);
+        break;
+    case pw_flight:
+        flags2 |= MF2_FLY;
+        flags |= MF_NOGRAVITY;
+        if (z <= floorz) {
+            flyheight = 10; // thrust the player in the air a bit
+        }
+        break;
+    }
+
+    if (m_game->isHexen() && powers[power])
+        return false;
+
+    // Unless player has infinite duration cheat, set duration (killough)
+
+    if (powers[power] >= 0)
+        powers[power] = tics[power];
+    return true;
+}
+
+void Player::autoSwitchWeapon(WeaponType weapon) {
+    // int autoswitch_config = dsda_IntConfig(dsda_config_switch_weapon_on_pickup);
+    int autoswitch_config = 1;
+    int autoswitch =
+        ((m_game->allowIncompatibility() && !m_game->m_deathmatch && !m_game->m_netGame) ? autoswitch_config : true);
+
+    if (!autoswitch)
+        return;
+
+    pendingweapon = weapon;
+}
+
+bool Player::giveAmmoAutoSwitch(AmmoType ammo, int oldammo) {
+    if (m_game->m_weaponInfo[readyweapon].flags & WPF_AUTOSWITCHFROM &&
+        m_game->m_weaponInfo[readyweapon].ammo != ammo) {
+        for (size_t i = NUMWEAPONS - 1; i > readyweapon; --i) {
+            if (weaponowned[i] && !(m_game->m_weaponInfo[i].flags & WPF_NOAUTOSWITCHTO) &&
+                m_game->m_weaponInfo[i].ammo == ammo && m_game->m_weaponInfo[i].ammopershot > oldammo &&
+                m_game->m_weaponInfo[i].ammopershot <= this->ammo[ammo]) {
+                autoSwitchWeapon((WeaponType)i);
+                break;
+            }
+        }
+    }
+
+    return true;
+}
+
+static WeaponType GetAmmoChange[] = {wp_goldwand, wp_crossbow, wp_blaster, wp_skullrod, wp_phoenixrod, wp_mace};
+
+bool Player::giveAmmo(AmmoType ammo, int num) {
+    int oldammo;
+
+    if (ammo == am_noammo)
+        return false;
+
+    // #ifdef RANGECHECK
+    //     if (ammo < 0 || ammo > NUMAMMO)
+    //         I_Error("P_GiveAmmo: bad type %i", ammo);
+    // #endif
+
+    if (this->ammo[ammo] == maxammo[ammo])
+        return false;
+
+    if (num)
+        num *= m_game->m_clipAmmo[ammo];
+    else
+        num = m_game->m_clipAmmo[ammo] / 2;
+
+    if (m_game->m_skillInfo.ammo_factor)
+        num = Fixed::mul(num, m_game->m_skillInfo.ammo_factor);
+
+    oldammo = this->ammo[ammo];
+    this->ammo[ammo] += num;
+
+    if (this->ammo[ammo] > maxammo[ammo])
+        this->ammo[ammo] = maxammo[ammo];
+
+    if (m_game->isMBF21())
+        return giveAmmoAutoSwitch(ammo, oldammo);
+
+    // If non zero ammo, don't change up weapons, player was lower on purpose.
+    if (oldammo)
+        return true;
+
+    // We were down to zero, so select a new weapon.
+    // Preferences are not user selectable.
+
+    if (m_game->isHeretic()) {
+        if (readyweapon == wp_staff || readyweapon == wp_gauntlets) {
+            if (weaponowned[GetAmmoChange[ammo]]) {
+                autoSwitchWeapon(GetAmmoChange[ammo]);
+            }
+        }
+
+        return true;
+    }
+
+    switch (ammo) {
+    case am_clip:
+        if (readyweapon == wp_fist) {
+            if (weaponowned[wp_chaingun])
+                autoSwitchWeapon(wp_chaingun);
+            else
+                autoSwitchWeapon(wp_pistol);
+        }
+        break;
+
+    case am_shell:
+        if (readyweapon == wp_fist || readyweapon == wp_pistol)
+            if (weaponowned[wp_shotgun])
+                autoSwitchWeapon(wp_shotgun);
+        break;
+
+    case am_cell:
+        if (readyweapon == wp_fist || readyweapon == wp_pistol)
+            if (weaponowned[wp_plasma])
+                autoSwitchWeapon(wp_plasma);
+        break;
+
+    case am_misl:
+        if (readyweapon == wp_fist)
+            if (weaponowned[wp_missile])
+                autoSwitchWeapon(wp_missile);
+    default:
+        break;
+    }
+    return true;
+}
+
+bool Player::giveWeapon(WeaponType weapon, bool dropped) {
+    bool gaveammo;
+    bool gaveweapon;
+
+    // if (m_game->isHeretic())
+    //     return Heretic_giveWeapon(weapon);
+
+    if (m_game->m_netGame && m_game->m_deathmatch != 2 && !dropped) {
+        // leave placed weapons forever on net games
+        if (weaponowned[weapon])
+            return false;
+
+        bonuscount += BONUSADD;
+        weaponowned[weapon] = true;
+
+        giveAmmo(m_game->m_weaponInfo[weapon].ammo, m_game->m_deathmatch ? 5 : 2);
+        autoSwitchWeapon(weapon);
+        /* cph 20028/10 - for old-school DM addicts, allow old behavior
+       * where only consoleplayer's pickup sounds are heard */
+        // displayplayer, not consoleplayer, for viewing multiplayer demos
+        // if (!comp[comp_sound]) TODO comp
+        //     S_StartSound(mo, sfx_wpnup | PICKUP_SOUND); // killough 4/25/98 TODO sound
+        // else if (player == &players[displayplayer])
+        //     S_StartVoidSound(sfx_wpnup | PICKUP_SOUND);
+        return false;
+    }
+
+    if (m_game->m_weaponInfo[weapon].ammo != am_noammo) {
+        // give one clip with a dropped weapon,
+        // two clips with a found weapon
+        gaveammo = giveAmmo(m_game->m_weaponInfo[weapon].ammo, dropped ? 1 : 2);
+    } else
+        gaveammo = false;
+
+    if (weaponowned[weapon])
+        gaveweapon = false;
+    else {
+        gaveweapon = true;
+        weaponowned[weapon] = true;
+        autoSwitchWeapon(weapon);
+    }
+    return gaveweapon || gaveammo;
+}
+
+void Player::touchSpecialThing(Mobj* special) {
+    Fixed delta = special->z - z;
+
+    // if (heretic)
+    //     return Heretic_P_TouchSpecialThing(special, toucher);
+    // if (hexen)
+    //     return Hexen_P_TouchSpecialThing(special, toucher);
+
+    if (delta > height || delta < -8 * FRACUNIT)
+        return; // out of reach
+
+    int sound = sfx_itemup;
+
+    // Dead thing touching.
+    // Can happen with a sliding player corpse.
+    if (health <= 0)
+        return;
+
+    // Identify by sprite.
+    switch (special->spritenum) {
+        // armor
+    case SPR_ARM1:
+        if (!giveArmor(m_game->m_greenArmorClass))
+            return;
+        // //dsda_AddPlayerMessage(s_GOTARMOR, player);
+        break;
+
+    case SPR_ARM2:
+        if (!giveArmor(m_game->m_blueArmorClass))
+            return;
+        // //dsda_AddPlayerMessage(s_GOTMEGA, player);
+        break;
+
+        // bonus items
+    case SPR_BON1:
+        // can go over 100%
+        playerHealth += healthIncrease(1);
+        if (playerHealth > (m_game->m_maxHealthBonus)) //e6y
+            playerHealth = (m_game->m_maxHealthBonus); //e6y
+        health = playerHealth;
+        // //dsda_AddPlayerMessage(s_GOTHTHBONUS, player);
+        break;
+
+    case SPR_BON2:
+        // can go over 100%
+        armorpoints[ARMOR_ARMOR] += armorIncrease(1);
+        // e6y
+        // Doom 1.2 does not do check of armor points on overflow.
+        // If you set the "IDKFA Armor" to MAX_INT (DWORD at 0x00064B5A -> FFFFFF7F)
+        // and pick up one or more armor bonuses, your armor becomes negative
+        // and you will die after reception of any damage since this moment.
+        // It happens because the taken health damage depends from armor points
+        // if they are present and becomes equal to very large value in this case
+        if (armorpoints[ARMOR_ARMOR] > m_game->m_maxArmor && m_game->m_compLevel != doom_12_compatibility)
+            armorpoints[ARMOR_ARMOR] = m_game->m_maxArmor;
+        // e6y
+        // We always give armor type 1 for the armor bonuses;
+        // dehacked only affects the GreenArmor.
+        if (!armortype)
+            armortype = ((!m_game->hasDemoCompatibility() /*|| prboom_comp[PC_APPLY_GREEN_ARMOR_CLASS_TO_ARMOR_BONUSES].state TODO prboom comp*/)
+                                     ? m_game->m_greenArmorClass
+                                     : 1);
+        // dsda_AddPlayerMessage(s_GOTARMBONUS, player);
+        break;
+
+    case SPR_SOUL:
+        playerHealth += healthIncrease(m_game->m_soulHealth);
+        if (playerHealth > m_game->m_maxSoul)
+            playerHealth = m_game->m_maxSoul;
+        health = playerHealth;
+        //dsda_AddPlayerMessage(s_GOTSUPER, player);
+        sound = sfx_getpow;
+        break;
+
+    case SPR_MEGA:
+        if (m_game->m_gameMode != commercial)
+            return;
+        playerHealth = m_game->m_megaHealth;
+        health = playerHealth;
+        // e6y
+        // We always give armor type 2 for the megasphere;
+        // dehacked only affects the MegaArmor.
+        giveArmor(
+                    ((!m_game->hasDemoCompatibility() /*|| prboom_comp[PC_APPLY_BLUE_ARMOR_CLASS_TO_MEGASPHERE].state TODO prboom comp*/)
+                         ? m_game->m_blueArmorClass
+                         : 2));
+        //dsda_AddPlayerMessage(s_GOTMSPHERE, player);
+        sound = sfx_getpow;
+        break;
+
+        // cards
+        // leave cards for everyone
+    case SPR_BKEY:
+        if (!cards[it_bluecard])
+            //dsda_AddPlayerMessage(s_GOTBLUECARD, player);
+        giveCard(it_bluecard);
+        if (!m_game->m_netGame)
+            break;
+        return;
+
+    case SPR_YKEY:
+        if (!cards[it_yellowcard])
+            //dsda_AddPlayerMessage(s_GOTYELWCARD, player);
+        giveCard(it_yellowcard);
+        if (!m_game->m_netGame)
+            break;
+        return;
+
+    case SPR_RKEY:
+        if (!cards[it_redcard])
+            //dsda_AddPlayerMessage(s_GOTREDCARD, player);
+        giveCard(it_redcard);
+        if (!m_game->m_netGame)
+            break;
+        return;
+
+    case SPR_BSKU:
+        if (!cards[it_blueskull])
+            //dsda_AddPlayerMessage(s_GOTBLUESKUL, player);
+        giveCard(it_blueskull);
+        if (!m_game->m_netGame)
+            break;
+        return;
+
+    case SPR_YSKU:
+        if (!cards[it_yellowskull])
+            //dsda_AddPlayerMessage(s_GOTYELWSKUL, player);
+        giveCard(it_yellowskull);
+        if (!m_game->m_netGame)
+            break;
+        return;
+
+    case SPR_RSKU:
+        if (!cards[it_redskull])
+            //dsda_AddPlayerMessage(s_GOTREDSKULL, player);
+        giveCard(it_redskull);
+        if (!m_game->m_netGame)
+            break;
+        return;
+
+        // medikits, heals
+    case SPR_STIM:
+        if (!giveBody(10))
+            return;
+        //dsda_AddPlayerMessage(s_GOTSTIM, player);
+        break;
+
+    case SPR_MEDI:
+        if (!giveBody(25))
+            return;
+
+        // if (playerHealth < 50) // cph - 25 + the 25 just added, thanks to Quasar for reporting this bug
+            //dsda_AddPlayerMessage(s_GOTMEDINEED, player);
+        // else
+            //dsda_AddPlayerMessage(s_GOTMEDIKIT, player);
+        break;
+
+        // power ups
+    case SPR_PINV:
+        if (!givePower(pw_invulnerability))
+            return;
+        //dsda_AddPlayerMessage(s_GOTINVUL, player);
+        sound = sfx_getpow;
+        break;
+
+    case SPR_PSTR:
+        if (!givePower(pw_strength))
+            return;
+        //dsda_AddPlayerMessage(s_GOTBERSERK, player);
+        if (readyweapon != wp_fist)
+            autoSwitchWeapon(wp_fist);
+        sound = sfx_getpow;
+        break;
+
+    case SPR_PINS:
+        if (!givePower(pw_invisibility))
+            return;
+        //dsda_AddPlayerMessage(s_GOTINVIS, player);
+        sound = sfx_getpow;
+        break;
+
+    case SPR_SUIT:
+        if (!givePower(pw_ironfeet))
+            return;
+        //dsda_AddPlayerMessage(s_GOTSUIT, player);
+        sound = sfx_getpow;
+        break;
+
+    case SPR_PMAP:
+        if (!givePower(pw_allmap))
+            return;
+        //dsda_AddPlayerMessage(s_GOTMAP, player);
+        sound = sfx_getpow;
+        break;
+
+    case SPR_PVIS:
+        if (!givePower(pw_infrared))
+            return;
+        //dsda_AddPlayerMessage(s_GOTVISOR, player);
+        sound = sfx_getpow;
+        break;
+
+        // ammo
+    case SPR_CLIP:
+        if (special->flags & MF_DROPPED) {
+            if (!giveAmmo(am_clip, 0))
+                return;
+        } else {
+            if (!giveAmmo(am_clip, 1))
+                return;
+        }
+        //dsda_AddPlayerMessage(s_GOTCLIP, player);
+        break;
+
+    case SPR_AMMO:
+        if (!giveAmmo(am_clip, 5))
+            return;
+        //dsda_AddPlayerMessage(s_GOTCLIPBOX, player);
+        break;
+
+    case SPR_ROCK:
+        if (!giveAmmo(am_misl, 1))
+            return;
+        //dsda_AddPlayerMessage(s_GOTROCKET, player);
+        break;
+
+    case SPR_BROK:
+        if (!giveAmmo(am_misl, 5))
+            return;
+        //dsda_AddPlayerMessage(s_GOTROCKBOX, player);
+        break;
+
+    case SPR_CELL:
+        if (!giveAmmo(am_cell, 1))
+            return;
+        //dsda_AddPlayerMessage(s_GOTCELL, player);
+        break;
+
+    case SPR_CELP:
+        if (!giveAmmo(am_cell, 5))
+            return;
+        //dsda_AddPlayerMessage(s_GOTCELLBOX, player);
+        break;
+
+    case SPR_SHEL:
+        if (!giveAmmo(am_shell, 1))
+            return;
+        //dsda_AddPlayerMessage(s_GOTSHELLS, player);
+        break;
+
+    case SPR_SBOX:
+        if (!giveAmmo(am_shell, 5))
+            return;
+        //dsda_AddPlayerMessage(s_GOTSHELLBOX, player);
+        break;
+
+    case SPR_BPAK:
+        if (!backpack) {
+            for (size_t i = 0; i < NUMAMMO; i++)
+                maxammo[i] *= 2;
+            backpack = true;
+        }
+        for (size_t i = 0; i < NUMAMMO; i++)
+            giveAmmo((AmmoType)i, 1);
+        //dsda_AddPlayerMessage(s_GOTBACKPACK, player);
+        break;
+
+        // weapons
+    case SPR_BFUG:
+        if (!giveWeapon(wp_bfg, false))
+            return;
+        //dsda_AddPlayerMessage(s_GOTBFG9000, player);
+        sound = sfx_wpnup;
+        break;
+
+    case SPR_MGUN:
+        if (!giveWeapon(wp_chaingun, (special->flags & MF_DROPPED) != 0))
+            return;
+        //dsda_AddPlayerMessage(s_GOTCHAINGUN, player);
+        sound = sfx_wpnup;
+        break;
+
+    case SPR_CSAW:
+        if (!giveWeapon(wp_chainsaw, false))
+            return;
+        //dsda_AddPlayerMessage(s_GOTCHAINSAW, player);
+        sound = sfx_wpnup;
+        break;
+
+    case SPR_LAUN:
+        if (!giveWeapon(wp_missile, false))
+            return;
+        //dsda_AddPlayerMessage(s_GOTLAUNCHER, player);
+        sound = sfx_wpnup;
+        break;
+
+    case SPR_PLAS:
+        if (!giveWeapon(wp_plasma, false))
+            return;
+        //dsda_AddPlayerMessage(s_GOTPLASMA, player);
+        sound = sfx_wpnup;
+        break;
+
+    case SPR_SHOT:
+        if (!giveWeapon(wp_shotgun, (special->flags & MF_DROPPED) != 0))
+            return;
+        //dsda_AddPlayerMessage(s_GOTSHOTGUN, player);
+        sound = sfx_wpnup;
+        break;
+
+    case SPR_SGN2:
+        if (!giveWeapon(wp_supershotgun, (special->flags & MF_DROPPED) != 0))
+            return;
+        //dsda_AddPlayerMessage(s_GOTSHOTGUN2, player);
+        sound = sfx_wpnup;
+        break;
+
+    default:
+        // I_Error("P_SpecialThing: Unknown gettable thing");
+        abort();
+    }
+
+    if (special->special) {
+        m_game->m_mapFormat->executeLineSpecial(special->special, special->special_args, NULL, 0, this);
+        special->special = 0;
+    }
+
+    if (special->flags & MF_COUNTITEM)
+        itemcount++;
+
+    // if (special->flags2 & MF2_COUNTSECRET) TODO secrets
+    //     P_PlayerCollectSecret(player);
+
+    m_game->m_playManager.removeMobj(special->ref());
+    bonuscount += BONUSADD;
+
+    /* cph 20028/10 - for old-school DM addicts, allow old behavior
+   * where only consoleplayer's pickup sounds are heard */
+    // displayplayer, not consoleplayer, for viewing multiplayer demos
+    // if (!comp[comp_sound]) TODO comp
+    //     S_StartSound(mo, sound | PICKUP_SOUND); // killough 4/25/98
+    // else if (player == &players[displayplayer]) TODO sound
+    //     S_StartVoidSound(sound | PICKUP_SOUND);
 }
 
 }

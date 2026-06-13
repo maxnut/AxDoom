@@ -702,8 +702,11 @@ bool Map::ITCheckThing(Mobj* thing) {
 
     if (thing->flags & MF_SPECIAL) {
         uint64_t solid = thing->flags & MF_SOLID;
-        // if (m_tmthing->flags & MF_PICKUP) // hexen_note: can probably use tmflags here?
-        // P_TouchSpecialThing(thing, m_tmthing); // can remove thing
+        if (m_tmThing->flags & MF_PICKUP) { // hexen_note: can probably use tmflags here?
+            auto tmplayer = dyn_cast<Player>(m_tmThing);
+            assert(tmplayer);
+            tmplayer->touchSpecialThing(thing); // can remove thing
+        }
         return !solid;
     }
 
@@ -904,7 +907,13 @@ bool Map::blockLinesIterator2(int x, int y, std::function<bool(Linedef&)> func) 
 
 bool Map::blockThingsIterator(int x, int y, std::function<bool(Mobj*)> func) {
     if (!(x < 0 || y < 0 || x >= m_blockmap.m_columns || y >= m_blockmap.m_rows)) {
-        for (auto& mobj : m_blockmap.m_mobjs[y * m_blockmap.m_columns + x]) {
+        std::list<Mobj*>& list = m_blockmap.m_mobjs[y * m_blockmap.m_columns + x];
+        // mobjs could remove themselves from the list. this stupid iterator things prevent problems with it
+        for (auto it = list.begin(); it != list.end();) {
+            Mobj* mobj = *it;
+
+            ++it; // advance before calling func
+
             if (!func(mobj))
                 return false;
         }
@@ -2332,7 +2341,9 @@ bool Map::checkSector(Sector* sector, int crunch) {
     bool exit = false;
     do {
         exit = true;
-        for (auto& secnode : sector->m_touchingMobjs) {
+        for (auto it = sector->m_touchingMobjs.begin(); it != sector->m_touchingMobjs.end();) {
+            SecNode& secnode = *it;
+            it++;
             if (secnode.m_visited)
                 continue;
             secnode.m_visited = true;
@@ -2601,7 +2612,8 @@ void Map::lineAttack(Mobj* t1, Angle angle, Fixed distance, Fixed slope, int dam
     m_attackRange = distance;
     m_aimSlope = slope;
 
-    if (pathTraverse(t1->x, t1->y, x2, y2, PT_ADDLINES | PT_ADDTHINGS, [&](Intercept& in){return PTRShootTraverse(in);})) {
+    if (pathTraverse(
+            t1->x, t1->y, x2, y2, PT_ADDLINES | PT_ADDTHINGS, [&](Intercept& in) { return PTRShootTraverse(in); })) {
         // if (m_game->isHexen()) { TODO pufftype
         //     switch (PuffType) {
         //     case HEXEN_MT_PUNCHPUFF:

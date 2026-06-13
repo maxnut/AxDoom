@@ -145,4 +145,5 @@ void DoomForwardPass::createInstanceGroups(const std::vector<MobjComponent*>& mo
         }
         m_groups.push_back(group);
     }
+    m_groups.push_back(InstanceGroup(sectorBuffer, game, set));
 }

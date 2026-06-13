@@ -31,7 +31,8 @@ void PlayManager::tick() {
 }
 
 void PlayManager::runThinkers() {
-    for (auto& thinker : m_thinkers[th_all]) {
+    for (size_t i = 0; i <  m_thinkers[th_all].size(); i++) {
+        auto& thinker = m_thinkers[th_all][i];
         if (thinker->isMarkedForDeletion()) {
             continue;
         }
@@ -201,6 +202,9 @@ void PlayManager::spawnMobj(std::shared_ptr<Mobj> mobj, Fixed x, Fixed y, Fixed 
     if (!((mobj->flags ^ MF_COUNTKILL) & (MF_FRIEND | MF_COUNTKILL))) {
         m_game->m_totalLive++;
     }
+
+    m_game->m_mobjList.push_back(mobj);
+    if(m_game->m_addMobjCallback) m_game->m_addMobjCallback(mobj.get());
 }
 
 static int typeToPlayer(short type) {
@@ -481,6 +485,8 @@ void PlayManager::removeMobj(std::shared_ptr<Mobj> mobj) {
         mobj->unlinkFromPosition();
         // S_StopSound(mobj);
         removeThinker(mobj);
+        if(m_game->m_removeMobjCallback) m_game->m_removeMobjCallback(mobj.get());
+        std::erase(m_game->m_mobjList, mobj);
         return;
     }
 
@@ -538,6 +544,8 @@ void PlayManager::removeMobj(std::shared_ptr<Mobj> mobj) {
     }
 
     removeThinker(mobj);
+    if(m_game->m_removeMobjCallback) m_game->m_removeMobjCallback(mobj.get());
+    std::erase(m_game->m_mobjList, mobj);
 }
 
 std::shared_ptr<Mobj> PlayManager::spawnMapThing(const Thing& mthing) {

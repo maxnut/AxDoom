@@ -25,6 +25,7 @@ void DoomLayer::onInit() {
 
     m_game = std::make_unique<doom::DoomGame>();
     m_game->loadMap(m_map);
+
     auto deviceManager = App::get()->getDeviceManager();
 
     std::vector<SectorData> sectorData;
@@ -42,6 +43,9 @@ void DoomLayer::onInit() {
 
     std::vector<MobjComponent*> mobjs;
     for (auto& mobj : m_game->m_mobjList) {
+        if(auto player = dyn_cast<doom::Player>(mobj)) {
+            if(m_game->getPlayerID(player.get()) != -1) continue;
+        }
         GameObject* obj = m_scene.addGameObject();
         auto comp = obj->addComponent<MobjComponent>();
         comp->setMobj(mobj);
@@ -50,6 +54,23 @@ void DoomLayer::onInit() {
     }
 
     m_sceneRenderer.m_pass->createInstanceGroups(mobjs, m_game.get(), m_sectorBuffer);
+
+    m_game->m_addMobjCallback = [&](doom::Mobj* mobj) {
+        GameObject* obj = m_scene.addGameObject();
+        auto comp = obj->addComponent<MobjComponent>();
+        comp->setMobj(mobj->ref());
+        comp->setCamera(m_camera);
+        m_sceneRenderer.m_pass->getGroups().back().m_mobjs.push_back({comp});
+    };
+
+    m_game->m_removeMobjCallback = [&](doom::Mobj* mobj) {
+        for(auto rit = m_sceneRenderer.m_pass->getGroups().rbegin(); rit != m_sceneRenderer.m_pass->getGroups().rend(); rit++) {
+            auto& group = *rit;
+            if(std::erase_if(group.m_mobjs, [mobj](MobjData& data){return data.m_comp->getMobj().get() == mobj;}) > 0) {
+                break;
+            }
+        }
+    };
 
     doom::Player* player = m_game->m_playerInfo[m_game->m_displayPlayer].m_player;
     {

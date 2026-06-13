@@ -87,6 +87,8 @@ InstanceGroup::InstanceGroup(Buffer sectorBuffer, doom::Game* game, nvrhi::Bindi
 }
 
 void InstanceGroup::draw(nvrhi::ICommandList* cmd, nvrhi::GraphicsState& state) {
+    if(m_mobjs.empty()) return;
+
     cmd->clearState();
 
     if (m_instances.size() != m_mobjs.size()) {

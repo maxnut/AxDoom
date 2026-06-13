@@ -15,6 +15,8 @@ public:
     nvrhi::FramebufferHandle getFramebuffer() { return m_framebuffer; }
     nvrhi::TextureHandle getOutput() { return m_out; }
 
+    std::vector<InstanceGroup>& getGroups() { return m_groups; }
+
 private:
     nvrhi::TextureHandle m_out = nullptr;
     nvrhi::TextureHandle m_depth = nullptr;

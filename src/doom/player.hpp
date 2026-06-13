@@ -128,10 +128,8 @@ public:
     Player(Player* reborn) : Mobj(*reborn) {}
 
     void playerThink(); // separate function because it needs to run before any thinker
-
     void kill(Mobj* source) override;
     void dealDamagePlayer(Mobj* inflictor, Mobj* source, int& damage);
-
     void setupPsprites();
     void bringUpWeapon();
     void dropWeapon();
@@ -147,13 +145,26 @@ public:
     void inSpecialSector();
     void onSpecialFlat(int floorType);
     void fireWeapon();
-    bool checkAmmo();
     void subtractAmmo(int vanillaAmount);
     void aimBad(Angle angle, Aim& aim, uint64_t targetMask);
     void bulletSlope();
     void fireSomething(int adder);
     void gunShot(bool accurate);
     void handleExCmdLook();
+    void giveCard(CardType card);
+    void autoSwitchWeapon(WeaponType weapon);
+    void touchSpecialThing(Mobj* special);
+
+    int armorIncrease(int value);
+    int healthIncrease(int value);
+
+    bool checkAmmo();
+    bool giveArmor(int aclass);
+    bool giveBody(int num);
+    bool givePower(int power);
+    bool giveAmmoAutoSwitch(AmmoType ammo, int oldammo);
+    bool giveAmmo(AmmoType type, int ammo);
+    bool giveWeapon(WeaponType weapon, bool dropped);
 
     Angle getPitch() const;
 
@@ -184,7 +195,7 @@ public:
 
     // This is only used between levels,
     // mo->health is used during levels.
-    int                 health = 0;
+    int                 playerHealth = 0;
     int                 armorpoints[NUMARMOR] = {0};
     // Armor type is 0-2.
     int                 armortype = 0;

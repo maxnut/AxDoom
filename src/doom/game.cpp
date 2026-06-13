@@ -3,6 +3,7 @@
 #include "doom/info.hpp"
 #include "doom/items.hpp"
 #include "doom/map_format.hpp"
+#include "doom/specials.hpp"
 #include "doom/type.hpp"
 #include "engine/core/app.hpp"
 #include "wad_manager.hpp"
@@ -57,8 +58,6 @@ void Game::loadMap(const wad::Map& map) {
         // if (bfgedition && allow_incompatibility && mt->type == 84)
         //     thing.type = 3004;
         auto mobj = m_playManager.spawnMapThing(thing);
-        if (mobj)
-            m_mobjList.push_back(mobj);
     }
 
     m_dirtyHeightSectors.reserve(m_map.m_sectors.size() / 2);
@@ -120,6 +119,7 @@ DoomGame::DoomGame() {
     m_mtPlayer = MT_PLAYER;
     m_jump = 8;
     m_doorNormal = DoorType::normal;
+    m_doorOpen = openDoor;
 
     initSpriteDefs();
 

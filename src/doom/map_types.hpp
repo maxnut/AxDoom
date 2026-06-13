@@ -9,6 +9,7 @@
 #include "split.hpp"
 #include "wad/types.hpp"
 #include "wad_manager.hpp"
+#include <list>
 #include <utility>
 
 namespace doom {
@@ -89,7 +90,7 @@ struct Sector {
     int validcount;        // if == validcount, already checked
     // Needed by GL path to register flats in sector for rendering only once
     //   int gl_validcount;
-    std::vector<Mobj*> m_mobjs;
+    std::list<Mobj*> m_mobjs;
 
     /* killough 8/28/98: friction is a sector property, not an mobj property.
     * these fields used to be in mobj_t, but presented performance problems
@@ -119,7 +120,7 @@ struct Sector {
     // list of mobjs that are at least partially in the sector
     // thinglist is a subset of touching_thinglist
     //   struct msecnode_s *touching_thinglist;               // phares 3/14/98
-    std::vector<SecNode> m_touchingMobjs;
+    std::list<SecNode> m_touchingMobjs;
     std::vector<Linedef*> m_lines;
 
     int floorsky = 0;
@@ -421,7 +422,7 @@ struct Blockmap {
     int m_columns;
     int m_rows;
     std::vector<std::vector<int>> m_blocklist;
-    std::vector<std::vector<Mobj*>> m_mobjs;
+    std::vector<std::list<Mobj*>> m_mobjs;
 };
 
 struct Thing {

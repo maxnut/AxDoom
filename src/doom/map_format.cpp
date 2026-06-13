@@ -368,7 +368,8 @@ void DoomMapFormat::crossSpecialLine(Linedef* line, int side, Mobj* thing, bool 
 
     case 39:
         // TELEPORT! //jff 02/09/98 fix using up with wrong side crossing
-        if (m_game->m_mapFormat->evTeleport(0, line->special_args[0], line, side, thing, TELF_VANILLA) || m_game->hasDemoCompatibility())
+        if (m_game->m_mapFormat->evTeleport(0, line->special_args[0], line, side, thing, TELF_VANILLA) ||
+            m_game->hasDemoCompatibility())
             line->special = 0;
         break;
 
@@ -392,7 +393,7 @@ void DoomMapFormat::crossSpecialLine(Linedef* line, int side, Mobj* thing, bool 
         // EXIT!
         // killough 10/98: prevent zombies from exiting levels
         // if (bossaction || (!(thingPlayer && thingPlayer->health <= 0 /*&& !comp[comp_zombie] TODO comp*/)))
-            // G_ExitLevel(0);
+        // G_ExitLevel(0);
         break;
 
     case 53:
@@ -478,13 +479,14 @@ void DoomMapFormat::crossSpecialLine(Linedef* line, int side, Mobj* thing, bool 
         // killough 10/98: prevent zombies from exiting levels
         // CPhipps - change for lxdoom's compatibility handling
         // if (bossaction || (!(thingPlayer && thingPlayer->health <= 0 /*&& !comp[comp_zombie] TODO comp */)))
-            // G_SecretExitLevel(0);
+        // G_SecretExitLevel(0);
         break;
 
     case 125:
         // TELEPORT MonsterONLY
         if (!thingPlayer &&
-            (m_game->m_mapFormat->evTeleport(0, line->special_args[0], line, side, thing, TELF_VANILLA) || m_game->hasDemoCompatibility()))
+            (m_game->m_mapFormat->evTeleport(0, line->special_args[0], line, side, thing, TELF_VANILLA) ||
+             m_game->hasDemoCompatibility()))
             line->special = 0;
         break;
 
@@ -801,7 +803,8 @@ void DoomMapFormat::crossSpecialLine(Linedef* line, int side, Mobj* thing, bool 
                 break;
 
             case 268: //jff 4/14/98 add monster-only silent
-                if (!thingPlayer && m_game->m_mapFormat->evTeleport(0, line->special_args[0], line, side, thing, TELF_SILENT))
+                if (!thingPlayer &&
+                    m_game->m_mapFormat->evTeleport(0, line->special_args[0], line, side, thing, TELF_SILENT))
                     line->special = 0;
                 break;
 
@@ -967,6 +970,158 @@ void DoomMapFormat::crossSpecialLine(Linedef* line, int side, Mobj* thing, bool 
                 break;
 
                 //jff 1/29/98 end of added WR linedef types
+            }
+        break;
+    }
+}
+
+void DoomMapFormat::shootSpecialLine(Mobj* thing, Linedef* line) {
+    Player* thingPlayer = dyn_cast<Player>(thing);
+    auto& p = m_game->m_playManager;
+
+    //jff 02/04/98 add check here for generalized linedef
+    if (!m_game->hasDemoCompatibility()) {
+        // pointer to line function is NULL by default, set non-null if
+        // line special is gun triggered generalized linedef type
+        std::function<int(Linedef*)> linefunc = nullptr;
+
+        // check each range of generalized linedefs
+        if ((unsigned)line->special >= GenEnd) {
+            // Out of range for GenFloors
+        } else if ((unsigned)line->special >= GenFloorBase) {
+            if (!thingPlayer)
+                if ((line->special & FloorChange) || !(line->special & FloorModel))
+                    return; // FloorModel is "Allow Monsters" if FloorChange is 0
+            if (!line->special_args[0]) //jff 2/27/98 all gun generalized types require tag
+                return;
+
+            linefunc = [&](Linedef* line){return p.doGenFloor(line);};
+        } else if ((unsigned)line->special >= GenCeilingBase) {
+            if (!thingPlayer)
+                if ((line->special & CeilingChange) || !(line->special & CeilingModel))
+                    return; // CeilingModel is "Allow Monsters" if CeilingChange is 0
+            if (!line->special_args[0]) //jff 2/27/98 all gun generalized types require tag
+                return;
+            linefunc = [&](Linedef* line){return p.doGenCeiling(line);};
+        } else if ((unsigned)line->special >= GenDoorBase) {
+            if (!thingPlayer) {
+                if (!(line->special & DoorMonster))
+                    return; // monsters disallowed from this door
+                if (line->flags & ML_SECRET) // they can't open secret doors either
+                    return;
+            }
+            if (!line->special_args[0]) //jff 3/2/98 all gun generalized types require tag
+                return;
+            linefunc = [&](Linedef* line){return p.doGenDoor(line);};
+        } else if ((unsigned)line->special >= GenLockedBase) {
+            if (!thingPlayer)
+                return; // monsters disallowed from unlocking doors
+            if (((line->special & TriggerType) == GunOnce) ||
+                ((line->special & TriggerType) ==
+                 GunMany)) { //jff 4/1/98 check for being a gun type before reporting door type
+                if (!p.canUnlockGenDoor(line, thingPlayer))
+                    return;
+            } else
+                return;
+            if (!line->special_args[0]) //jff 2/27/98 all gun generalized types require tag
+                return;
+
+            // linefunc = [&](Linedef* line){return p.doGenLockedDoor(line);};
+        } else if ((unsigned)line->special >= GenLiftBase) {
+            if (!thingPlayer)
+                if (!(line->special & LiftMonster))
+                    return; // monsters disallowed
+            // linefunc = [&](Linedef* line){return p.doGenLift(line);};
+        } else if ((unsigned)line->special >= GenStairsBase) {
+            if (!thingPlayer)
+                if (!(line->special & StairMonster))
+                    return; // monsters disallowed
+            if (!line->special_args[0]) //jff 2/27/98 all gun generalized types require tag
+                return;
+            // linefunc = [&](Linedef* line){return p.doGenStairs(line);};
+        } else if ((unsigned)line->special >= GenCrusherBase) {
+            if (!thingPlayer)
+                if (!(line->special & StairMonster))
+                    return; // monsters disallowed
+            if (!line->special_args[0]) //jff 2/27/98 all gun generalized types require tag
+                return;
+            // linefunc = [&](Linedef* line){return p.doGenStairs(line);};
+        }
+
+        if (linefunc)
+            switch ((line->special & TriggerType) >> TriggerTypeShift) {
+            case GunOnce:
+                if (linefunc(line))
+                    p.changeSwitchTexture(line, 0);
+                return;
+            case GunMany:
+                if (linefunc(line))
+                    p.changeSwitchTexture(line, 1);
+                return;
+            default: // if not a gun type, do nothing here
+                return;
+            }
+    }
+
+    // Impacts that other things can activate.
+    if (!thingPlayer) {
+        int ok = 0;
+        switch (line->special) {
+        case 46:
+            // 46 GR Open door on impact weapon is monster activatable
+            ok = 1;
+            break;
+        }
+        if (!ok)
+            return;
+    }
+
+    if (!p.checkTag(line)) //jff 2/27/98 disallow zero tag on some types
+        return;
+
+    switch (line->special) {
+    case 24:
+        // 24 G1 raise floor to highest adjacent
+        if (p.doFloor(line, raiseFloor) || m_game->hasDemoCompatibility())
+            p.changeSwitchTexture(line, 0);
+        break;
+
+    case 46:
+        // 46 GR open door, stay open
+        p.doDoor(line, (DoorType)m_game->m_doorOpen);
+        p.changeSwitchTexture(line, 1);
+        break;
+
+    case 47:
+        // 47 G1 raise floor to nearest and change texture and type
+        if (p.doPlat(line, raiseToNearestAndChange, 0) || m_game->hasDemoCompatibility())
+            p.changeSwitchTexture(line, 0);
+        break;
+
+        //jff 1/30/98 added new gun linedefs here
+        // killough 1/31/98: added m_game->hasDemoCompatibility() check, added inner switch
+
+    default:
+        if (!m_game->hasDemoCompatibility())
+            switch (line->special) {
+            case 197:
+                // Exit to next level
+                // killough 10/98: prevent zombies from exiting levels
+                if (thingPlayer && thingPlayer->health <= 0 /*&& !comp[comp_zombie] TODO comp */)
+                    break;
+                p.changeSwitchTexture(line, 0);
+                // G_ExitLevel(0);
+                break;
+
+            case 198:
+                // Exit to secret level
+                // killough 10/98: prevent zombies from exiting levels
+                if (thingPlayer && thingPlayer->health <= 0 /*&& !comp[comp_zombie] TODO comp */)
+                    break;
+                p.changeSwitchTexture(line, 0);
+                // G_SecretExitLevel(0);
+                break;
+                //jff end addition of new gun linedefs
             }
         break;
     }
