@@ -40,6 +40,7 @@ public:
     const std::vector<Sector>& getSectors() const { return m_sectors; }
     const Blockmap& getBlockmap() const { return m_blockmap; }
     NodeVersion getNodeVersion() const { return m_nodeVersion; }
+    size_t getOriginalVerticesSize() const { return m_originalVerticesSize; }
 
 private:
     std::string m_id;
@@ -54,6 +55,7 @@ private:
     std::vector<Sector> m_sectors;
     Blockmap m_blockmap;
     NodeVersion m_nodeVersion = NodeVersion::Unknown;
+    size_t m_originalVerticesSize = 0;
 
 private:
     bool m_loaded = false;

@@ -386,6 +386,7 @@ void Wad::loadZNodes(Map& map, LumpEntry* lump, int glnodes) {
         abort();
     }
 
+    map.m_originalVerticesSize = map.m_vertices.size();
     map.m_vertices.resize(originalVertices + newVertices);
 
     for (size_t i = 0; i < newVertices; i++) {
@@ -446,6 +447,7 @@ void Wad::loadMap(Map& map) {
     addLumpToArray<Sidedef>(30, map.m_sidedefs, map.m_sidedefsLump->m_size);
     m_reader.seek(map.m_verticesLump->m_pos);
     addLumpToArray<Vertex>(4, map.m_vertices, map.m_verticesLump->m_size);
+    map.m_originalVerticesSize = map.m_vertices.size();
     m_reader.seek(map.m_sectorsLump->m_pos);
     addLumpToArray<Sector>(26, map.m_sectors, map.m_sectorsLump->m_size);
     if (map.m_blockmapLump->m_size > 0 && !(map.m_blockmapLump->m_size < 8 || (map.m_blockmapLump->m_size / 2) >= 0x10000)) {

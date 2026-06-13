@@ -15,6 +15,303 @@
 
 namespace doom {
 
+//
+// jff 10/6/98
+// New code added to speed up calculation of internal blockmap
+// Algorithm is order of nlines*(ncols+nrows) not nlines*ncols*nrows
+//
+
+constexpr int blkshift = 7; /* places to shift rel position for cell num */
+constexpr int blkmask = ((1 << blkshift) - 1); /* mask for rel position within cell */
+constexpr int blkmargin = 0; /* size guardband around map used */
+// jff 10/8/98 use guardband>0
+// jff 10/12/98 0 ok with + 1 in rows,cols
+
+// type used to list lines in each block
+struct LineList {
+    long num = 0;
+    LineList* next = nullptr;
+};
+
+//
+// Subroutine to add a line number to a block list
+// It simply returns if the line is already in the block
+//
+
+static void addBlockLine(std::vector<LineList*>& lists,
+                         std::vector<int>& count,
+                         std::vector<int>& done,
+                         int blockno,
+                         long lineno) {
+    if (done[blockno])
+        return;
+
+    LineList* l = new LineList;
+    l->num = lineno;
+    l->next = lists[blockno];
+    lists[blockno] = l;
+    count[blockno]++;
+    done[blockno] = 1;
+}
+
+//
+// Actually construct the blockmap lump from the level data
+//
+// This finds the intersection of each linedef with the column and
+// row lines at the left and bottom of each blockmap cell. It then
+// adds the line to all block lists touching the intersection.
+//
+
+static Blockmap createBlockMap(Map& map, size_t vertexLimit) {
+    Blockmap ret;
+
+    int xorg, yorg; // blockmap origin (lower left)
+    int nrows, ncols; // blockmap dimensions
+    std::vector<LineList*> blocklists; // array of pointers to lists of lines
+    std::vector<int> blockcount; // array of counters of line lists
+    std::vector<int> blockdone; // array keeping track of blocks/line
+    int NBlocks; // number of cells = nrows*ncols
+    long linetotal = 0; // total length of all blocklists
+    int i, j;
+    int map_minx = INT_MAX; // init for map limits search
+    int map_miny = INT_MAX;
+    int map_maxx = INT_MIN;
+    int map_maxy = INT_MIN;
+
+    // scan for map limits, which the blockmap must enclose
+
+    // This fixes MBF's code, which has a bug where maxx/maxy
+    // are wrong if the 0th node has the largest x or y
+    if (vertexLimit) {
+        map_minx = map_maxx = map.m_vertices[0].m_x;
+        map_miny = map_maxy = map.m_vertices[0].m_y;
+    }
+
+    for (i = 0; i < vertexLimit; i++) {
+        Fixed t;
+
+        if ((t = map.m_vertices[i].m_x) < map_minx)
+            map_minx = t;
+        else if (t > map_maxx)
+            map_maxx = t;
+        if ((t = map.m_vertices[i].m_y) < map_miny)
+            map_miny = t;
+        else if (t > map_maxy)
+            map_maxy = t;
+    }
+    map_minx >>= FRACBITS; // work in map coords, not fixed_t
+    map_maxx >>= FRACBITS;
+    map_miny >>= FRACBITS;
+    map_maxy >>= FRACBITS;
+
+    // set up blockmap area to enclose level plus margin
+
+    xorg = map_minx - blkmargin;
+    yorg = map_miny - blkmargin;
+    ncols = (map_maxx + blkmargin - xorg + 1 + blkmask) >> blkshift; //jff 10/12/98
+    nrows = (map_maxy + blkmargin - yorg + 1 + blkmask) >> blkshift; //+1 needed for
+    NBlocks = ncols * nrows; //map exactly 1 cell
+
+    // create the array of pointers on NBlocks to blocklists
+    // also create an array of linelist counts on NBlocks
+    // finally make an array in which we can mark blocks done per line
+
+    // CPhipps - calloc's
+    ret.m_blocklist.resize(NBlocks);
+    ret.m_mobjs.resize(NBlocks);
+    blocklists.resize(NBlocks, nullptr);
+    blockcount.resize(NBlocks, 0);
+    blockdone.resize(NBlocks, 0);
+
+    // initialize each blocklist, and enter the trailing -1 in all blocklists
+    // note the linked list of lines grows backwards
+
+    for (i = 0; i < NBlocks; i++) {
+        blocklists[i] = new LineList;
+        blocklists[i]->num = -1;
+        blocklists[i]->next = nullptr;
+        blockcount[i]++;
+    }
+
+    // For each linedef in the wad, determine all blockmap blocks it touches,
+    // and add the linedef number to the blocklists for those blocks
+
+    for (i = 0; i < map.m_linedefs.size(); i++) {
+        int x1 = map.m_linedefs[i].v1->m_x >> FRACBITS; // lines[i] map coords
+        int y1 = map.m_linedefs[i].v1->m_y >> FRACBITS;
+        int x2 = map.m_linedefs[i].v2->m_x >> FRACBITS;
+        int y2 = map.m_linedefs[i].v2->m_y >> FRACBITS;
+        int dx = x2 - x1;
+        int dy = y2 - y1;
+        int vert = !dx; // lines[i] slopetype
+        int horiz = !dy;
+        int spos = (dx ^ dy) > 0;
+        int sneg = (dx ^ dy) < 0;
+        int bx, by; // block cell coords
+        int minx = x1 > x2 ? x2 : x1; // extremal lines[i] coords
+        int maxx = x1 > x2 ? x1 : x2;
+        int miny = y1 > y2 ? y2 : y1;
+        int maxy = y1 > y2 ? y1 : y2;
+
+        // no blocks done for this linedef yet
+
+        memset(blockdone.data(), 0, blockdone.size() * sizeof(int));
+
+        // The line always belongs to the blocks containing its endpoints
+
+        bx = (x1 - xorg) >> blkshift;
+        by = (y1 - yorg) >> blkshift;
+        addBlockLine(blocklists, blockcount, blockdone, by * ncols + bx, i);
+        bx = (x2 - xorg) >> blkshift;
+        by = (y2 - yorg) >> blkshift;
+        addBlockLine(blocklists, blockcount, blockdone, by * ncols + bx, i);
+
+        // For each column, see where the line along its left edge, which
+        // it contains, intersects the Linedef i. Add i to each corresponding
+        // blocklist.
+
+        if (!vert) // don't interesect vertical lines with columns
+        {
+            for (j = 0; j < ncols; j++) {
+                // intersection of Linedef with x=xorg+(j<<blkshift)
+                // (y-y1)*dx = dy*(x-x1)
+                // y = dy*(x-x1)+y1*dx;
+
+                int x = xorg + (j << blkshift); // (x,y) is intersection
+                int y = (dy * (x - x1)) / dx + y1;
+                int yb = (y - yorg) >> blkshift; // block row number
+                int yp = (y - yorg) & blkmask; // y position within block
+
+                if (yb < 0 || yb > nrows - 1) // outside blockmap, continue
+                    continue;
+
+                if (x < minx || x > maxx) // line doesn't touch column
+                    continue;
+
+                // The cell that contains the intersection point is always added
+
+                addBlockLine(blocklists, blockcount, blockdone, ncols * yb + j, i);
+
+                // if the intersection is at a corner it depends on the slope
+                // (and whether the line extends past the intersection) which
+                // blocks are hit
+
+                if (yp == 0) // intersection at a corner
+                {
+                    if (sneg) //   \ - blocks x,y-, x-,y
+                    {
+                        if (yb > 0 && miny < y)
+                            addBlockLine(blocklists, blockcount, blockdone, ncols * (yb - 1) + j, i);
+                        if (j > 0 && minx < x)
+                            addBlockLine(blocklists, blockcount, blockdone, ncols * yb + j - 1, i);
+                    } else if (spos) //   / - block x-,y-
+                    {
+                        if (yb > 0 && j > 0 && minx < x)
+                            addBlockLine(blocklists, blockcount, blockdone, ncols * (yb - 1) + j - 1, i);
+                    } else if (horiz) //   - - block x-,y
+                    {
+                        if (j > 0 && minx < x)
+                            addBlockLine(blocklists, blockcount, blockdone, ncols * yb + j - 1, i);
+                    }
+                } else if (j > 0 && minx < x) // else not at corner: x-,y
+                    addBlockLine(blocklists, blockcount, blockdone, ncols * yb + j - 1, i);
+            }
+        }
+
+        // For each row, see where the line along its bottom edge, which
+        // it contains, intersects the Linedef i. Add i to all the corresponding
+        // blocklists.
+
+        if (!horiz) {
+            for (j = 0; j < nrows; j++) {
+                // intersection of Linedef with y=yorg+(j<<blkshift)
+                // (x,y) on Linedef i satisfies: (y-y1)*dx = dy*(x-x1)
+                // x = dx*(y-y1)/dy+x1;
+
+                int y = yorg + (j << blkshift); // (x,y) is intersection
+                int x = (dx * (y - y1)) / dy + x1;
+                int xb = (x - xorg) >> blkshift; // block column number
+                int xp = (x - xorg) & blkmask; // x position within block
+
+                if (xb < 0 || xb > ncols - 1) // outside blockmap, continue
+                    continue;
+
+                if (y < miny || y > maxy) // line doesn't touch row
+                    continue;
+
+                // The cell that contains the intersection point is always added
+
+                addBlockLine(blocklists, blockcount, blockdone, ncols * j + xb, i);
+
+                // if the intersection is at a corner it depends on the slope
+                // (and whether the line extends past the intersection) which
+                // blocks are hit
+
+                if (xp == 0) // intersection at a corner
+                {
+                    if (sneg) //   \ - blocks x,y-, x-,y
+                    {
+                        if (j > 0 && miny < y)
+                            addBlockLine(blocklists, blockcount, blockdone, ncols * (j - 1) + xb, i);
+                        if (xb > 0 && minx < x)
+                            addBlockLine(blocklists, blockcount, blockdone, ncols * j + xb - 1, i);
+                    } else if (vert) //   | - block x,y-
+                    {
+                        if (j > 0 && miny < y)
+                            addBlockLine(blocklists, blockcount, blockdone, ncols * (j - 1) + xb, i);
+                    } else if (spos) //   / - block x-,y-
+                    {
+                        if (xb > 0 && j > 0 && miny < y)
+                            addBlockLine(blocklists, blockcount, blockdone, ncols * (j - 1) + xb - 1, i);
+                    }
+                } else if (j > 0 && miny < y) // else not on a corner: x,y-
+                    addBlockLine(blocklists, blockcount, blockdone, ncols * (j - 1) + xb, i);
+            }
+        }
+    }
+
+    // Add initial 0 to all blocklists
+    // count the total number of lines (and 0's and -1's)
+
+    memset(blockdone.data(), 0, blockdone.size() * sizeof(int));
+    for (i = 0, linetotal = 0; i < NBlocks; i++) {
+        addBlockLine(blocklists, blockcount, blockdone, i, 0);
+        linetotal += blockcount[i];
+    }
+
+    // Create the blockmap lump
+
+    std::vector<int> blockmaplump(4 + NBlocks + linetotal);
+    // blockmap header
+
+    blockmaplump[0] = ret.m_xOrigin = xorg << FRACBITS;
+    blockmaplump[1] = ret.m_yOrigin = yorg << FRACBITS;
+    blockmaplump[2] = ret.m_columns = ncols;
+    blockmaplump[3] = ret.m_rows = nrows;
+
+    // offsets to lists and block lists
+
+    for (i = 0; i < NBlocks; i++) {
+        std::vector<int>& retList = ret.m_blocklist[i];
+        LineList* bl = blocklists[i];
+        long offs = blockmaplump[4 + i] = // set offset to block's list
+            (i ? blockmaplump[4 + i - 1] : 4 + NBlocks) + (i ? blockcount[i - 1] : 0);
+
+        // add the lines in each block's list to the blockmaplump
+        // delete each list node as we go
+
+        while (bl) {
+            LineList* tmp = bl->next;
+            blockmaplump[offs++] = bl->num;
+            if(bl->num != -1) retList.push_back(bl->num);
+            delete bl;
+            bl = tmp;
+        }
+    }
+
+    return ret;
+}
+
 static int getOffset(Vertex* v1, Vertex* v2) {
     float a, b;
     int r;
@@ -52,6 +349,12 @@ Map::Map(Game* game, const wad::Map& map)
     for (auto& line : m_linedefs) {
         line.frontsector = m_sidedefs[line.sidenum[0]].sector;
         line.backsector = line.sidenum[1] != NO_INDEX ? m_sidedefs[line.sidenum[1]].sector : 0;
+    }
+
+    if (!map.getBlockmap().m_blocklist.empty()) {
+        m_blockmap = Blockmap(map.getBlockmap());
+    } else {
+        m_blockmap = createBlockMap(*this, map.getOriginalVerticesSize());
     }
 
     m_subsectors.reserve(map.getSubsectors().size());
@@ -136,12 +439,6 @@ Map::Map(Game* game, const wad::Map& map)
             continue;
         m_game->m_skipBlStart = false;
         break;
-    }
-
-    if (!map.getBlockmap().m_blocklist.empty()) {
-        m_blockmap = Blockmap(map.getBlockmap());
-    } else {
-        // TODO create blockmap
     }
 }
 
@@ -883,6 +1180,7 @@ bool Map::blockLinesIterator(int x, int y, std::function<bool(Linedef&)> func) {
         i++;
     }
     for (; i < list.size(); i++) {
+        assert(list[i] >= 0 && list[i] < m_linedefs.size());
         Linedef& line = m_linedefs[list[i]];
         if (line.validcount == m_validCount)
             continue;
@@ -908,6 +1206,7 @@ bool Map::blockLinesIterator2(int x, int y, std::function<bool(Linedef&)> func) 
         i++;
     }
     for (; i < list.size(); i++) {
+        assert(list[i] >= 0 && list[i] < m_linedefs.size());
         Linedef& line = m_linedefs[i];
         if (line.validcount2 == m_validCount2)
             continue;
