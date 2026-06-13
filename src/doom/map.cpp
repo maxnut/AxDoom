@@ -25,8 +25,7 @@ static int getOffset(Vertex* v1, Vertex* v2) {
 }
 
 Map::Map(Game* game, const wad::Map& map)
-    : m_blockmap(map.getBlockmap())
-    , m_game(game) {
+    : m_game(game) {
     m_vertices.reserve(map.getVertices().size());
     for (auto& wadVtx : map.getVertices())
         m_vertices.emplace_back(wadVtx);
@@ -130,12 +129,19 @@ Map::Map(Game* game, const wad::Map& map)
     m_things.reserve(map.getThings().size());
     for (auto& wadThing : map.getThings())
         m_things.emplace_back(wadThing);
-    
+
     m_game->m_skipBlStart = true;
-    for(auto& list : m_blockmap.m_blocklist) {
-        if(list.empty() || list[0] == 0) continue;
+    for (auto& list : m_blockmap.m_blocklist) {
+        if (list.empty() || list[0] == 0)
+            continue;
         m_game->m_skipBlStart = false;
         break;
+    }
+
+    if (!map.getBlockmap().m_blocklist.empty()) {
+        m_blockmap = Blockmap(map.getBlockmap());
+    } else {
+        // TODO create blockmap
     }
 }
 
