@@ -43,9 +43,10 @@ public:
     void removeActivePlat(Plat* plat);
     void removeActiveCeiling(Ceiling* ceiling);
     void activateInStasis(int tag);
+    void spawnElevator(Sector* sec, Linedef* line, ElevatorType type, Fixed speed, Fixed height);
 
-    CrushResult moveFloorPlane(Sector* sector, Fixed speed, Fixed dest, int crush, int direction, bool hexencrush);
-    CrushResult moveCeilingPlane(Sector* sector, Fixed speed, Fixed dest, int crush, int direction, bool hexencrush);
+    PlaneMoveResult moveFloorPlane(Sector* sector, Fixed speed, Fixed dest, int crush, int direction, bool hexencrush);
+    PlaneMoveResult moveCeilingPlane(Sector* sector, Fixed speed, Fixed dest, int crush, int direction, bool hexencrush);
 
     int verticalDoor(Linedef* line, Mobj* thing);
     int doDoor(Linedef* line, DoorType type);
@@ -53,12 +54,20 @@ public:
     int stopPlat(Linedef* line);
     int doFloor(Linedef* line, FloorMoveType type);
     int doCeiling(Linedef* line, CeilingType type);
+    int doLockedDoor(Linedef* line, DoorType type, Mobj* thing);
+    int doElevator(Linedef* line, ElevatorType type);
     int activateInStasisCeiling(int tag);
+    int buildStairs(Linedef* line, StairType type);
+    int spawnDonut(Sector* sector, Linedef* line, Fixed pillarspeed, Fixed slimespeed);
+    int doDonut(Linedef* line);
     int doGenFloor(Linedef* line);
     int doGenCeiling(Linedef* line);
+    int doGenLockedDoor(Linedef* line);
     int ceilingCrushStop(Linedef* line);
     int doGenDoor(Linedef* line);
     int doGenLift(Linedef* line);
+    int doGenStairs(Linedef* line);
+    int doGenCrusher(Linedef* line);
 
     bool useSpecialLine(Mobj* thing, Linedef* line, int side, bool bossaction);
     bool checkTag(Linedef* line);

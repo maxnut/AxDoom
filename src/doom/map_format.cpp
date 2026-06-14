@@ -168,7 +168,7 @@ void DoomMapFormat::crossSpecialLine(Linedef* line, int side, Mobj* thing, bool 
                     return;
             } else
                 return;
-            // linefunc = EV_DoGenLockedDoor;
+            linefunc = [&](Linedef* line) { return p.doGenLockedDoor(line); };
         } else if ((unsigned)line->special >= GenLiftBase) {
             if (!thingPlayer && !bossaction)
                 if (!(line->special & LiftMonster))
@@ -182,7 +182,7 @@ void DoomMapFormat::crossSpecialLine(Linedef* line, int side, Mobj* thing, bool 
                     return; // monsters disallowed
             if (!line->special_args[0]) //jff 2/27/98 all walk generalized types require tag
                 return;
-            // linefunc = EV_DoGenStairs;
+            linefunc = [&](Linedef* line) { return p.doGenStairs(line); };
         } else if (m_game->isMBF21() && (unsigned)line->special >= GenCrusherBase) {
             // haleyjd 06/09/09: This was completely forgotten in BOOM, disabling
             // all generalized walk-over crusher types!
@@ -191,7 +191,7 @@ void DoomMapFormat::crossSpecialLine(Linedef* line, int side, Mobj* thing, bool 
                     return; // monsters disallowed
             if (!line->special_args[0]) //jff 2/27/98 all walk generalized types require tag
                 return;
-            // linefunc = EV_DoGenCrusher;
+            linefunc = [&](Linedef* line) { return p.doGenCrusher(line); };
         }
 
         if (linefunc) // if it was a valid generalized type
@@ -283,8 +283,8 @@ void DoomMapFormat::crossSpecialLine(Linedef* line, int side, Mobj* thing, bool 
 
     case 8:
         // Build Stairs
-        // if (EV_BuildStairs(line, build8) || m_game->hasDemoCompatibility())
-        //     line->special = 0;
+        if (p.buildStairs(line, build8) || m_game->hasDemoCompatibility())
+            line->special = 0;
         break;
 
     case 10:
@@ -434,8 +434,8 @@ void DoomMapFormat::crossSpecialLine(Linedef* line, int side, Mobj* thing, bool 
 
     case 100:
         // Build Stairs Turbo 16
-        // if (EV_BuildStairs(line, turbo16) || m_game->hasDemoCompatibility())
-        //     line->special = 0;
+        if (p.buildStairs(line, turbo16) || m_game->hasDemoCompatibility())
+            line->special = 0;
         break;
 
     case 104:
@@ -713,9 +713,9 @@ void DoomMapFormat::crossSpecialLine(Linedef* line, int side, Mobj* thing, bool 
 
             case 146:
                 // Lower Pillar, Raise Donut
-                // 146 W1  EV_DoDonut()
-                // if (EV_DoDonut(line))
-                //     line->special = 0;
+                // 146 W1  DoDonut()
+                if (p.doDonut(line))
+                    line->special = 0;
                 break;
 
             case 199:
@@ -763,22 +763,22 @@ void DoomMapFormat::crossSpecialLine(Linedef* line, int side, Mobj* thing, bool 
             case 227:
                 // Raise elevator next floor
                 // 227 W1 Raise Elevator next floor
-                // if (EV_DoElevator(line, elevateUp))
-                //     line->special = 0;
+                if (p.doElevator(line, elevateUp))
+                    line->special = 0;
                 break;
 
             case 231:
                 // Lower elevator next floor
                 // 231 W1 Lower Elevator next floor
-                // if (EV_DoElevator(line, elevateDown))
-                //     line->special = 0;
+                if (p.doElevator(line, elevateDown))
+                    line->special = 0;
                 break;
 
             case 235:
                 // Elevator to current floor
                 // 235 W1 Elevator to current floor
-                // if (EV_DoElevator(line, elevateCurrent))
-                //     line->special = 0;
+                if (p.doElevator(line, elevateCurrent))
+                    line->special = 0;
                 break;
 
             case 243: //jff 3/6/98 make fit within DCK's 256 linedef types
@@ -856,26 +856,26 @@ void DoomMapFormat::crossSpecialLine(Linedef* line, int side, Mobj* thing, bool 
                 //jff 3/16/98 renumber 153->256
             case 256:
                 // Build stairs, step 8
-                // 256 WR EV_BuildStairs(build8)
-                // EV_BuildStairs(line, build8);
+                // 256 WR BuildStairs(build8)
+                p.buildStairs(line, build8);
                 break;
 
                 //jff 3/16/98 renumber 154->257
             case 257:
                 // Build stairs, step 16
-                // 257 WR EV_BuildStairs(turbo16)
-                // EV_BuildStairs(line, turbo16);
+                // 257 WR BuildStairs(turbo16)
+                p.buildStairs(line, turbo16);
                 break;
 
             case 155:
                 // Lower Pillar, Raise Donut
-                // 155 WR  EV_DoDonut()
-                // EV_DoDonut(line);
+                // 155 WR  DoDonut()
+                p.doDonut(line);
                 break;
 
             case 156:
                 // Start lights strobing
-                // 156 WR Lights EV_StartLightStrobing()
+                // 156 WR Lights V_StartLightStrobing()
                 // EV_StartLightStrobing(line);
                 break;
 
@@ -930,19 +930,19 @@ void DoomMapFormat::crossSpecialLine(Linedef* line, int side, Mobj* thing, bool 
             case 228:
                 // Raise elevator next floor
                 // 228 WR Raise Elevator next floor
-                // EV_DoElevator(line, elevateUp);
+                p.doElevator(line, elevateUp);
                 break;
 
             case 232:
                 // Lower elevator next floor
                 // 232 WR Lower Elevator next floor
-                // EV_DoElevator(line, elevateDown);
+                p.doElevator(line, elevateDown);
                 break;
 
             case 236:
                 // Elevator to current floor
                 // 236 WR Elevator to current floor
-                // EV_DoElevator(line, elevateCurrent);
+                p.doElevator(line, elevateCurrent);
                 break;
 
             case 244: //jff 3/6/98 make fit within DCK's 256 linedef types
@@ -1026,26 +1026,26 @@ void DoomMapFormat::shootSpecialLine(Mobj* thing, Linedef* line) {
             if (!line->special_args[0]) //jff 2/27/98 all gun generalized types require tag
                 return;
 
-            // linefunc = [&](Linedef* line){return p.doGenLockedDoor(line);};
+            linefunc = [&](Linedef* line){return p.doGenLockedDoor(line);};
         } else if ((unsigned)line->special >= GenLiftBase) {
             if (!thingPlayer)
                 if (!(line->special & LiftMonster))
                     return; // monsters disallowed
-            // linefunc = [&](Linedef* line){return p.doGenLift(line);};
+            linefunc = [&](Linedef* line){return p.doGenLift(line);};
         } else if ((unsigned)line->special >= GenStairsBase) {
             if (!thingPlayer)
                 if (!(line->special & StairMonster))
                     return; // monsters disallowed
             if (!line->special_args[0]) //jff 2/27/98 all gun generalized types require tag
                 return;
-            // linefunc = [&](Linedef* line){return p.doGenStairs(line);};
+            linefunc = [&](Linedef* line){return p.doGenStairs(line);};
         } else if ((unsigned)line->special >= GenCrusherBase) {
             if (!thingPlayer)
                 if (!(line->special & StairMonster))
                     return; // monsters disallowed
             if (!line->special_args[0]) //jff 2/27/98 all gun generalized types require tag
                 return;
-            // linefunc = [&](Linedef* line){return p.doGenStairs(line);};
+            linefunc = [&](Linedef* line){return p.doGenStairs(line);};
         }
 
         if (linefunc)
@@ -1159,7 +1159,7 @@ void DoomMapFormat::playerThrust(Player* player, Angle angle, Fixed move) {
 }
 
 void DoomMapFormat::verticalDoor(Door* door) {
-    CrushResult res;
+    PlaneMoveResult res;
 
     // Is the door waiting, going up, or going down?
     switch (door->direction) {
@@ -1377,7 +1377,7 @@ void DoomMapFormat::verticalDoor(Door* door) {
 }
 
 void DoomMapFormat::platRaise(Plat* plat) {
-    CrushResult res;
+    PlaneMoveResult res;
 
     PlayManager& p = m_game->m_playManager;
 
@@ -1505,7 +1505,7 @@ void DoomMapFormat::platRaise(Plat* plat) {
 void DoomMapFormat::moveFloor(Floor* floor) {
     PlayManager& p = m_game->m_playManager;
 
-    CrushResult res;
+    PlaneMoveResult res;
 
     // [RH] Handle resetting stairs
     if (floor->type == floorBuildStair || floor->type == floorWaitStair) {
@@ -1625,7 +1625,7 @@ void DoomMapFormat::moveFloor(Floor* floor) {
 void DoomMapFormat::moveCeiling(Ceiling* ceiling) {
     PlayManager& p = m_game->m_playManager;
 
-    CrushResult res;
+    PlaneMoveResult res;
 
     switch (ceiling->direction) {
     case 0:

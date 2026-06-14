@@ -1,7 +1,6 @@
 #include "instance_group.hpp"
 #include "engine/core/app.hpp"
 #include "engine/render/buffer.hpp"
-#include "engine/world/game_object.hpp"
 #include "nvrhi/nvrhi.h"
 #include "shaders.hpp"
 #include "wad_manager.hpp"
@@ -34,10 +33,10 @@ InstanceGroup::InstanceGroup(Buffer sectorBuffer, doom::Game* game, nvrhi::Bindi
 
     if (!s_mesh) {
         s_mesh = std::make_shared<Mesh>();
-        s_mesh->addVertex({{-1.0f, 0.0f, 0.0f}, {0.0f, 1.0f}});
-        s_mesh->addVertex({{1.0f, 0.0f, 0.0f}, {1.0f, 1.0f}});
-        s_mesh->addVertex({{1.0f, 2.0f, 0.0f}, {1.0f, 0.0f}});
-        s_mesh->addVertex({{-1.0f, 2.0f, 0.0f}, {0.0f, 0.0f}});
+        s_mesh->addVertex({{-0.5f, 0.0f, 0.0f}, {0.0f, 1.0f}});
+        s_mesh->addVertex({{0.5f, 0.0f, 0.0f}, {1.0f, 1.0f}});
+        s_mesh->addVertex({{0.5f, 1.0f, 0.0f}, {1.0f, 0.0f}});
+        s_mesh->addVertex({{-0.5f, 1.0f, 0.0f}, {0.0f, 0.0f}});
         s_mesh->addIndex(2);
         s_mesh->addIndex(1);
         s_mesh->addIndex(0);
@@ -100,14 +99,13 @@ void InstanceGroup::draw(nvrhi::ICommandList* cmd, nvrhi::GraphicsState& state) 
         MobjData& entry = m_mobjs[i];
         InstanceData& data = m_instances[i];
 
-        if (entry.m_prevFrame != entry.m_mobj->frame || entry.m_prevNum != entry.m_mobj->spritenum) {
+        // if (entry.m_prevFrame != entry.m_mobj->frame || entry.m_prevNum != entry.m_mobj->spritenum) {
             entry.updateTexture(data);
-        }
+        // }
         entry.m_prevNum = entry.m_mobj->spritenum;
         entry.m_prevFrame = entry.m_mobj->frame;
 
-        uint32_t sIdx =
-            entry.m_mobj->subsector ? entry.m_mobj->subsector->sector->m_sectorIndex : 0;
+        uint32_t sIdx = entry.m_mobj->subsector ? entry.m_mobj->subsector->sector->m_sectorIndex : 0;
         data.m_position = {entry.m_mobj->x.toFloat(), entry.m_mobj->z.toFloat(), entry.m_mobj->y.toFloat()};
         data.m_sectorIndex = sIdx;
     }
@@ -135,13 +133,26 @@ void MobjData::updateTexture(InstanceData& instance) {
     uint32_t idx = 0;
 
     if (frame.m_rotate) {
-        idx = frame.m_idx[0];
+        // TODO smoothing
+        doom::Fixed fx = m_mobj->x;
+        doom::Fixed fy = m_mobj->y;
+        // choose a different rotation based on player view
+        doom::Angle rot;
+        doom::Angle ang = m_mobj->getGame()->pointToAngle2(m_mobj->getGame()->m_viewX, m_mobj->getGame()->m_viewY, fx, fy);
+        if (frame.m_idx[0] == frame.m_idx[1]) {
+            rot = (ang - m_mobj->angle + (doom::Angle)(doom::ANG45 / 2) * 9) >> 28;
+        } else {
+            rot = (ang - m_mobj->angle + (doom::Angle)(doom::ANG45 / 2) * 9 - (doom::Angle)(doom::ANG180 / 16)) >> 28;
+        }
+        instance.m_flip = (bool)(frame.m_flip & (1 << rot));
+        idx = frame.m_idx[rot];
     } else {
         idx = frame.m_idx[0];
+        instance.m_flip = (bool)(frame.m_flip & 1);
     }
 
     const SpriteEntry& entry = sprites[idx];
 
     instance.m_textureIndex = idx;
-    instance.m_size = {entry.m_texture->getWidth() / 2, entry.m_texture->getHeight() / 2};
+    instance.m_size = {entry.m_texture->getWidth(), entry.m_texture->getHeight()};
 }

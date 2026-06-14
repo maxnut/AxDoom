@@ -13,12 +13,14 @@ struct alignas(16) InstanceData {
     glm::vec2 m_size;
     uint32_t m_textureIndex = 0;
     uint32_t m_sectorIndex = 0;
+    bool m_flip = false;
 };
 
 static_assert(offsetof(InstanceData, m_size) == 16);
 static_assert(offsetof(InstanceData, m_textureIndex) == 24);
 static_assert(offsetof(InstanceData, m_sectorIndex) == 28);
-static_assert(sizeof(InstanceData) == 32);
+static_assert(offsetof(InstanceData, m_flip) == 32);
+static_assert(sizeof(InstanceData) == 48);
 
 struct MobjData {
     void updateTexture(InstanceData& instance);

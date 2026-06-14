@@ -155,6 +155,7 @@ struct SData {
     float2 size;
     uint index;
     uint sectorIndex;
+    bool flip;
 };
 StructuredBuffer<SData> g_buf : register(t1, space1);
 
@@ -180,7 +181,7 @@ void VSMain(
         float3(0, 1, 0) * (i_pos.y * data.size.y);
 
     o_pos = mul(proj, mul(view, float4(worldPos, 1)));
-    o_uv = i_uv;
+    o_uv = data.flip ? float2(1.f - i_uv.x, i_uv.y) : i_uv;
     o_index = data.index;
     o_lightLevel = g_sectorBuf[data.sectorIndex].lightLevel / 256.0f;
 }

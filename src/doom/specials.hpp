@@ -251,7 +251,7 @@ enum ButtonWhere {
 };
 
 // crush check returns
-enum CrushResult { ok, crushed, pastdest };
+enum PlaneMoveResult { ok, crushed, pastdest };
 
 class Linedef;
 
