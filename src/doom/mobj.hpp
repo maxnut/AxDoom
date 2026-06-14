@@ -42,7 +42,7 @@ public:
     void ZMovement();
     void floorBounceMissile();
 
-    std::shared_ptr<Mobj> ref() { return cast<Mobj>(shared_from_this()); }
+    static std::shared_ptr<Mobj> ref(Mobj* mobj) { return mobj ? cast<Mobj>(mobj->shared_from_this()) : nullptr; }
 
     static std::shared_ptr<Mobj> substNullMobj(std::shared_ptr<Mobj> mobj, Game* game);
     static void scream(Mobj& mobj);

@@ -175,10 +175,18 @@ void DoomLayer::update() {
         mesh->updateVertices();
     }
 
-    if(!m_game->m_dirtyHeightSectors.empty()) {
-        m_sectorBuffer.write(App::get()->getDeviceManager()->getCommandList(), m_sectorData.data(), m_sectorData.size() * sizeof(SectorData));
-        m_game->m_dirtyHeightSectors.clear();
+    for (auto& sector : m_game->m_dirtyOffsetSectors) {
+        SectorData& data = m_sectorData[sector->m_sectorIndex];
+        data.m_floorOffset = {sector->floor_xoffs.toFloat() / 64.f, -sector->floor_yoffs.toFloat() / 64.f};
+        data.m_ceilingOffset = {sector->ceiling_xoffs.toFloat() / 64.f, -sector->ceiling_yoffs.toFloat() / 64.f};
     }
+
+    if(!m_game->m_dirtyHeightSectors.empty() || !m_game->m_dirtyOffsetSectors.empty()) {
+        m_sectorBuffer.write(App::get()->getDeviceManager()->getCommandList(), m_sectorData.data(), m_sectorData.size() * sizeof(SectorData));
+    }
+
+    m_game->m_dirtyHeightSectors.clear();
+    m_game->m_dirtyOffsetSectors.clear();
 
     auto& tr = m_camera->getTransform();
     tr.setPosition({m_game->m_viewX.toFloat(), m_game->m_viewZ.toFloat(), m_game->m_viewY.toFloat()});

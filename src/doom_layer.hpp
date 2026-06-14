@@ -10,12 +10,15 @@
 
 namespace wad { class Map; }
 
-struct SectorData {
+struct alignas(8) SectorData {
 	uint32_t m_lightLevel = 255;
 	float m_baseFloorHeight = 0;
 	float m_baseCeilingHeight = 0;
 	float m_floorHeight = 0;
 	float m_ceilingHeight = 0;
+	glm::vec2 m_floorOffset;
+	char padding[4];
+	glm::vec2 m_ceilingOffset;
 };
 
 class DoomLayer : public Layer {

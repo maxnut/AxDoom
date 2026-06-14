@@ -339,8 +339,8 @@ Map::Map(Game* game, const wad::Map& map)
     m_sidedefs.resize(map.getSidedefs().size());
 
     m_linedefs.reserve(map.getLinedefs().size());
-    for (auto& wadLine : map.getLinedefs())
-        m_linedefs.emplace_back(wadLine, *this);
+    for (size_t i = 0; i < map.getLinedefs().size(); i++)
+        m_linedefs.emplace_back(map.getLinedefs()[i], *this).m_linedefIndex = i;
 
     for (size_t i = 0; i < map.getSidedefs().size(); i++) {
         m_sidedefs[i] = Sidedef(map.getSidedefs()[i], *this);
@@ -439,6 +439,12 @@ Map::Map(Game* game, const wad::Map& map)
             continue;
         m_game->m_skipBlStart = false;
         break;
+    }
+}
+
+void Map::spawnSpecials() {
+    for(size_t i = 0; i < m_linedefs.size(); i++) {
+        m_game->m_mapFormat->spawnScroller(&m_linedefs[i], i);
     }
 }
 
@@ -751,11 +757,11 @@ bool Map::ITCheckThing(Mobj* thing) {
                     }
                     if (thing->flags2 & MF2_REFLECTIVE && (thingPlayer || thing->flags2 & MF2_BOSS)) {
                         m_tmThing->special1.m = m_tmThing->target;
-                        m_tmThing->target = thing->ref();
+                        m_tmThing->target = Mobj::ref(thing);
                         return true;
                     }
                     if (thing->flags & MF_COUNTKILL || thingPlayer) {
-                        m_tmThing->special1.m = thing->ref();
+                        m_tmThing->special1.m = Mobj::ref(thing);
                     }
                     if (m_game->m_rng.random(pr_hexen) < 96) {
                         damage = 12;
@@ -888,10 +894,10 @@ bool Map::ITCheckThing(Mobj* thing) {
                     }
                     if (m_tmThing->type == HEXEN_MT_LIGHTNING_FLOOR) {
                         if (m_tmThing->special2.m && !m_tmThing->special2.m->special1.m) {
-                            m_tmThing->special2.m->special1.m = thing->ref();
+                            m_tmThing->special2.m->special1.m = Mobj::ref(thing);
                         }
                     } else if (!m_tmThing->special1.m) {
-                        m_tmThing->special1.m = thing->ref();
+                        m_tmThing->special1.m = Mobj::ref(thing);
                     }
                 }
                 return true; // lightning zaps through all sprites
@@ -901,10 +907,10 @@ bool Map::ITCheckThing(Mobj* thing) {
                     if (lmo) {
                         if (lmo->type == HEXEN_MT_LIGHTNING_FLOOR) {
                             if (lmo->special2.m && !lmo->special2.m->special1.m) {
-                                lmo->special2.m->special1.m = thing->ref();
+                                lmo->special2.m->special1.m = Mobj::ref(thing);
                             }
                         } else if (!lmo->special1.m) {
-                            lmo->special1.m = thing->ref();
+                            lmo->special1.m = Mobj::ref(thing);
                         }
                         if (!(m_game->m_playManager.m_levelTime & 3)) {
                             lmo->health--;
@@ -1207,7 +1213,7 @@ bool Map::blockLinesIterator2(int x, int y, std::function<bool(Linedef&)> func) 
     }
     for (; i < list.size(); i++) {
         assert(list[i] >= 0 && list[i] < m_linedefs.size());
-        Linedef& line = m_linedefs[i];
+        Linedef& line = m_linedefs[list[i]];
         if (line.validcount2 == m_validCount2)
             continue;
         line.validcount2 = m_validCount2;
@@ -2523,7 +2529,7 @@ bool Map::ITChangeSector(Mobj* thing) {
         if (m_game->isHexen()) {
             if ((thing->flags & MF_CORPSE)) {
                 if (thing->flags & MF_NOBLOOD) {
-                    m_game->m_playManager.removeMobj(thing->ref());
+                    m_game->m_playManager.removeMobj(Mobj::ref(thing));
                 } else {
                     if (thing->state != &m_game->m_states[HEXEN_S_GIBS1]) {
                         thing->setState(HEXEN_S_GIBS1);
@@ -2551,7 +2557,7 @@ bool Map::ITChangeSector(Mobj* thing) {
     // crunch dropped items
 
     if (thing->flags & MF_DROPPED) {
-        m_game->m_playManager.removeMobj(thing->ref());
+        m_game->m_playManager.removeMobj(Mobj::ref(thing));
 
         // keep checking
         return true;
@@ -2791,7 +2797,7 @@ bool Map::PTRUseTraverse(Intercept& in) {
 }
 
 Fixed Map::aimLineAttack(Mobj* t1, Angle angle, Fixed distance, uint64_t mask) {
-    t1 = Mobj::substNullMobj(t1->ref(), m_game).get();
+    t1 = Mobj::substNullMobj(Mobj::ref(t1), m_game).get();
 
     angle.m_value >>= ANGLETOFINESHIFT;
     m_shootThing = t1;

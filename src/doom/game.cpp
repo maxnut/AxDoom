@@ -46,6 +46,7 @@ void Game::loadMap(const wad::Map& map) {
     m_totalItems = 0;
     m_playerStarts.fill({});
     m_map = Map(this, map);
+    m_map.spawnSpecials();
 
     m_mobjList.reserve(m_map.m_things.size());
 
@@ -117,6 +118,10 @@ DoomGame::DoomGame() {
     m_thrustFactor = 100;
     m_skyFlatName = "F_SKY1";
     m_mtPlayer = MT_PLAYER;
+    m_mtBloodSplatter = MT_NULL;
+    m_mtTfog = MT_TFOG;
+    m_mtBlood = MT_BLOOD;
+    m_mtSkullPop = MT_NULL;
     m_jump = 8;
     m_doorNormal = DoorType::normal;
     m_doorOpen = openDoor;

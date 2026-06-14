@@ -1,5 +1,6 @@
 #include "play_manager.hpp"
 #include "cast.hpp"
+#include "control_scroll.hpp"
 #include "doom/game.hpp"
 #include "doom/map_format.hpp"
 #include "doom/map_types.hpp"
@@ -903,7 +904,7 @@ void PlayManager::spawnBlood(Fixed x, Fixed y, Fixed z, int damage, Mobj* bleede
 
 void PlayManager::bloodSplatter(Fixed x, Fixed y, Fixed z, Mobj* originator) {
     auto mo = spawnMobj(x, y, z, m_game->m_mtBloodSplatter);
-    mo->target = originator->ref();
+    mo->target = Mobj::ref(originator);
     mo->momx = m_game->m_rng.subRandom() << m_game->m_bloodSplatterShift;
     mo->momy = m_game->m_rng.subRandom() << m_game->m_bloodSplatterShift;
     mo->momz = FRACUNIT * m_game->m_bloodSplatterWeight;
@@ -4499,6 +4500,42 @@ int PlayManager::doGenCrusher(Linedef* line) {
         m_activeCeilings.push_back(ceiling.get()); // add to list of active ceilings
     }
     return rtn;
+}
+
+void PlayManager::addControlFloorScroller(Fixed dx, Fixed dy, int control, int affectee, int accel, int flags) {
+    auto scroll = std::make_shared<ControlScroll>(m_game, ControlScroll::Effect);
+    scroll->dx = dx;
+    scroll->dy = dy;
+    scroll->flags = flags;
+    scroll->affectee = affectee;
+    scroll->accel = accel;
+    scroll->vdx = 0;
+    scroll->vdy = 0;
+    scroll->control = control;
+    scroll->last_height = 0;
+
+    if (scroll->control != -1)
+        scroll->last_height = m_game->m_map.m_sectors[control].floorheight + m_game->m_map.m_sectors[control].ceilingheight;
+
+    addThinker(scroll);
+}
+
+void PlayManager::addControlFloorCarryScroller(Fixed dx, Fixed dy, int control, int affectee, int accel, int flags) {
+    auto scroll = std::make_shared<ControlScroll>(m_game, ControlScroll::Carry);
+    scroll->dx = dx;
+    scroll->dy = dy;
+    scroll->flags = flags;
+    scroll->affectee = affectee;
+    scroll->accel = accel;
+    scroll->vdx = 0;
+    scroll->vdy = 0;
+    scroll->control = control;
+    scroll->last_height = 0;
+
+    if (scroll->control != -1)
+        scroll->last_height = m_game->m_map.m_sectors[control].floorheight + m_game->m_map.m_sectors[control].ceilingheight;
+
+    addThinker(scroll);
 }
 
 }

@@ -106,7 +106,7 @@ bool Mobj::setState(Statenum state) {
     while (true) {
         if (state == m_game->m_nullState) {
             this->state = nullptr;
-            m_game->m_playManager.removeMobj(ref());
+            m_game->m_playManager.removeMobj(ref(this));
             return false;
         }
 
@@ -668,7 +668,7 @@ void Mobj::dealDamage(Mobj* inflictor, Mobj* source, int damage) {
             special1.i = damage;
             if (type == HERETIC_MT_POD && source && source->type != HERETIC_MT_POD) {
                 // Make sure players get frags for chain-reaction kills
-                target = source->ref();
+                target = Mobj::ref(source);
             }
             if (player && inflictor && !player->chickenTics) {
                 // Check for flame death
@@ -716,7 +716,7 @@ void Mobj::dealDamage(Mobj* inflictor, Mobj* source, int damage) {
         * so that a friend can tell who's hurting a player
         */
         if (player) {
-            target = source->ref();
+            target = Mobj::ref(source);
         }
 
         /* killough 9/8/98:
@@ -807,7 +807,7 @@ void Mobj::dealDamage(Mobj* inflictor, Mobj* source, int damage) {
             lastenemy = target;
         }
 
-        target = source->ref(); // killough 11/98
+        target = Mobj::ref(source); // killough 11/98
         threshold = BASETHRESHOLD;
         if (state == &m_game->m_states[info->m_spawnstate] && info->m_seestate != m_game->m_nullState) {
             setState((Statenum)info->m_seestate);
@@ -1063,7 +1063,7 @@ void Mobj::XYMovement() {
                     if (flags2 & MF2_SEEKERMISSILE) {
                         special1.m = target;
                     }
-                    target = map.m_blockingMobj->ref();
+                    target = Mobj::ref(map.m_blockingMobj);
                     return;
                 }
 
@@ -1086,14 +1086,14 @@ void Mobj::XYMovement() {
                         // against the sky.
                         // Does not handle sky floors.
 
-                        m_game->m_playManager.removeMobj(ref());
+                        m_game->m_playManager.removeMobj(ref(this));
                         return;
                     }
                 }
 
                 // [RH] Don't explode on horizon lines.
                 if (m_game->m_mapFormat->zdoom && map.m_blockLine && map.m_blockLine->special == zl_line_horizon) {
-                    m_game->m_playManager.removeMobj(ref());
+                    m_game->m_playManager.removeMobj(ref(this));
                     return;
                 }
 
@@ -1275,7 +1275,7 @@ int Mobj::hitFloor() {
     case FLOOR_WATER: {
         m_game->m_playManager.spawnMobj(x, y, ONFLOORZ, HERETIC_MT_SPLASHBASE);
         auto mo = m_game->m_playManager.spawnMobj(x, y, ONFLOORZ, HERETIC_MT_SPLASH);
-        mo->target = ref();
+        mo->target = ref(this);
         mo->momx = m_game->m_rng.subRandom() << 8;
         mo->momy = m_game->m_rng.subRandom() << 8;
         mo->momz = 2 * FRACUNIT + (m_game->m_rng.random(pr_heretic) << 8);
@@ -1292,7 +1292,7 @@ int Mobj::hitFloor() {
     case FLOOR_SLUDGE: {
         m_game->m_playManager.spawnMobj(x, y, ONFLOORZ, HERETIC_MT_SLUDGESPLASH);
         auto mo = m_game->m_playManager.spawnMobj(x, y, ONFLOORZ, HERETIC_MT_SLUDGECHUNK);
-        mo->target = ref();
+        mo->target = ref(this);
         mo->momx = m_game->m_rng.subRandom() << 8;
         mo->momy = m_game->m_rng.subRandom() << 8;
         mo->momz = FRACUNIT + (m_game->m_rng.random(pr_heretic) << 8);
@@ -1312,7 +1312,7 @@ void Mobj::floorBounceMissile() {
             case HEXEN_MT_SORCBALL3:
                 break;
             default:
-                m_game->m_playManager.removeMobj(ref());
+                m_game->m_playManager.removeMobj(ref(this));
                 return;
             }
         }
@@ -1413,7 +1413,7 @@ void Mobj::ZMovement() {
                 if (subsector->sector->ceilingpic.m_name != m_game->m_skyFlatName)
                     momz = -momz; /* always bounce off non-sky ceiling */
                 else if (flags & MF_MISSILE)
-                    m_game->m_playManager.removeMobj(ref()); /* missiles don't bounce off skies */
+                    m_game->m_playManager.removeMobj(ref(this)); /* missiles don't bounce off skies */
                 else if (flags & MF_NOGRAVITY)
                     momz = -momz; // bounce unless under gravity
 
@@ -1438,7 +1438,7 @@ void Mobj::ZMovement() {
             if (map.m_ceilingLine && map.m_ceilingLine->backsector &&
                 map.m_ceilingLine->backsector->ceilingpic.m_name == m_game->m_skyFlatName &&
                 z > map.m_ceilingLine->backsector->ceilingheight)
-                m_game->m_playManager.removeMobj(ref()); /* don't explode on skies */
+                m_game->m_playManager.removeMobj(ref(this)); /* don't explode on skies */
             // else
             //     P_ExplodeMissile(mo); TODO explode missile
         }
@@ -1692,7 +1692,7 @@ floater:
                 } else if (type == HEXEN_MT_HOLY_FX) {
                     // P_ExplodeMissile(mo); TODO explode missile
                 } else {
-                    m_game->m_playManager.removeMobj(ref());
+                    m_game->m_playManager.removeMobj(ref(this));
                 }
                 return;
             }

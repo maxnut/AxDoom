@@ -44,6 +44,8 @@ public:
     void removeActiveCeiling(Ceiling* ceiling);
     void activateInStasis(int tag);
     void spawnElevator(Sector* sec, Linedef* line, ElevatorType type, Fixed speed, Fixed height);
+    void addControlFloorScroller(Fixed dx, Fixed dy, int control, int affectee, int accel, int flags);
+    void addControlFloorCarryScroller(Fixed dx, Fixed dy, int control, int affectee, int accel, int flags);
 
     PlaneMoveResult moveFloorPlane(Sector* sector, Fixed speed, Fixed dest, int crush, int direction, bool hexencrush);
     PlaneMoveResult moveCeilingPlane(Sector* sector, Fixed speed, Fixed dest, int crush, int direction, bool hexencrush);

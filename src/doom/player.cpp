@@ -296,7 +296,7 @@ void Player::dealDamagePlayer(Mobj* inflictor, Mobj* source, int& damage) {
     //   P_AutoUseHealth(player, damage - health + 1);
     // }
 
-    attacker = source->ref();
+    attacker = Mobj::ref(source);
     damagecount += damage; // add damage after armor / invuln
 
     if (damagecount > 100)
@@ -645,7 +645,7 @@ void Player::playerThink() {
                     } else if (playerNum) { // Set color translation bits for player sprites
                         speedMo->flags |= playerNum << MF_TRANSSHIFT;
                     }
-                    speedMo->target = this->ref();
+                    speedMo->target = Mobj::ref(this);
                     speedMo->special1.i = pclass;
                     if (speedMo->special1.i > 2) {
                         speedMo->special1.i = 0;
@@ -1909,7 +1909,7 @@ void Player::touchSpecialThing(Mobj* special) {
     // if (special->flags2 & MF2_COUNTSECRET) TODO secrets
     //     P_PlayerCollectSecret(player);
 
-    m_game->m_playManager.removeMobj(special->ref());
+    m_game->m_playManager.removeMobj(Mobj::ref(special));
     bonuscount += BONUSADD;
 
     /* cph 20028/10 - for old-school DM addicts, allow old behavior

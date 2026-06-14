@@ -87,7 +87,7 @@ public:
     void initSectorSpecial(Sector*, int) override {};
     void playerInSpecialSector(Player*, Sector*) override {} // TODO
     bool mobjInSpecialSector(Mobj*) override;
-    void spawnScroller(Linedef*, int) override {};
+    void spawnScroller(Linedef*, int) override;
     void spawnFriction(Linedef*) override {};
     void spawnPusher(Linedef*) override {};
     void spawnExtra(Linedef*, int) override {};

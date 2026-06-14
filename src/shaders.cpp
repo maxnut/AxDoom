@@ -85,6 +85,8 @@ struct SectorData {
     float baseCeilingHeight;
     float floorHeight;
     float ceilingHeight;
+    float2 floorOffset;
+    float2 ceilingOffset;
 };
 StructuredBuffer<SectorData> g_sectorBuf : register(t1);
 
@@ -99,18 +101,21 @@ void VSMain(
     SectorData secData = g_sectorBuf[i_sectorIdx];
 
     float3 pos = i_pos;
+    float2 uvs = i_uv;
 
     if(g_obj.kind == 2) { // floor
         float delta = secData.floorHeight - secData.baseFloorHeight;
         pos.y += delta;
+        uvs += secData.floorOffset;
     }
     else if(g_obj.kind == 3) { // ceiling
         float delta = secData.ceilingHeight - secData.baseCeilingHeight;
         pos.y += delta;
+        uvs += secData.ceilingOffset;
     }
 
     o_pos = mul(proj, mul(view, mul(g_obj.model, float4(pos, 1))));
-    o_uv = i_uv;
+    o_uv = uvs;
     o_lightLevel = secData.lightLevel / 256.f;
 }
 
@@ -183,6 +188,8 @@ struct SectorData {
     float baseCeilingHeight;
     float floorHeight;
     float ceilingHeight;
+    float2 floorOffset;
+    float2 ceilingOffset;
 };
 StructuredBuffer<SectorData> g_sectorBuf : register(t2, space1);
 

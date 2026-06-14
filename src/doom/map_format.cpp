@@ -7,6 +7,7 @@
 #include "doom/play/floor.hpp"
 #include "doom/play/plat.hpp"
 #include "doom/specials.hpp"
+#include <iostream>
 
 namespace doom {
 
@@ -125,7 +126,7 @@ void DoomMapFormat::crossSpecialLine(Linedef* line, int side, Mobj* thing, bool 
     }
 
     //jff 02/04/98 add check here for generalized lindef types
-    if (!m_game->m_compLevel) // generalized types not recognized if old demo
+    if (!m_game->hasDemoCompatibility()) // generalized types not recognized if old demo
     {
         // pointer to line function is NULL by default, set non-null if
         // line special is walkover generalized linedef type
@@ -995,14 +996,14 @@ void DoomMapFormat::shootSpecialLine(Mobj* thing, Linedef* line) {
             if (!line->special_args[0]) //jff 2/27/98 all gun generalized types require tag
                 return;
 
-            linefunc = [&](Linedef* line){return p.doGenFloor(line);};
+            linefunc = [&](Linedef* line) { return p.doGenFloor(line); };
         } else if ((unsigned)line->special >= GenCeilingBase) {
             if (!thingPlayer)
                 if ((line->special & CeilingChange) || !(line->special & CeilingModel))
                     return; // CeilingModel is "Allow Monsters" if CeilingChange is 0
             if (!line->special_args[0]) //jff 2/27/98 all gun generalized types require tag
                 return;
-            linefunc = [&](Linedef* line){return p.doGenCeiling(line);};
+            linefunc = [&](Linedef* line) { return p.doGenCeiling(line); };
         } else if ((unsigned)line->special >= GenDoorBase) {
             if (!thingPlayer) {
                 if (!(line->special & DoorMonster))
@@ -1012,7 +1013,7 @@ void DoomMapFormat::shootSpecialLine(Mobj* thing, Linedef* line) {
             }
             if (!line->special_args[0]) //jff 3/2/98 all gun generalized types require tag
                 return;
-            linefunc = [&](Linedef* line){return p.doGenDoor(line);};
+            linefunc = [&](Linedef* line) { return p.doGenDoor(line); };
         } else if ((unsigned)line->special >= GenLockedBase) {
             if (!thingPlayer)
                 return; // monsters disallowed from unlocking doors
@@ -1026,26 +1027,26 @@ void DoomMapFormat::shootSpecialLine(Mobj* thing, Linedef* line) {
             if (!line->special_args[0]) //jff 2/27/98 all gun generalized types require tag
                 return;
 
-            linefunc = [&](Linedef* line){return p.doGenLockedDoor(line);};
+            linefunc = [&](Linedef* line) { return p.doGenLockedDoor(line); };
         } else if ((unsigned)line->special >= GenLiftBase) {
             if (!thingPlayer)
                 if (!(line->special & LiftMonster))
                     return; // monsters disallowed
-            linefunc = [&](Linedef* line){return p.doGenLift(line);};
+            linefunc = [&](Linedef* line) { return p.doGenLift(line); };
         } else if ((unsigned)line->special >= GenStairsBase) {
             if (!thingPlayer)
                 if (!(line->special & StairMonster))
                     return; // monsters disallowed
             if (!line->special_args[0]) //jff 2/27/98 all gun generalized types require tag
                 return;
-            linefunc = [&](Linedef* line){return p.doGenStairs(line);};
+            linefunc = [&](Linedef* line) { return p.doGenStairs(line); };
         } else if ((unsigned)line->special >= GenCrusherBase) {
             if (!thingPlayer)
                 if (!(line->special & StairMonster))
                     return; // monsters disallowed
             if (!line->special_args[0]) //jff 2/27/98 all gun generalized types require tag
                 return;
-            linefunc = [&](Linedef* line){return p.doGenStairs(line);};
+            linefunc = [&](Linedef* line) { return p.doGenStairs(line); };
         }
 
         if (linefunc)
@@ -1784,6 +1785,108 @@ void DoomMapFormat::moveCeiling(Ceiling* ceiling) {
                 }
             }
         }
+        break;
+    }
+}
+
+constexpr int SCROLL_SHIFT = 5;
+constexpr int CARRYFACTOR = (FRACUNIT*.09375);
+
+void DoomMapFormat::spawnScroller(Linedef* l, int i) {
+    auto& p = m_game->m_playManager;
+
+    Fixed dx = l->dx >> SCROLL_SHIFT; // direction and speed of scrolling
+    Fixed dy = l->dy >> SCROLL_SHIFT;
+    int control = -1, accel = 0; // no control sector or acceleration
+    int special = l->special;
+
+    if (m_game->hasDemoCompatibility() && special != 48)
+        return; //e6y
+
+    // killough 3/7/98: Types 245-249 are same as 250-254 except that the
+    // first side's sector's heights cause scrolling when they change, and
+    // this linedef controls the direction and speed of the scrolling. The
+    // most complicated linedef since donuts, but powerful :)
+    //
+    // killough 3/15/98: Add acceleration. Types 214-218 are the same but
+    // are accelerative.
+
+    if (special >= 245 && special <= 249) // displacement scrollers
+    {
+        special += 250 - 245;
+        control = m_game->m_map.m_sidedefs[l->sidenum[0]].sector->m_sectorIndex;
+    } else if (special >= 214 && special <= 218) // accelerative scrollers
+    {
+        accel = 1;
+        special += 250 - 214;
+        control = m_game->m_map.m_sidedefs[l->sidenum[0]].sector->m_sectorIndex;
+    }
+
+    switch (special) {
+        int side;
+
+    case 250: // scroll effect ceiling
+        // FIND_SECTORS(id_p, l->special_args[0])
+        // dsda_AddControlCeilingScroller(-dx, dy, control, *id_p, accel, 0);
+        break;
+
+    case 251: // scroll effect floor
+    case 253: // scroll and carry objects on floor
+        for(Sector* sector : m_game->m_map.getSectorsForTag(l->special_args[0])) {
+            p.addControlFloorScroller(-dx, dy, control, sector->m_sectorIndex, accel, 0);
+        }
+        if (special != 253)
+            break;
+        // fallthrough
+
+    case 252: // carry objects on floor
+        dx = Fixed::mul(dx, CARRYFACTOR);
+        dy = Fixed::mul(dy, CARRYFACTOR);
+        for(Sector* sector : m_game->m_map.getSectorsForTag(l->special_args[0])) {
+            p.addControlFloorCarryScroller(dx, dy, control, sector->m_sectorIndex, accel, 0);
+        }
+        break;
+
+        // killough 3/1/98: scroll wall according to linedef
+        // (same direction and speed as scrolling floors)
+    case 254:
+        // FIND_LINES(id_p, l->special_args[0])
+        // if (*id_p != i)
+        //     Add_WallScroller(dx, dy, lines + *id_p, control, accel);
+        break;
+
+    case 255: // killough 3/2/98: scroll according to sidedef offsets
+        // side = lines[i].sidenum[0];
+        // dsda_AddSideScroller(-sides[side].textureoffset, sides[side].rowoffset, side, 0);
+        break;
+
+    case 1024: // special 255 with tag control
+    case 1025:
+    case 1026:
+        // if (l->special_args[0] == 0)
+        //     I_Error("Line %d is missing a tag!", i);
+
+        // if (special > 1024)
+        //     control = sides[*l->sidenum].sector->iSectorID;
+
+        // if (special == 1026)
+        //     accel = 1;
+
+        // side = lines[i].sidenum[0];
+        // dx = -sides[side].textureoffset / 8;
+        // dy = sides[side].rowoffset / 8;
+        // FIND_LINES(id_p, l->special_args[0])
+        // if (*id_p != i)
+        //     dsda_AddControlSideScroller(dx, dy, control, lines[*id_p].sidenum[0], accel, 0);
+
+        break;
+
+    case 48: // scroll first side
+        // dsda_AddSideScroller(FRACUNIT, 0, lines[i].sidenum[0], 0);
+        break;
+
+    case 85: // jff 1/30/98 2-way scroll
+        // dsda_AddSideScroller(-FRACUNIT, 0, lines[i].sidenum[0], 0);
         break;
     }
 }

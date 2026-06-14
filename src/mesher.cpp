@@ -69,11 +69,12 @@ Mesher::Mesher(const wad::Map& map, const doom::Map& dmap, Buffer sectorBuffer)
 
     for (auto& line : map.getLinedefs()) {
         if(line.m_type == 0) continue;
-        if (s_moving.contains(line.m_type) || (line.m_type >= doom::GenCrusherBase && ((int)line.m_type < doom::GenLockedBase || (int)line.m_type >= doom::GenCeilingBase))) {
+        bool isGenDoor = !((int)line.m_type < doom::GenLockedBase || (int)line.m_type >= doom::GenCeilingBase);
+        if (s_moving.contains(line.m_type) || (line.m_type >= doom::GenCrusherBase) || (isGenDoor && line.m_sectorTag != 0)) {
             if(!tags.contains(line.m_sectorTag)) continue;
             for (auto& sec : tags.at(line.m_sectorTag))
                 m_movingSectors.insert(sec);
-        } else if (line.m_backSidedef != 0xFFFF && s_manualDoors.contains(line.m_type)) {
+        } else if (line.m_backSidedef != 0xFFFF && (s_manualDoors.contains(line.m_type) || isGenDoor)) {
             m_movingSectors.insert(map.getSidedefs().at(line.m_backSidedef).m_sectorNumber);
         }
     }

@@ -307,6 +307,8 @@ struct Linedef {
     int healthgroup = 0;
     const byte* tranmap = nullptr;
     float alpha = 1.f;
+
+    size_t m_linedefIndex = 0;
 };
 
 // line activation
