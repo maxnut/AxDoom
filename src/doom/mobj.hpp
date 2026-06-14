@@ -28,6 +28,7 @@ public:
     int getFloorType() const;
     bool isAlive() const;
     bool isSentient() const;
+    bool isTeleportDestination() const;
     bool isInfightingImmune(Mobj* source) const;
     bool isProjectileImmune(Mobj* source) const;
 

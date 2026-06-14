@@ -41,6 +41,10 @@ bool Mobj::isSentient() const {
     return health > 0 && info->m_seestate;
 }
 
+bool Mobj::isTeleportDestination() const {
+    return type == MT_TELEPORTMAN || type == m_game->m_zmtTeleportDest2 || type == m_game->m_zmtTeleportDest3;
+}
+
 bool Mobj::isInfightingImmune(Mobj* source) const {
     return m_game->m_mobjInfo[type].m_infighting_group != IG_DEFAULT &&
         m_game->m_mobjInfo[type].m_infighting_group == m_game->m_mobjInfo[source->type].m_infighting_group;

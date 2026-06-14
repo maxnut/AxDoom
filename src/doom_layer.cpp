@@ -43,7 +43,8 @@ void DoomLayer::onInit() {
 
     std::vector<doom::Mobj*> mobjs;
     for (auto& mobj : m_game->m_mobjList) {
-        if(auto player = dyn_cast<doom::Player>(mobj)) {
+        if(mobj->isTeleportDestination()) continue;
+        else if(auto player = dyn_cast<doom::Player>(mobj)) {
             if(m_game->getPlayerID(player.get()) != -1) continue;
         }
         mobjs.push_back(mobj.get());
