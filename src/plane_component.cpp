@@ -2,6 +2,7 @@
 #include "engine/world/game_object.hpp"
 
 void PlaneComponent::update() {
+    return;
     if(m_previousHeight == *m_height) return;
 
     auto& tr = getGameObject()->getTransform();

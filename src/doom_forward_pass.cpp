@@ -1,14 +1,19 @@
 #include "doom_forward_pass.hpp"
+#include "doom_vertex.hpp"
 #include "engine/core/app.hpp"
 #include "engine/core/device_manager.hpp"
 #include "engine/render/mesh.hpp"
 #include "engine/world/render_scene.hpp"
 #include "glm/ext/matrix_float4x4.hpp"
-#include "glm/gtc/type_ptr.hpp"
 #include "instance_group.hpp"
 #include "nvrhi/nvrhi.h"
 #include "nvrhi/utils.h"
 #include <algorithm>
+
+struct DoomPushConstants {
+    glm::mat4x4 model;
+    uint32_t kind;
+};
 
 DoomForwardPass::DoomForwardPass(DeviceManager* deviceManager, Buffer sceneConstants)
     : RenderPass(deviceManager)
@@ -18,10 +23,10 @@ DoomForwardPass::DoomForwardPass(DeviceManager* deviceManager, Buffer sceneConst
 
     layoutDesc.setVisibility(nvrhi::ShaderType::All)
         .addItem(nvrhi::BindingLayoutItem::ConstantBuffer(0))
-        .addItem(nvrhi::BindingLayoutItem::PushConstants(1, sizeof(glm::mat4x4)));
+        .addItem(nvrhi::BindingLayoutItem::PushConstants(1, sizeof(DoomPushConstants)));
 
     setDesc.addItem(nvrhi::BindingSetItem::ConstantBuffer(0, m_sceneConstants.getHandle()));
-    setDesc.addItem(nvrhi::BindingSetItem::PushConstants(1, sizeof(glm::mat4x4)));
+    setDesc.addItem(nvrhi::BindingSetItem::PushConstants(1, sizeof(DoomPushConstants)));
 
     m_sceneBindingSet = deviceManager->getDevice()->createBindingSet(
         setDesc, deviceManager->getDevice()->createBindingLayout(layoutDesc));
@@ -96,8 +101,7 @@ void DoomForwardPass::draw(const RenderContext& ctx) {
                 fbInfo.sampleQuality = 0;
                 fbInfo.depthFormat = nvrhi::Format::D32;
                 fbInfo.addColorFormat(nvrhi::Format::RGBA8_UNORM);
-                m_pipeline =
-                    App::get()->getDeviceManager()->getDevice()->createGraphicsPipeline(pDesc, fbInfo);
+                m_pipeline = App::get()->getDeviceManager()->getDevice()->createGraphicsPipeline(pDesc, fbInfo);
             }
             state.pipeline = m_pipeline;
         }
@@ -106,7 +110,10 @@ void DoomForwardPass::draw(const RenderContext& ctx) {
         state.indexBuffer = {entry.m_mesh->getIndexBuffer(), nvrhi::Format::R32_UINT, 0};
         state.bindings = {set, m_sceneBindingSet};
         cmd->setGraphicsState(state);
-        cmd->setPushConstants(glm::value_ptr(entry.m_model), sizeof(entry.m_model));
+
+        DoomPushConstants pc = {entry.m_model, (uint32_t)((DoomMesh*)entry.m_mesh)->getKind()};
+
+        cmd->setPushConstants(&pc, sizeof(DoomPushConstants));
 
         nvrhi::DrawArguments args;
         args.setVertexCount(entry.m_mesh->getIndexBuffer()->getDesc().byteSize / sizeof(uint32_t));
@@ -122,7 +129,9 @@ void DoomForwardPass::draw(const RenderContext& ctx) {
     }
 }
 
-void DoomForwardPass::createInstanceGroups(const std::vector<doom::Mobj*>& mobjs, doom::Game* game, Buffer sectorBuffer) {
+void DoomForwardPass::createInstanceGroups(const std::vector<doom::Mobj*>& mobjs,
+                                           doom::Game* game,
+                                           Buffer sectorBuffer) {
     nvrhi::BindingLayoutDesc layoutDesc;
     layoutDesc.setVisibility(nvrhi::ShaderType::All);
     layoutDesc.addItem(nvrhi::BindingLayoutItem::ConstantBuffer(0));

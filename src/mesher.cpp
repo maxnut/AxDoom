@@ -61,9 +61,9 @@ Mesher::Mesher(const wad::Map& map, const doom::Map& dmap, Buffer sectorBuffer)
     m_vs = Shaders::getBaseVertexShader();
     m_ps = Shaders::getBasePixelShader();
 
-    ankerl::unordered_dense::map<int16_t, std::vector<int64_t>> tags;
+    ankerl::unordered_dense::map<int16_t, std::vector<uint32_t>> tags;
 
-    for (int64_t i = 0; i < map.getSectors().size(); i++) {
+    for (uint32_t i = 0; i < map.getSectors().size(); i++) {
         tags[map.getSectors()[i].m_tag].push_back(i);
     }
 
@@ -106,7 +106,7 @@ WallResult Mesher::wallFromHeight(float floorHeight,
                                   WallType type,
                                   size_t sectorIdx,
                                   bool inverted) {
-    std::shared_ptr<DoomMesh> mesh = std::make_shared<DoomMesh>();
+    std::shared_ptr<DoomMesh> mesh = std::make_shared<DoomMesh>(DoomMesh::Kind::Wall);
 
     std::array<glm::vec2, 4> uvs;
 
@@ -476,7 +476,7 @@ std::pair<GroundResult, GroundResult> Mesher::makeGroundResult(std::shared_ptr<D
     resultCeiling.m_ceiling = true;
 
     resultFloor.m_mesh = meshFloor;
-    auto meshCeiling = std::make_shared<DoomMesh>();
+    auto meshCeiling = std::make_shared<DoomMesh>(DoomMesh::Kind::Ceiling);
     meshCeiling->setVertices(meshFloor->getVertices());
     meshCeiling->getIndices().insert(
         meshCeiling->getIndices().end(), meshFloor->getIndices().rbegin(), meshFloor->getIndices().rend());
@@ -531,7 +531,7 @@ OptimizedWalls Mesher::optimizeWalls(std::vector<WallResult> meshes) {
             continue;
 
         WallResult res;
-        std::shared_ptr<DoomMesh> mesh = std::make_shared<DoomMesh>();
+        std::shared_ptr<DoomMesh> mesh = std::make_shared<DoomMesh>(DoomMesh::Kind::Wall);
         res.m_mesh = mesh;
         res.m_material = vec.front().m_material;
 
@@ -588,13 +588,11 @@ OptimizedWalls Mesher::optimizeWalls(std::vector<WallResult> meshes) {
 
 struct GroundKey {
     bool operator==(const GroundKey& other) const {
-        return m_material == other.m_material && m_ceiling == other.m_ceiling &&
-            m_sectorIdentifier == other.m_sectorIdentifier;
+        return m_material == other.m_material && m_ceiling == other.m_ceiling;
     }
 
     Material* m_material = nullptr;
     bool m_ceiling = false;
-    int64_t m_sectorIdentifier = 0;
 };
 
 template <> struct std::hash<GroundKey> {
@@ -602,7 +600,6 @@ template <> struct std::hash<GroundKey> {
         size_t seed = 0;
         nvrhi::hash_combine(seed, s.m_material);
         nvrhi::hash_combine(seed, s.m_ceiling);
-        nvrhi::hash_combine(seed, s.m_sectorIdentifier);
         return seed;
     }
 };
@@ -615,7 +612,6 @@ std::vector<GroundResult> Mesher::optimizeGround(std::vector<GroundResult> resul
 
     for (const auto& result : results) {
         GroundKey key{result.m_material.get(), result.m_ceiling};
-        key.m_sectorIdentifier = m_movingSectors.contains(result.m_sector) ? result.m_sector : -1;
         groundMeshes[key].push_back(result);
     }
 
@@ -624,7 +620,8 @@ std::vector<GroundResult> Mesher::optimizeGround(std::vector<GroundResult> resul
 
         GroundResult result;
 
-        std::shared_ptr<DoomMesh> mesh = std::make_shared<DoomMesh>();
+        std::shared_ptr<DoomMesh> mesh = std::make_shared<DoomMesh>(vec.at(0).m_mesh->getKind());
+        ankerl::unordered_dense::set<uint32_t> sectorsContained;
 
         result.m_material = vec.at(0).m_material;
         result.m_height = vec.at(0).m_height;
@@ -641,10 +638,14 @@ std::vector<GroundResult> Mesher::optimizeGround(std::vector<GroundResult> resul
             for (DoomVertex& vert : oldGround.m_mesh->getVertices()) {
                 vert.m_position.y = oldGround.m_height;
                 mesh->getVertices().push_back(vert);
+                if(m_movingSectors.contains(vert.m_sectorIndex)) {
+                    sectorsContained.insert(vert.m_sectorIndex);
+                }
             }
         }
 
         mesh->build(true);
+        mesh->m_sectors = std::move(sectorsContained.values());
         result.m_mesh = mesh;
 
         out.push_back(result);
@@ -701,7 +702,7 @@ Graph Mesher::buildGraph(int sectorIdx) {
     return graph;
 }
 
-std::vector<Shape> Mesher::detectShapesNew(int sectorIdx) {
+std::vector<Shape> Mesher::detectShapes(int sectorIdx) {
     Graph graph = buildGraph(sectorIdx);
 
     for (auto& he : graph.m_list) {
@@ -766,12 +767,12 @@ std::vector<Shape> Mesher::detectShapesNew(int sectorIdx) {
     return faces;
 }
 
-std::vector<std::shared_ptr<ShapeNewTreeNode>> Mesher::buildTrees(std::vector<Shape>& shapes) {
-    ankerl::unordered_dense::map<const Shape*, std::shared_ptr<ShapeNewTreeNode>> map;
+std::vector<std::shared_ptr<ShapeTreeNode>> Mesher::buildTrees(std::vector<Shape>& shapes) {
+    ankerl::unordered_dense::map<const Shape*, std::shared_ptr<ShapeTreeNode>> map;
 
     for (size_t i = 0; i < shapes.size(); i++) {
         const Shape* ptr = &shapes[i];
-        auto tree = std::make_shared<ShapeNewTreeNode>(ptr);
+        auto tree = std::make_shared<ShapeTreeNode>(ptr);
         map[ptr] = tree;
     }
 
@@ -795,7 +796,7 @@ std::vector<std::shared_ptr<ShapeNewTreeNode>> Mesher::buildTrees(std::vector<Sh
         }
     }
 
-    std::vector<std::shared_ptr<ShapeNewTreeNode>> roots;
+    std::vector<std::shared_ptr<ShapeTreeNode>> roots;
     for (auto& pair : map) {
         if (pair.second->m_parent != nullptr)
             continue;
@@ -805,19 +806,19 @@ std::vector<std::shared_ptr<ShapeNewTreeNode>> Mesher::buildTrees(std::vector<Sh
     return roots;
 }
 
-std::vector<GroundResult> Mesher::generateGroundNew() {
+std::vector<GroundResult> Mesher::generateGround() {
     std::vector<GroundResult> meshes;
 
     int size = m_map.getSectors().size();
 
     for (int secIdx = 0; secIdx < m_map.getSectors().size(); secIdx++) {
-        std::vector<Shape> shapes = detectShapesNew(secIdx);
+        std::vector<Shape> shapes = detectShapes(secIdx);
         auto trees = buildTrees(shapes);
         for (auto& tree : trees) {
             std::vector<std::pair<const Shape*, std::vector<const Shape*>>> pairs;
             buildShapesWithHoles(tree, pairs);
             for (auto& shapeWithHoles : pairs) {
-                auto mesh = triangulateShapeNew(shapeWithHoles.first, shapeWithHoles.second);
+                auto mesh = triangulateShape(shapeWithHoles.first, shapeWithHoles.second);
                 if (!mesh) {
                     std::cout << "Failed to triangulate shape!" << std::endl;
                     continue;
@@ -832,7 +833,7 @@ std::vector<GroundResult> Mesher::generateGroundNew() {
     return optimizeGround(meshes);
 }
 
-void Mesher::buildShapesWithHoles(std::shared_ptr<ShapeNewTreeNode>& tree,
+void Mesher::buildShapesWithHoles(std::shared_ptr<ShapeTreeNode>& tree,
                                   std::vector<std::pair<const Shape*, std::vector<const Shape*>>>& res) {
     std::pair<const Shape*, std::vector<const Shape*>> pair;
     pair.first = tree->m_shape;
@@ -954,7 +955,7 @@ bool Mesher::isLinedefInSectorExcludeInner(const wad::Linedef& linedef, int sect
     return false;
 }
 
-std::shared_ptr<DoomMesh> Mesher::triangulateShapeNew(const Shape* shape, const std::vector<const Shape*>& holes) {
+std::shared_ptr<DoomMesh> Mesher::triangulateShape(const Shape* shape, const std::vector<const Shape*>& holes) {
     std::vector<std::vector<DoomVertex>> polygon;
 
     polygon.push_back(shape->getVertices(m_map));
@@ -968,7 +969,7 @@ std::shared_ptr<DoomMesh> Mesher::triangulateShapeNew(const Shape* shape, const 
         return nullptr;
     std::reverse(indices.begin(), indices.end());
 
-    std::shared_ptr<DoomMesh> mesh = std::make_shared<DoomMesh>();
+    std::shared_ptr<DoomMesh> mesh = std::make_shared<DoomMesh>(DoomMesh::Kind::Floor);
     mesh->setIndices(std::move(indices));
 
     for (auto& poly : polygon) {

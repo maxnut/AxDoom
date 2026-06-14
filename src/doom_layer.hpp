@@ -12,6 +12,10 @@ namespace wad { class Map; }
 
 struct SectorData {
 	uint32_t m_lightLevel = 255;
+	float m_baseFloorHeight = 0;
+	float m_baseCeilingHeight = 0;
+	float m_floorHeight = 0;
+	float m_ceilingHeight = 0;
 };
 
 class DoomLayer : public Layer {
@@ -39,6 +43,7 @@ public:
 	glm::vec2 m_viewportSize = {0, 0};
     
 	std::vector<std::vector<Shape>> m_shapes;
+    std::vector<SectorData> m_sectorData;
 	
 	std::unique_ptr<doom::Game> m_game = nullptr;
 

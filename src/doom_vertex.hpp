@@ -33,4 +33,18 @@ template <> struct hash<DoomVertex> {
 };
 }
 
-using DoomMesh = MeshTemplate<DoomVertex>;
+class DoomMesh : public MeshTemplate<DoomVertex> {
+public:
+    enum class Kind : uint32_t { Wall = 0, Psprite, Floor, Ceiling };
+
+    DoomMesh(Kind kind) : m_kind(kind) {}
+
+    Kind getKind() const { return m_kind; }
+    const std::vector<uint32_t>& getSectors() { return m_sectors; }
+
+private:
+    Kind m_kind = Kind::Wall;
+    std::vector<uint32_t> m_sectors;
+
+friend class Mesher;
+};

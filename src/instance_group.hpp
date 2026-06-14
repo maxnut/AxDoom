@@ -36,6 +36,8 @@ public:
 
     void draw(nvrhi::ICommandList* cmd, nvrhi::GraphicsState& state);
 
+    static void clearStaticData();
+
 public:
     std::vector<MobjData> m_mobjs;
     std::vector<InstanceData> m_instances;

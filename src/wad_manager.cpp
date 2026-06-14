@@ -10,7 +10,10 @@ void WadManager::loadIWAD(const std::string& path) {
     if (!std::filesystem::exists(path))
         return;
     m_iwad.emplace(path);
+
+    m_cachedTextures.clear();
     m_cachedSprites.clear();
+    m_switchList.clear();
     m_colormapTexture = nullptr;
     m_palettesTexture = nullptr;
 }
@@ -19,7 +22,10 @@ void WadManager::loadPWAD(const std::string& path) {
     if (!std::filesystem::exists(path))
         return;
     m_pwads.emplace_back(path);
+    
+    m_cachedTextures.clear();
     m_cachedSprites.clear();
+    m_switchList.clear();
     m_colormapTexture = nullptr;
     m_palettesTexture = nullptr;
 }

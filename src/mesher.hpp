@@ -81,10 +81,10 @@ template <> struct std::hash<Shape> {
     }
 };
 
-struct ShapeNewTreeNode {
+struct ShapeTreeNode {
     const Shape* m_shape = nullptr;
-    ShapeNewTreeNode* m_parent = nullptr;
-    std::vector<std::shared_ptr<ShapeNewTreeNode>> m_children;
+    ShapeTreeNode* m_parent = nullptr;
+    std::vector<std::shared_ptr<ShapeTreeNode>> m_children;
 };
 
 class WallResult {
@@ -145,8 +145,8 @@ class Mesher {
 public:
     Mesher(const wad::Map& map, const doom::Map& dmap, Buffer sectorBuffer);
     OptimizedWalls generateWalls();
-    std::vector<GroundResult> generateGroundNew();
-    std::vector<Shape> detectShapesNew(int sectorIdx);
+    std::vector<GroundResult> generateGround();
+    std::vector<Shape> detectShapes(int sectorIdx);
 
 private:
     std::vector<WallResult> wallsFromLinedef(const wad::Linedef& linedef);
@@ -170,11 +170,11 @@ private:
     std::vector<GroundResult> optimizeGround(std::vector<GroundResult> results);
 
     Graph buildGraph(int sectorIdx);
-    std::vector<std::shared_ptr<ShapeNewTreeNode>> buildTrees(std::vector<Shape>& shapes);
+    std::vector<std::shared_ptr<ShapeTreeNode>> buildTrees(std::vector<Shape>& shapes);
     void determineUselessShapes(std::vector<Shape>& shapes, Graph& graph, int sectorIdx);
-    void buildShapesWithHoles(std::shared_ptr<ShapeNewTreeNode>& tree,
+    void buildShapesWithHoles(std::shared_ptr<ShapeTreeNode>& tree,
                               std::vector<std::pair<const Shape*, std::vector<const Shape*>>>& res);
-    std::shared_ptr<DoomMesh> triangulateShapeNew(const Shape* shape, const std::vector<const Shape*>& holes);
+    std::shared_ptr<DoomMesh> triangulateShape(const Shape* shape, const std::vector<const Shape*>& holes);
 
     std::vector<const wad::Linedef*> getSectorLinedefsExcludeInner(int sectorIdx);
     bool isLinedefInSectorExcludeInner(const wad::Linedef& linedef, int sectorIdx);
@@ -183,7 +183,7 @@ private:
     const wad::Map& m_map;
     const doom::Map& m_dmap;
     ankerl::unordered_dense::map<Texture*, std::shared_ptr<Material>> m_cachedMaterials;
-    ankerl::unordered_dense::set<int64_t> m_movingSectors;
+    ankerl::unordered_dense::set<uint32_t> m_movingSectors;
     Buffer m_sectorBuffer;
 
     std::shared_ptr<Shader> m_vs = nullptr, m_ps = nullptr;

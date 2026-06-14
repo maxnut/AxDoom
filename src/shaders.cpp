@@ -74,12 +74,17 @@ cbuffer SceneConstants : register(b0, space1) {
 
 struct ObjectConstants {
     float4x4 model;
+    uint32_t kind;
 };
 
 DECLARE_PUSH_CONSTANTS(ObjectConstants, g_obj, 1, 1);
 
 struct SectorData {
     uint lightLevel;
+    float baseFloorHeight;
+    float baseCeilingHeight;
+    float floorHeight;
+    float ceilingHeight;
 };
 StructuredBuffer<SectorData> g_sectorBuf : register(t1);
 
@@ -91,9 +96,22 @@ void VSMain(
 	out float2 o_uv : TEXCOORD0,
     nointerpolation out float o_lightLevel : TEXCOORD1
 ) {
-    o_pos = mul(proj, mul(view, mul(g_obj.model, float4(i_pos, 1))));
+    SectorData secData = g_sectorBuf[i_sectorIdx];
+
+    float3 pos = i_pos;
+
+    if(g_obj.kind == 2) { // floor
+        float delta = secData.floorHeight - secData.baseFloorHeight;
+        pos.y += delta;
+    }
+    else if(g_obj.kind == 3) { // ceiling
+        float delta = secData.ceilingHeight - secData.baseCeilingHeight;
+        pos.y += delta;
+    }
+
+    o_pos = mul(proj, mul(view, mul(g_obj.model, float4(pos, 1))));
     o_uv = i_uv;
-    o_lightLevel = g_sectorBuf[i_sectorIdx].lightLevel / 256.f;
+    o_lightLevel = secData.lightLevel / 256.f;
 }
 
 Texture2D<uint> g_texture : register(t0);
@@ -161,6 +179,10 @@ StructuredBuffer<SData> g_buf : register(t1, space1);
 
 struct SectorData {
     uint lightLevel;
+    float baseFloorHeight;
+    float baseCeilingHeight;
+    float floorHeight;
+    float ceilingHeight;
 };
 StructuredBuffer<SectorData> g_sectorBuf : register(t2, space1);
 

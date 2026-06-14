@@ -10,6 +10,11 @@ nvrhi::DescriptorTableHandle InstanceGroup::s_textureTable = nullptr;
 uint64_t InstanceGroup::s_textureTableHash = 0;
 nvrhi::BindingLayoutHandle InstanceGroup::s_bindingLayout = nullptr;
 
+void InstanceGroup::clearStaticData() {
+    s_textureTableHash = 0;
+    s_textureTable = nullptr;
+}
+
 InstanceGroup::InstanceGroup(Buffer sectorBuffer, doom::Game* game, nvrhi::BindingSetHandle sceneSet)
     : m_sceneBindingSet(sceneSet) {
     auto device = App::get()->getDeviceManager()->getDevice();

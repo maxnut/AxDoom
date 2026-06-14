@@ -67,7 +67,7 @@ void PspriteComponent::onAdd() {
         std::array<uint16_t, 4> pixels {0x102, 0x102, 0x102, 0x102};
         s_dummyTexture = App::get()->getAssetManager()->getTexture((uint8_t*)pixels.data(), 2, 2, nvrhi::Format::R16_UINT, 2);
     }
-    m_mesh = std::make_shared<DoomMesh>();
+    m_mesh = std::make_shared<DoomMesh>(DoomMesh::Kind::Psprite);
     m_mesh->addVertex({ { -1.0f,  -1.0f, 0.0f }, { 1.0f, 1.0f } });
     m_mesh->addVertex({ {  1.0f,  -1.0f, 0.0f }, { 0.0f, 1.0f } });
     m_mesh->addVertex({ {  1.0f,  1.0f, 0.0f }, { 0.0f, 0.0f } });

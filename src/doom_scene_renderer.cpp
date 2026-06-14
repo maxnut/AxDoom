@@ -46,7 +46,8 @@ void PSMain(
 )";
 
 DoomSceneRenderer::DoomSceneRenderer(Scene& scene, DoomLayer& doomLayer)
-    : m_scene(scene), m_doomLayer(doomLayer) {
+    : m_scene(scene)
+    , m_doomLayer(doomLayer) {
     DeviceManager* deviceManager = App::get()->getDeviceManager();
     AssetManager* assetManager = App::get()->getAssetManager();
 
@@ -107,14 +108,12 @@ void DoomSceneRenderer::resize(const glm::vec2& size) {
     auto deviceManager = App::get()->getDeviceManager();
     auto device = deviceManager->getDevice();
 
-    auto sampler = deviceManager->getDevice()->createSampler(nvrhi::SamplerDesc().setAllAddressModes(nvrhi::SamplerAddressMode::Wrap).setAllFilters(true));
+    auto sampler = deviceManager->getDevice()->createSampler(
+        nvrhi::SamplerDesc().setAllAddressModes(nvrhi::SamplerAddressMode::Wrap).setAllFilters(true));
     auto setDesc = nvrhi::BindingSetDesc()
-        .addItem(nvrhi::BindingSetItem::Sampler(0,
-            sampler
-        ))
-        .addItem(nvrhi::BindingSetItem::Texture_SRV(0,
-            m_renderGraph.getResource<nvrhi::ITexture*>("Custom_Output")
-        ));
+                       .addItem(nvrhi::BindingSetItem::Sampler(0, sampler))
+                       .addItem(nvrhi::BindingSetItem::Texture_SRV(
+                           0, m_renderGraph.getResource<nvrhi::ITexture*>("Custom_Output")));
     m_set = deviceManager->getDevice()->createBindingSet(setDesc, m_gPipeline->getDesc().bindingLayouts.at(0));
 
     nvrhi::TextureDesc texDesc;
@@ -164,12 +163,33 @@ void DoomSceneRenderer::draw() {
 
         auto& tr = mr->getGameObject()->getTransform();
         glm::mat4 mat = tr.getGlobalMatrix();
+        DoomMesh* doomMesh = (DoomMesh*)mr->getMesh().get();
 
         entry.m_bounds = mr->getAABB();
         entry.m_material = mr->getMaterial().get();
         entry.m_mesh = mr->getMesh().get();
         entry.m_model = mat;
         entry.m_skip = !mr->isVisible();
+
+        float maxDelta = 0;
+        float minDelta = 0;
+
+        for (uint32_t sectorIdx : doomMesh->getSectors()) {
+            auto& sector = m_doomLayer.m_sectorData[sectorIdx];
+            float delta = 0;
+            if (doomMesh->getKind() == DoomMesh::Kind::Floor) {
+                delta = sector.m_floorHeight - sector.m_baseFloorHeight;
+            } else if (doomMesh->getKind() == DoomMesh::Kind::Ceiling) {
+                delta = sector.m_ceilingHeight - sector.m_baseCeilingHeight;
+            }
+            maxDelta = std::max(maxDelta, delta);
+            minDelta = std::min(minDelta, delta);
+        }
+
+        if (maxDelta != 0 || minDelta != 0) {
+            entry.m_bounds.m_transformedMax.y += maxDelta;
+            entry.m_bounds.m_transformedMin.y += minDelta;
+        }
     }
 
     if (needsSort) {
@@ -184,7 +204,7 @@ void DoomSceneRenderer::draw() {
 
     // auto cmd = App::get()->getRenderer()->getCommandList();
     nvrhi::ICommandList* cmd = App::get()->getDeviceManager()->getCommandList();
-    SceneConstants con{cam.m_view, cam.m_proj, cam.m_cameraRight, 0 };
+    SceneConstants con{cam.m_view, cam.m_proj, cam.m_cameraRight, 0};
     m_sceneConstants.write(cmd, &con);
 
     RenderContext ctx{*request.m_scene, cmd};
@@ -193,8 +213,8 @@ void DoomSceneRenderer::draw() {
     cmd->clearState();
     nvrhi::GraphicsState state;
     state.pipeline = m_gPipeline;
-    state.bindings = { m_set };
-    
+    state.bindings = {m_set};
+
     nvrhi::utils::ClearColorAttachment(cmd, request.m_target, 0, nvrhi::Color(0, 0, 0, 1));
     state.viewport.addViewportAndScissorRect(request.m_target->getFramebufferInfo().getViewport());
     state.framebuffer = request.m_target;
