@@ -1,5 +1,6 @@
 #pragma once
 
+#include "args.hpp"
 #include "defs.hpp"
 #include "doom/camera.hpp"
 #include "doom/ticcmd_builder.hpp"
@@ -13,6 +14,7 @@
 #include "doom/skill_info.hpp"
 #include "engine/core/input.hpp"
 #include "player.hpp"
+#include "stat.hpp"
 #include "wad/wad.hpp"
 
 #include <ankerl/unordered_dense.h>
@@ -33,16 +35,51 @@ constexpr int BONUSADD = 6;
 constexpr int MAXCHICKENHEALTH = 30;
 constexpr int MAXMORPHHEALTH = 30;
 
-using SlopeDivFn = int(*)(unsigned int num, unsigned int den);
+using SlopeDivFn = int (*)(unsigned int num, unsigned int den);
 
 struct TicVars {
-  Fixed frac = 0;
+    Fixed frac = 0;
 };
 
 enum class GameType {
     Doom,
     Heretic,
     Hexen,
+};
+
+struct PrBoomComp {
+    unsigned int minver = 0;
+    unsigned int maxver = 0;
+    bool state = 0;
+    int arg_id = 0;
+};
+
+enum {
+    PC_MONSTER_AVOID_HAZARDS,
+    PC_REMOVE_SLIME_TRAILS,
+    PC_NO_DROPOFF,
+    PC_TRUNCATED_SECTOR_SPECIALS,
+    PC_BOOM_BRAINAWAKE,
+    PC_PRBOOM_FRICTION,
+    PC_REJECT_PAD_WITH_FF,
+    PC_FORCE_LXDOOM_DEMO_COMPATIBILITY,
+    PC_ALLOW_SSG_DIRECT,
+    PC_TREAT_NO_CLIPPING_THINGS_AS_NOT_BLOCKING,
+    PC_FORCE_INCORRECT_PROCESSING_OF_RESPAWN_FRAME_ENTRY,
+    PC_FORCE_CORRECT_CODE_FOR_3_KEYS_DOORS_IN_MBF,
+    PC_UNINITIALIZE_CRUSH_FIELD_FOR_STAIRS,
+    PC_FORCE_BOOM_FINDNEXTHIGHESTFLOOR,
+    PC_ALLOW_SKY_TRANSFER_IN_BOOM,
+    PC_APPLY_GREEN_ARMOR_CLASS_TO_ARMOR_BONUSES,
+    PC_APPLY_BLUE_ARMOR_CLASS_TO_MEGASPHERE,
+    PC_FORCE_INCORRECT_BOBBING_IN_BOOM,
+    PC_BOOM_DEH_PARSER,
+    PC_MBF_REMOVE_THINKER_IN_KILLMOBJ,
+    PC_DO_NOT_INHERIT_FRIENDLYNESS_FLAG_ON_SPAWN,
+    PC_DO_NOT_USE_MISC12_FRAME_PARAMETERS_IN_A_MUSHROOM,
+    PC_APPLY_MBF_CODEPOINTERS_TO_ANY_COMPLEVEL,
+    PC_RESET_MONSTERSPAWNER_PARAMS_AFTER_LOADING,
+    PC_MAX
 };
 
 class Game {
@@ -57,6 +94,9 @@ public:
     void interpolateView(Player* player, Fixed frac);
     void resetViewInterpolation();
     void checkPitch(signed int* pitch);
+    void reloadDefaults();
+    void compatibility();
+    void e6yCompatibility();
 
     Subsector* pointInSubsector(Fixed x, Fixed y);
     Sector* pointInSector(Fixed x, Fixed y) { return pointInSubsector(x, y)->sector; };
@@ -69,6 +109,7 @@ public:
     bool isHeretic() const { return m_gameType == GameType::Heretic; }
     bool isHexen() const { return m_gameType == GameType::Hexen; }
     bool isRaven() const { return isHeretic() || isHexen(); }
+    bool comperr(size_t i) { return m_comperr[i] && allowIncompatibility(); }
 
     int boomLogicTic() const { return m_gameTic - m_boomBaseTic; }
     int trueLogicTic() const { return m_gameTic - m_trueBaseTic; }
@@ -80,12 +121,12 @@ public:
     Angle pointToAngle2(Fixed x1, Fixed y1, Fixed x, Fixed y);
     Angle pointToAngleEx(Fixed x, Fixed y);
     Angle pointToAngleEx2(Fixed x1, Fixed y1, Fixed x, Fixed y);
-    
+
     Fixed getTimeFrac(double doomAccumulator);
 
 private:
     bool isDoomnumAllowed(short type);
-    
+
 public:
     PlayManager m_playManager{this};
     TicCmdBuilder m_ticCmdBuilder{this};
@@ -177,8 +218,20 @@ public:
     bool m_verticalMouseMovement = false;
     bool m_weaponRecoil = false;
     bool m_skipBlStart = false;
+    bool m_allowPushers = false;
+    bool m_monstersRemember = false;
+    bool m_dogs = false;
+    bool m_dogJumping = false;
+    bool m_distFriend = false;
+    bool m_monsterBacking = false;
+    bool m_monsterAvoidHazards = false;
+    bool m_monsterFriction = false;
+    bool m_helpFriends = false;
+    bool m_monkeys = false;
+    std::array<int, MBF_COMP_TOTAL> m_comp{};
+    std::array<int, COMPERR_NUM> m_comperr{};
     std::array<int, NUMAMMO> m_maxAmmo = {200, 50, 300, 50, 0, 0};
-    std::array<int, NUMAMMO> m_clipAmmo = { 10,  4,  20,  1, 0, 0};
+    std::array<int, NUMAMMO> m_clipAmmo = {10, 4, 20, 1, 0, 0};
 
     std::vector<Fixed> m_fineTangent;
     std::vector<Fixed> m_fineSine;
@@ -186,10 +239,12 @@ public:
     Fixed* m_fineCosine = nullptr;
 
     int m_zmtMapspot = ZMT_UNDEFINED;
-    int m_zmpMapspotGravity = ZMT_UNDEFINED;
+    int m_zmtMapspotGravity = ZMT_UNDEFINED;
     int m_zmtTeleportDest2 = ZMT_UNDEFINED;
     int m_zmtTeleportDest3 = ZMT_UNDEFINED;
     int m_zmtAmbientSound = ZMT_UNDEFINED;
+
+    std::string m_playbackName = "";
 
     std::string m_skyFlatName;
     Camera m_walkCamera;
@@ -199,6 +254,34 @@ public:
     ankerl::unordered_dense::set<Sector*> m_dirtyOffsetSectors;
     std::function<void(Mobj*)> m_addMobjCallback = nullptr;
     std::function<void(Mobj*)> m_removeMobjCallback = nullptr;
+
+    std::function<bool(int)> m_crossSubsectorFunc = nullptr;
+    std::array<PrBoomComp, PC_MAX> m_prboomComp{
+        PrBoomComp{0xffffffff, 0x02020615, 0, dsda_arg_force_monster_avoid_hazards},
+        {0x00000000, 0x02040601, 0, dsda_arg_force_remove_slime_trails},
+        {0x02020200, 0x02040801, 0, dsda_arg_force_no_dropoff},
+        {0x00000000, 0x02040801, 0, dsda_arg_force_truncated_sector_specials},
+        {0x00000000, 0x02040802, 0, dsda_arg_force_boom_brainawake},
+        {0x00000000, 0x02040802, 0, dsda_arg_force_prboom_friction},
+        {0x02020500, 0x02040000, 0, dsda_arg_reject_pad_with_ff},
+        {0xffffffff, 0x02040802, 0, dsda_arg_force_lxdoom_demo_compatibility},
+        {0x00000000, 0x0202061b, 0, dsda_arg_allow_ssg_direct},
+        {0x00000000, 0x02040601, 0, dsda_arg_treat_no_clipping_things_as_not_blocking},
+        {0x00000000, 0x02040803, 0, dsda_arg_force_incorrect_processing_of_respawn_frame_entry},
+        {0x00000000, 0x02040601, 0, dsda_arg_force_correct_code_for_3_keys_doors_in_mbf},
+        {0x00000000, 0x02040601, 0, dsda_arg_uninitialize_crush_field_for_stairs},
+        {0x00000000, 0x02040802, 0, dsda_arg_force_boom_findnexthighestfloor},
+        {0x00000000, 0x02040802, 0, dsda_arg_allow_sky_transfer_in_boom},
+        {0x00000000, 0x02040803, 0, dsda_arg_apply_green_armor_class_to_armor_bonuses},
+        {0x00000000, 0x02040803, 0, dsda_arg_apply_blue_armor_class_to_megasphere},
+        {0x02020200, 0x02050003, 0, dsda_arg_force_incorrect_bobbing_in_boom},
+        {0xffffffff, 0x00000000, 0, dsda_arg_boom_deh_parser},
+        {0x00000000, 0x02050007, 0, dsda_arg_mbf_remove_thinker_in_killmobj},
+        {0x00000000, 0x02050007, 0, dsda_arg_do_not_inherit_friendlyness_flag_on_spawn},
+        {0x00000000, 0x02050007, 0, dsda_arg_do_not_use_misc12_frame_parameters_in_a_mushroom},
+        {0x00000000, 0x02050102, 0, dsda_arg_apply_mbf_codepointers_to_any_complevel},
+        {0x00000000, 0x02050104, 0, dsda_arg_reset_monsterspawner_params_after_loading},
+    };
 
 private:
     std::unordered_map<std::string, int> m_terrainTypes;

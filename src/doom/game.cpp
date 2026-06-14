@@ -1,4 +1,5 @@
 #include "game.hpp"
+#include "defs.hpp"
 #include "doom/fixed.hpp"
 #include "doom/info.hpp"
 #include "doom/items.hpp"
@@ -6,6 +7,7 @@
 #include "doom/specials.hpp"
 #include "doom/type.hpp"
 #include "engine/core/app.hpp"
+#include "options.hpp"
 #include "wad_manager.hpp"
 #include <format>
 #include <iostream>
@@ -61,7 +63,10 @@ void Game::loadMap(const wad::Map& map) {
         auto mobj = m_playManager.spawnMapThing(thing);
     }
 
+    m_playManager.buildMobjThingIDList();
+
     m_dirtyHeightSectors.reserve(m_map.m_sectors.size() / 2);
+    m_dirtyOffsetSectors.reserve(m_map.m_sectors.size() / 2);
 
     assert(m_playerInfo[m_consolePlayer].m_player);
     assert(m_playerInfo[m_displayPlayer].m_player);
@@ -133,6 +138,8 @@ DoomGame::DoomGame() {
     m_playerClasses[PCLASS_NULL].m_fireWeaponState = S_PLAY_ATK1;
     m_playerClasses[PCLASS_NULL].m_attackState = S_PLAY_ATK1;
     m_playerClasses[PCLASS_NULL].m_attackEndState = S_PLAY_ATK2;
+
+    reloadDefaults();
 }
 
 Game::Game()
@@ -1996,6 +2003,251 @@ void Game::checkPitch(signed int* pitch) {
 
     (*pitch) >>= 16;
     (*pitch) <<= 16;
+}
+
+void Game::reloadDefaults() {
+    m_compLevel = boom_202_compatibility;
+
+    const Options& options = Options::getDefault(this);
+
+    m_weaponRecoil = options.weapon_recoil; // weapon recoil
+
+    m_playerBobbing = 1; // whether player bobs or not
+
+    m_variableFriction = 1;
+    m_allowPushers = 1;
+    m_monstersRemember = options.monsters_remember; // remember former enemies
+
+    m_monsterInfighting = options.monster_infighting; // killough 7/19/98
+
+    m_dogs = m_netGame ? 0 : options.player_helpers; // killough 7/19/98
+    m_dogJumping = options.dog_jumping;
+
+    m_distFriend = options.friend_distance; // killough 8/8/98
+
+    m_monsterBacking = options.monster_backing; // killough 9/8/98
+
+    m_monsterAvoidHazards = options.monster_avoid_hazards; // killough 9/9/98
+
+    m_monsterFriction = options.monster_friction; // killough 10/98
+
+    m_helpFriends = options.help_friends; // killough 9/9/98
+
+    m_monkeys = options.monkeys;
+
+    // jff 1/24/98 reset play mode to command line spec'd version
+    // killough 3/1/98: moved to here
+    // respawnparm = clrespawnparm;
+    // fastparm = clfastparm;
+    // nomonsters = clnomonsters;
+
+    for (size_t i = 1; i < MAX_MAXPLAYERS - 1; i++) {
+        m_playerInfo[i].m_inGame = false;
+    }
+
+    m_consolePlayer = 0;
+
+    if (hasMBFFeatures()) {
+        m_comp[comp_telefrag] = options.comp_telefrag;
+        m_comp[comp_dropoff] = options.comp_dropoff;
+        m_comp[comp_vile] = options.comp_vile;
+        m_comp[comp_pain] = options.comp_pain;
+        m_comp[comp_skull] = options.comp_skull;
+        m_comp[comp_blazing] = options.comp_blazing;
+        m_comp[comp_doorlight] = options.comp_doorlight;
+        m_comp[comp_model] = options.comp_model;
+        m_comp[comp_god] = options.comp_god;
+        m_comp[comp_falloff] = options.comp_falloff;
+        m_comp[comp_floors] = options.comp_floors;
+        m_comp[comp_skymap] = options.comp_skymap;
+        m_comp[comp_pursuit] = options.comp_pursuit;
+        m_comp[comp_doorstuck] = options.comp_doorstuck;
+        m_comp[comp_staylift] = options.comp_staylift;
+        m_comp[comp_zombie] = options.comp_zombie;
+        m_comp[comp_stairs] = options.comp_stairs;
+        m_comp[comp_infcheat] = options.comp_infcheat;
+        m_comp[comp_zerotags] = options.comp_zerotags;
+
+        m_comp[comp_moveblock] = options.comp_moveblock;
+        m_comp[comp_respawn] = options.comp_respawn;
+        m_comp[comp_sound] = options.comp_sound;
+        m_comp[comp_666] = options.comp_666;
+        m_comp[comp_soul] = options.comp_soul;
+        m_comp[comp_maskedanim] = options.comp_maskedanim;
+        m_comp[comp_ouchface] = options.comp_ouchface;
+        m_comp[comp_maxhealth] = options.comp_maxhealth;
+        m_comp[comp_translucency] = options.comp_translucency;
+        m_comp[comp_ledgeblock] = options.comp_ledgeblock;
+        m_comp[comp_friendlyspawn] = options.comp_friendlyspawn;
+        m_comp[comp_voodooscroller] = options.comp_voodooscroller;
+        m_comp[comp_reservedlineflag] = options.comp_reservedlineflag;
+    }
+
+    m_demoInsurance = false;
+
+    compatibility();
+
+    m_rngSeed = time(nullptr) + m_gameTic;
+}
+
+void Game::compatibility() {
+    static const struct {
+        CompLevel fix; // level at which fix/change was introduced
+        CompLevel opt; // level at which fix/change was made optional
+    } levels[] = {// comp_telefrag - monsters used to telefrag only on MAP30, now they do it for spawners only
+                  {mbf_compatibility, mbf_compatibility},
+                  // comp_dropoff - MBF encourages things to drop off of overhangs
+                  {mbf_compatibility, mbf_compatibility},
+                  // comp_vile - original Doom archville bugs like ghosts
+                  {boom_compatibility, mbf_compatibility},
+                  // comp_pain - original Doom limits Pain Elementals from spawning too many skulls
+                  {boom_compatibility, mbf_compatibility},
+                  // comp_skull - original Doom let skulls be spit through walls by Pain Elementals
+                  {boom_compatibility, mbf_compatibility},
+                  // comp_blazing - original Doom duplicated blazing door sound
+                  {boom_compatibility, mbf_compatibility},
+                  // e6y: "Tagged doors don't trigger special lighting" handled wrong
+                  // http://sourceforge.net/tracker/index.php?func=detail&aid=1411400&group_id=148658&atid=772943
+                  // comp_doorlight - MBF made door lighting changes more gradual
+                  {boom_compatibility, mbf_compatibility},
+                  // comp_model - improvements to the game physics
+                  {boom_compatibility, mbf_compatibility},
+                  // comp_god - fixes to God mode
+                  {boom_compatibility, mbf_compatibility},
+                  // comp_falloff - MBF encourages things to drop off of overhangs
+                  {mbf_compatibility, mbf_compatibility},
+                  // comp_floors - fixes for moving floors bugs
+                  {boom_compatibility_compatibility, mbf_compatibility},
+                  // comp_skymap
+                  {mbf_compatibility, mbf_compatibility},
+                  // comp_pursuit - MBF AI change, limited pursuit?
+                  {mbf_compatibility, mbf_compatibility},
+                  // comp_doorstuck - monsters stuck in doors fix
+                  {boom_202_compatibility, mbf_compatibility},
+                  // comp_staylift - MBF AI change, monsters try to stay on lifts
+                  {mbf_compatibility, mbf_compatibility},
+                  // comp_zombie - prevent dead players triggering stuff
+                  {lxdoom_1_compatibility, mbf_compatibility},
+                  // comp_stairs - see p_floor.c
+                  {boom_202_compatibility, mbf_compatibility},
+                  // comp_infcheat - FIXME
+                  {mbf_compatibility, mbf_compatibility},
+                  // comp_zerotags - allow zero tags in wads */
+                  {boom_compatibility, mbf_compatibility},
+                  // comp_moveblock - enables keygrab and mancubi shots going thru walls
+                  {lxdoom_1_compatibility, prboom_2_compatibility},
+                  // comp_respawn - objects which aren't on the map at game start respawn at (0,0)
+                  {prboom_2_compatibility, prboom_2_compatibility},
+                  // comp_sound - see s_sound.c
+                  {boom_compatibility_compatibility, prboom_3_compatibility},
+                  // comp_666 - emulate pre-Ultimate BossDeath behaviour
+                  {ultdoom_compatibility, prboom_4_compatibility},
+                  // comp_soul - enables lost souls bouncing (see P_ZMovement)
+                  {prboom_4_compatibility, prboom_4_compatibility},
+                  // comp_maskedanim - 2s mid textures don't animate
+                  {doom_1666_compatibility, prboom_4_compatibility},
+                  //e6y
+                  // comp_ouchface - Use Doom's buggy "Ouch" face code
+                  {prboom_1_compatibility, prboom_6_compatibility},
+                  // comp_maxhealth - Max Health in DEH applies only to potions
+                  {boom_compatibility_compatibility, prboom_6_compatibility},
+                  // comp_translucency - No predefined translucency for some things
+                  {boom_compatibility_compatibility, prboom_6_compatibility},
+                  // comp_ledgeblock - ground monsters are blocked by ledges
+                  {boom_compatibility, mbf21_compatibility},
+                  // comp_friendlyspawn - A_Spawn new mobj inherits friendliness
+                  {prboom_1_compatibility, mbf21_compatibility},
+                  // comp_voodooscroller - Voodoo dolls on slow scrollers move too slowly
+                  {mbf21_compatibility, mbf21_compatibility},
+                  // comp_reservedlineflag - ML_RESERVED clears extended flags
+                  {mbf21_compatibility, mbf21_compatibility}};
+
+    static_assert(sizeof(levels) / sizeof(*levels) == MBF_COMP_TOTAL, "consistency error");
+
+    for (size_t i = 0; i < sizeof(levels) / sizeof(*levels); i++)
+        if (m_compLevel < levels[i].opt)
+            m_comp[i] = (m_compLevel < levels[i].fix);
+
+    // These options were deoptionalized in mbf21
+    if (isMBF21()) {
+        m_comp[comp_moveblock] = 0;
+        m_comp[comp_sound] = 0;
+        m_comp[comp_666] = 0;
+        m_comp[comp_maskedanim] = 0;
+        m_comp[comp_ouchface] = 0;
+        m_comp[comp_maxhealth] = 0;
+        m_comp[comp_translucency] = 0;
+    }
+
+    e6yCompatibility(); //e6y
+
+    if (!hasMBFFeatures()) {
+        m_monsterInfighting = 1;
+        m_monsterBacking = 0;
+        m_monsterAvoidHazards = 0;
+        m_monsterFriction = 0;
+        m_helpFriends = 0;
+
+        m_dogs = 0;
+        m_dogJumping = 0;
+
+        m_monkeys = 0;
+    }
+}
+
+void Game::e6yCompatibility() {
+    // deh_applyCompatibility(); TODO dehacked
+
+    if (!m_playbackName.empty()) {
+        //         int i; TODO ?
+        //         dsda_arg_t* arg;
+
+        //         //"2.4.8.2" -> 0x02040802
+        //         arg = dsda_Arg(dsda_arg_emulate);
+        //         if (arg->found) {
+        //             unsigned int emulated_version = 0;
+        //             int b[4], k = 1;
+        //             memset(b, 0, sizeof(b));
+        //             sscanf(arg->value.v_string, "%d.%d.%d.%d", &b[0], &b[1], &b[2], &b[3]);
+        //             for (i = 3; i >= 0; i--, k *= 256) {
+        // // #ifdef RANGECHECK
+        // //                 if (b[i] >= 256)
+        // //                     I_Error("Wrong version number of package: %s", PROJECT_VERSION);
+        // // #endif
+        //                 emulated_version += b[i] * k;
+        //             }
+
+        //             for (i = 0; i < PC_MAX; i++) {
+        //                 m_game->m_prboomComp[i].state =
+        //                     (emulated_version >= m_game->m_prboomComp[i].minver && emulated_version < m_game->m_prboomComp[i].maxver);
+        //             }
+        //         }
+
+        // TODO flags
+        // for (size_t i = 0; i < PC_MAX; i++) {
+        //     if (dsda_Flag(m_prboomComp[i].arg_id))
+        //         m_prboomComp[i].state = true;
+        // }
+    }
+
+    m_crossSubsectorFunc = [&](int num) { return m_map.crossSubsectorPrBoom(num); };
+    if (!m_prboomComp[PC_FORCE_LXDOOM_DEMO_COMPATIBILITY].state) {
+        if (hasDemoCompatibility()) {
+            m_crossSubsectorFunc = [&](int num) { return m_map.crossSubsectorDoom(num); };
+        }
+
+        switch (m_compLevel) {
+        default:
+            break;
+        case boom_compatibility_compatibility:
+        case boom_201_compatibility:
+        case boom_202_compatibility:
+        case mbf_compatibility:
+        case mbf21_compatibility:
+            m_crossSubsectorFunc = [&](int num) { return m_map.crossSubsectorBoom(num); };
+            break;
+        }
+    }
 }
 
 }

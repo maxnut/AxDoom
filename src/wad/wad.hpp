@@ -38,6 +38,7 @@ public:
     const std::vector<Subsector>& getSubsectors() const { return m_subsectors; }
     const std::vector<Node>& getNodes() const { return m_nodes; }
     const std::vector<Sector>& getSectors() const { return m_sectors; }
+    const std::vector<uint8_t>& getReject() const { return m_reject; }
     const Blockmap& getBlockmap() const { return m_blockmap; }
     NodeVersion getNodeVersion() const { return m_nodeVersion; }
     size_t getOriginalVerticesSize() const { return m_originalVerticesSize; }
@@ -53,6 +54,7 @@ private:
     std::vector<Subsector> m_subsectors;
     std::vector<Node> m_nodes;
     std::vector<Sector> m_sectors;
+    std::vector<uint8_t> m_reject;
     Blockmap m_blockmap;
     NodeVersion m_nodeVersion = NodeVersion::Unknown;
     size_t m_originalVerticesSize = 0;

@@ -45,6 +45,14 @@ bool Mobj::isTeleportDestination() const {
     return type == MT_TELEPORTMAN || type == m_game->m_zmtTeleportDest2 || type == m_game->m_zmtTeleportDest3;
 }
 
+bool Mobj::isMapSpot() const {
+    return type == m_game->m_zmtMapspot || type == m_game->m_zmtMapspotGravity;
+}
+
+bool Mobj::useTeleportDestinationHeight() const {
+    return type == m_game->m_zmtTeleportDest2 || type == m_game->m_zmtTeleportDest3;
+}
+
 bool Mobj::isInfightingImmune(Mobj* source) const {
     return m_game->m_mobjInfo[type].m_infighting_group != IG_DEFAULT &&
         m_game->m_mobjInfo[type].m_infighting_group == m_game->m_mobjInfo[source->type].m_infighting_group;
@@ -91,8 +99,8 @@ void Mobj::linkFromPosition() {
 
     if (!(flags & MF_NOBLOCKMAP)) {
         auto& bmap = m_game->m_map.m_blockmap;
-        int blockx = Map::getSafeBlockX(x - bmap.m_xOrigin);
-        int blocky = Map::getSafeBlockY(y - bmap.m_yOrigin);
+        int blockx = m_game->m_map.getSafeBlockX(x - bmap.m_xOrigin);
+        int blocky = m_game->m_map.getSafeBlockY(y - bmap.m_yOrigin);
         if (blockx >= 0 && blockx < bmap.m_columns && blocky >= 0 && blocky < bmap.m_rows) {
             m_bmapList = &bmap.m_mobjs[blocky * bmap.m_columns + blockx];
             m_bmapList->push_back(this);
@@ -149,9 +157,7 @@ void Mobj::kill(Mobj* source) {
     flags2 &= ~MF2_PASSMOBJ;
 
     if (m_game->isMBF21() ||
-        (m_game->m_compLevel == mbf_compatibility /*&&
-        !prboom_comp[PC_MBF_REMOVE_THINKER_IN_KILLMOBJ].state TODO prboom comp */
-         )) {
+        (m_game->m_compLevel == mbf_compatibility && !m_game->m_prboomComp[PC_MBF_REMOVE_THINKER_IN_KILLMOBJ].state)) {
         // killough 8/29/98: remove from threaded list
         m_game->m_playManager.updateThinkerClass(shared_from_this());
     }
@@ -925,9 +931,8 @@ void Mobj::XYMovement() {
         // to pass through walls.
         // CPhipps - compatibility optioned
 
-        if (xmove > MAXMOVE / 2 ||
-            ymove > MAXMOVE / 2 /*||
-            (!comp[comp_moveblock] && (xmove < -MAXMOVE/2 || ymove < -MAXMOVE/2)) TODO comp */) {
+        if (xmove > MAXMOVE / 2 || ymove > MAXMOVE / 2 ||
+            (!m_game->m_comp[comp_moveblock] && (xmove < -MAXMOVE / 2 || ymove < -MAXMOVE / 2))) {
             ptryx = x + xmove / 2;
             ptryy = y + ymove / 2;
             xmove.m_value >>= 1;
@@ -1147,7 +1152,7 @@ void Mobj::XYMovement() {
         !(m_game->m_mapFormat->zdoom && intflags & MIF_SCROLLING) &&
         (!player || !(player->cmd.forwardmove | player->cmd.sidemove) ||
          (playerId == -1 && m_game->m_compLevel >= lxdoom_1_compatibility &&
-          (/*comp[comp_voodooscroller] || TODO comp */ !(intflags & MIF_SCROLLING))))) {
+          (m_game->m_comp[comp_voodooscroller] || !(intflags & MIF_SCROLLING))))) {
         // if in a walking frame, stop moving
 
         // killough 10/98:
@@ -1198,8 +1203,7 @@ void Mobj::XYMovement() {
         */
 
         //e6y
-        if (m_game->m_compLevel <=
-            boom_201_compatibility /* && !prboom_comp[PC_PRBOOM_FRICTION].state TODO prboom comp */) {
+        if (m_game->m_compLevel <= boom_201_compatibility && !m_game->m_prboomComp[PC_PRBOOM_FRICTION].state) {
             if (flags2 & MF2_FLY && !(z <= floorz) && !(flags2 & MF2_ONMOBJ)) {
                 momx = Fixed::mul(momx, FRICTION_FLY);
                 momy = Fixed::mul(momy, FRICTION_FLY);
@@ -1220,8 +1224,7 @@ void Mobj::XYMovement() {
             }
 
             friction = ORIG_FRICTION; // reset to normal for next tic
-        } else if (m_game->m_compLevel <=
-                   lxdoom_1_compatibility /* && !prboom_comp[PC_PRBOOM_FRICTION].state TODO prboom comp */) {
+        } else if (m_game->m_compLevel <= lxdoom_1_compatibility && !m_game->m_prboomComp[PC_PRBOOM_FRICTION].state) {
             // phares 9/10/98: reduce bobbing/momentum when on ice & up against wall
 
             if ((oldx == x) && (oldy == y)) // Did you go anywhere?
@@ -1544,7 +1547,7 @@ floater:
      */
 
         if (flags & MF_SKULLFLY &&
-            (/* !comp[comp_soul] TODO comp || */
+            (!m_game->m_comp[comp_soul] ||
              (m_game->m_compLevel > doom2_19_compatibility && m_game->m_compLevel < prboom_4_compatibility)))
             momz = -momz; // the skull slammed into something
 
@@ -1611,7 +1614,7 @@ floater:
                         // P_AutoCorrectLookDir(player);
                     }
                     //e6y: compatibility optioned
-                    // else if (comp[comp_sound] || (health > 0)) /* cph - prevent "oof" when dead */
+                    // else if (m_game->m_comp[comp_sound] || (health > 0)) /* cph - prevent "oof" when dead */
                     //     S_StartSound(mo, sfx_oof);
                 } else if (m_game->isHexen() && type >= HEXEN_MT_POTTERY1 && type <= HEXEN_MT_POTTERY3) {
                     dealDamage(nullptr, nullptr, 25);
@@ -1656,7 +1659,7 @@ floater:
      * Lost souls were meant to bounce off of ceilings;
      *  new comp_soul compatibility option added
      */
-        if (/*!comp[comp_soul] && TODO comp */ flags & MF_SKULLFLY)
+        if (!m_game->m_comp[comp_soul] && flags & MF_SKULLFLY)
             momz = -momz; // the skull slammed into something
 
         // hit the ceiling
@@ -1678,7 +1681,7 @@ floater:
      *  lowering on us), so for old demos we must still do the buggy
      *  momentum reversal here
      */
-        if (/*comp[comp_soul] && TODO comp */ flags & MF_SKULLFLY)
+        if (m_game->m_comp[comp_soul] && flags & MF_SKULLFLY)
             momz = -momz; // the skull slammed into something
 
         if ((flags & MF_MISSILE) && (m_game->isHexen() || !(flags & MF_NOCLIP))) {
@@ -1807,8 +1810,8 @@ void Mobj::think() {
         // slightly push off of ledge if hanging more than halfway off
 
         if (z > dropoffz && // Only objects contacting dropoff
-            !(flags & MF_NOGRAVITY)/* && // Only objects which fall
-            !comp[comp_falloff] TODO comp */) // Not in old demos
+            !(flags & MF_NOGRAVITY) && // Only objects which fall
+            !m_game->m_comp[comp_falloff]) // Not in old demos
             map.applyTorque(this); // Apply torque
         else
             intflags &= ~MIF_FALLING, gear = 0; // Reset torque
@@ -1921,6 +1924,19 @@ void Mobj::pain(Mobj& mobj) {
 
 void Mobj::fall(Mobj& mobj) {
     mobj.flags &= ~MF_SOLID;
+}
+
+void Mobj::faceTarget(Mobj& actor) {
+    if (!actor.target)
+        return;
+    Game* game = actor.getGame();
+
+    actor.flags &= ~MF_AMBUSH;
+    actor.angle = game->pointToAngle2(actor.x, actor.y, actor.target->x, actor.target->y);
+    if (actor.target->flags & MF_SHADOW) { // killough 5/5/98: remove dependence on order of evaluation:
+        int t = game->m_rng.random(pr_facetarget);
+        actor.angle.m_value += (t - game->m_rng.random(pr_facetarget)) << 21;
+    }
 }
 
 }

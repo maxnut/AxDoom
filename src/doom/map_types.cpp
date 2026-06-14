@@ -31,7 +31,7 @@ void Sector::addLine(Linedef* line) {
     bbox.add(line->v2->m_x, line->v2->m_y);
 }
 
-static const Damage no_damage = { 0 };
+static const Damage no_damage = {0};
 
 void Sector::resetSpecial() {
     special = 0;
@@ -87,7 +87,7 @@ Linedef::Linedef(const wad::Linedef& linedef, Map& map) {
         sidenum[1] = -1;
 
     // int filter;
-    // if (mbf21) filter = (*flags & ML_RESERVED && comp[comp_reservedlineflag]) ? ML_VANILLA : ML_MBF21;
+    // if (mbf21) filter = (*flags & ML_RESERVED && m_game->m_comp[comp_reservedlineflag]) ? ML_VANILLA : ML_MBF21;
     // else filter = ML_BOOM;
     int filter = ML_BOOM;
 
@@ -206,6 +206,8 @@ Blockmap::Blockmap(const wad::Blockmap& blockmap) {
         }
     }
     m_mobjs.resize(m_columns * m_rows);
+    m_xNeg = (m_columns > 255 ? m_columns - 512 : -257);
+    m_yNeg = (m_rows > 255 ? m_rows - 512 : -257);
 }
 
 Thing::Thing(const wad::Thing& thing) {
@@ -309,14 +311,7 @@ void Seg::initializeDefault(const wad::Seg& seg, Map& map) {
 
         if (sidenum == NO_INDEX) {
             // this is wrong
-            // backsector = GetSectorAtNullAddress();
-            static Sector nullsector;
-            static bool init = false;
-            if (!init) {
-                init = true;
-                nullsector.flags = NULL_SECTOR;
-            }
-            backsector = &nullsector;
+            backsector = map.getSectorAtNullAddress();
         } else {
             backsector = map.m_sidedefs[sidenum].sector;
         }

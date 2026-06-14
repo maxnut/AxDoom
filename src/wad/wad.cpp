@@ -2,6 +2,7 @@
 #include "wad/types.hpp"
 #include "zlib/zlib.h"
 
+#include <algorithm>
 #include <cassert>
 #include <cstring>
 #include <iostream>
@@ -85,6 +86,8 @@ Wad::Wad(const std::string& path)
             addLumpToArray<Colormap>(256, m_colomaps, lumpEntry.m_size);
         } else if (lumpEntry.m_name == "BLOCKMAP") {
             currentMap->m_blockmapLump = &lumpEntry;
+        } else if (lumpEntry.m_name == "REJECT") {
+            currentMap->m_rejectLump = &lumpEntry;
         } else if (lumpEntry.m_name == "PNAMES") {
             m_patchNames = PatchNames(m_reader);
         } else if (lumpEntry.m_name == "TEXTURE1") {
@@ -450,6 +453,12 @@ void Wad::loadMap(Map& map) {
     map.m_originalVerticesSize = map.m_vertices.size();
     m_reader.seek(map.m_sectorsLump->m_pos);
     addLumpToArray<Sector>(26, map.m_sectors, map.m_sectorsLump->m_size);
+    {
+        m_reader.seek(map.m_rejectLump->m_pos);
+        auto rejectData = m_reader.readBytes(map.m_rejectLump->m_size);
+        map.m_reject.resize(rejectData.size());
+        std::transform(rejectData.begin(), rejectData.end(), map.m_reject.begin(), [](char c){return (uint8_t)c;});
+    }
     if (map.m_blockmapLump->m_size > 0 && !(map.m_blockmapLump->m_size < 8 || (map.m_blockmapLump->m_size / 2) >= 0x10000)) {
         m_reader.seek(map.m_blockmapLump->m_pos);
         map.m_blockmap.read(m_reader, map.m_blockmapLump->m_size);
@@ -512,6 +521,7 @@ void Wad::unloadMap(Map& map) {
     map.m_subsectors.clear();
     map.m_nodes.clear();
     map.m_segs.clear();
+    map.m_reject.clear();
     map.m_loaded = false;
 }
 

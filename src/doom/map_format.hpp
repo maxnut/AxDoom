@@ -106,7 +106,7 @@ public:
     void moveCeiling(Ceiling *) override;
     // virtual void tBuildPillar(pillarT *) {};
     void platRaise(Plat *) override;
-    int evTeleport(short, int, Linedef *, int, Mobj *, int) override { return -1; };
+    int evTeleport(short, int, Linedef *, int, Mobj *, int) override;
     void playerThrust(Player* player, Angle angle, Fixed move) override;
     void buildMobjhingIdList(void) override {};
     void addMobjhingId(Mobj *, short) override {};

@@ -29,6 +29,8 @@ public:
     bool isAlive() const;
     bool isSentient() const;
     bool isTeleportDestination() const;
+    bool isMapSpot() const;
+    bool useTeleportDestinationHeight() const;
     bool isInfightingImmune(Mobj* source) const;
     bool isProjectileImmune(Mobj* source) const;
 
@@ -48,6 +50,7 @@ public:
     static void scream(Mobj& mobj);
     static void pain(Mobj& mobj);
     static void fall(Mobj& mobj);
+    static void faceTarget(Mobj& mobj);
 
 public:
     Fixed x = 0, y = 0, z = 0;

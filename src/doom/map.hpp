@@ -29,8 +29,8 @@ public:
     Map() = default;
     Map(Game* game, const wad::Map& map);
 
-    static int getSafeBlockX(int coord);
-    static int getSafeBlockY(int coord);
+    int getSafeBlockX(int coord);
+    int getSafeBlockY(int coord);
 
     void spawnSpecials();
     void createSecnodeList(Mobj* thing, Fixed x, Fixed y);
@@ -48,14 +48,27 @@ public:
     bool changeSector(Sector* sector, int crunch);
     bool ITChangeSector(Mobj* thing);
     bool thingHeightClip(Mobj* thing);
-    bool tryMove(Mobj* thing, Fixed x, Fixed y, bool dropoff);
+    bool tryMove(Mobj* thing, Fixed x, Fixed y, int dropoff);
+    bool teleportMove(Mobj* mo, Fixed x, Fixed y, bool boss);
+    bool crossSubsectorPrBoom(int num);
+    bool crossSubsectorDoom(int num);
+    bool crossSubsectorBoom(int num);
+    bool crossSubsectorPoly(int num);
+    bool crossBSPNodePrBoom(int bspnum);
+    bool crossBSPNodeLxDoom(int bspnum);
+    bool crossBSPNode(int bspnum);
+    bool checkSight(Mobj* t1, Mobj* t2);
+    bool checkSight12(Mobj* t1, Mobj* t2);
     int untouched(Linedef& line);
     int getMoveFactor(Mobj* mo, int* frictionp);
     const std::vector<Sector*>& getSectorsForTag(int64_t tag) { return m_sectorsForTag.at(tag); }
     Fixed aimLineAttack(Mobj* t1, Angle angle, Fixed distance, uint64_t mask);
+    Sector* getSectorAtNullAddress();
 
 private:
     int groupLines();
+    int divlineSide(Fixed x, Fixed y, const Divline& node);
+    int divlineCrossed(Fixed x1, Fixed y1, Fixed x2, Fixed y2, Divline& node);
     bool ITGetSectors(Linedef& ld);
     bool ITCheckLine(Linedef& ld);
     bool ITAddLineIntercepts(Linedef& ld);
@@ -66,15 +79,22 @@ private:
     bool PTRUseTraverse(Intercept& intercept);
     bool PTRAimTraverse(Intercept& intercept);
     bool PTRShootTraverse(Intercept& intercept);
+    bool PTRSightTraverse(Intercept& intercept);
     bool ITCheckThing(Mobj* thing);
+    bool ITStompThing(Mobj* thing);
     bool getMidTexturePosition(const Linedef& line, int sideno, Fixed& top, Fixed& bottom);
     bool traverseIntercepts(std::function<bool(Intercept&)> func, Fixed maxFrac);
+    bool sightTraverseIntercepts();
+    bool sightBlockLinesIterator(int x, int y);
+    bool sightCheckLine(Linedef& ld);
+    bool sightPathTraverse(Fixed x1, Fixed y1, Fixed x2, Fixed y2);
     void loadGLZSegs(Game* game, const wad::Map& map, int type);
     void addSecnode(Sector* sector, Mobj* mobj);
     void initSubsectorLines();
     void lineOpening(Linedef& linedef, const Mobj* actor);
     void lineOpening3dMidtex(Linedef& linedef, const Mobj* actor);
     void hitSlideLine(Linedef& linedef);
+    void rejectOverrun(uint32_t length, int totallines);
     Fixed interceptVector(const Divline& v2, const Divline& v1);
     Fixed interceptVector2(const Divline& v2, const Divline& v1);
 
@@ -91,12 +111,14 @@ public:
     std::vector<Thing> m_things;
     std::vector<Ssline> m_ssLines;
     std::vector<int> m_sslineIndices;
+    std::vector<uint8_t> m_reject;
     Blockmap m_blockmap;
 
-    bool m_floatOk, m_fellDown, m_noFit;
+    bool m_floatOk = false, m_fellDown = false, m_noFit = false;
+    bool m_telefrag = false;
     int m_validCount = 1, m_validCount2 = 1;
-    int m_tmFlags, m_tmUnstuck;
-    int m_crushChange;
+    int m_tmFlags = 0, m_tmUnstuck = 0;
+    int m_crushChange = 0;
     int m_laDamage = 0;
     uint64_t m_aimFlagsMask = 0;
     LumpTexture m_tmFloorpic;
@@ -108,20 +130,23 @@ public:
     Mobj* m_shootThing = nullptr;
     Linedef* m_bestSlideLine = nullptr;
     Linedef* m_floorLine = nullptr, *m_blockLine = nullptr, *m_ceilingLine = nullptr;
-    Fixed m_bestSlideFrac;
-    Fixed m_tmX, m_tmY;
-    Fixed m_tmXMove, m_tmYMove;
-    Fixed m_tmFloorZ, m_tmCeilingZ, m_tmDropoffZ;
+    Fixed m_bestSlideFrac = 0;
+    Fixed m_tmX = 0, m_tmY = 0;
+    Fixed m_tmXMove = 0, m_tmYMove = 0;
+    Fixed m_tmFloorZ = 0, m_tmCeilingZ = 0, m_tmDropoffZ = 0;
     Fixed m_shootZ = 0;
+    Fixed m_sightZStart = 0;
     Fixed m_topSlope = 0, m_bottomSlope = 0;
     Fixed m_attackRange = 0;
     Fixed m_aimSlope = 0;
     BoundingBox m_tmBbox;
     LineOpening m_lineOpening;
     Divline m_trace;
+    LineOfSight m_los;
     std::vector<Linedef*> m_specHits;
     std::vector<Intercept> m_intercepts;
     std::unordered_map<int64_t, std::vector<Sector*>> m_sectorsForTag;
+    std::array<int, 3> m_sightcounts; // is this even needed
 
     Game* m_game = nullptr;
 };

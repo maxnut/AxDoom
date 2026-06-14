@@ -966,11 +966,11 @@ PlayManager::moveFloorPlane(Sector* sector, Fixed speed, Fixed dest, int crush, 
             /* cph - make more compatible with original Doom, by
          *  reintroducing this code. This means floors can't lower
          *  if objects are stuck in the ceiling */
-            // if (flag && comp[comp_floors] TODO comp ) {
-            //     sector->floorheight = lastpos;
-            //     map.changeSector(sector, crush);
-            //     return crushed;
-            // }
+            if (flag && m_game->m_comp[comp_floors]) {
+                sector->floorheight = lastpos;
+                map.changeSector(sector, crush);
+                return crushed;
+            }
         }
         break;
 
@@ -978,7 +978,7 @@ PlayManager::moveFloorPlane(Sector* sector, Fixed speed, Fixed dest, int crush, 
         // Moving a floor up
         // jff 02/04/98 keep floor from moving thru ceilings
         // jff 2/22/98 weaken check to demo_compatibility
-        destheight = (/*comp[comp_floors] || TODO comp */ dest < sector->ceilingheight) ? dest : sector->ceilingheight;
+        destheight = (m_game->m_comp[comp_floors] || dest < sector->ceilingheight) ? dest : sector->ceilingheight;
         if (sector->floorheight + speed > destheight) {
             lastpos = sector->floorheight;
             sector->floorheight = destheight;
@@ -995,23 +995,22 @@ PlayManager::moveFloorPlane(Sector* sector, Fixed speed, Fixed dest, int crush, 
             flag = map.checkSector(sector, crush); //jff 3/19/98 use faster chk
             if (flag == true) {
                 /* jff 1/25/98 fix floor crusher */
-                // TODO comp
-                // if (!hexencrush && comp[comp_floors]) {
-                //     //e6y: warning about potential desynch
-                //     if (crush == STAIRS_UNINITIALIZED_CRUSH_FIELD_VALUE) {
-                //         lprintf(LO_WARN,
-                //                 "T_MoveFloorPlane: Stairs which can potentially crush may lead to desynch in "
-                //                 "compatibility mode.\n");
-                //         lprintf(LO_WARN,
-                //                 " gametic: %d, sector: %d, complevel: %d\n",
-                //                 gametic,
-                //                 sector->iSectorID,
-                //                 compatibility_level);
-                //     }
+                if (!hexencrush && m_game->m_comp[comp_floors]) {
+                    //e6y: warning about potential desynch
+                    // if (crush == STAIRS_UNINITIALIZED_CRUSH_FIELD_VALUE) {
+                    //     lprintf(LO_WARN,
+                    //             "T_MoveFloorPlane: Stairs which can potentially crush may lead to desynch in "
+                    //             "compatibility mode.\n");
+                    //     lprintf(LO_WARN,
+                    //             " gametic: %d, sector: %d, complevel: %d\n",
+                    //             gametic,
+                    //             sector->iSectorID,
+                    //             compatibility_level);
+                    // }
 
-                //     if (crush >= 0)
-                //         return crushed;
-                // }
+                    if (crush >= 0)
+                        return crushed;
+                }
                 sector->floorheight = lastpos;
                 map.checkSector(sector, crush); //jff 3/19/98 use faster chk
                 return crushed;
@@ -1035,8 +1034,7 @@ PlayManager::moveCeilingPlane(Sector* sector, Fixed speed, Fixed dest, int crush
         // moving a ceiling down
         // jff 02/04/98 keep ceiling from moving thru floors
         // jff 2/22/98 weaken check to demo_compatibility
-        Fixed destheight =
-            (/*comp[comp_floors] || TODO comp */ dest > sector->floorheight) ? dest : sector->floorheight;
+        Fixed destheight = (m_game->m_comp[comp_floors] || dest > sector->floorheight) ? dest : sector->floorheight;
         if (sector->ceilingheight - speed < destheight) {
             Fixed lastpos = sector->ceilingheight;
             sector->ceilingheight = destheight;
@@ -1089,7 +1087,7 @@ PlayManager::moveCeilingPlane(Sector* sector, Fixed speed, Fixed dest, int crush
 bool PlayManager::checkTag(Linedef* line) {
     /* tag not zero, allowed, or
    * killough 11/98: compatibility option */
-    if (/*comp[comp_zerotags] || TODO comp */ line->special_args[0]) //e6y
+    if (m_game->m_comp[comp_zerotags] || line->special_args[0]) //e6y
         return true;
 
     switch (line->special) {
@@ -1293,7 +1291,7 @@ int PlayManager::verticalDoor(Linedef* line, Mobj* thing) {
     newDoor->line = line; // jff 1/31/98 remember line that triggered us
 
     /* killough 10/98: use gradual lighting changes if nonzero tag given */
-    newDoor->lighttag = /*comp[comp_doorlight] ? 0 : TODO comp */ line->special_args[0];
+    newDoor->lighttag = m_game->m_comp[comp_doorlight] ? 0 : line->special_args[0];
 
     // set the type of newDoor from the activating linedef type
     switch (line->special) {
@@ -1417,8 +1415,8 @@ Fixed PlayManager::findLowestCeilingSurrounding(Sector* sec) {
     Fixed height = INT_MAX;
 
     /* jff 3/12/98 avoid ovf in height calculations */
-    // if (!comp[comp_model]) TODO comp
-    height = 32000 * FRACUNIT;
+    if (!m_game->m_comp[comp_model])
+        height = 32000 * FRACUNIT;
 
     for (size_t i = 0; i < sec->m_lines.size(); i++) {
         Sector* other = getNextSector(sec->m_lines[i], sec);
@@ -1452,8 +1450,8 @@ Fixed PlayManager::findHighestFloorSurrounding(Sector* sec) {
 
     //jff 1/26/98 Fix initial value for floor to not act differently
     //in sections of wad that are below -500 units
-    // if (!comp[comp_model]) /* jff 3/12/98 avoid ovf */ TODO comp
-    floor = -32000 * FRACUNIT; // in height calculations
+    if (!m_game->m_comp[comp_model]) /* jff 3/12/98 avoid ovf */
+        floor = -32000 * FRACUNIT; // in height calculations
 
     for (Linedef* check : sec->m_lines) {
         Sector* other = getNextSector(check, sec);
@@ -1473,8 +1471,8 @@ Fixed PlayManager::findHighestCeilingSurrounding(Sector* sec) {
     /* jff 1/26/98 Fix initial value for floor to not act differently
    * in sections of wad that are below 0 units
    * jff 3/12/98 avoid ovf in height calculations */
-    // if (!comp[comp_model]) TODO comp
-    height = -32000 * FRACUNIT;
+    if (!m_game->m_comp[comp_model])
+        height = -32000 * FRACUNIT;
 
     for (size_t i = 0; i < sec->m_lines.size(); i++) {
         Linedef* check = sec->m_lines[i];
@@ -1497,7 +1495,7 @@ Fixed PlayManager::findNextHighestFloor(Sector* sec, int currentheight) {
     // Original P_FindNextHighestFloor() is restored for demo_compatibility
     // Adapted for prboom's complevels
     if (m_game
-            ->hasDemoCompatibility() /* && !prboom_comp[PC_FORCE_BOOM_FINDNEXTHIGHESTFLOOR].state TODO prboom_comp */) {
+            ->hasDemoCompatibility() /* && !m_game->m_prboomComp[PC_FORCE_BOOM_FINDNEXTHIGHESTFLOOR].state TODO m_game->m_prboomComp */) {
         int h;
         int min;
         static int MAX_ADJOINING_SECTORS = 0;
@@ -1655,8 +1653,8 @@ Fixed PlayManager::findShortestTextureAround(Sector* sec) {
     int minsize = INT_MAX;
     int i;
 
-    // if (!comp[comp_model]) TODO comp
-    minsize = 32000 << FRACBITS; //jff 3/13/98 prevent overflow in height calcs
+    if (!m_game->m_comp[comp_model])
+        minsize = 32000 << FRACBITS; //jff 3/13/98 prevent overflow in height calcs
 
     for (Linedef* line : sec->m_lines) {
         if (isTwoSided(line)) {
@@ -1676,8 +1674,8 @@ Fixed PlayManager::findShortestTextureAround(Sector* sec) {
 
 Fixed PlayManager::findShortestUpperAround(Sector* sec) {
     int minsize = INT_MAX;
-    // if (!comp[comp_model]) TODO comp
-    minsize = 32000 << FRACBITS; //jff 3/13/98 prevent overflow
+    if (!m_game->m_comp[comp_model])
+        minsize = 32000 << FRACBITS; //jff 3/13/98 prevent overflow
     // in height calcs
     for (Linedef* line : sec->m_lines) {
         if (isTwoSided(line)) {
@@ -1700,13 +1698,13 @@ Sector* PlayManager::getNextSector(Linedef* line, Sector* sec) {
     //returns NULL if the line is not two sided, and does so from
     //the actual two-sidedness of the line, rather than its 2S flag
 
-    // if (comp[comp_model]) { TODO comp
-    //     if (!(line->flags & ML_TWOSIDED))
-    //         return NULL;
-    // }
+    if (m_game->m_comp[comp_model]) {
+        if (!(line->flags & ML_TWOSIDED))
+            return NULL;
+    }
 
     if (line->frontsector == sec) {
-        if (/*comp[comp_model] || TODO comp */ line->backsector != sec)
+        if (m_game->m_comp[comp_model] || line->backsector != sec)
             return line->backsector; //jff 5/3/98 don't retn sec unless compatibility
         else // fixes an intra-sector line breaking functions
             return nullptr; // like floor->highest floor
@@ -1818,7 +1816,7 @@ void PlayManager::changeSwitchTexture(Linedef* line, int useAgain) {
     //     /* use the sound origin of the linedef (its midpoint)
     //  * unless in a compatibility mode */
     //     soundorg = &line->soundorg;
-    //     if (comp[comp_sound] || compatibility_level < prboom_6_compatibility) {
+    //     if (m_game->m_comp[comp_sound] || compatibility_level < prboom_6_compatibility) {
     //         /* usually NULL, unless there is another button already pressed in,
     //    * in which case it's the sound origin of that button press... */
     //         soundorg = buttonlist->soundorg;
@@ -2035,7 +2033,7 @@ bool PlayManager::useSpecialLine(Mobj* thing, Linedef* line, int side, bool boss
         /* Exit level
        * killough 10/98: prevent zombies from exiting levels
        */
-        if (!bossaction && thingPlayer && thingPlayer->health <= 0 /* && !comp[comp_zombie] TODO comp */) {
+        if (!bossaction && thingPlayer && thingPlayer->health <= 0 && !m_game->m_comp[comp_zombie]) {
             // S_StartMobjSound(thing, sfx_noway);
             return false;
         }
@@ -2114,7 +2112,7 @@ bool PlayManager::useSpecialLine(Mobj* thing, Linedef* line, int side, bool boss
         /* Secret EXIT
        * killough 10/98: prevent zombies from exiting levels
        */
-        if (!bossaction && thingPlayer && thingPlayer->health <= 0 /* && !comp[comp_zombie] TODO comp */) {
+        if (!bossaction && thingPlayer && thingPlayer->health <= 0 && !m_game->m_comp[comp_zombie]) {
             // S_StartMobjSound(thing, sfx_noway);
             return false;
         }
@@ -2844,8 +2842,8 @@ bool PlayManager::canUnlockGenDoor(Linedef* line, Player* player) {
              // There is no more desync on 10sector.wad\ts27-137.lmp
              // http://www.doomworld.com/tas/ts27-137.zip
              (!player->cards[it_yellowcard] &&
-              (m_game->m_compLevel == mbf_compatibility /*&&
-                       !prboom_comp[PC_FORCE_CORRECT_CODE_FOR_3_KEYS_DOORS_IN_MBF].state TODO prboom comp */
+              (m_game->m_compLevel == mbf_compatibility &&
+                       !m_game->m_prboomComp[PC_FORCE_CORRECT_CODE_FOR_3_KEYS_DOORS_IN_MBF].state
                    ? player->cards[it_yellowskull]
                    : !player->cards[it_yellowskull])))) {
             // dsda_AddPlayerMessage(s_PD_ALL3, player);
@@ -3052,9 +3050,7 @@ int PlayManager::doPlat(Linedef* line, PlatType type, int amount) {
 }
 
 bool PlayManager::isTwoSided(Linedef* line) {
-    return /*(comp[comp_model]) ? line->flags & ML_TWOSIDED
-                              : TODO comp*/
-        line->sidenum[1] != NO_INDEX;
+    return (m_game->m_comp[comp_model]) ? line->flags & ML_TWOSIDED : line->sidenum[1] != NO_INDEX;
 }
 
 Sidedef* PlayManager::getSide(Linedef* line, int side) {
@@ -3186,34 +3182,34 @@ int PlayManager::doFloor(Linedef* line, FloorMoveType floortype) {
             Sidedef* side;
 
             /* jff 3/13/98 no ovf */
-            // if (!comp[comp_model]) TODO comp
-            minsize = 32000 << FRACBITS;
+            if (!m_game->m_comp[comp_model])
+                minsize = 32000 << FRACBITS;
             floor->direction = 1;
             floor->sector = sec;
             floor->speed = FLOORSPEED;
             for (Linedef* line : sec->m_lines) {
-                if (isTwoSided(line)) { // TODO comp
+                if (isTwoSided(line)) {
                     side = getSide(line, 0);
                     // jff 8/14/98 don't scan texture 0, its not real
                     // TODO
-                    // if (side->bottomtexture > 0 || (comp[comp_model] && !side->bottomtexture))
+                    // if (side->bottomtexture > 0 || (m_game->m_comp[comp_model] && !side->bottomtexture))
                     if ((side->bottomtexture.m_texture->getHeight() << FRACBITS) < minsize)
                         minsize = side->bottomtexture.m_texture->getHeight() << FRACBITS;
                     side = getSide(line, 1);
                     // jff 8/14/98 don't scan texture 0, its not real
-                    // if (side->bottomtexture > 0 || (comp[comp_model] && !side->bottomtexture))
+                    // if (side->bottomtexture > 0 || (m_game->m_comp[comp_model] && !side->bottomtexture))
                     if ((side->bottomtexture.m_texture->getHeight() << FRACBITS) < minsize)
                         minsize = side->bottomtexture.m_texture->getHeight() << FRACBITS;
                 }
             }
-            // if (comp[comp_model]) TODO comp
-            //     floor->floordestheight = floor->sector->floorheight + minsize;
-            // else {
-            floor->floordestheight = (floor->sector->floorheight >> FRACBITS) + (minsize >> FRACBITS);
-            if (floor->floordestheight > 32000)
-                floor->floordestheight = 32000; //jff 3/13/98 do not
-            floor->floordestheight.m_value <<= FRACBITS; // allow height overflow
-            // }
+            if (m_game->m_comp[comp_model])
+                floor->floordestheight = floor->sector->floorheight + minsize;
+            else {
+                floor->floordestheight = (floor->sector->floorheight >> FRACBITS) + (minsize >> FRACBITS);
+                if (floor->floordestheight > 32000)
+                    floor->floordestheight = 32000; //jff 3/13/98 do not
+                floor->floordestheight.m_value <<= FRACBITS; // allow height overflow
+            }
         } break;
 
         case lowerAndChange:
@@ -3692,7 +3688,8 @@ int PlayManager::doGenDoor(Linedef* line) {
 
         /* killough 10/98: implement gradual lighting */
         // TODO
-        door->lighttag = /*!comp[comp_doorlight] && */ (line->special & 6) == 6 && line->special > GenLockedBase
+        door->lighttag =
+            /*!m_game->m_comp[comp_doorlight] && */ (line->special & 6) == 6 && line->special > GenLockedBase
             ? line->special_args[0]
             : 0;
 
@@ -3704,7 +3701,7 @@ int PlayManager::doGenDoor(Linedef* line) {
             door->topheight = findLowestCeilingSurrounding(sec);
             door->topheight -= 4 * FRACUNIT;
             // if (door->topheight != sec->ceilingheight) TODO sound
-            //     S_StartSectorSound(door->sector, Sped >= SpeedFast || comp[comp_sound] ? sfx_bdopn : sfx_doropn);
+            //     S_StartSectorSound(door->sector, Sped >= SpeedFast || m_game->m_comp[comp_sound] ? sfx_bdopn : sfx_doropn);
             door->type = Sped >= SpeedFast ? genBlazeRaise : genRaise;
             break;
         case ODoor:
@@ -3712,20 +3709,20 @@ int PlayManager::doGenDoor(Linedef* line) {
             door->topheight = findLowestCeilingSurrounding(sec);
             door->topheight -= 4 * FRACUNIT;
             // if (door->topheight != sec->ceilingheight)
-            //     S_StartSectorSound(door->sector, Sped >= SpeedFast || comp[comp_sound] ? sfx_bdopn : sfx_doropn);
+            //     S_StartSectorSound(door->sector, Sped >= SpeedFast || m_game->m_comp[comp_sound] ? sfx_bdopn : sfx_doropn);
             door->type = Sped >= SpeedFast ? genBlazeOpen : genOpen;
             break;
         case CdODoor:
             door->topheight = sec->ceilingheight;
             door->direction = -1;
-            // S_StartSectorSound(door->sector, Sped >= SpeedFast && !comp[comp_sound] ? sfx_bdcls : sfx_dorcls);
+            // S_StartSectorSound(door->sector, Sped >= SpeedFast && !m_game->m_comp[comp_sound] ? sfx_bdcls : sfx_dorcls);
             door->type = Sped >= SpeedFast ? genBlazeCdO : genCdO;
             break;
         case CDoor:
             door->topheight = findLowestCeilingSurrounding(sec);
             door->topheight -= 4 * FRACUNIT;
             door->direction = -1;
-            // S_StartSectorSound(door->sector, Sped >= SpeedFast && !comp[comp_sound] ? sfx_bdcls : sfx_dorcls);
+            // S_StartSectorSound(door->sector, Sped >= SpeedFast && !m_game->m_comp[comp_sound] ? sfx_bdcls : sfx_dorcls);
             door->type = Sped >= SpeedFast ? genBlazeClose : genClose;
             break;
         default:
@@ -3918,8 +3915,7 @@ int PlayManager::doGenLockedDoor(Linedef* line) {
         door->direction = 1;
 
         /* killough 10/98: implement gradual lighting */
-        door->lighttag =
-            /*!comp[comp_doorlight] TODO comp &&*/ (line->special & 6) == 6 && line->special > GenLockedBase
+        door->lighttag = !m_game->m_comp[comp_doorlight] && (line->special & 6) == 6 && line->special > GenLockedBase
             ? line->special_args[0]
             : 0;
 
@@ -3998,8 +3994,8 @@ int PlayManager::buildStairs(Linedef* line, StairType type) {
                 // http://competn.doom2.net/pub/sda/i-o/icuvlmps.zip
                 // http://www.doomworld.com/idgames/index.php?id=5191
                 else {
-                    // if (!prboom_comp[PC_UNINITIALIZE_CRUSH_FIELD_FOR_STAIRS].state) TODO prboom comp
-                    crush = STAIRS_UNINITIALIZED_CRUSH_FIELD_VALUE;
+                    if (!m_game->m_prboomComp[PC_UNINITIALIZE_CRUSH_FIELD_FOR_STAIRS].state)
+                        crush = STAIRS_UNINITIALIZED_CRUSH_FIELD_VALUE;
                 }
 
                 break;
@@ -4012,8 +4008,8 @@ int PlayManager::buildStairs(Linedef* line, StairType type) {
                 // Uninitialized crush field will not be equal to 0 or 1 (true)
                 // with high probability. So, initialize it with any other value
                 else {
-                    // if (!prboom_comp[PC_UNINITIALIZE_CRUSH_FIELD_FOR_STAIRS].state)
-                    crush = STAIRS_UNINITIALIZED_CRUSH_FIELD_VALUE;
+                    if (!m_game->m_prboomComp[PC_UNINITIALIZE_CRUSH_FIELD_FOR_STAIRS].state)
+                        crush = STAIRS_UNINITIALIZED_CRUSH_FIELD_VALUE;
                 }
 
                 break;
@@ -4070,7 +4066,7 @@ int PlayManager::buildStairs(Linedef* line, StairType type) {
                     * cph 2001/02/06: stair bug fix should be controlled by comp_stairs,
                     *  except if we're emulating MBF which perversly reverted the fix
                     */
-                    if (/*comp[comp_stairs] || TODO comp */ m_game->m_compLevel == mbf_compatibility)
+                    if (m_game->m_comp[comp_stairs] || m_game->m_compLevel == mbf_compatibility)
                         height += stairsize; // jff 6/28/98 change demo compatibility
 
                     // if sector's floor already moving, look for another
@@ -4078,7 +4074,7 @@ int PlayManager::buildStairs(Linedef* line, StairType type) {
                         continue;
 
                     /* cph - see comment above - do this iff we didn't do so above */
-                    if (/*!comp[comp_stairs] && TODO comp*/ m_game->m_compLevel != mbf_compatibility)
+                    if (!m_game->m_comp[comp_stairs] && m_game->m_compLevel != mbf_compatibility)
                         height += stairsize;
 
                     sec = tsec;
@@ -4102,29 +4098,29 @@ int PlayManager::buildStairs(Linedef* line, StairType type) {
             } while (ok); // continue until no next step is found
         }
         /* killough 10/98: compatibility option */
-        // if (comp[comp_stairs]) { TODO comp
-        auto& secList = m_game->m_map.getSectorsForTag(line->special_args[0]);
+        if (m_game->m_comp[comp_stairs]) {
+            auto& secList = m_game->m_map.getSectorsForTag(line->special_args[0]);
 
-        /* cph 2001/09/22 - emulate buggy MBF comp_stairs for demos, with logic
+            /* cph 2001/09/22 - emulate buggy MBF comp_stairs for demos, with logic
         * reversed since we now have a separate outer loop index.
         * DEMOSYNC - what about boom_compatibility_compatibility?
         */
-        if (m_game->m_compLevel >= mbf_compatibility && m_game->m_compLevel < prboom_3_compatibility) {
-            // Trash outer loop index
-            for (size_t i = 0; i < secList.size(); i++) {
-                if (secList[i]->m_sectorIndex == oldsecnum || i + 1 >= secList.size())
-                    break;
-            }
-        } else {
-            /* cph 2001/09/22 - now the correct comp_stairs - Doom used a linear
+            if (m_game->m_compLevel >= mbf_compatibility && m_game->m_compLevel < prboom_3_compatibility) {
+                // Trash outer loop index
+                for (size_t i = 0; i < secList.size(); i++) {
+                    if (secList[i]->m_sectorIndex == oldsecnum || i + 1 >= secList.size())
+                        break;
+                }
+            } else {
+                /* cph 2001/09/22 - now the correct comp_stairs - Doom used a linear
             * search from the last secnum, so we set that as a minimum value and do
             * a fresh tag search
             */
-            for (size_t i = 0; i < secList.size(); i++)
-                if (i + 1 >= secList.size() || secList[i]->m_sectorIndex > oldsecnum)
-                    break;
+                for (size_t i = 0; i < secList.size(); i++)
+                    if (i + 1 >= secList.size() || secList[i]->m_sectorIndex > oldsecnum)
+                        break;
+            }
         }
-        // }
     }
     return rtn;
 }
@@ -4210,21 +4206,20 @@ int PlayManager::spawnDonut(Sector* s1, Linedef* line, Fixed pillarspeed, Fixed 
 
     /* do not start the donut if the pool is already moving
    * cph - DEMOSYNC - was !compatibility */
-    if (/*!comp[comp_floors] TODO comp &&*/ floorActive(s2))
+    if (m_game->m_comp[comp_floors] && floorActive(s2))
         return 0;
 
     // find a two sided line around the pool whose other side isn't the pillar
     for (size_t i = 0; i < s2->m_lines.size(); i++) {
         //jff 3/29/98 use true two-sidedness, not the flag
         // killough 4/5/98: changed demo_compatibility to compatibility
-        /*if (comp[comp_model]) { TODO comp
+        if (m_game->m_comp[comp_model]) {
             // original code:   !s2->lines[i]->flags & ML_TWOSIDED
             // equivalent to:   (!s2->lines[i]->flags) & ML_TWOSIDED , i.e. 0
             // should be:       !(s2->lines[i]->flags & ML_TWOSIDED)
             if (((!s2->m_lines[i]->flags) & ML_TWOSIDED) || (s2->m_lines[i]->backsector == s1))
                 continue;
-        } else*/
-        if (!s2->m_lines[i]->backsector || s2->m_lines[i]->backsector == s1)
+        } else if (!s2->m_lines[i]->backsector || s2->m_lines[i]->backsector == s1)
             continue;
 
         rtn = 1; //jff 1/26/98 no donut action - no switch change on return
@@ -4515,7 +4510,8 @@ void PlayManager::addControlFloorScroller(Fixed dx, Fixed dy, int control, int a
     scroll->last_height = 0;
 
     if (scroll->control != -1)
-        scroll->last_height = m_game->m_map.m_sectors[control].floorheight + m_game->m_map.m_sectors[control].ceilingheight;
+        scroll->last_height =
+            m_game->m_map.m_sectors[control].floorheight + m_game->m_map.m_sectors[control].ceilingheight;
 
     addThinker(scroll);
 }
@@ -4533,9 +4529,201 @@ void PlayManager::addControlFloorCarryScroller(Fixed dx, Fixed dy, int control, 
     scroll->last_height = 0;
 
     if (scroll->control != -1)
-        scroll->last_height = m_game->m_map.m_sectors[control].floorheight + m_game->m_map.m_sectors[control].ceilingheight;
+        scroll->last_height =
+            m_game->m_map.m_sectors[control].floorheight + m_game->m_map.m_sectors[control].ceilingheight;
 
     addThinker(scroll);
 }
 
+void PlayManager::buildMobjThingIDList() {
+    for (auto& thinker : m_thinkers[th_all]) {
+        if (auto mobj = dyn_cast<Mobj>(thinker)) {
+            if (mobj->tid == 0)
+                continue;
+            m_thingIdMobjs[mobj->tid].push_back(mobj.get());
+        }
+    }
+}
+
+std::vector<Mobj*>& PlayManager::getMobjsFromThingId(short tid) {
+    return m_thingIdMobjs.at(tid);
+}
+
+Mobj* PlayManager::teleportDestination(short tid, int tag) {
+    if (tid) {
+        int count = 0;
+        Mobj* targett;
+
+        for (Mobj* target : getMobjsFromThingId(tid)) {
+            targett = target;
+            if (target->isTeleportDestination()) {
+                if (!tag || target->subsector->sector->tag == tag) {
+                    ++count;
+                }
+            }
+        }
+
+        if (!count) {
+            if (!tag) {
+                // Fall back on map spots
+                for (auto& target : getMobjsFromThingId(tid)) {
+                    targett = target;
+                    if (target->isMapSpot()) {
+                        break;
+                    }
+                }
+
+                // Fall back on any nonblocking thing
+                if (!targett) {
+                    for (Mobj* target : getMobjsFromThingId(tid)) {
+                        targett = target;
+                        if (!(target->flags & MF_SOLID)) {
+                            break;
+                        }
+                    }
+                }
+
+                return targett;
+            }
+        } else {
+            if (count > 1) {
+                count = 1 + (m_game->m_rng.random(pr_hexen) % count);
+            }
+
+            for (Mobj* target : getMobjsFromThingId(tid)) {
+                targett = target;
+                if (target->isTeleportDestination()) {
+                    if (!tag || target->subsector->sector->tag == tag) {
+                        if (!--count) {
+                            return target;
+                        }
+                    }
+                }
+            }
+        }
+
+        return nullptr;
+    }
+
+    for (Sector* sec : m_game->m_map.getSectorsForTag(tag)) {
+        for (auto& th : m_thinkers[th_misc])
+            if (auto m = dyn_cast<Mobj>(th)) {
+                if (m->type == MT_TELEPORTMAN && m->subsector->sector->m_sectorIndex == sec->m_sectorIndex)
+                    return m.get();
+            }
+    }
+    return nullptr;
+}
+
+int PlayManager::teleportToDestination(Mobj* destination, Linedef* line, Mobj* thing, int flags) {
+    Fixed oldx = thing->x;
+    Fixed oldy = thing->y;
+    Fixed oldz = thing->z;
+    Fixed momx = thing->momx;
+    Fixed momy = thing->momy;
+    Fixed z = thing->z - thing->floorz;
+    Player* player = dyn_cast<Player>(thing);
+    Angle angle = 0;
+    Fixed c = 0, s = 0;
+
+    // Get the angle between the exit thing and source linedef.
+    // Rotate 90 degrees, so that walking perpendicularly across
+    // teleporter linedef causes thing to exit in the direction
+    // indicated by the exit thing.
+    if (flags & (TELF_ROTATEBOOM | TELF_ROTATEBOOMINVERSE) && line) {
+        angle = m_game->pointToAngle2(0, 0, line->dx, line->dy) - destination->angle + ANG90;
+
+        if (flags & TELF_ROTATEBOOMINVERSE)
+            angle = angle + ANG180;
+
+        s = m_game->m_fineSine[angle >> ANGLETOFINESHIFT];
+        c = m_game->m_fineCosine[angle >> ANGLETOFINESHIFT];
+    }
+
+    // killough 5/12/98: exclude voodoo dolls:
+    if (player && m_game->getPlayerID(player) == -1)
+        player = nullptr;
+
+    if (!m_game->m_map.teleportMove(thing, destination->x, destination->y, false)) /* killough 8/9/98 */
+        return 0;
+
+    if (flags & (TELF_ROTATEBOOM | TELF_ROTATEBOOMINVERSE)) {
+        if (line) {
+            // Rotate thing according to difference in angles
+            thing->angle.m_value += angle;
+
+            // Rotate thing's momentum to come out of exit just like it entered
+            thing->momx = Fixed::mul(momx, c) - Fixed::mul(momy, s);
+            thing->momy = Fixed::mul(momy, c) + Fixed::mul(momx, s);
+        }
+    } else if (!(flags & TELF_KEEPORIENTATION)) {
+        thing->angle = destination->angle;
+    }
+
+    if (destination->useTeleportDestinationHeight())
+        thing->z = destination->z;
+    else if (flags & TELF_KEEPHEIGHT)
+        thing->z = thing->floorz + z;
+    else if (m_game->m_compLevel != finaldoom_compatibility)
+        thing->z = thing->floorz;
+    thing->PrevZ = thing->z;
+
+    if (flags & TELF_SOURCEFOG) {
+        // spawn teleport fog and emit sound at source
+        // S_StartMobjSound(spawnMobj(oldx, oldy, oldz, MT_TFOG), sfx_telept); TODO sound
+    }
+
+    if (flags & TELF_DESTFOG) {
+        // spawn teleport fog and emit sound at destination
+        /*S_StartMobjSound(*/ spawnMobj(
+            destination->x + 20 * m_game->m_fineCosine[destination->angle >> ANGLETOFINESHIFT],
+            destination->y + 20 * m_game->m_fineSine[destination->angle >> ANGLETOFINESHIFT],
+            thing->z,
+            MT_TFOG) /*,
+                         sfx_telept)*/
+            ;
+    }
+
+    /* don't move for a bit
+    * cph - DEMOSYNC - BOOM had (player) here? */
+    if (auto thingPlayer = dyn_cast<Player>(thing)) {
+        if (((flags & TELF_DESTFOG) || !(flags & TELF_KEEPORIENTATION)) && !(flags & TELF_KEEPVELOCITY))
+            thing->reactiontime = 18;
+    }
+
+    if (!(flags & TELF_KEEPORIENTATION) && !(flags & TELF_KEEPVELOCITY)) {
+        thing->momx = thing->momy = thing->momz = 0;
+
+        /* killough 10/98: kill all bobbing momentum too */
+        if (player)
+            player->momx = player->momy = 0;
+    }
+
+    if (player) {
+        // This code was different between silent and non-silent functions.
+        if (flags & TELF_KEEPORIENTATION) {
+            // Adjust player's view, in case there has been a height change
+            if (player) {
+                // Save the current deltaviewheight, used in stepping
+                Fixed deltaviewheight = player->deltaviewheight;
+
+                // Clear deltaviewheight, since we don't want any changes
+                player->deltaviewheight = 0;
+
+                // Set player's view according to the newly set parameters
+                player->calcHeight();
+
+                // Reset the delta to have the same dynamics as before
+                player->deltaviewheight = deltaviewheight;
+            }
+        } else {
+            player->viewz = thing->z + player->viewheight;
+        }
+
+        // e6y
+        player->resetAfterTeleport();
+    }
+
+    return 1;
+}
 }

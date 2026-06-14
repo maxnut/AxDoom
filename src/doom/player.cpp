@@ -221,7 +221,7 @@ void Player::dealDamagePlayer(Mobj* inflictor, Mobj* source, int& damage) {
     // ignore damage in GOD mode, or with INVUL power.
     // killough 3/26/98: make god mode 100% god mode in non-compat mode
 
-    if (!m_game->isHexen() && (damage < 1000 /*|| (!comp[comp_god] && (cheats & CF_GODMODE))*/) &&
+    if (!m_game->isHexen() && (damage < 1000 /*|| (!m_game->m_comp[comp_god] && (cheats & CF_GODMODE))*/) &&
         (cheats & CF_GODMODE || powers[pw_invulnerability])) {
         return;
     }
@@ -309,7 +309,7 @@ void Player::dealDamagePlayer(Mobj* inflictor, Mobj* source, int& damage) {
 }
 
 void Player::bob(Angle angle, Fixed move) {
-    if (!m_game->hasMBFFeatures() /*&& !prboom_comp[PC_PRBOOM_FRICTION].state TODO prboom comp*/)
+    if (!m_game->hasMBFFeatures() && !m_game->m_prboomComp[PC_PRBOOM_FRICTION].state)
         return;
     playerMomx += Fixed::mul(move, m_game->m_fineCosine[angle.m_value >>= ANGLETOFINESHIFT]);
     playerMomy += Fixed::mul(move, m_game->m_fineSine[angle]);
@@ -382,8 +382,8 @@ void Player::move() {
     // thrust applied to the movement varies with 'movefactor'.
 
     //e6y
-    if ((!m_game->hasDemoCompatibility() &&
-         !m_game->hasMBFFeatures() /* && !prboom_comp[PC_PRBOOM_FRICTION].state TODO prboom comp */) ||
+    if ((!m_game->hasDemoCompatibility() && !m_game->hasMBFFeatures() &&
+         !m_game->m_prboomComp[PC_PRBOOM_FRICTION].state) ||
         (cmd.forwardmove | cmd.sidemove)) // killough 10/98
     {
         if (m_onGround || flags & MF_BOUNCES || (flags & MF_FLY)) // killough 8/9/98
@@ -454,14 +454,14 @@ void Player::calcHeight() {
             m_bob = (Fixed::mul(playerMomx, playerMomx) + Fixed::mul(playerMomy, playerMomy)) >> 2;
         }
     } else {
-        if (m_game->hasDemoCompatibility() ||
-            m_game->m_playerBobbing /* || prboom_comp[PC_FORCE_INCORRECT_BOBBING_IN_BOOM].state TODO prboom comp*/) {
+        if (m_game->hasDemoCompatibility() || m_game->m_playerBobbing ||
+            m_game->m_prboomComp[PC_FORCE_INCORRECT_BOBBING_IN_BOOM].state) {
             m_bob = (Fixed::mul(momx, momx) + Fixed::mul(momy, momy)) >> 2;
         }
     }
 
     //e6y
-    if (/*!prboom_comp[PC_PRBOOM_FRICTION].state && */ m_game->m_compLevel >= boom_202_compatibility &&
+    if (/*!m_game->m_prboomComp[PC_PRBOOM_FRICTION].state && */ m_game->m_compLevel >= boom_202_compatibility &&
         m_game->m_compLevel <= lxdoom_1_compatibility && friction > ORIG_FRICTION) // ice?
     {
         if (m_bob > (MAXBOB >> 2))
@@ -757,8 +757,8 @@ void Player::playerThink() {
 
         if (m_game->hasDemoCompatibility()) { // compatibility mode -- required for old demos -- killough
             //e6y
-            // if (!prboom_comp[PC_ALLOW_SSG_DIRECT].state) TODO prboom comp
-            newweapon = WeaponType((cmd.buttons & BT_WEAPONMASK_OLD) >> BT_WEAPONSHIFT);
+            if (!m_game->m_prboomComp[PC_ALLOW_SSG_DIRECT].state)
+                newweapon = WeaponType((cmd.buttons & BT_WEAPONMASK_OLD) >> BT_WEAPONSHIFT);
 
             if (!m_game->isHexen()) {
                 if (newweapon == m_game->m_wpFist && weaponowned[m_game->m_wpChainsaw] &&
@@ -1296,7 +1296,7 @@ void Player::fireCGun(Player& player, PspDef& psp) {
 
     has_ammo = player.ammo[player.m_game->m_weaponInfo[player.readyweapon].ammo] || player.cheats & CF_INFINITE_AMMO;
 
-    //   if (has_ammo || comp[comp_sound]) TODO comp
+    //   if (has_ammo || m_game->m_comp[comp_sound])
     //     S_StartMobjSound(player.mo, sfx_pistol); TODO sound
 
     if (!has_ammo)
@@ -1552,7 +1552,7 @@ bool Player::giveWeapon(WeaponType weapon, bool dropped) {
         /* cph 20028/10 - for old-school DM addicts, allow old behavior
        * where only consoleplayer's pickup sounds are heard */
         // displayplayer, not consoleplayer, for viewing multiplayer demos
-        // if (!comp[comp_sound]) TODO comp
+        // if (!m_game->m_comp[comp_sound])
         //     S_StartSound(mo, sfx_wpnup | PICKUP_SOUND); // killough 4/25/98 TODO sound
         // else if (player == &players[displayplayer])
         //     S_StartVoidSound(sfx_wpnup | PICKUP_SOUND);
@@ -1635,9 +1635,11 @@ void Player::touchSpecialThing(Mobj* special) {
         // We always give armor type 1 for the armor bonuses;
         // dehacked only affects the GreenArmor.
         if (!armortype)
-            armortype = ((!m_game->hasDemoCompatibility() /*|| prboom_comp[PC_APPLY_GREEN_ARMOR_CLASS_TO_ARMOR_BONUSES].state TODO prboom comp*/)
-                                     ? m_game->m_greenArmorClass
-                                     : 1);
+            armortype =
+                ((!m_game
+                       ->hasDemoCompatibility() || m_game->m_prboomComp[PC_APPLY_GREEN_ARMOR_CLASS_TO_ARMOR_BONUSES].state)
+                     ? m_game->m_greenArmorClass
+                     : 1);
         // dsda_AddPlayerMessage(s_GOTARMBONUS, player);
         break;
 
@@ -1658,10 +1660,11 @@ void Player::touchSpecialThing(Mobj* special) {
         // e6y
         // We always give armor type 2 for the megasphere;
         // dehacked only affects the MegaArmor.
-        giveArmor(
-                    ((!m_game->hasDemoCompatibility() /*|| prboom_comp[PC_APPLY_BLUE_ARMOR_CLASS_TO_MEGASPHERE].state TODO prboom comp*/)
-                         ? m_game->m_blueArmorClass
-                         : 2));
+        giveArmor((
+            (!m_game
+                  ->hasDemoCompatibility() || m_game->m_prboomComp[PC_APPLY_BLUE_ARMOR_CLASS_TO_MEGASPHERE].state)
+                ? m_game->m_blueArmorClass
+                : 2));
         //dsda_AddPlayerMessage(s_GOTMSPHERE, player);
         sound = sfx_getpow;
         break;
@@ -1671,7 +1674,7 @@ void Player::touchSpecialThing(Mobj* special) {
     case SPR_BKEY:
         if (!cards[it_bluecard])
             //dsda_AddPlayerMessage(s_GOTBLUECARD, player);
-        giveCard(it_bluecard);
+            giveCard(it_bluecard);
         if (!m_game->m_netGame)
             break;
         return;
@@ -1679,7 +1682,7 @@ void Player::touchSpecialThing(Mobj* special) {
     case SPR_YKEY:
         if (!cards[it_yellowcard])
             //dsda_AddPlayerMessage(s_GOTYELWCARD, player);
-        giveCard(it_yellowcard);
+            giveCard(it_yellowcard);
         if (!m_game->m_netGame)
             break;
         return;
@@ -1687,7 +1690,7 @@ void Player::touchSpecialThing(Mobj* special) {
     case SPR_RKEY:
         if (!cards[it_redcard])
             //dsda_AddPlayerMessage(s_GOTREDCARD, player);
-        giveCard(it_redcard);
+            giveCard(it_redcard);
         if (!m_game->m_netGame)
             break;
         return;
@@ -1695,7 +1698,7 @@ void Player::touchSpecialThing(Mobj* special) {
     case SPR_BSKU:
         if (!cards[it_blueskull])
             //dsda_AddPlayerMessage(s_GOTBLUESKUL, player);
-        giveCard(it_blueskull);
+            giveCard(it_blueskull);
         if (!m_game->m_netGame)
             break;
         return;
@@ -1703,7 +1706,7 @@ void Player::touchSpecialThing(Mobj* special) {
     case SPR_YSKU:
         if (!cards[it_yellowskull])
             //dsda_AddPlayerMessage(s_GOTYELWSKUL, player);
-        giveCard(it_yellowskull);
+            giveCard(it_yellowskull);
         if (!m_game->m_netGame)
             break;
         return;
@@ -1711,7 +1714,7 @@ void Player::touchSpecialThing(Mobj* special) {
     case SPR_RSKU:
         if (!cards[it_redskull])
             //dsda_AddPlayerMessage(s_GOTREDSKULL, player);
-        giveCard(it_redskull);
+            giveCard(it_redskull);
         if (!m_game->m_netGame)
             break;
         return;
@@ -1728,9 +1731,9 @@ void Player::touchSpecialThing(Mobj* special) {
             return;
 
         // if (playerHealth < 50) // cph - 25 + the 25 just added, thanks to Quasar for reporting this bug
-            //dsda_AddPlayerMessage(s_GOTMEDINEED, player);
+        //dsda_AddPlayerMessage(s_GOTMEDINEED, player);
         // else
-            //dsda_AddPlayerMessage(s_GOTMEDIKIT, player);
+        //dsda_AddPlayerMessage(s_GOTMEDIKIT, player);
         break;
 
         // power ups
@@ -1915,10 +1918,15 @@ void Player::touchSpecialThing(Mobj* special) {
     /* cph 20028/10 - for old-school DM addicts, allow old behavior
    * where only consoleplayer's pickup sounds are heard */
     // displayplayer, not consoleplayer, for viewing multiplayer demos
-    // if (!comp[comp_sound]) TODO comp
+    // if (!m_game->m_comp[comp_sound])
     //     S_StartSound(mo, sound | PICKUP_SOUND); // killough 4/25/98
     // else if (player == &players[displayplayer]) TODO sound
     //     S_StartVoidSound(sound | PICKUP_SOUND);
+}
+
+void Player::resetAfterTeleport() {
+    m_game->resetViewInterpolation();
+    // R_SmoothPlaying_Reset(player);
 }
 
 }

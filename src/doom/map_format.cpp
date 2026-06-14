@@ -393,7 +393,7 @@ void DoomMapFormat::crossSpecialLine(Linedef* line, int side, Mobj* thing, bool 
     case 52:
         // EXIT!
         // killough 10/98: prevent zombies from exiting levels
-        // if (bossaction || (!(thingPlayer && thingPlayer->health <= 0 /*&& !comp[comp_zombie] TODO comp*/)))
+        // if (bossaction || (!(thingPlayer && thingPlayer->health <= 0 && !m_game->m_comp[comp_zombie])))
         // G_ExitLevel(0);
         break;
 
@@ -479,7 +479,7 @@ void DoomMapFormat::crossSpecialLine(Linedef* line, int side, Mobj* thing, bool 
         // Secret EXIT
         // killough 10/98: prevent zombies from exiting levels
         // CPhipps - change for lxdoom's compatibility handling
-        // if (bossaction || (!(thingPlayer && thingPlayer->health <= 0 /*&& !comp[comp_zombie] TODO comp */)))
+        // if (bossaction || (!(thingPlayer && thingPlayer->health <= 0 && !m_game->m_comp[comp_zombie])))
         // G_SecretExitLevel(0);
         break;
 
@@ -1108,7 +1108,7 @@ void DoomMapFormat::shootSpecialLine(Mobj* thing, Linedef* line) {
             case 197:
                 // Exit to next level
                 // killough 10/98: prevent zombies from exiting levels
-                if (thingPlayer && thingPlayer->health <= 0 /*&& !comp[comp_zombie] TODO comp */)
+                if (thingPlayer && thingPlayer->health <= 0 && !m_game->m_comp[comp_zombie])
                     break;
                 p.changeSwitchTexture(line, 0);
                 // G_ExitLevel(0);
@@ -1117,7 +1117,7 @@ void DoomMapFormat::shootSpecialLine(Mobj* thing, Linedef* line) {
             case 198:
                 // Exit to secret level
                 // killough 10/98: prevent zombies from exiting levels
-                if (thingPlayer && thingPlayer->health <= 0 /*&& !comp[comp_zombie] TODO comp */)
+                if (thingPlayer && thingPlayer->health <= 0 && !m_game->m_comp[comp_zombie])
                     break;
                 p.changeSwitchTexture(line, 0);
                 // G_SecretExitLevel(0);
@@ -1246,7 +1246,7 @@ void DoomMapFormat::verticalDoor(Door* door) {
                 door->sector->m_ceilingdata = nullptr; //jff 2/22/98
                 m_game->m_playManager.removeThinker(door->shared_from_this());
                 // killough 4/15/98: remove double-closing sound of blazing doors
-                // if (comp[comp_blazing])
+                // if (m_game->m_comp[comp_blazing])
                 // S_StartSectorSound(door->sector, sfx_bdcls);
                 break;
 
@@ -1303,10 +1303,10 @@ void DoomMapFormat::verticalDoor(Door* door) {
             case blazeRaise:
             case genBlazeRaise:
                 door->direction = 1;
-                // if (!comp[comp_blazing]) { TODO comp
-                // S_StartSectorSound(door->sector, sfx_bdopn);
-                // break;
-                // }
+                if (!m_game->m_comp[comp_blazing]) {
+                    // S_StartSectorSound(door->sector, sfx_bdopn);
+                    break;
+                }
                 // fallthrough
 
             default: // other types bounce off the obstruction
@@ -1471,15 +1471,15 @@ void DoomMapFormat::platRaise(Plat* plat) {
             //killough 1/31/98: relax compatibility to demo_compatibility
 
             // remove the plat if its a pure raise type
-            // if (!comp[comp_floors]) { TODO comp
-            switch (plat->type) {
-            case raiseAndChange:
-            case raiseToNearestAndChange:
-                p.removeActivePlat(plat);
-            default:
-                break;
+            if (!m_game->m_comp[comp_floors]) {
+                switch (plat->type) {
+                case raiseAndChange:
+                case raiseToNearestAndChange:
+                    p.removeActivePlat(plat);
+                default:
+                    break;
+                }
             }
-            // }
         } else if (m_game->isHeretic() && !(p.m_levelTime & 31)) {
             // S_LoopSectorSound(plat->sector, g_sfx_stnmov_plats, 32);
         }
@@ -1790,7 +1790,7 @@ void DoomMapFormat::moveCeiling(Ceiling* ceiling) {
 }
 
 constexpr int SCROLL_SHIFT = 5;
-constexpr int CARRYFACTOR = (FRACUNIT*.09375);
+constexpr int CARRYFACTOR = (FRACUNIT * .09375);
 
 void DoomMapFormat::spawnScroller(Linedef* l, int i) {
     auto& p = m_game->m_playManager;
@@ -1832,7 +1832,7 @@ void DoomMapFormat::spawnScroller(Linedef* l, int i) {
 
     case 251: // scroll effect floor
     case 253: // scroll and carry objects on floor
-        for(Sector* sector : m_game->m_map.getSectorsForTag(l->special_args[0])) {
+        for (Sector* sector : m_game->m_map.getSectorsForTag(l->special_args[0])) {
             p.addControlFloorScroller(-dx, dy, control, sector->m_sectorIndex, accel, 0);
         }
         if (special != 253)
@@ -1842,7 +1842,7 @@ void DoomMapFormat::spawnScroller(Linedef* l, int i) {
     case 252: // carry objects on floor
         dx = Fixed::mul(dx, CARRYFACTOR);
         dy = Fixed::mul(dy, CARRYFACTOR);
-        for(Sector* sector : m_game->m_map.getSectorsForTag(l->special_args[0])) {
+        for (Sector* sector : m_game->m_map.getSectorsForTag(l->special_args[0])) {
             p.addControlFloorCarryScroller(dx, dy, control, sector->m_sectorIndex, accel, 0);
         }
         break;
@@ -1889,6 +1889,18 @@ void DoomMapFormat::spawnScroller(Linedef* l, int i) {
         // dsda_AddSideScroller(-FRACUNIT, 0, lines[i].sidenum[0], 0);
         break;
     }
+}
+
+int DoomMapFormat::evTeleport(short tid, int tag, Linedef* line, int side, Mobj* thing, int flags) {
+    if (side || thing->flags & MF_MISSILE)
+        return 0;
+
+    Mobj* m;
+    if ((m = m_game->m_playManager.teleportDestination(tid, tag)) != nullptr) {
+        return m_game->m_playManager.teleportToDestination(m, line, thing, flags);
+    }
+
+    return 0;
 }
 
 }

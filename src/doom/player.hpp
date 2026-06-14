@@ -154,6 +154,7 @@ public:
     void giveCard(CardType card);
     void autoSwitchWeapon(WeaponType weapon);
     void touchSpecialThing(Mobj* special);
+    void resetAfterTeleport();
 
     int armorIncrease(int value);
     int healthIncrease(int value);

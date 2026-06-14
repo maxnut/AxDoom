@@ -1,5 +1,6 @@
 #pragma once
 
+#include "ankerl/unordered_dense.h"
 #include "cast.hpp"
 #include "doom/manager.hpp"
 #include "doom/mobj.hpp"
@@ -46,6 +47,7 @@ public:
     void spawnElevator(Sector* sec, Linedef* line, ElevatorType type, Fixed speed, Fixed height);
     void addControlFloorScroller(Fixed dx, Fixed dy, int control, int affectee, int accel, int flags);
     void addControlFloorCarryScroller(Fixed dx, Fixed dy, int control, int affectee, int accel, int flags);
+    void buildMobjThingIDList();
 
     PlaneMoveResult moveFloorPlane(Sector* sector, Fixed speed, Fixed dest, int crush, int direction, bool hexencrush);
     PlaneMoveResult moveCeilingPlane(Sector* sector, Fixed speed, Fixed dest, int crush, int direction, bool hexencrush);
@@ -70,6 +72,7 @@ public:
     int doGenLift(Linedef* line);
     int doGenStairs(Linedef* line);
     int doGenCrusher(Linedef* line);
+    int teleportToDestination(Mobj* destination, Linedef* line, Mobj* thing, int flags);
 
     bool useSpecialLine(Mobj* thing, Linedef* line, int side, bool bossaction);
     bool checkTag(Linedef* line);
@@ -96,7 +99,10 @@ public:
     Fixed findShortestTextureAround(Sector* sec);
     Fixed findShortestUpperAround(Sector* sec);
 
+    Mobj* teleportDestination(short tid, int tag);
+
     std::vector<Sector*> findGenLinSectors(TriggerKind trig, Linedef* line);
+    std::vector<Mobj*>& getMobjsFromThingId(short tid);
 
 private:
     // P_RunThinkers
@@ -120,6 +126,7 @@ public:
     std::vector<Plat*> m_activePlats;
     std::vector<Ceiling*> m_activeCeilings;
     std::array<Button, MAXBUTTONS> m_buttonList;
+    ankerl::unordered_dense::map<short, std::vector<Mobj*>> m_thingIdMobjs;
     size_t m_levelTime = 0;
 };
 

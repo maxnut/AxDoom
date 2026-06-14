@@ -38,11 +38,8 @@ struct LineList {
 // It simply returns if the line is already in the block
 //
 
-static void addBlockLine(std::vector<LineList*>& lists,
-                         std::vector<int>& count,
-                         std::vector<int>& done,
-                         int blockno,
-                         long lineno) {
+static void
+addBlockLine(std::vector<LineList*>& lists, std::vector<int>& count, std::vector<int>& done, int blockno, long lineno) {
     if (done[blockno])
         return;
 
@@ -303,7 +300,8 @@ static Blockmap createBlockMap(Map& map, size_t vertexLimit) {
         while (bl) {
             LineList* tmp = bl->next;
             blockmaplump[offs++] = bl->num;
-            if(bl->num != -1) retList.push_back(bl->num);
+            if (bl->num != -1)
+                retList.push_back(bl->num);
             delete bl;
             bl = tmp;
         }
@@ -426,7 +424,8 @@ Map::Map(Game* game, const wad::Map& map)
         loadGLZSegs(game, map, glnodes);
     }
 
-    groupLines();
+    m_reject = map.getReject();
+    rejectOverrun(m_reject.size(), groupLines());
     initSubsectorLines();
 
     m_things.reserve(map.getThings().size());
@@ -443,7 +442,7 @@ Map::Map(Game* game, const wad::Map& map)
 }
 
 void Map::spawnSpecials() {
-    for(size_t i = 0; i < m_linedefs.size(); i++) {
+    for (size_t i = 0; i < m_linedefs.size(); i++) {
         m_game->m_mapFormat->spawnScroller(&m_linedefs[i], i);
     }
 }
@@ -586,7 +585,7 @@ int Map::groupLines() {
         sector.bbox.m_box[3] = sector.blockbox.m_box[3] >> FRACTOMAPBITS;
 
         // set the degenmobj_t to the middle of the bounding box
-        // if (comp[comp_sound]) {
+        // if (m_game->m_comp[comp_sound]) {
         //     sector.soundorg.x = (bbox[BOXRIGHT]+bbox[BOXLEFT])/2;
         //     sector.soundorg.y = (bbox[BOXTOP]+bbox[BOXBOTTOM])/2;
         // }
@@ -622,8 +621,8 @@ int Map::getSafeBlockX(int coord) {
 
     // If x is LE than those special values, interpret as positive.
     // Otherwise, leave it as it is.
-    // if (comperr(comperr_blockmap) && coord <= blockmapxneg)
-    //     return coord & 0x1FF; // Broke width boundary
+    if (m_game->comperr(comperr_blockmap) && coord <= m_blockmap.m_xNeg)
+        return coord & 0x1FF; // Broke width boundary
 
     return coord;
 }
@@ -633,8 +632,8 @@ int Map::getSafeBlockY(int coord) {
 
     // If y is LE than those special values, interpret as positive.
     // Otherwise, leave it as it is.
-    // if (comperr(comperr_blockmap) && coord <= blockmapyneg)
-    //     return coord & 0x1FF; // Broke width boundary
+    if (m_game->comperr(comperr_blockmap) && coord <= m_blockmap.m_yNeg)
+        return coord & 0x1FF; // Broke width boundary
 
     return coord;
 }
@@ -1029,16 +1028,15 @@ bool Map::ITCheckThing(Mobj* thing) {
     // RjY
     // comperr_hangsolid, an attempt to handle blocking hanging bodies
     // A solid hanging body will allow sufficiently small things underneath it.
-    // TODO comperr
-    // if (comperr(comperr_hangsolid) &&
-    //     !((~thing->flags) & (MF_SOLID | MF_SPAWNCEILING)) // solid and hanging
-    //     // invert everything, then both bits should be clear
-    //     && m_tmthing->z + m_tmthing->height <= thing->z) // head height <= base
-    //     // top of thing trying to move under the body <= bottom of body
-    // {
-    //     tmceilingz = thing->z; // pretend ceiling height is at body's base
-    //     return true;
-    // }
+    if (m_game->comperr(comperr_hangsolid) &&
+        !((~thing->flags) & (MF_SOLID | MF_SPAWNCEILING)) // solid and hanging
+        // invert everything, then both bits should be clear
+        && m_tmThing->z + m_tmThing->height <= thing->z) // head height <= base
+    // top of thing trying to move under the body <= bottom of body
+    {
+        m_tmCeilingZ = thing->z; // pretend ceiling height is at body's base
+        return true;
+    }
 
     // killough 3/16/98: Allow non-solid moving objects to move through solid
     // ones, by allowing the moving thing (m_tmthing) to move if it's non-solid,
@@ -1050,12 +1048,11 @@ bool Map::ITCheckThing(Mobj* thing) {
     // Correction of wrong return value with demo_compatibility.
     // There is no more synch on http://www.doomworld.com/sda/dwdemo/w303-115.zip
     // (with correction in setMobjInfoValue)
-    // TODO prboom_comp
-    // if (m_game->hasDemoCompatibility() && !prboom_comp[PC_TREAT_NO_CLIPPING_THINGS_AS_NOT_BLOCKING].state)
-    //     return !(thing->flags & MF_SOLID);
-    // else
-    return !((thing->flags & MF_SOLID && !(thing->flags & MF_NOCLIP)) &&
-             (m_tmThing->flags & MF_SOLID || m_game->hasDemoCompatibility()));
+    if (m_game->hasDemoCompatibility() && !m_game->m_prboomComp[PC_TREAT_NO_CLIPPING_THINGS_AS_NOT_BLOCKING].state)
+        return !(thing->flags & MF_SOLID);
+    else
+        return !((thing->flags & MF_SOLID && !(thing->flags & MF_NOCLIP)) &&
+                 (m_tmThing->flags & MF_SOLID || m_game->hasDemoCompatibility()));
 
     // return !(thing->flags & MF_SOLID);   // old code -- killough
 }
@@ -1284,7 +1281,7 @@ void Map::createSecnodeList(Mobj* thing, Fixed x, Fixed y) {
    * OTOH for Boom/MBF demos we have to preserve the buggy behavior.
    *  Fun. We restore its previous value unless we're in a Boom/MBF demo.
    */
-    //   if (!prboom_comp[PC_FORCE_LXDOOM_DEMO_COMPATIBILITY].state)
+    //   if (!m_game->m_prboomComp[PC_FORCE_LXDOOM_DEMO_COMPATIBILITY].state)
     //   if ((compatibility_level < boom_compatibility_compatibility) ||
     //       (compatibility_level >= prboom_3_compatibility))
     //     tmthing = saved_tmthing;
@@ -1473,7 +1470,7 @@ int Map::untouched(Linedef& line) {
         m_game->m_mapFormat->boxOnLineSide(tmbbox, line) != -1;
 }
 
-bool Map::tryMove(Mobj* thing, Fixed x, Fixed y, bool dropoff) {
+bool Map::tryMove(Mobj* thing, Fixed x, Fixed y, int dropoff) {
     Player* thingPlayer = dyn_cast<Player>(thing);
 
     // TODO player trail
@@ -1551,52 +1548,36 @@ bool Map::tryMove(Mobj* thing, Fixed x, Fixed y, bool dropoff) {
         * killough 10/98: Allow dropoffs in controlled circumstances
         * killough 11/98: Improve symmetry of clipping on stairs
         */
-        // TODO comp / prboom_comp
-        // if (!(thing->flags & (MF_DROPOFF|MF_FLOAT)))
-        // {
-        // bool ledgeblock = comp[comp_ledgeblock] &&
-        //                         !(mbf21 && thing->intflags & MIF_SCROLLING);
+        if (!(thing->flags & (MF_DROPOFF | MF_FLOAT))) {
+            bool ledgeblock =
+                m_game->m_comp[comp_ledgeblock] && !(m_game->isMBF21() && thing->intflags & MIF_SCROLLING);
 
-        // if (comp[comp_dropoff] || ledgeblock)
-        // {
-        //     // e6y
-        //     // Fix demosync bug in mbf compatibility mode
-        //     // There is no more desync on v2-2822.lmp/vrack2.wad
-        //     // -force_no_dropoff command-line switch is for mbf_compatibility demos
-        //     // recorded with prboom 2.2.2 - 2.4.7
-        //     // Links:
-        //     // http://competn.doom2.net/pub/sda/t-z/v2-2822.zip
-        //     // http://www.doomworld.com/idgames/index.php?id=11138
-        //     if (
-        //     (
-        //         ledgeblock ||
-        //         !dropoff ||
-        //         (
-        //         !prboom_comp[PC_NO_DROPOFF].state &&
-        //         mbf_features &&
-        //         compatibility_level <= prboom_2_compatibility
-        //         )
-        //     ) &&
-        //     (tmfloorz - tmdropoffz > 24*FRACUNIT)
-        //     )
-        //     return false;                      // don't stand over a dropoff
-        // }
-        // else
-        //     if (!dropoff || (dropoff==2 &&  // large jump down (e.g. dogs)
-        //         (tmfloorz-tmdropoffz > 128*FRACUNIT ||
-        //         !thing->target || thing->target->z >tmdropoffz)))
-        //     {
-        //         if (!monkeys || !mbf_features ?
-        //             tmfloorz - tmdropoffz > 24*FRACUNIT :
-        //             thing->floorz  - tmfloorz > 24*FRACUNIT ||
-        //             thing->dropoffz - tmdropoffz > 24*FRACUNIT)
-        //         return false;
-        //     }
-        //     else
-        //     { /* dropoff allowed -- check for whether it fell more than 24 */
-        //     felldown = !(thing->flags & MF_NOGRAVITY) && thing->z - tmfloorz > 24*FRACUNIT;
-        //     }
-        // }
+            if (m_game->m_comp[comp_dropoff] || ledgeblock) {
+                // e6y
+                // Fix demosync bug in mbf compatibility mode
+                // There is no more desync on v2-2822.lmp/vrack2.wad
+                // -force_no_dropoff command-line switch is for mbf_compatibility demos
+                // recorded with prboom 2.2.2 - 2.4.7
+                // Links:
+                // http://competn.doom2.net/pub/sda/t-z/v2-2822.zip
+                // http://www.doomworld.com/idgames/index.php?id=11138
+                if ((ledgeblock || !dropoff ||
+                     (!m_game->m_prboomComp[PC_NO_DROPOFF].state && m_game->hasMBFFeatures() &&
+                      m_game->m_compLevel <= prboom_2_compatibility)) &&
+                    (m_tmFloorZ - m_tmDropoffZ > 24 * FRACUNIT))
+                    return false; // don't stand over a dropoff
+            } else if (!dropoff ||
+                       (dropoff == 2 && // large jump down (e.g. dogs)
+                        (m_tmFloorZ - m_tmDropoffZ > 128 * FRACUNIT || !thing->target ||
+                         thing->target->z > m_tmDropoffZ))) {
+                if (!m_game->m_monkeys || !m_game->hasMBFFeatures()
+                        ? m_tmFloorZ - m_tmDropoffZ > 24 * FRACUNIT
+                        : thing->floorz - m_tmFloorZ > 24 * FRACUNIT || thing->dropoffz - m_tmDropoffZ > 24 * FRACUNIT)
+                    return false;
+            } else { /* dropoff allowed -- check for whether it fell more than 24 */
+                m_fellDown = !(thing->flags & MF_NOGRAVITY) && thing->z - m_tmFloorZ > 24 * FRACUNIT;
+            }
+        }
 
         if (thing->flags & MF_BOUNCES && // killough 8/13/98
             !(thing->flags & (MF_MISSILE | MF_NOGRAVITY)) && !thing->isSentient() &&
@@ -1945,43 +1926,40 @@ bool Map::pathTraverse(Fixed x1, Fixed y1, Fixed x2, Fixed y2, int flags, std::f
     int count;
 
     // TODO default comperr
-    // if (comperr(comperr_blockmap))
-    // {
-    //     int64_t _x1, _x2, _y1, _y2;
+    if (m_game->comperr(comperr_blockmap)) {
+        int64_t _x1, _x2, _y1, _y2;
 
-    //     _x1 = (int64_t)x1 - bmaporgx;
-    //     _y1 = (int64_t)y1 - bmaporgy;
-    //     xt1 = (int)(_x1>>MAPBLOCKSHIFT);
-    //     yt1 = (int)(_y1>>MAPBLOCKSHIFT);
+        _x1 = (int64_t)x1 - m_blockmap.m_xOrigin;
+        _y1 = (int64_t)y1 - m_blockmap.m_yOrigin;
+        xt1 = (int)(_x1 >> MAPBLOCKSHIFT);
+        yt1 = (int)(_y1 >> MAPBLOCKSHIFT);
 
-    //     mapx1 = (int)(_x1>>MAPBTOFRAC);
-    //     mapy1 = (int)(_y1>>MAPBTOFRAC);
+        mapx1 = (int)(_x1 >> MAPBTOFRAC);
+        mapy1 = (int)(_y1 >> MAPBTOFRAC);
 
-    //     _x2 = (int64_t)x2 - bmaporgx;
-    //     _y2 = (int64_t)y2 - bmaporgy;
-    //     xt2 = (int)(_x2>>MAPBLOCKSHIFT);
-    //     yt2 = (int)(_y2>>MAPBLOCKSHIFT);
+        _x2 = (int64_t)x2 - m_blockmap.m_xOrigin;
+        _y2 = (int64_t)y2 - m_blockmap.m_yOrigin;
+        xt2 = (int)(_x2 >> MAPBLOCKSHIFT);
+        yt2 = (int)(_y2 >> MAPBLOCKSHIFT);
 
-    //     x1 -= bmaporgx;
-    //     y1 -= bmaporgy;
-    //     x2 -= bmaporgx;
-    //     y2 -= bmaporgy;
-    // }
-    // else
-    // {
-    x1 -= m_blockmap.m_xOrigin;
-    y1 -= m_blockmap.m_yOrigin;
-    xt1 = x1 >> MAPBLOCKSHIFT;
-    yt1 = y1 >> MAPBLOCKSHIFT;
+        x1 -= m_blockmap.m_xOrigin;
+        y1 -= m_blockmap.m_yOrigin;
+        x2 -= m_blockmap.m_xOrigin;
+        y2 -= m_blockmap.m_yOrigin;
+    } else {
+        x1 -= m_blockmap.m_xOrigin;
+        y1 -= m_blockmap.m_yOrigin;
+        xt1 = x1 >> MAPBLOCKSHIFT;
+        yt1 = y1 >> MAPBLOCKSHIFT;
 
-    mapx1 = x1 >> MAPBTOFRAC;
-    mapy1 = y1 >> MAPBTOFRAC;
+        mapx1 = x1 >> MAPBTOFRAC;
+        mapy1 = y1 >> MAPBTOFRAC;
 
-    x2 -= m_blockmap.m_xOrigin;
-    y2 -= m_blockmap.m_yOrigin;
-    xt2 = x2 >> MAPBLOCKSHIFT;
-    yt2 = y2 >> MAPBLOCKSHIFT;
-    // }
+        x2 -= m_blockmap.m_xOrigin;
+        y2 -= m_blockmap.m_yOrigin;
+        xt2 = x2 >> MAPBLOCKSHIFT;
+        yt2 = y2 >> MAPBLOCKSHIFT;
+    }
 
     if (xt2 > xt1) {
         mapxstep = 1;
@@ -2064,7 +2042,7 @@ void Map::hitSlideLine(Linedef& ld) {
     bool icyFloor = false;
 
     //e6y
-    if (m_game->hasMBFFeatures() /*|| prboom_comp[PC_PRBOOM_FRICTION].state TODO prboom comp */) {
+    if (m_game->hasMBFFeatures() || m_game->m_prboomComp[PC_PRBOOM_FRICTION].state) {
         icyFloor = approxDistance(m_tmXMove, m_tmYMove) > 4 * FRACUNIT &&
             m_game->m_variableFriction && // killough 8/28/98: calc friction on demand
             m_slideMo->z <= m_slideMo->floorz && m_slideMo->getFriction(nullptr) > ORIG_FRICTION;
@@ -2436,7 +2414,7 @@ int Map::getMoveFactor(Mobj* mo, int* frictionp) {
     int movefactor, friction;
 
     //e6y
-    if (!m_game->hasMBFFeatures() /* && !prboom_comp[PC_PRBOOM_FRICTION].state TODO prboom comp */) {
+    if (!m_game->hasMBFFeatures() && !m_game->m_prboomComp[PC_PRBOOM_FRICTION].state) {
         int momentum;
 
         movefactor = ORIG_FRICTION_FACTOR;
@@ -2633,8 +2611,8 @@ bool Map::thingHeightClip(Mobj* thing) {
 }
 
 bool Map::checkSector(Sector* sector, int crunch) {
-    // if (comp[comp_floors]) /* use the old routine for old demos though */ TODO comp
-    //     return P_ChangeSector(sector, crunch);
+    if (m_game->m_comp[comp_floors]) /* use the old routine for old demos though */
+        return changeSector(sector, crunch);
 
     m_noFit = false;
     m_crushChange = crunch;
@@ -2705,7 +2683,7 @@ void Map::useLines(Player* player) {
 
     pathTraverse(x1, y1, x2, y2, PT_ADDLINES, [&](Intercept& i) { return PTRUseTraverse(i); });
     // if (P_PathTraverse(x1, y1, x2, y2, PT_ADDLINES, PTR_UseTraverse)) TODO sounds
-    // if (!comp[comp_sound] && !P_PathTraverse(x1, y1, x2, y2, PT_ADDLINES, PTR_NoWayTraverse))
+    // if (!m_game->m_comp[comp_sound] && !P_PathTraverse(x1, y1, x2, y2, PT_ADDLINES, PTR_NoWayTraverse))
     //     S_StartSound(usething, sfx_noway);
 }
 
@@ -2789,11 +2767,29 @@ bool Map::PTRUseTraverse(Intercept& in) {
     //WAS can't use for than one special line in a row
     //jff 3/21/98 NOW multiple use allowed with enabling line flag
 
-    return (!m_game->hasDemoCompatibility() &&
-            ((in.m_d.line->flags & ML_PASSUSE) /* || comperr(comperr_passuse) TODO comp err comperr */))
+    return (!m_game->hasDemoCompatibility() && ((in.m_d.line->flags & ML_PASSUSE) || m_game->comperr(comperr_passuse)))
         ? //e6y
         true
         : false;
+}
+
+Sector* Map::getSectorAtNullAddress() {
+    // static int null_sector_is_initialized = false; TODO overflow
+    // static Sector null_sector;
+
+    // if (m_game->hasDemoCompatibility() && EMULATE(OVERFLOW_MISSEDBACKSIDE)) {
+    //     if (!null_sector_is_initialized) {
+    //         memset(&null_sector, 0, sizeof(null_sector));
+    //         null_sector.flags = NULL_SECTOR;
+    //         GetMemoryValue(0, &null_sector.floorheight, 4);
+    //         GetMemoryValue(4, &null_sector.ceilingheight, 4);
+    //         null_sector_is_initialized = true;
+    //     }
+
+    //     return &null_sector;
+    // }
+
+    return nullptr;
 }
 
 Fixed Map::aimLineAttack(Mobj* t1, Angle angle, Fixed distance, uint64_t mask) {
@@ -3138,6 +3134,886 @@ bool Map::PTRShootTraverse(Intercept& in) {
 
     // don't go any farther
     return false;
+}
+
+void Map::rejectOverrun(uint32_t length, int totalLines) {
+    const unsigned int required = (m_sectors.size() * m_sectors.size() + 7) / 8;
+
+    if (length >= required)
+        return;
+
+    // Preserve original size before resizing.
+    m_reject.resize(required);
+
+    uint8_t pad = m_game->m_prboomComp[PC_REJECT_PAD_WITH_FF].state ? 0xFF : 0x00;
+
+    std::fill(m_reject.begin() + length, m_reject.end(), pad);
+
+    // if (!m_game->isHexen() && m_game->hasDemoCompatibility() && PROCESS(OVERFLOW_REJECT)) { TODO overflow
+    //     ShowOverflowWarning(OVERFLOW_REJECT, (required - length > 16) || (length % 4 != 0), "");
+
+    //     if (EMULATE(OVERFLOW_REJECT)) {
+    //         uint32_t rejectPad[4] = {0, 0, 50, 0x1d4a11};
+
+    //         rejectPad[0] = ((totalLines * 4 + 3) & ~3) + 24;
+
+    //         uint8_t* dest = m_reject.data() + length;
+
+    //         for (unsigned int i = 0; i < (required - length) && i < 16; ++i) {
+    //             uint32_t value = rejectPad[i / 4];
+    //             dest[i] = static_cast<uint8_t>((value >> ((i % 4) * 8)) & 0xFF);
+    //         }
+    //     }
+    // }
+
+    if (length) {
+        // lprintf(LO_WARN, "P_LoadReject: REJECT too short (%u<%u) - padded\n", length, required);
+    }
+}
+
+int Map::divlineSide(Fixed x, Fixed y, const Divline& node) {
+    Fixed left, right;
+    return !node.m_dx ? x == node.m_x ? 2
+            : x <= node.m_x           ? node.m_dy > 0
+                                      : node.m_dy < 0
+        : !node.m_dy  ? (m_game->m_compLevel < prboom_4_compatibility ? x : y) == node.m_y ? 2
+             : y <= node.m_y                                                               ? node.m_dx < 0
+                                                                                           : node.m_dx > 0
+        : (right = ((y - node.m_y) >> FRACBITS) * (node.m_dx >> FRACBITS)) <
+            (left = ((x - node.m_x) >> FRACBITS) * (node.m_dy >> FRACBITS))
+        ? 0
+        : right == left ? 2
+                        : 1;
+}
+
+int Map::divlineCrossed(Fixed x1, Fixed y1, Fixed x2, Fixed y2, Divline& node) {
+    return (divlineSide(x1, y1, node) == divlineSide(x2, y2, node));
+}
+
+bool Map::crossSubsectorPrBoom(int num) {
+    Ssline* ssline = &m_ssLines[m_sslineIndices[num]];
+    const Ssline* ssline_last = &m_ssLines[m_sslineIndices[num + 1]];
+    Fixed opentop = 0, openbottom = 0;
+    const Sector *front = nullptr, *back = nullptr;
+
+    // #ifdef RANGECHECK
+    //     if (num >= numsubsectors)
+    //         I_Error("P_CrossSubsector: ss %i with numss = %i", num, numsubsectors);
+    // #endif
+
+    // check lines
+    for (; ssline < ssline_last; ssline++) {
+        Divline divl;
+
+        /* OPTIMIZE: killough 4/20/98: Added quick bounding-box rejection test
+     * cph - this is causing demo desyncs on original Doom demos.
+     *  Who knows why. Exclude test for those.
+     */
+        if (ssline->bbox[BOXLEFT] > m_los.bbox[BOXRIGHT] || ssline->bbox[BOXRIGHT] < m_los.bbox[BOXLEFT] ||
+            ssline->bbox[BOXBOTTOM] > m_los.bbox[BOXTOP] || ssline->bbox[BOXTOP] < m_los.bbox[BOXBOTTOM]) {
+            ssline->linedef->validcount = m_validCount;
+            continue;
+        }
+
+        // Forget this line if it doesn't cross the line of sight
+        if (divlineCrossed(ssline->x1, ssline->y1, ssline->x2, ssline->y2, m_los.strace)) {
+            ssline->linedef->validcount = m_validCount;
+            continue;
+        }
+
+        divl.m_dx = ssline->x2 - (divl.m_x = ssline->x1);
+        divl.m_dy = ssline->y2 - (divl.m_y = ssline->y1);
+
+        // line isn't crossed?
+        if (divlineCrossed(m_los.strace.m_x, m_los.strace.m_y, m_los.t2x, m_los.t2y, divl)) {
+            ssline->linedef->validcount = m_validCount;
+            continue;
+        }
+
+        // allready checked other side?
+        if (ssline->linedef->validcount == m_validCount)
+            continue;
+
+        ssline->linedef->validcount = m_validCount;
+
+        // cph - do what we can before forced to check intersection
+        if (ssline->linedef->flags & ML_TWOSIDED) {
+            // crosses a two sided line
+            front = ssline->seg->frontsector;
+            back = ssline->seg->backsector;
+
+            // no wall to block sight with?
+            if (front->floorheight == back->floorheight && front->ceilingheight == back->ceilingheight)
+                continue;
+
+            // possible occluder
+            // because of ceiling height differences
+            opentop = std::min(front->ceilingheight, back->ceilingheight);
+
+            // because of floor height differences
+            openbottom = std::max(front->floorheight, back->floorheight);
+
+            // cph - reject if does not intrude in the z-space of the possible m_los
+            if ((opentop >= m_los.maxz) && (openbottom <= m_los.minz))
+                continue;
+        }
+
+        // cph - if bottom >= top or top < minz or bottom > maxz then it must be
+        // solid wrt this m_los
+        if (!(ssline->linedef->flags & ML_TWOSIDED) || (openbottom >= opentop) ||
+            (m_game->m_prboomComp[PC_FORCE_LXDOOM_DEMO_COMPATIBILITY].state
+                 ? (opentop <= m_los.minz) || (openbottom >= m_los.maxz)
+                 : (opentop < m_los.minz) || (openbottom > m_los.maxz)))
+            return false;
+
+        { // crosses a two sided line
+            /* cph 2006/07/15 - oops, we missed this in 2.4.0 & .1;
+       *  use P_InterceptVector2 for those compat levels only. */
+            Fixed frac =
+                (m_game->m_compLevel == prboom_5_compatibility || m_game->m_compLevel == prboom_6_compatibility)
+                ? interceptVector2(m_los.strace, divl)
+                : interceptVector(m_los.strace, divl);
+
+            if (front->floorheight != back->floorheight) {
+                Fixed slope = Fixed::div(openbottom - m_los.sightzstart, frac);
+                if (slope > m_los.bottomslope)
+                    m_los.bottomslope = slope;
+            }
+
+            if (front->ceilingheight != back->ceilingheight) {
+                Fixed slope = Fixed::div(opentop - m_los.sightzstart, frac);
+                if (slope < m_los.topslope)
+                    m_los.topslope = slope;
+            }
+
+            if (m_los.topslope <= m_los.bottomslope)
+                return false; // stop
+        }
+    }
+    // passed the subsector ok
+    return true;
+}
+
+bool Map::crossSubsectorDoom(int num) {
+    Ssline* ssline = &m_ssLines[m_sslineIndices[num]];
+    const Ssline* ssline_last = &m_ssLines[m_sslineIndices[num + 1]];
+
+    // #ifdef RANGECHECK
+    //     if (num >= numsubsectors)
+    //         I_Error("P_CrossSubsector: ss %i with numss = %i", num, numsubsectors);
+    // #endif
+
+    for (; ssline < ssline_last; ssline++) {
+        Divline divl;
+        Fixed opentop, openbottom;
+        const Sector *front, *back;
+        Fixed frac;
+
+        // line isn't crossed?
+        if (divlineCrossed(ssline->x1, ssline->y1, ssline->x2, ssline->y2, m_los.strace)) {
+            ssline->linedef->validcount = m_validCount;
+            continue;
+        }
+
+        divl.m_dx = ssline->x2 - (divl.m_x = ssline->x1);
+        divl.m_dy = ssline->y2 - (divl.m_y = ssline->y1);
+
+        // line isn't crossed?
+        if (divlineCrossed(m_los.strace.m_x, m_los.strace.m_y, m_los.t2x, m_los.t2y, divl)) {
+            ssline->linedef->validcount = m_validCount;
+            continue;
+        }
+
+        // allready checked other side?
+        if (ssline->linedef->validcount == m_validCount)
+            continue;
+
+        ssline->linedef->validcount = m_validCount;
+
+        // stop because it is not two sided anyway
+        if (!(ssline->linedef->flags & ML_TWOSIDED))
+            return false;
+
+        // crosses a two sided line
+        front = ssline->seg->frontsector;
+        back = ssline->seg->backsector;
+
+        // missed back side on two-sided lines.
+        if (!back) {
+            back = getSectorAtNullAddress();
+        }
+
+        // no wall to block sight with?
+        if (front->floorheight == back->floorheight && front->ceilingheight == back->ceilingheight)
+            continue;
+
+        // possible occluder
+        // because of ceiling height differences
+        opentop = std::min(front->ceilingheight, back->ceilingheight);
+
+        // because of floor height differences
+        openbottom = std::max(front->floorheight, back->floorheight);
+
+        // quick test for totally closed doors
+        if (openbottom >= opentop)
+            return false; // stop
+
+        frac = interceptVector2(m_los.strace, divl);
+
+        if (front->floorheight != back->floorheight) {
+            Fixed slope = Fixed::div(openbottom - m_los.sightzstart, frac);
+            if (slope > m_los.bottomslope)
+                m_los.bottomslope = slope;
+        }
+
+        if (front->ceilingheight != back->ceilingheight) {
+            Fixed slope = Fixed::div(opentop - m_los.sightzstart, frac);
+            if (slope < m_los.topslope)
+                m_los.topslope = slope;
+        }
+
+        if (m_los.topslope <= m_los.bottomslope)
+            return false; // stop
+    }
+    // passed the subsector ok
+    return true;
+}
+
+bool Map::crossSubsectorBoom(int num) {
+    Ssline* ssline = &m_ssLines[m_sslineIndices[num]];
+    const Ssline* ssline_last = &m_ssLines[m_sslineIndices[num + 1]];
+
+    // #ifdef RANGECHECK
+    //     if (num >= numsubsectors)
+    //         I_Error("P_CrossSubsector: ss %i with numss = %i", num, numsubsectors);
+    // #endif
+
+    for (; ssline < ssline_last; ssline++) {
+        Divline divl;
+        Fixed opentop, openbottom;
+        const Sector *front, *back;
+        Fixed frac;
+
+        // OPTIMIZE: killough 4/20/98: Added quick bounding-box rejection test
+
+        if (ssline->bbox[BOXLEFT] > m_los.bbox[BOXRIGHT] || ssline->bbox[BOXRIGHT] < m_los.bbox[BOXLEFT] ||
+            ssline->bbox[BOXBOTTOM] > m_los.bbox[BOXTOP] || ssline->bbox[BOXTOP] < m_los.bbox[BOXBOTTOM]) {
+            ssline->linedef->validcount = m_validCount;
+            continue;
+        }
+
+        // line isn't crossed?
+        if (divlineCrossed(ssline->x1, ssline->y1, ssline->x2, ssline->y2, m_los.strace)) {
+            ssline->linedef->validcount = m_validCount;
+            continue;
+        }
+
+        divl.m_dx = ssline->x2 - (divl.m_x = ssline->x1);
+        divl.m_dy = ssline->y2 - (divl.m_y = ssline->y1);
+
+        // line isn't crossed?
+        if (divlineCrossed(m_los.strace.m_x, m_los.strace.m_y, m_los.t2x, m_los.t2y, divl)) {
+            ssline->linedef->validcount = m_validCount;
+            continue;
+        }
+
+        // allready checked other side?
+        if (ssline->linedef->validcount == m_validCount)
+            continue;
+
+        ssline->linedef->validcount = m_validCount;
+
+        // stop because it is not two sided anyway
+        if (!(ssline->linedef->flags & ML_TWOSIDED) || ssline->linedef->flags & (ML_BLOCKEVERYTHING | ML_BLOCKSIGHT))
+            return false;
+
+        // crosses a two sided line
+        front = ssline->seg->frontsector;
+        back = ssline->seg->backsector;
+
+        // no wall to block sight with?
+        if (front->floorheight == back->floorheight && front->ceilingheight == back->ceilingheight)
+            continue;
+
+        // possible occluder
+        // because of ceiling height differences
+        opentop = std::min(front->ceilingheight, back->ceilingheight);
+
+        // because of floor height differences
+        openbottom = std::max(front->floorheight, back->floorheight);
+
+        // quick test for totally cm_losed doors
+        if (openbottom >= opentop)
+            return false; // stop
+
+        frac = interceptVector2(m_los.strace, divl);
+
+        if (front->floorheight != back->floorheight) {
+            Fixed slope = Fixed::div(openbottom - m_los.sightzstart, frac);
+            if (slope > m_los.bottomslope)
+                m_los.bottomslope = slope;
+        }
+
+        if (front->ceilingheight != back->ceilingheight) {
+            Fixed slope = Fixed::div(opentop - m_los.sightzstart, frac);
+            if (slope < m_los.topslope)
+                m_los.topslope = slope;
+        }
+
+        if (m_los.topslope <= m_los.bottomslope)
+            return false; // stop
+    }
+
+    if (!crossSubsectorPoly(num))
+        return false;
+
+    // passed the subsector ok
+    return true;
+}
+
+bool Map::crossSubsectorPoly(int num) {
+    if (m_game->m_mapFormat->zdoom && m_subsectors[num].poly) {
+        int polyCount;
+        Seg** polySeg;
+
+        polyCount = m_subsectors[num].poly->numsegs;
+        polySeg = m_subsectors[num].poly->segs;
+
+        while (polyCount--) {
+            Divline divl;
+            Linedef* line;
+
+            line = (*polySeg++)->linedef;
+            if (line->validcount == m_validCount)
+                continue;
+
+            // OPTIMIZE: killough 4/20/98: Added quick bounding-box rejection test
+
+            if (line->m_bbox[BOXLEFT] > m_los.bbox[BOXRIGHT] || line->m_bbox[BOXRIGHT] < m_los.bbox[BOXLEFT] ||
+                line->m_bbox[BOXBOTTOM] > m_los.bbox[BOXTOP] || line->m_bbox[BOXTOP] < m_los.bbox[BOXBOTTOM]) {
+                line->validcount = m_validCount;
+                continue;
+            }
+
+            // line isn't crossed?
+            if (divlineCrossed(line->v1->m_x, line->v1->m_y, line->v2->m_x, line->v2->m_y, m_los.strace)) {
+                line->validcount = m_validCount;
+                continue;
+            }
+
+            divl.m_dx = line->v2->m_x - (divl.m_x = line->v1->m_x);
+            divl.m_dy = line->v2->m_y - (divl.m_y = line->v1->m_y);
+
+            // line isn't crossed?
+            if (divlineCrossed(m_los.strace.m_x, m_los.strace.m_y, m_los.t2x, m_los.t2y, divl)) {
+                line->validcount = m_validCount;
+                continue;
+            }
+
+            // already checked other side?
+            if (line->validcount == m_validCount)
+                continue;
+
+            line->validcount = m_validCount;
+
+            // stop because it is not two sided anyway
+            return false;
+        }
+    }
+
+    return true;
+}
+
+bool Map::crossBSPNodePrBoom(int bspnum) {
+    while (!(bspnum & NF_SUBSECTOR)) {
+        const Node* bsp = &m_nodes[bspnum];
+        int side, side2;
+        side = divlineSide(m_los.strace.m_x, m_los.strace.m_y, *(const Divline*)bsp) & 1;
+        side2 = divlineSide(m_los.t2x, m_los.t2y, *(const Divline*)bsp);
+        if (side == side2)
+            bspnum = bsp->children[side]; // doesn't touch the other side
+        else // the partition plane is crossed here
+            if (!crossBSPNodePrBoom(bsp->children[side]))
+                return 0; // cross the starting side
+            else
+                bspnum = bsp->children[side ^ 1]; // cross the ending side
+    }
+    return m_game->m_crossSubsectorFunc(bspnum == -1 ? 0 : bspnum & ~NF_SUBSECTOR);
+}
+
+bool Map::crossBSPNodeLxDoom(int bspnum) {
+    while (!(bspnum & NF_SUBSECTOR)) {
+        const Node* bsp = &m_nodes[bspnum];
+        int side, side2;
+        side = m_game->m_mapFormat->pointOnSide(m_los.strace.m_x, m_los.strace.m_y, *bsp);
+        side2 = m_game->m_mapFormat->pointOnSide(m_los.t2x, m_los.t2y, *bsp);
+        if (side == side2)
+            bspnum = bsp->children[side]; // doesn't touch the other side
+        else // the partition plane is crossed here
+            if (!crossBSPNodeLxDoom(bsp->children[side]))
+                return 0; // cross the starting side
+            else
+                bspnum = bsp->children[side ^ 1]; // cross the ending side
+    }
+    return m_game->m_crossSubsectorFunc(bspnum == -1 ? 0 : bspnum & ~NF_SUBSECTOR);
+}
+
+bool Map::crossBSPNode(int bspnum) {
+    /* cph - LxDoom used some R_* funcs here */
+    if (m_game->m_compLevel == lxdoom_1_compatibility || m_game->m_prboomComp[PC_FORCE_LXDOOM_DEMO_COMPATIBILITY].state)
+        return crossBSPNodeLxDoom(bspnum);
+    else
+        return crossBSPNodePrBoom(bspnum);
+}
+
+bool Map::checkSight(Mobj* t1, Mobj* t2) {
+    if (m_game->m_compLevel == doom_12_compatibility) {
+        // return P_CheckSight_12(t1, t2);
+    }
+
+    Sector* s1 = t1->subsector->sector;
+    Sector* s2 = t2->subsector->sector;
+    int pnum = (s1->m_sectorIndex) * m_sectors.size() + (s2->m_sectorIndex);
+
+    // First check for trivial rejection.
+    // Determine subsector entries in REJECT table.
+    //
+    // Check in REJECT table.
+
+    if (m_reject[pnum >> 3] & (1 << (pnum & 7))) // can't possibly be connected
+        return false;
+
+    // killough 4/19/98: make fake floors and ceilings block monster view
+
+    if ((s1->heightsec != -1 &&
+         ((t1->z + t1->height <= m_sectors[s1->heightsec].floorheight &&
+           t2->z >= m_sectors[s1->heightsec].floorheight) ||
+          (t1->z >= m_sectors[s1->heightsec].ceilingheight &&
+           t2->z + t1->height <= m_sectors[s1->heightsec].ceilingheight))) ||
+        (s2->heightsec != -1 &&
+         ((t2->z + t2->height <= m_sectors[s2->heightsec].floorheight &&
+           t1->z >= m_sectors[s2->heightsec].floorheight) ||
+          (t2->z >= m_sectors[s2->heightsec].ceilingheight &&
+           t1->z + t2->height <= m_sectors[s2->heightsec].ceilingheight))))
+        return false;
+
+    /* killough 11/98: shortcut for melee situations
+   * same subsector? obviously visible
+   * cph - compatibility optioned for demo sync, cf HR06-UV.LMP */
+    if ((t1->subsector == t2->subsector) && (m_game->m_compLevel >= mbf_compatibility))
+        return true;
+
+    // An unobstructed LOS is possible.
+    // Now look from eyes of t1 to any part of t2.
+
+    m_validCount++;
+
+    m_los.topslope =
+        (m_los.bottomslope = t2->z - (m_los.sightzstart = t1->z + t1->height - (t1->height >> 2))) + t2->height;
+    m_los.strace.m_dx = (m_los.t2x = t2->x) - (m_los.strace.m_x = t1->x);
+    m_los.strace.m_dy = (m_los.t2y = t2->y) - (m_los.strace.m_y = t1->y);
+
+    if (t1->x > t2->x)
+        m_los.bbox[BOXRIGHT] = t1->x, m_los.bbox[BOXLEFT] = t2->x;
+    else
+        m_los.bbox[BOXRIGHT] = t2->x, m_los.bbox[BOXLEFT] = t1->x;
+
+    if (t1->y > t2->y)
+        m_los.bbox[BOXTOP] = t1->y, m_los.bbox[BOXBOTTOM] = t2->y;
+    else
+        m_los.bbox[BOXTOP] = t2->y, m_los.bbox[BOXBOTTOM] = t1->y;
+
+    /* cph - calculate min and max z of the potential line of sight
+   * For old demos, we disable this optimisation by setting them to
+   * the extremes */
+    if (m_game->m_compLevel == lxdoom_1_compatibility ||
+        m_game->m_prboomComp[PC_FORCE_LXDOOM_DEMO_COMPATIBILITY].state) {
+        if (m_los.sightzstart < t2->z) {
+            m_los.maxz = t2->z + t2->height;
+            m_los.minz = m_los.sightzstart;
+        } else if (m_los.sightzstart > t2->z + t2->height) {
+            m_los.maxz = m_los.sightzstart;
+            m_los.minz = t2->z;
+        } else {
+            m_los.maxz = t2->z + t2->height;
+            m_los.minz = t2->z;
+        }
+    } else {
+        m_los.maxz = INT_MAX;
+        m_los.minz = INT_MIN;
+    }
+
+    // the head node is the last node output
+    return crossBSPNode(m_nodes.size() - 1);
+}
+
+bool Map::sightBlockLinesIterator(int x, int y) {
+    size_t idx = y * m_blockmap.m_columns + x;
+
+    // Invalid block, ignore this one
+    if (idx < 0)
+        return true;
+
+    auto& list = m_blockmap.m_blocklist.at(idx);
+
+    // if (m_game->m_mapFormat->polyobjs) { TODO polyobjects
+    //     PolyBlock* polyLink;
+    //     Seg** segList;
+    //     int i;
+    //     extern polyblock_t** PolyBlockMap;
+
+    //     polyLink = PolyBlockMap[offset];
+    //     while (polyLink) {
+    //         if (polyLink->polyobj) { // only check non-empty links
+    //             if (polyLink->polyobj->validcount != validcount) {
+    //                 segList = polyLink->polyobj->segs;
+
+    //                 for (i = 0; i < polyLink->polyobj->numsegs; i++, segList++)
+    //                     if (!P_SightCheckLine((*segList)->linedef))
+    //                         return false;
+
+    //                 polyLink->polyobj->validcount = validcount;
+    //             }
+    //         }
+    //         polyLink = polyLink->next;
+    //     }
+    // }
+
+    for (int line : list) {
+        if (!sightCheckLine(m_linedefs[line]))
+            return false;
+    }
+
+    return true; // everything was checked
+}
+
+bool Map::sightCheckLine(Linedef& ld) {
+    if (ld.validcount == m_validCount)
+        return true; // line has already been checked
+
+    ld.validcount = m_validCount;
+
+    int s1 = m_game->m_mapFormat->pointOnDivlineSide(ld.v1->m_x, ld.v1->m_y, m_trace);
+    int s2 = m_game->m_mapFormat->pointOnDivlineSide(ld.v2->m_x, ld.v2->m_y, m_trace);
+    if (s1 == s2)
+        return true; // line isn't crossed
+
+    Divline dl(ld);
+
+    s1 = m_game->m_mapFormat->pointOnDivlineSide(m_trace.m_x, m_trace.m_y, dl);
+    s2 = m_game->m_mapFormat->pointOnDivlineSide(m_trace.m_x + m_trace.m_dx, m_trace.m_y + m_trace.m_dy, dl);
+    if (s1 == s2)
+        return true; // line isn't crossed
+
+    if (!ld.backsector)
+        return false; // stop checking
+
+    // store the line for later intersection testing
+    // intercept_p->d.line = ld;
+    // intercept_p++;
+    Intercept intercept;
+    intercept.m_d.line = &ld;
+
+    m_intercepts.push_back(intercept);
+
+    return true;
+}
+
+bool Map::PTRSightTraverse(Intercept& in) {
+    Fixed slope;
+
+    Linedef* li = in.m_d.line;
+
+    //
+    // crosses a two sided line
+    //
+    lineOpening(*li, nullptr);
+
+    if (m_lineOpening.m_bottom >= m_lineOpening.m_top) // quick test for totally closed doors
+        return false; // stop
+
+    if (li->frontsector->floorheight != li->backsector->floorheight) {
+        slope = Fixed::div(m_lineOpening.m_bottom - m_sightZStart, in.m_frac);
+        if (slope > m_bottomSlope)
+            m_bottomSlope = slope;
+    }
+
+    if (li->frontsector->ceilingheight != li->backsector->ceilingheight) {
+        slope = Fixed::div(m_lineOpening.m_top - m_sightZStart, in.m_frac);
+        if (slope < m_topSlope)
+            m_topSlope = slope;
+    }
+
+    if (m_topSlope <= m_bottomSlope)
+        return false; // stop
+
+    return true; // keep going
+}
+
+bool Map::sightTraverseIntercepts() {
+    Fixed dist;
+
+    size_t count = m_intercepts.size();
+    //
+    // calculate intercept distance
+    //
+    // for (scan = intercepts; scan < intercept_p; scan++) {
+    for (auto& scan : m_intercepts) {
+        Divline dl(*scan.m_d.line);
+        scan.m_frac = interceptVector(m_trace, dl);
+    }
+
+    //
+    // go through in order
+    //
+    Intercept* in = nullptr; // shut up compiler warning
+
+    while (count--) {
+        dist = INT_MAX;
+        for (auto& scan : m_intercepts) {
+            if (scan.m_frac < dist) {
+                dist = scan.m_frac;
+                in = &scan;
+            }
+        }
+
+        if (!PTRSightTraverse(*in))
+            return false; // don't bother going farther
+        in->m_frac = INT_MAX;
+    }
+
+    return true; // everything was traversed
+}
+
+bool Map::sightPathTraverse(Fixed x1, Fixed y1, Fixed x2, Fixed y2) {
+    Fixed xt1, yt1, xt2, yt2;
+    Fixed xstep, ystep;
+    Fixed partial;
+    Fixed xintercept, yintercept;
+    int mapx, mapy, mapxstep, mapystep;
+    int count;
+
+    m_validCount++;
+    // intercept_p = intercepts;
+    m_intercepts.clear();
+
+    if (((x1 - m_blockmap.m_xOrigin) & (MAPBLOCKSIZE - 1)) == 0)
+        x1 += FRACUNIT; // don't side exactly on a line
+    if (((y1 - m_blockmap.m_yOrigin) & (MAPBLOCKSIZE - 1)) == 0)
+        y1 += FRACUNIT; // don't side exactly on a line
+    m_trace.m_x = x1;
+    m_trace.m_y = y1;
+    m_trace.m_dx = x2 - x1;
+    m_trace.m_dy = y2 - y1;
+
+    x1 -= m_blockmap.m_xOrigin;
+    y1 -= m_blockmap.m_yOrigin;
+    xt1 = getSafeBlockX(x1);
+    yt1 = getSafeBlockY(y1);
+
+    x2 -= m_blockmap.m_xOrigin;
+    y2 -= m_blockmap.m_yOrigin;
+    xt2 = getSafeBlockX(x2);
+    yt2 = getSafeBlockY(y2);
+
+    // points should never be out of bounds, but check once instead of
+    // each block
+    if (xt1 < 0 || yt1 < 0 || xt1 >= m_blockmap.m_columns || yt1 >= m_blockmap.m_rows || xt2 < 0 || yt2 < 0 ||
+        xt2 >= m_blockmap.m_columns || yt2 >= m_blockmap.m_rows)
+        return false;
+
+    if (xt2 > xt1) {
+        mapxstep = 1;
+        partial = FRACUNIT - ((x1 >> MAPBTOFRAC) & (FRACUNIT - 1));
+        ystep = Fixed::div(y2 - y1, abs(x2 - x1));
+    } else if (xt2 < xt1) {
+        mapxstep = -1;
+        partial = (x1 >> MAPBTOFRAC) & (FRACUNIT - 1);
+        ystep = Fixed::div(y2 - y1, abs(x2 - x1));
+    } else {
+        mapxstep = 0;
+        partial = FRACUNIT;
+        ystep = 256 * FRACUNIT;
+    }
+    yintercept = (y1 >> MAPBTOFRAC) + Fixed::mul(partial, ystep);
+
+    if (yt2 > yt1) {
+        mapystep = 1;
+        partial = FRACUNIT - ((y1 >> MAPBTOFRAC) & (FRACUNIT - 1));
+        xstep = Fixed::div(x2 - x1, abs(y2 - y1));
+    } else if (yt2 < yt1) {
+        mapystep = -1;
+        partial = (y1 >> MAPBTOFRAC) & (FRACUNIT - 1);
+        xstep = Fixed::div(x2 - x1, abs(y2 - y1));
+    } else {
+        mapystep = 0;
+        partial = FRACUNIT;
+        xstep = 256 * FRACUNIT;
+    }
+    xintercept = (x1 >> MAPBTOFRAC) + Fixed::mul(partial, xstep);
+
+    //
+    // step through map blocks
+    // Count is present to prevent a round off error from skipping the break
+    mapx = xt1;
+    mapy = yt1;
+
+    for (count = 0; count < 64; count++) {
+        if (!sightBlockLinesIterator(mapx, mapy)) {
+            m_sightcounts[1]++;
+            return false; // early out
+        }
+
+        if (mapx == xt2 && mapy == yt2)
+            break;
+
+        if ((yintercept >> FRACBITS) == mapy) {
+            yintercept += ystep;
+            mapx += mapxstep;
+        } else if ((xintercept >> FRACBITS) == mapx) {
+            xintercept += xstep;
+            mapy += mapystep;
+        }
+    }
+
+    //
+    // couldn't early out, so go through the sorted list
+    //
+    m_sightcounts[2]++;
+
+    return sightTraverseIntercepts();
+}
+
+bool Map::checkSight12(Mobj* t1, Mobj* t2) {
+    //
+    // check for trivial rejection
+    //
+    int s1 = (t1->subsector->sector->m_sectorIndex);
+    int s2 = (t2->subsector->sector->m_sectorIndex);
+    int pnum = s1 * m_sectors.size() + s2;
+    int bytenum = pnum >> 3;
+    int bitnum = 1 << (pnum & 7);
+
+    if (m_reject[bytenum] & bitnum) {
+        m_sightcounts[0]++;
+        return false; // can't possibly be connected
+    }
+
+    //
+    // check precisely
+    //
+    m_sightZStart = t1->z + t1->height - (t1->height >> 2);
+    m_topSlope = (t2->z + t2->height) - m_sightZStart;
+    m_bottomSlope = (t2->z) - m_sightZStart;
+
+    return sightPathTraverse(t1->x, t1->y, t2->x, t2->y);
+}
+
+bool Map::ITStompThing(Mobj* thing) {
+    Fixed blockdist;
+
+    // phares 9/10/98: moved this self-check to start of routine
+
+    // don't clip against self
+
+    if (thing == m_tmThing)
+        return true;
+
+    if (!(thing->flags & MF_SHOOTABLE)) // Can't shoot it? Can't stomp it!
+        return true;
+
+    blockdist = thing->radius + m_tmThing->radius;
+
+    if (std::abs(thing->x - m_tmX) >= blockdist || std::abs(thing->y - m_tmY) >= blockdist)
+        return true; // didn't hit it
+
+    // monsters don't stomp things except on boss level
+    // killough 8/9/98: make consistent across all levels
+    if (!m_telefrag &&
+        /*!(map_info.flags & MI_ALLOW_MONSTER_TELEFRAGS) && TODO map info*/ !(m_tmThing->flags2 & MF2_TELESTOMP))
+        return false;
+
+    thing->dealDamage(m_tmThing, m_tmThing, 10000); // Stomp!
+
+    return true;
+}
+
+bool Map::teleportMove(Mobj* thing, Fixed x, Fixed y, bool boss) {
+    int xl;
+    int xh;
+    int yl;
+    int yh;
+    int bx;
+    int by;
+
+    Player* thingPlayer = dyn_cast<Player>(thing);
+
+    /* killough 8/9/98: make telefragging more consistent, preserve compatibility */
+    m_telefrag = !m_game->isRaven() &&
+        (thingPlayer || (!m_game->m_comp[comp_telefrag] ? boss : false /*(gamemap == 30)TODO gamemap*/));
+
+    // kill anything occupying the position
+
+    m_tmThing = thing;
+    m_tmFlags = thing->flags;
+
+    m_tmX = x;
+    m_tmY = y;
+
+    m_tmBbox.m_box[BOXTOP] = y + m_tmThing->radius;
+    m_tmBbox.m_box[BOXBOTTOM] = y - m_tmThing->radius;
+    m_tmBbox.m_box[BOXRIGHT] = x + m_tmThing->radius;
+    m_tmBbox.m_box[BOXLEFT] = x - m_tmThing->radius;
+
+    Sector* newsec = m_game->pointInSector(x, y);
+    m_ceilingLine = nullptr;
+
+    // The base floor/ceiling is from the sector
+    // that contains the point.
+    // Any contacted lines the step closer together
+    // will adjust them.
+
+    m_tmFloorZ = m_tmDropoffZ = newsec->floorheight;
+    m_tmCeilingZ = newsec->ceilingheight;
+    m_tmFloorpic = newsec->floorpic;
+
+    m_validCount++;
+    // numspechit = 0;
+    m_specHits.clear();
+
+    // stomp on any things contacted
+
+    xl = getSafeBlockX(m_tmBbox.m_box[BOXLEFT] - m_blockmap.m_xOrigin - MAXRADIUS);
+    xh = getSafeBlockX(m_tmBbox.m_box[BOXRIGHT] - m_blockmap.m_xOrigin + MAXRADIUS);
+    yl = getSafeBlockY(m_tmBbox.m_box[BOXBOTTOM] - m_blockmap.m_yOrigin - MAXRADIUS);
+    yh = getSafeBlockY(m_tmBbox.m_box[BOXTOP] - m_blockmap.m_yOrigin + MAXRADIUS);
+
+    for (bx = xl; bx <= xh; bx++) {
+        for (by = yl; by <= yh; by++) {
+            if (!blockThingsIterator(bx, by, [&](Mobj* mo) { return ITStompThing(mo); }))
+                return false;
+        }
+    }
+
+    // the move is ok,
+    // so unlink from the old position & link into the new position
+
+    thing->unlinkFromPosition();
+
+    thing->floorz = m_tmFloorZ;
+    thing->ceilingz = m_tmCeilingZ;
+    thing->dropoffz = m_tmDropoffZ; // killough 11/98
+
+    thing->x = x;
+    thing->y = y;
+
+    thing->linkFromPosition();
+
+    thing->PrevX = x;
+    thing->PrevY = y;
+    thing->PrevZ = thing->floorz;
+
+    return true;
 }
 
 }
