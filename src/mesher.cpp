@@ -1093,5 +1093,5 @@ std::shared_ptr<Texture> Mesher::tryGetSkyLine(const doom::Sector* sec, const st
         skyline = &m_map.m_linedefs[sec->ceilingsky & ~doom::PL_SKYFLAT_LINE];
     }
     return skyline ? m_map.m_sidedefs[skyline->sidenum[0]].toptexture.m_texture
-                   : App::get()->getAssetManager()->getTexture(s_skyFlatToTexture[fallback]);
+                   : WadManager::get()->getTexture(s_skyFlatToTexture[fallback]).m_texture;
 }
