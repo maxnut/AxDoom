@@ -161,7 +161,7 @@ private:
                               size_t sectorIdx,
                               bool inverted);
 
-    void assignMaterial(WallResult& res, std::shared_ptr<Texture> tex);
+    void assignMaterial(WallResult& res, std::shared_ptr<Texture> tex, bool sky);
     void assignMaterial(GroundResult& res, std::shared_ptr<Texture> tex, bool sky);
 
     std::pair<GroundResult, GroundResult> makeGroundResult(std::shared_ptr<DoomMesh> meshFloor, int sectorIdx);

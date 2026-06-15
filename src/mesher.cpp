@@ -39,6 +39,12 @@ struct SplitPrepare {
     ankerl::unordered_dense::map<std::shared_ptr<DoomMesh>, std::vector<Entry>> m_affected;
 };
 
+static ankerl::unordered_dense::map<std::string, std::string> s_skyFlatToTexture {
+    {"F_SKY1", "SKY1"},
+    {"F_SKY2", "SKY2"},
+    {"F_SKY3", "SKY3"},
+};
+
 static std::unordered_set<int16_t> s_moving{
     133, 135, 137, 99,  134, 136, 195, 174, 210, 209, 7,   9,   14,  15,  18,  20,  21,  23,  29,  41,  71,
     49,  50,  55,  101, 102, 103, 111, 112, 113, 122, 127, 131, 133, 135, 137, 140, 158, 159, 160, 161, 162,
@@ -186,13 +192,16 @@ WallResult Mesher::wallFromHeight(float floorHeight,
     return res;
 }
 
-void Mesher::assignMaterial(WallResult& res, std::shared_ptr<Texture> tex) {
+void Mesher::assignMaterial(WallResult& res, std::shared_ptr<Texture> tex, bool sky) {
+    if(sky) {
+        res.m_mesh->m_kind = DoomMesh::Kind::SkyWall;
+    }
     if (m_cachedMaterials.contains(tex.get())) {
         res.m_material = m_cachedMaterials[tex.get()];
         return;
     }
 
-    std::shared_ptr<Material> material = std::make_shared<Material>(m_vs, m_ps);
+    std::shared_ptr<Material> material = std::make_shared<Material>(sky ? m_skyVs : m_vs, sky ? m_skyPs : m_ps);
     material->setTexture("g_texture", tex);
     material->setTexture("g_palettes", WadManager::get()->getPalettesTexture());
     material->setTexture("g_colormaps", WadManager::get()->getColormapTexture());
@@ -271,7 +280,7 @@ std::vector<WallResult> Mesher::wallsFromLinedef(const wad::Linedef& linedef) {
             mesh.m_floorSector = frontSector ? frontSide->m_sectorNumber : -1;
             mesh.m_ceilingSector = frontSector ? frontSide->m_sectorNumber : -1;
 
-            assignMaterial(mesh, tex);
+            assignMaterial(mesh, tex, false);
 
             return {mesh};
         }
@@ -281,11 +290,20 @@ std::vector<WallResult> Mesher::wallsFromLinedef(const wad::Linedef& linedef) {
 
     std::vector<WallResult> meshes;
 
-    if (/*frontSector->m_ceilingHeight >= backSector->m_ceilingHeight && */ frontSide->m_upperTextureName != "-") {
-        std::shared_ptr<Texture> tex = manager->getTexture(frontSide->m_upperTextureName).m_texture;
+    std::string texture = frontSide->m_upperTextureName;
+    bool sky = false;
+    bool invert = frontSector->m_ceilingHeight < backSector->m_ceilingHeight;
+    if (!invert && backSector && s_skyFlatToTexture.contains(backSector->m_ceilingTextureName)) {
+        texture = s_skyFlatToTexture[backSector->m_ceilingTextureName];
+        sky = true;
+    } else if(invert && frontSector && s_skyFlatToTexture.contains(frontSector->m_ceilingTextureName)) {
+        texture = s_skyFlatToTexture[frontSector->m_ceilingTextureName];
+        sky = true;
+    }
+    if (texture != "-") {
+        std::shared_ptr<Texture> tex = manager->getTexture(texture).m_texture;
         glm::vec2 texOffset = {frontSide->m_xOffset, upperUnpegged ? frontSide->m_yOffset : -frontSide->m_yOffset};
 
-        bool invert = frontSector->m_ceilingHeight < backSector->m_ceilingHeight;
 
         WallResult mesh = wallFromHeight(invert ? frontSector->m_ceilingHeight : backSector->m_ceilingHeight,
                                          invert ? backSector->m_ceilingHeight : frontSector->m_ceilingHeight,
@@ -310,16 +328,24 @@ std::vector<WallResult> Mesher::wallsFromLinedef(const wad::Linedef& linedef) {
             mesh.m_ceilingSector = frontSector ? frontSide->m_sectorNumber : -1;
         }
 
-        assignMaterial(mesh, tex);
+        assignMaterial(mesh, tex, sky);
 
         meshes.push_back(mesh);
     }
 
-    if (/*frontSector->m_ceilingHeight <= backSector->m_ceilingHeight && */ backSide->m_upperTextureName != "-") {
-        std::shared_ptr<Texture> tex = manager->getTexture(backSide->m_upperTextureName).m_texture;
+    texture = backSide->m_upperTextureName;
+    sky = false;
+    invert = frontSector->m_ceilingHeight > backSector->m_ceilingHeight;
+    if (!invert && frontSector && s_skyFlatToTexture.contains(frontSector->m_ceilingTextureName)) {
+        texture = s_skyFlatToTexture[frontSector->m_ceilingTextureName];
+        sky = true;
+    } else if(invert && backSector && s_skyFlatToTexture.contains(backSector->m_ceilingTextureName)) {
+        texture = s_skyFlatToTexture[backSector->m_ceilingTextureName];
+        sky = true;
+    }
+    if (texture != "-") {
+        std::shared_ptr<Texture> tex = manager->getTexture(texture).m_texture;
         glm::vec2 texOffset = {backSide->m_xOffset, upperUnpegged ? backSide->m_yOffset : -backSide->m_yOffset};
-
-        bool invert = frontSector->m_ceilingHeight > backSector->m_ceilingHeight;
 
         WallResult mesh = wallFromHeight(invert ? backSector->m_ceilingHeight : frontSector->m_ceilingHeight,
                                          invert ? frontSector->m_ceilingHeight : backSector->m_ceilingHeight,
@@ -344,16 +370,24 @@ std::vector<WallResult> Mesher::wallsFromLinedef(const wad::Linedef& linedef) {
             mesh.m_ceilingSector = backSector ? backSide->m_sectorNumber : -1;
         }
 
-        assignMaterial(mesh, tex);
+        assignMaterial(mesh, tex, sky);
 
         meshes.push_back(mesh);
     }
 
-    if (/*frontSector->m_floorHeight <= backSector->m_floorHeight && */ frontSide->m_lowerTextureName != "-") {
-        std::shared_ptr<Texture> tex = manager->getTexture(frontSide->m_lowerTextureName).m_texture;
+    texture = frontSide->m_lowerTextureName;
+    sky = false;
+    invert = frontSector->m_floorHeight > backSector->m_floorHeight;
+    if (!invert && backSector && s_skyFlatToTexture.contains(backSector->m_floorTextureName)) {
+        texture = s_skyFlatToTexture[backSector->m_floorTextureName];
+        sky = true;
+    } else if(invert && frontSector && s_skyFlatToTexture.contains(frontSector->m_floorTextureName)) {
+        texture = s_skyFlatToTexture[frontSector->m_floorTextureName];
+        sky = true;
+    }
+    if (texture != "-") {
+        std::shared_ptr<Texture> tex = manager->getTexture(texture).m_texture;
         glm::vec2 texOffset = {frontSide->m_xOffset, frontSide->m_yOffset};
-
-        bool invert = frontSector->m_floorHeight > backSector->m_floorHeight;
 
         WallResult mesh = wallFromHeight(invert ? backSector->m_floorHeight : frontSector->m_floorHeight,
                                          invert ? frontSector->m_floorHeight : backSector->m_floorHeight,
@@ -378,16 +412,24 @@ std::vector<WallResult> Mesher::wallsFromLinedef(const wad::Linedef& linedef) {
             mesh.m_ceilingSector = backSector ? backSide->m_sectorNumber : -1;
         }
 
-        assignMaterial(mesh, tex);
+        assignMaterial(mesh, tex, sky);
 
         meshes.push_back(mesh);
     }
 
-    if (/*frontSector->m_floorHeight >= backSector->m_floorHeight && */ backSide->m_lowerTextureName != "-") {
-        std::shared_ptr<Texture> tex = manager->getTexture(backSide->m_lowerTextureName).m_texture;
+    texture = backSide->m_lowerTextureName;
+    sky = false;
+    invert = frontSector->m_floorHeight < backSector->m_floorHeight;
+    if (!invert && frontSector && s_skyFlatToTexture.contains(frontSector->m_floorTextureName)) {
+        texture = s_skyFlatToTexture[frontSector->m_floorTextureName];
+        sky = true;
+    } else if(invert && backSector && s_skyFlatToTexture.contains(backSector->m_floorTextureName)) {
+        texture = s_skyFlatToTexture[backSector->m_floorTextureName];
+        sky = true;
+    }
+    if (texture != "-") {
+        std::shared_ptr<Texture> tex = manager->getTexture(texture).m_texture;
         glm::vec2 texOffset = {backSide->m_xOffset, backSide->m_yOffset}; //check this for bugs
-
-        bool invert = frontSector->m_floorHeight < backSector->m_floorHeight;
 
         WallResult mesh = wallFromHeight(invert ? frontSector->m_floorHeight : backSector->m_floorHeight,
                                          invert ? backSector->m_floorHeight : frontSector->m_floorHeight,
@@ -412,7 +454,7 @@ std::vector<WallResult> Mesher::wallsFromLinedef(const wad::Linedef& linedef) {
             mesh.m_ceilingSector = frontSector ? frontSide->m_sectorNumber : -1;
         }
 
-        assignMaterial(mesh, tex);
+        assignMaterial(mesh, tex, sky);
 
         meshes.push_back(mesh);
     }
@@ -439,7 +481,7 @@ std::vector<WallResult> Mesher::wallsFromLinedef(const wad::Linedef& linedef) {
 
         mesh.m_floorSector = frontSide->m_sectorNumber;
 
-        assignMaterial(mesh, tex);
+        assignMaterial(mesh, tex, false);
 
         meshes.push_back(mesh);
     }
@@ -466,7 +508,7 @@ std::vector<WallResult> Mesher::wallsFromLinedef(const wad::Linedef& linedef) {
 
         mesh.m_floorSector = backSide->m_sectorNumber;
 
-        assignMaterial(mesh, tex);
+        assignMaterial(mesh, tex, false);
 
         meshes.push_back(mesh);
     }
@@ -493,19 +535,23 @@ std::pair<GroundResult, GroundResult> Mesher::makeGroundResult(std::shared_ptr<D
     resultCeiling.m_height = sector.m_ceilingHeight;
 
     if (sector.m_floorTextureName != "-") {
-        bool sky = sector.m_floorTextureName == "F_SKY1";
-        assignMaterial(resultFloor, WadManager::get()->getTexture(sector.m_floorTextureName).m_texture, sky);
+        std::string textureName = sector.m_floorTextureName;
+        bool sky = s_skyFlatToTexture.contains(textureName);
         if (sky) {
-            meshFloor->m_kind = DoomMesh::Kind::SkyCeiling;
+            meshFloor->m_kind = DoomMesh::Kind::SkyFloor;
+            textureName = s_skyFlatToTexture.at(textureName);
         }
+        assignMaterial(resultFloor, WadManager::get()->getTexture(textureName).m_texture, sky);
     }
 
     if (sector.m_ceilingTextureName != "-") {
-        bool sky = sector.m_ceilingTextureName == "F_SKY1";
-        assignMaterial(resultCeiling, WadManager::get()->getTexture(sector.m_ceilingTextureName).m_texture, sky);
+        std::string textureName = sector.m_ceilingTextureName;
+        bool sky = s_skyFlatToTexture.contains(textureName);
         if (sky) {
             meshCeiling->m_kind = DoomMesh::Kind::SkyCeiling;
+            textureName = s_skyFlatToTexture.at(textureName);
         }
+        assignMaterial(resultCeiling, WadManager::get()->getTexture(textureName).m_texture, sky);
     }
 
     return {resultFloor, resultCeiling};
@@ -544,7 +590,7 @@ OptimizedWalls Mesher::optimizeWalls(std::vector<WallResult> meshes) {
             continue;
 
         WallResult res;
-        std::shared_ptr<DoomMesh> mesh = std::make_shared<DoomMesh>(DoomMesh::Kind::Wall);
+        std::shared_ptr<DoomMesh> mesh = std::make_shared<DoomMesh>(vec.front().m_mesh->getKind());
         res.m_mesh = mesh;
         res.m_material = vec.front().m_material;
 
