@@ -118,7 +118,6 @@ private:
 struct GroundResult {
     std::shared_ptr<DoomMesh> m_mesh = nullptr;
     std::shared_ptr<Material> m_material = nullptr;
-    int64_t m_sector = -1;
     int m_height;
     bool m_ceiling;
 };
@@ -163,7 +162,7 @@ private:
                               bool inverted);
 
     void assignMaterial(WallResult& res, std::shared_ptr<Texture> tex);
-    void assignMaterial(GroundResult& res, std::shared_ptr<Texture> tex);
+    void assignMaterial(GroundResult& res, std::shared_ptr<Texture> tex, bool sky);
 
     std::pair<GroundResult, GroundResult> makeGroundResult(std::shared_ptr<DoomMesh> meshFloor, int sectorIdx);
     OptimizedWalls optimizeWalls(std::vector<WallResult> meshes);
@@ -183,8 +182,10 @@ private:
     const wad::Map& m_map;
     const doom::Map& m_dmap;
     ankerl::unordered_dense::map<Texture*, std::shared_ptr<Material>> m_cachedMaterials;
+    ankerl::unordered_dense::map<std::string, std::shared_ptr<Texture>> m_cachedSkyboxes;
     ankerl::unordered_dense::set<uint32_t> m_movingSectors;
     Buffer m_sectorBuffer;
 
     std::shared_ptr<Shader> m_vs = nullptr, m_ps = nullptr;
+    std::shared_ptr<Shader> m_skyVs = nullptr, m_skyPs = nullptr;
 };

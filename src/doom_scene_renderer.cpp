@@ -204,7 +204,12 @@ void DoomSceneRenderer::draw() {
 
     // auto cmd = App::get()->getRenderer()->getCommandList();
     nvrhi::ICommandList* cmd = App::get()->getDeviceManager()->getCommandList();
-    SceneConstants con{cam.m_view, cam.m_proj, cam.m_cameraRight, 0};
+    SceneConstants con;
+    con.m_view = cam.m_view;
+    con.m_projection = cam.m_proj;
+    con.m_position = cam.m_cameraPosition;
+    con.m_right = cam.m_cameraRight;
+    con.m_palette = 0;
     m_sceneConstants.write(cmd, &con);
 
     RenderContext ctx{*request.m_scene, cmd};

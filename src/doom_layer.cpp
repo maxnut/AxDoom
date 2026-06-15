@@ -4,7 +4,6 @@
 #include "engine/core/app.hpp"
 #include "engine/core/window.hpp"
 #include "mesher.hpp"
-#include "plane_component.hpp"
 #include "psprite_component.hpp"
 #include "select_layer.hpp"
 #include "wad/wad.hpp"
@@ -106,8 +105,6 @@ void DoomLayer::onInit() {
         auto meshRenderer = staticMesh->addComponent<MeshRenderer>();
         meshRenderer->setMesh(meshRes.m_mesh);
         meshRenderer->setMaterial(meshRes.m_material);
-        auto plane = staticMesh->addComponent<PlaneComponent>();
-        plane->setReferenceSector(m_game->m_map.m_sectors[meshRes.m_sector], meshRes.m_ceiling);
     }
 
     for (const auto& meshRes : walls.m_walls) {

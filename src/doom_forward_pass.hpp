@@ -25,6 +25,7 @@ private:
 
     nvrhi::BindingSetHandle m_sceneBindingSet = nullptr;
     nvrhi::GraphicsPipelineHandle m_pipeline = nullptr;
+    nvrhi::GraphicsPipelineHandle m_skyPipeline = nullptr;
     Buffer m_sceneConstants;
     std::vector<InstanceGroup> m_groups;
 };

@@ -94,14 +94,28 @@ LumpTexture WadManager::getTexture(const std::string& name) {
     if (m_cachedTextures.count(name) > 0)
         return m_cachedTextures.at(name);
 
-    if (name == "TEKWALL4") {
-        int abc = 1 + 1;
-    }
+    size_t width, height;
+    std::string outname;
+    std::vector<uint16_t> data = getTextureAsIndices(name, &width, &height, &outname);
+
+    if (data.empty())
+        return {};
+
+    auto texture =
+        App::get()->getAssetManager()->getTexture((uint8_t*)data.data(), width, height, nvrhi::Format::R16_UINT, 2);
+    LumpTexture entry = {outname, texture};
+    m_cachedTextures.insert({name, entry});
+
+    return entry;
+}
+
+std::vector<uint16_t> WadManager::getTextureAsIndices(const std::string& name, size_t* outWidth, size_t* outHeight, std::string* outName) {
+    assert(m_iwad);
 
     std::vector<uint16_t> data;
     std::string foundName;
-    int width = -1;
-    int height = -1;
+    size_t width = 0;
+    size_t height = 0;
 
     std::string nameUpper = name;
 
@@ -156,15 +170,10 @@ LumpTexture WadManager::getTexture(const std::string& name) {
         }
     }
 
-    if (data.empty())
-        return {};
-
-    auto texture =
-        App::get()->getAssetManager()->getTexture((uint8_t*)data.data(), width, height, nvrhi::Format::R16_UINT, 2);
-    LumpTexture entry = {foundName, texture};
-    m_cachedTextures.insert({name, entry});
-
-    return entry;
+    if(outWidth) *outWidth = width;
+    if(outHeight) *outHeight = height;
+    if(outName) *outName = foundName;
+    return data;
 }
 
 void WadManager::clear() {

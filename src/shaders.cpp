@@ -68,6 +68,7 @@ static std::string s_baseShaderCode = R"(
 cbuffer SceneConstants : register(b0, space1) {
     float4x4 view;
     float4x4 proj;
+    float3 position;
     float3 right;
     uint palette;
 };
@@ -103,18 +104,19 @@ void VSMain(
     float3 pos = i_pos;
     float2 uvs = i_uv;
 
-    if(g_obj.kind == 2) { // floor
+    if(g_obj.kind == 2 || g_obj.kind == 5) { // floor, skyFloor
         float delta = secData.floorHeight - secData.baseFloorHeight;
         pos.y += delta;
         uvs += secData.floorOffset;
     }
-    else if(g_obj.kind == 3) { // ceiling
+    else if(g_obj.kind == 3 || g_obj.kind == 6) { // ceiling
         float delta = secData.ceilingHeight - secData.baseCeilingHeight;
         pos.y += delta;
         uvs += secData.ceilingOffset;
     }
 
-    o_pos = mul(proj, mul(view, mul(g_obj.model, float4(pos, 1))));
+    float4 worldPos = mul(g_obj.model, float4(pos, 1));
+    o_pos = mul(proj, mul(view, worldPos));
     o_uv = uvs;
     o_lightLevel = secData.lightLevel / 256.f;
 }
@@ -156,8 +158,13 @@ void PSMain(
     nointerpolation in float i_lightLevel : TEXCOORD1,
 	out float4 o_col : SV_Target0
 ) {
-    float light = indexLight(linearizeDepth(i_pos.z, 0.01f, 1.f), i_lightLevel);
-    uint colormapIndex = indexColor(frac(i_uv));
+    float lightLevel = i_lightLevel;
+    float2 uvs = i_uv;
+    if(g_obj.kind > 3) { // sky
+        lightLevel = 1;
+    }
+    float light = indexLight(linearizeDepth(i_pos.z, 0.01f, 1.f), lightLevel);
+    uint colormapIndex = indexColor(frac(uvs));
     o_col = indexRGB(colormapIndex, light);
 }
 )";
@@ -169,6 +176,7 @@ static std::string s_instanceShaderCode = R"(
 cbuffer SceneConstants : register(b0) {
     float4x4 view;
     float4x4 proj;
+    float3 position;
     float3 right;
     uint palette;
 };
@@ -259,6 +267,181 @@ void PSMain(
 }
 )";
 
+static std::string s_skyShaderCode = R"(
+#ifndef BINDING_HELPERS_HLSLI
+#define BINDING_HELPERS_HLSLI
+
+#if defined(SPIRV) || defined(TARGET_VULKAN) // Support old-style and new-style platform macros
+
+#define VK_PUSH_CONSTANT [[vk::push_constant]]
+#define VK_BINDING(reg,dset) [[vk::binding(reg,dset)]]
+#define VK_DESCRIPTOR_SET(dset) ,space##dset
+#define VK_IMAGE_FORMAT(format) [[vk::image_format(format)]]
+
+// To use dual-source blending on Vulkan, a pixel shader must specify the same Location but different Index
+// decorations for two outputs. In HLSL, that can only be achieved with explicit attributes.
+// Use on the declarations of pixel shader outputs.
+#define VK_LOCATION(loc) [[vk::location(loc)]]
+#define VK_LOCATION_INDEX(loc,idx) [[vk::location(loc)]] [[vk::index(idx)]]
+
+// Allows RWTexture2D<float4> to map to any compatible type
+// see https://registry.khronos.org/vulkan/specs/latest/html/vkspec.html#formats-without-shader-storage-format
+// shaderStorageImageWriteWithoutFormat and shaderStorageImageReadWithoutFormat 
+#define VK_IMAGE_FORMAT_UNKNOWN [[vk::image_format("unknown")]]
+
+#else
+
+#define VK_PUSH_CONSTANT
+#define VK_BINDING(reg,dset) 
+#define VK_DESCRIPTOR_SET(dset)
+#define VK_IMAGE_FORMAT(format)
+#define VK_LOCATION(loc)
+#define VK_LOCATION_INDEX(loc,idx)
+#define VK_IMAGE_FORMAT_UNKNOWN
+
+#endif
+
+// Helper macro to expand the register and space macros before concatenating tokens.
+// Declares a register space explicitly on DX12 and Vulkan, skips it on DX11.
+#ifdef TARGET_D3D11
+#define REGISTER_HELPER(TY,REG,SPACE) register(TY##REG)
+#else
+#define REGISTER_HELPER(TY,REG,SPACE) register(TY##REG, space##SPACE)
+#endif
+
+// Macros to declare bindings for various resource types in a cross-platform way
+// using register and space indices coming from other preprocessor macros.
+#define REGISTER_CBUFFER(reg,space) REGISTER_HELPER(b,reg,space)
+#define REGISTER_SAMPLER(reg,space) REGISTER_HELPER(s,reg,space)
+#define REGISTER_SRV(reg,space)     REGISTER_HELPER(t,reg,space)
+#define REGISTER_UAV(reg,space)     REGISTER_HELPER(u,reg,space)
+
+// Macro to declare a constant buffer in a cross-platform way, compatible with the VK_PUSH_CONSTANT attribute.
+#ifdef TARGET_D3D11
+#define DECLARE_CBUFFER(ty,name,reg,space) cbuffer c_##name : REGISTER_CBUFFER(reg,space) { ty name; }
+#else
+#define DECLARE_CBUFFER(ty,name,reg,space) ConstantBuffer<ty> name : REGISTER_CBUFFER(reg,space)
+#endif
+
+// Macro to declare a push constant block on Vulkan and a regular cbuffer on other platforms.
+#define DECLARE_PUSH_CONSTANTS(ty,name,reg,space) VK_PUSH_CONSTANT DECLARE_CBUFFER(ty,name,reg,space)
+
+#endif // BINDING_HELPERS_HLSLI
+
+#pragma pack_matrix(column_major)
+
+#define TILED_BAND_SIZE 0.186f
+
+cbuffer SceneConstants : register(b0, space1) {
+    float4x4 view;
+    float4x4 proj;
+    float3 cameraPosition;
+    float3 cameraRight;
+    uint palette;
+};
+
+struct ObjectConstants {
+    float4x4 model;
+    uint32_t kind;
+};
+
+DECLARE_PUSH_CONSTANTS(ObjectConstants, g_obj, 1, 1);
+
+struct SectorData {
+    uint lightLevel;
+    float baseFloorHeight;
+    float baseCeilingHeight;
+    float floorHeight;
+    float ceilingHeight;
+    float2 floorOffset;
+    float2 ceilingOffset;
+};
+StructuredBuffer<SectorData> g_sectorBuf : register(t1);
+
+void VSMain(
+	float3 i_pos : POSITION,
+    float2 i_uv : TEXCOORD0,
+    uint i_sectorIdx : TEXCOORD1,
+	out float4 o_pos : SV_Position,
+    nointerpolation out float2 o_r : TEXCOORD0,
+    out float4 o_p : TEXCOORD1
+) {
+    SectorData secData = g_sectorBuf[i_sectorIdx];
+
+    float3 pos = i_pos;
+
+    if(g_obj.kind == 2 || g_obj.kind == 5) { // floor, skyFloor
+        float delta = secData.floorHeight - secData.baseFloorHeight;
+        pos.y += delta;
+    }
+    else if(g_obj.kind == 3 || g_obj.kind == 6) { // ceiling, skyCeiling
+        float delta = secData.ceilingHeight - secData.baseCeilingHeight;
+        pos.y += delta;
+    }
+
+    float4x4 transform = mul(proj, mul(view, g_obj.model));
+    float4 forward = float4(
+        transform[0][2],
+        transform[1][2],
+        transform[2][2],
+        transform[3][2]
+    );
+    o_r = float2(atan2(forward.x, forward.z), forward.y / forward.w);
+    o_p = mul(transform, float4(pos, 1));
+    o_pos = o_p;
+}
+
+Texture2D<uint> g_texture : register(t0);
+Texture2D g_palettes : register(t2);
+Texture2D<uint> g_colormaps : register(t3);
+
+uint indexColor(float2 uv) {
+    uint2 texSize;
+    g_texture.GetDimensions(texSize.x, texSize.y);
+    uint2 pixel = uint2(uv * texSize);
+    uint colormapValue = g_texture.Load(int3(pixel, 0));
+    bool transparent = (colormapValue & 0x100) == 0;
+    // if(transparent) discard;
+    return colormapValue & 0xFF;
+}
+
+float4 indexRGB(uint colorIndex) {
+    uint li = 0;
+    uint paletteIndex = g_colormaps.Load(int3(colorIndex, li, 0));
+    return g_palettes.Load(int3(paletteIndex, palette, 0));
+}
+
+float mod(float x, float y)
+{
+    return x - y * floor(x / y);
+}
+
+float2 calculateUVs(float4 p, float2 r) {
+    float2 uv = float2(p.x, p.y) / p.w * float2(1, -1);
+    uv = float2(uv.x - 4.0 * r.x / 3.14159265358, uv.y + 1.0 + r.y);
+    if (uv.y < 0.0) {
+        uv.y = abs(mod(-uv.y + TILED_BAND_SIZE,
+                       TILED_BAND_SIZE * 2.0) - TILED_BAND_SIZE);
+    } else if (uv.y >= 2.0) {
+        uv.y = abs(mod(uv.y - 2.0 + TILED_BAND_SIZE,
+                       TILED_BAND_SIZE * 2.0) - TILED_BAND_SIZE);
+    } else if (uv.y >= 1.0) {
+        uv.y = 1.0 - uv.y;
+    }
+    return uv;
+}
+
+void PSMain(
+	in float4 i_pos : SV_Position,
+    nointerpolation in float2 i_r : TEXCOORD0,
+    in float4 i_p : TEXCOORD1,
+	out float4 o_col : SV_Target0
+) {
+    float2 uvs = calculateUVs(i_p, i_r);
+    uint colormapIndex = indexColor(frac(uvs));
+    o_col = indexRGB(colormapIndex);
+}
+)";
 
 std::shared_ptr<Shader> Shaders::getBaseVertexShader() {
     static std::shared_ptr<Shader> instance = App::get()->getAssetManager()->getShaderFromCode(s_baseShaderCode, "VSMain", ShaderType::Vertex, ShaderLanguage::HLSL);
@@ -277,5 +460,15 @@ std::shared_ptr<Shader> Shaders::getInstanceVertexShader() {
 
 std::shared_ptr<Shader> Shaders::getInstancePixelShader() {
     static std::shared_ptr<Shader> instance = App::get()->getAssetManager()->getShaderFromCode(s_instanceShaderCode, "PSMain", ShaderType::Pixel, ShaderLanguage::HLSL);
+    return instance;
+}
+
+std::shared_ptr<Shader> Shaders::getSkyVertexShader() {
+    static std::shared_ptr<Shader> instance = App::get()->getAssetManager()->getShaderFromCode(s_skyShaderCode, "VSMain", ShaderType::Vertex, ShaderLanguage::HLSL);
+    return instance;
+}
+
+std::shared_ptr<Shader> Shaders::getSkyPixelShader() {
+    static std::shared_ptr<Shader> instance = App::get()->getAssetManager()->getShaderFromCode(s_skyShaderCode, "PSMain", ShaderType::Pixel, ShaderLanguage::HLSL);
     return instance;
 }

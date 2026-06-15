@@ -36,6 +36,7 @@ public:
     const std::vector<wad::Switch>& getSwitchList();
 
     LumpTexture getTexture(const std::string& name);
+    std::vector<uint16_t> getTextureAsIndices(const std::string& name, size_t* outWidth = nullptr, size_t* outHeight = nullptr, std::string* outName = nullptr);
     uint64_t getWadHash() const;
 
     std::shared_ptr<Texture> getPalettesTexture();

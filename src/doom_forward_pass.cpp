@@ -8,6 +8,7 @@
 #include "instance_group.hpp"
 #include "nvrhi/nvrhi.h"
 #include "nvrhi/utils.h"
+#include "shaders.hpp"
 #include <algorithm>
 
 struct DoomPushConstants {
@@ -78,12 +79,14 @@ void DoomForwardPass::draw(const RenderContext& ctx) {
 
         auto set = getMaterialSet(entry.m_material);
 
-        if (!state.pipeline) {
+        DoomMesh* doomMesh = (DoomMesh*)entry.m_mesh;
+
+        if (doomMesh->getKind() <= DoomMesh::Kind::Ceiling) {
             if (!m_pipeline) {
                 nvrhi::InputLayoutHandle inputLayout = App::get()->getDeviceManager()->getDevice()->createInputLayout(
                     DoomVertex::attributes.data(),
                     uint32_t(DoomVertex::attributes.size()),
-                    entry.m_material->getVertexShader()->getHandle());
+                    Shaders::getBaseVertexShader()->getHandle());
 
                 nvrhi::GraphicsPipelineDesc pDesc;
                 pDesc.setPrimType(nvrhi::PrimitiveType::TriangleList);
@@ -93,8 +96,8 @@ void DoomForwardPass::draw(const RenderContext& ctx) {
                 pDesc.bindingLayouts.push_back(set->getLayout());
                 pDesc.bindingLayouts.push_back(m_sceneBindingSet->getLayout());
                 pDesc.setInputLayout(inputLayout)
-                    .setVertexShader(entry.m_material->getVertexShader()->getHandle())
-                    .setPixelShader(entry.m_material->getPixelShader()->getHandle());
+                    .setVertexShader(Shaders::getBaseVertexShader()->getHandle())
+                    .setPixelShader(Shaders::getBasePixelShader()->getHandle());
 
                 nvrhi::FramebufferInfo fbInfo;
                 fbInfo.sampleCount = 1;
@@ -104,6 +107,32 @@ void DoomForwardPass::draw(const RenderContext& ctx) {
                 m_pipeline = App::get()->getDeviceManager()->getDevice()->createGraphicsPipeline(pDesc, fbInfo);
             }
             state.pipeline = m_pipeline;
+        } else {
+            if (!m_skyPipeline) {
+                nvrhi::InputLayoutHandle inputLayout = App::get()->getDeviceManager()->getDevice()->createInputLayout(
+                    DoomVertex::attributes.data(),
+                    uint32_t(DoomVertex::attributes.size()),
+                    Shaders::getSkyVertexShader()->getHandle());
+
+                nvrhi::GraphicsPipelineDesc pDesc;
+                pDesc.setPrimType(nvrhi::PrimitiveType::TriangleList);
+                pDesc.renderState.depthStencilState.enableDepthTest();
+                pDesc.renderState.depthStencilState.enableDepthWrite();
+                pDesc.renderState.rasterState.cullMode = nvrhi::RasterCullMode::Back;
+                pDesc.bindingLayouts.push_back(set->getLayout());
+                pDesc.bindingLayouts.push_back(m_sceneBindingSet->getLayout());
+                pDesc.setInputLayout(inputLayout)
+                    .setVertexShader(Shaders::getSkyVertexShader()->getHandle())
+                    .setPixelShader(Shaders::getSkyPixelShader()->getHandle());
+
+                nvrhi::FramebufferInfo fbInfo;
+                fbInfo.sampleCount = 1;
+                fbInfo.sampleQuality = 0;
+                fbInfo.depthFormat = nvrhi::Format::D32;
+                fbInfo.addColorFormat(nvrhi::Format::RGBA8_UNORM);
+                m_skyPipeline = App::get()->getDeviceManager()->getDevice()->createGraphicsPipeline(pDesc, fbInfo);
+            }
+            state.pipeline = m_skyPipeline;
         }
 
         state.vertexBuffers = {{entry.m_mesh->getVertexBuffer(), 0, 0}};
@@ -111,7 +140,7 @@ void DoomForwardPass::draw(const RenderContext& ctx) {
         state.bindings = {set, m_sceneBindingSet};
         cmd->setGraphicsState(state);
 
-        DoomPushConstants pc = {entry.m_model, (uint32_t)((DoomMesh*)entry.m_mesh)->getKind()};
+        DoomPushConstants pc = {entry.m_model, (uint32_t)doomMesh->getKind()};
 
         cmd->setPushConstants(&pc, sizeof(DoomPushConstants));
 

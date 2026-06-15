@@ -6,6 +6,7 @@
 #include "glm/trigonometric.hpp"
 #include "nvrhi/nvrhi.h"
 #include "shaders.hpp"
+#include "sky.hpp"
 #include "wad_manager.hpp"
 #include "wad/types.hpp"
 #include "engine/core/app.hpp"
@@ -44,12 +45,11 @@ static std::unordered_set<int16_t> s_moving{
     49,  50,  55,  101, 102, 103, 111, 112, 113, 122, 127, 131, 133, 135, 137, 140, 158, 159, 160, 161, 162,
     163, 164, 165, 166, 167, 168, 175, 203, 204, 221, 229, 233, 237, 176, 177, 178, 179, 180, 181, 182, 183,
     184, 185, 186, 187, 188, 191, 196, 205, 206, 211, 222, 230, 234, 238, 258, 259, 42,  43,  45,  60,  61,
-    62,  63,  64,  66,  67,  65,  68,  69,  70,  114, 115, 116, 123, 132, 99,  134, 136,
-    2, 3, 4, 5, 6, 8, 10, 16, 19, 22, 25, 30, 36, 37, 38, 40, 44, 53, 54, 56, 57, 58, 59, 108, 109, 110, 119,
-    121, 130, 141, 72, 73, 74, 75, 76, 77, 82, 83, 84, 86, 87, 88, 89, 90, 91, 92, 93, 94, 95, 96, 98, 105,
-    106, 107, 120, 128, 129, 142, 143, 144, 145, 146, 199, 200, 219, 227, 231, 235, 147, 148, 149, 150, 151,
-    152, 256, 257, 155, 201, 202, 212, 220, 228, 232, 236, 24, 46, 47
-};
+    62,  63,  64,  66,  67,  65,  68,  69,  70,  114, 115, 116, 123, 132, 99,  134, 136, 2,   3,   4,   5,
+    6,   8,   10,  16,  19,  22,  25,  30,  36,  37,  38,  40,  44,  53,  54,  56,  57,  58,  59,  108, 109,
+    110, 119, 121, 130, 141, 72,  73,  74,  75,  76,  77,  82,  83,  84,  86,  87,  88,  89,  90,  91,  92,
+    93,  94,  95,  96,  98,  105, 106, 107, 120, 128, 129, 142, 143, 144, 145, 146, 199, 200, 219, 227, 231,
+    235, 147, 148, 149, 150, 151, 152, 256, 257, 155, 201, 202, 212, 220, 228, 232, 236, 24,  46,  47};
 
 static std::unordered_set<int16_t> s_manualDoors{1, 26, 27, 28, 31, 32, 33, 34, 117, 118};
 
@@ -60,6 +60,8 @@ Mesher::Mesher(const wad::Map& map, const doom::Map& dmap, Buffer sectorBuffer)
     auto assetManager = App::get()->getAssetManager();
     m_vs = Shaders::getBaseVertexShader();
     m_ps = Shaders::getBasePixelShader();
+    m_skyVs = Shaders::getSkyVertexShader();
+    m_skyPs = Shaders::getSkyPixelShader();
 
     ankerl::unordered_dense::map<int16_t, std::vector<uint32_t>> tags;
 
@@ -68,10 +70,13 @@ Mesher::Mesher(const wad::Map& map, const doom::Map& dmap, Buffer sectorBuffer)
     }
 
     for (auto& line : map.getLinedefs()) {
-        if(line.m_type == 0) continue;
+        if (line.m_type == 0)
+            continue;
         bool isGenDoor = !((int)line.m_type < doom::GenLockedBase || (int)line.m_type >= doom::GenCeilingBase);
-        if (s_moving.contains(line.m_type) || (line.m_type >= doom::GenCrusherBase) || (isGenDoor && line.m_sectorTag != 0)) {
-            if(!tags.contains(line.m_sectorTag)) continue;
+        if (s_moving.contains(line.m_type) || (line.m_type >= doom::GenCrusherBase) ||
+            (isGenDoor && line.m_sectorTag != 0)) {
+            if (!tags.contains(line.m_sectorTag))
+                continue;
             for (auto& sec : tags.at(line.m_sectorTag))
                 m_movingSectors.insert(sec);
         } else if (line.m_backSidedef != 0xFFFF && (s_manualDoors.contains(line.m_type) || isGenDoor)) {
@@ -125,7 +130,7 @@ WallResult Mesher::wallFromHeight(float floorHeight,
         glm::distance(glm::vec2(start.m_xPosition, start.m_yPosition), glm::vec2(end.m_xPosition, end.m_yPosition));
     float height = std::max(ceilingHeight - floorHeight, 0.f);
 
-    if(height == 0) {
+    if (height == 0) {
         ceilingHeight = floorHeight;
     }
 
@@ -198,13 +203,13 @@ void Mesher::assignMaterial(WallResult& res, std::shared_ptr<Texture> tex) {
     m_cachedMaterials[tex.get()] = material;
 }
 
-void Mesher::assignMaterial(GroundResult& res, std::shared_ptr<Texture> tex) {
+void Mesher::assignMaterial(GroundResult& res, std::shared_ptr<Texture> tex, bool sky) {
     if (m_cachedMaterials.contains(tex.get())) {
         res.m_material = m_cachedMaterials[tex.get()];
         return;
     }
 
-    std::shared_ptr<Material> material = std::make_shared<Material>(m_vs, m_ps);
+    std::shared_ptr<Material> material = std::make_shared<Material>(sky ? m_skyVs : m_vs, sky ? m_skyPs : m_ps);
     material->setTexture("g_texture", tex);
     material->setTexture("g_palettes", WadManager::get()->getPalettesTexture());
     material->setTexture("g_colormaps", WadManager::get()->getColormapTexture());
@@ -487,14 +492,46 @@ std::pair<GroundResult, GroundResult> Mesher::makeGroundResult(std::shared_ptr<D
 
     resultFloor.m_height = sector.m_floorHeight;
     resultCeiling.m_height = sector.m_ceilingHeight;
-    resultFloor.m_sector = sectorIdx;
-    resultCeiling.m_sector = sectorIdx;
 
-    if (sector.m_floorTextureName != "-")
-        assignMaterial(resultFloor, WadManager::get()->getTexture(sector.m_floorTextureName).m_texture);
+    if (sector.m_floorTextureName != "-") {
+        bool sky = sector.m_floorTextureName == "F_SKY1";
+        if (sky) {
+            // meshCeiling->m_kind = DoomMesh::Kind::SkyFloor;
+            // if(auto it = m_cachedSkyboxes.find(sector.m_floorTextureName); it != m_cachedSkyboxes.end()) {
+            //     assignMaterial(resultFloor, it->second, true);
+            // }
+            // else {
+            //     size_t width, height;
+            //     std::vector<uint16_t> indices = WadManager::get()->getTextureAsIndices(sector.m_floorTextureName, &width, &height);
+            //     auto tex = sky::getSkyCubemap(indices, width, height);
+            //     m_cachedSkyboxes.insert({sector.m_floorTextureName, tex});
+            // assignMaterial(resultFloor, tex, true);
+            assignMaterial(resultFloor, WadManager::get()->getTexture(sector.m_floorTextureName).m_texture, true);
+            // }
+        } else {
+            assignMaterial(resultFloor, WadManager::get()->getTexture(sector.m_floorTextureName).m_texture, false);
+        }
+    }
 
-    if (sector.m_ceilingTextureName != "-")
-        assignMaterial(resultCeiling, WadManager::get()->getTexture(sector.m_ceilingTextureName).m_texture);
+    if (sector.m_ceilingTextureName != "-") {
+        bool sky = sector.m_ceilingTextureName == "F_SKY1";
+        if (sky) {
+            meshCeiling->m_kind = DoomMesh::Kind::SkyCeiling;
+            // if (auto it = m_cachedSkyboxes.find(sector.m_ceilingTextureName); it != m_cachedSkyboxes.end()) {
+            //     assignMaterial(resultCeiling, it->second, true);
+            // } else {
+            //     size_t width, height;
+            //     std::vector<uint16_t> indices =
+            //         WadManager::get()->getTextureAsIndices(sector.m_ceilingTextureName, &width, &height);
+            //     auto tex = sky::getSkyCubemap(indices, width, height);
+            //     m_cachedSkyboxes.insert({sector.m_ceilingTextureName, tex});
+            //     assignMaterial(resultCeiling, tex, true);
+            assignMaterial(resultCeiling, WadManager::get()->getTexture(sector.m_ceilingTextureName).m_texture, true);
+            // }
+        } else {
+            assignMaterial(resultCeiling, WadManager::get()->getTexture(sector.m_ceilingTextureName).m_texture, false);
+        }
+    }
 
     return {resultFloor, resultCeiling};
 }
@@ -554,7 +591,7 @@ OptimizedWalls Mesher::optimizeWalls(std::vector<WallResult> meshes) {
                 entry.m_texResY = oldMesh.m_texResY;
                 entry.m_type = oldMesh.m_wallType;
                 entry.m_unpegged = oldMesh.m_unpegged;
-                entry.m_vertices = { v-4,v-3,v-2,v-1 };
+                entry.m_vertices = {v - 4, v - 3, v - 2, v - 1};
             };
 
             if (m_movingSectors.contains(oldMesh.m_floorSector)) {
@@ -627,9 +664,6 @@ std::vector<GroundResult> Mesher::optimizeGround(std::vector<GroundResult> resul
         result.m_material = vec.at(0).m_material;
         result.m_height = vec.at(0).m_height;
         result.m_ceiling = vec.at(0).m_ceiling;
-        result.m_sector =
-            vec.at(0)
-                .m_sector; // use first sector for height calcs; if we combined correctly, sector choice should not matter
 
         for (const auto& oldGround : vec) {
             for (uint32_t idx : oldGround.m_mesh->getIndices()) {
@@ -639,7 +673,7 @@ std::vector<GroundResult> Mesher::optimizeGround(std::vector<GroundResult> resul
             for (DoomVertex& vert : oldGround.m_mesh->getVertices()) {
                 vert.m_position.y = oldGround.m_height;
                 mesh->getVertices().push_back(vert);
-                if(m_movingSectors.contains(vert.m_sectorIndex)) {
+                if (m_movingSectors.contains(vert.m_sectorIndex)) {
                     sectorsContained.insert(vert.m_sectorIndex);
                 }
             }
