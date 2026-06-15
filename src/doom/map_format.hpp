@@ -90,7 +90,7 @@ public:
     void spawnScroller(Linedef*, int) override;
     void spawnFriction(Linedef*) override {};
     void spawnPusher(Linedef*) override {};
-    void spawnExtra(Linedef*, int) override {};
+    void spawnExtra(Linedef*, int) override;
     void crossSpecialLine(Linedef *, int, Mobj *, bool) override;
     void shootSpecialLine(Mobj *, Linedef *) override;
     bool testActivateLine(Linedef *, Mobj *, int, LineActivation) override { return false; };

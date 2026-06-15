@@ -547,9 +547,9 @@ enum StairType {
     stairBuildUp,
 };
 
-#define STAIR_USE_SPECIALS 1
-#define STAIR_SYNC 2
-#define STAIR_CRUSH 4
+constexpr int STAIR_USE_SPECIALS = 1;
+constexpr int STAIR_SYNC = 2;
+constexpr int STAIR_CRUSH = 4;
 
 enum ElevatorType {
     elevateUp,
@@ -572,5 +572,9 @@ constexpr int TELF_ROTATEBOOM = 0x20;
 constexpr int TELF_ROTATEBOOMINVERSE = 0x40;
 constexpr int TELF_VANILLA = (TELF_SOURCEFOG | TELF_DESTFOG);
 constexpr int TELF_SILENT = (TELF_KEEPORIENTATION | TELF_ROTATEBOOM | TELF_KEEPHEIGHT);
+
+constexpr int PL_SKYFLAT_LINE = (0x80000000);
+constexpr int PL_SKYFLAT_SECTOR = (0x40000000);
+constexpr int PL_SKYFLAT = (PL_SKYFLAT_LINE|PL_SKYFLAT_SECTOR);
 
 }

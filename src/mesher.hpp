@@ -174,6 +174,7 @@ private:
 
     std::vector<const doom::Linedef*> getSectorLinedefsExcludeInner(uint32_t sectorIdx);
     bool isLinedefInSectorExcludeInner(const doom::Linedef& linedef, uint32_t sectorIdx);
+    std::shared_ptr<Texture> tryGetSkyLine(const doom::Sector* sec, const std::string& fallback);
 
 private:
     const doom::Map& m_map;

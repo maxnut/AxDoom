@@ -33,6 +33,7 @@ public:
     int getSafeBlockY(int coord);
 
     void spawnSpecials();
+    void spawnVanillaExtras();
     void createSecnodeList(Mobj* thing, Fixed x, Fixed y);
     void slideMove(Mobj* mo);
     void bounceWall(Mobj* mo);

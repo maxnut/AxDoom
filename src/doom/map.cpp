@@ -447,6 +447,12 @@ void Map::spawnSpecials() {
     for (size_t i = 0; i < m_linedefs.size(); i++) {
         m_game->m_mapFormat->spawnScroller(&m_linedefs[i], i);
     }
+
+    if(m_game->hasDemoCompatibility()) return spawnVanillaExtras();
+
+    for (size_t i = 0; i < m_linedefs.size(); i++) {
+        m_game->m_mapFormat->spawnExtra(&m_linedefs[i], i);
+    }
 }
 
 void Map::loadGLZSegs(Game* game, const wad::Map& map, int type) {
@@ -4016,6 +4022,25 @@ bool Map::teleportMove(Mobj* thing, Fixed x, Fixed y, bool boss) {
     thing->PrevZ = thing->floorz;
 
     return true;
+}
+
+void Map::spawnVanillaExtras() {
+    // allow MBF sky transfers in all complevels
+    if (!m_game->isHeretic()) {
+        for (size_t i = 0; i < m_linedefs.size(); ++i) {
+            switch (m_linedefs[i].special) {
+                const int* id_p;
+
+            case 271: // Regular sky
+            case 272: // Same, only flipped
+                for (Sector* sec : getSectorsForTag(m_linedefs[i].special_args[0])) {
+                    sec->floorsky = i | PL_SKYFLAT_LINE;
+                    sec->ceilingsky = i | PL_SKYFLAT_LINE;
+                }
+                break;
+            }
+        }
+    }
 }
 
 }

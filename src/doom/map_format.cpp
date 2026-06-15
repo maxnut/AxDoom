@@ -7,7 +7,6 @@
 #include "doom/play/floor.hpp"
 #include "doom/play/plat.hpp"
 #include "doom/specials.hpp"
-#include <iostream>
 
 namespace doom {
 
@@ -81,7 +80,8 @@ int DoomMapFormat::pointOnLineSide(Fixed x, Fixed y, const Linedef& line) {
 
 void DoomMapFormat::iterateSpechit(Mobj* thing, Fixed oldx, Fixed oldy) {
     auto& map = m_game->m_map;
-    for (auto& line : map.m_specHits) {
+    for (size_t i = 0; i < map.m_specHits.size(); i++) {
+        auto* line = map.m_specHits[i];
         if (line->special) { // see if the line was crossed
             int oldside = pointOnLineSide(oldx, oldy, *line);
             if (oldside != pointOnLineSide(thing->x, thing->y, *line)) {
@@ -1901,6 +1901,54 @@ int DoomMapFormat::evTeleport(short tid, int tag, Linedef* line, int side, Mobj*
     }
 
     return 0;
+}
+
+void DoomMapFormat::spawnExtra(Linedef* l, int i) {
+    auto& map = m_game->m_map;
+    int sec;
+
+    switch (l->special) {
+    // killough 3/7/98:
+    // support for drawn heights coming from different sector
+    case 242:
+        sec = map.m_sidedefs[l->sidenum[0]].sector->m_sectorIndex;
+        for(Sector* s : map.getSectorsForTag(map.m_linedefs[i].special_args[0]))
+            s->heightsec = sec;
+        break;
+
+    // killough 3/16/98: Add support for setting
+    // floor lighting independently (e.g. lava)
+    case 213:
+        sec = map.m_sidedefs[l->sidenum[0]].sector->m_sectorIndex;
+        for(Sector* s : map.getSectorsForTag(map.m_linedefs[i].special_args[0]))
+            s->floorlightsec = sec;
+        break;
+
+    // killough 4/11/98: Add support for setting
+    // ceiling lighting independently
+    case 261:
+        sec = map.m_sidedefs[l->sidenum[0]].sector->m_sectorIndex;
+        for(Sector* s : map.getSectorsForTag(map.m_linedefs[i].special_args[0]))
+            s->ceilinglightsec = sec;
+        break;
+
+        // killough 10/98:
+        //
+        // Support for sky textures being transferred from sidedefs.
+        // Allows scrolling and other effects (but if scrolling is
+        // used, then the same sector tag needs to be used for the
+        // sky sector, the sky-transfer linedef, and the scroll-effect
+        // linedef). Still requires user to use F_SKY1 for the floor
+        // or ceiling texture, to distinguish floor and ceiling sky.
+
+    case 271: // Regular sky
+    case 272: // Same, only flipped
+        for(Sector* s : map.getSectorsForTag(map.m_linedefs[i].special_args[0])) {
+            s->floorsky = i | PL_SKYFLAT_LINE;
+            s->ceilingsky = i | PL_SKYFLAT_LINE;
+        }
+        break;
+    }
 }
 
 }
