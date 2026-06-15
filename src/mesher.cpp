@@ -6,7 +6,6 @@
 #include "glm/trigonometric.hpp"
 #include "nvrhi/nvrhi.h"
 #include "shaders.hpp"
-#include "sky.hpp"
 #include "wad_manager.hpp"
 #include "wad/types.hpp"
 #include "engine/core/app.hpp"
@@ -495,41 +494,17 @@ std::pair<GroundResult, GroundResult> Mesher::makeGroundResult(std::shared_ptr<D
 
     if (sector.m_floorTextureName != "-") {
         bool sky = sector.m_floorTextureName == "F_SKY1";
+        assignMaterial(resultFloor, WadManager::get()->getTexture(sector.m_floorTextureName).m_texture, sky);
         if (sky) {
-            // meshCeiling->m_kind = DoomMesh::Kind::SkyFloor;
-            // if(auto it = m_cachedSkyboxes.find(sector.m_floorTextureName); it != m_cachedSkyboxes.end()) {
-            //     assignMaterial(resultFloor, it->second, true);
-            // }
-            // else {
-            //     size_t width, height;
-            //     std::vector<uint16_t> indices = WadManager::get()->getTextureAsIndices(sector.m_floorTextureName, &width, &height);
-            //     auto tex = sky::getSkyCubemap(indices, width, height);
-            //     m_cachedSkyboxes.insert({sector.m_floorTextureName, tex});
-            // assignMaterial(resultFloor, tex, true);
-            assignMaterial(resultFloor, WadManager::get()->getTexture(sector.m_floorTextureName).m_texture, true);
-            // }
-        } else {
-            assignMaterial(resultFloor, WadManager::get()->getTexture(sector.m_floorTextureName).m_texture, false);
+            meshFloor->m_kind = DoomMesh::Kind::SkyCeiling;
         }
     }
 
     if (sector.m_ceilingTextureName != "-") {
         bool sky = sector.m_ceilingTextureName == "F_SKY1";
+        assignMaterial(resultCeiling, WadManager::get()->getTexture(sector.m_ceilingTextureName).m_texture, sky);
         if (sky) {
             meshCeiling->m_kind = DoomMesh::Kind::SkyCeiling;
-            // if (auto it = m_cachedSkyboxes.find(sector.m_ceilingTextureName); it != m_cachedSkyboxes.end()) {
-            //     assignMaterial(resultCeiling, it->second, true);
-            // } else {
-            //     size_t width, height;
-            //     std::vector<uint16_t> indices =
-            //         WadManager::get()->getTextureAsIndices(sector.m_ceilingTextureName, &width, &height);
-            //     auto tex = sky::getSkyCubemap(indices, width, height);
-            //     m_cachedSkyboxes.insert({sector.m_ceilingTextureName, tex});
-            //     assignMaterial(resultCeiling, tex, true);
-            assignMaterial(resultCeiling, WadManager::get()->getTexture(sector.m_ceilingTextureName).m_texture, true);
-            // }
-        } else {
-            assignMaterial(resultCeiling, WadManager::get()->getTexture(sector.m_ceilingTextureName).m_texture, false);
         }
     }
 
