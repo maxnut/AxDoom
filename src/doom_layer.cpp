@@ -91,7 +91,7 @@ void DoomLayer::onInit() {
         ps->saveBasePosition();
     }
 
-    Mesher mesher(m_map, m_game->m_map, m_sectorBuffer);
+    Mesher mesher(m_game->m_map, m_sectorBuffer);
 
     // for(size_t i = 0; i < m_map.m_sectors.size(); i++) {
     //     m_shapes.push_back(mesher.detectShapesNew(i));

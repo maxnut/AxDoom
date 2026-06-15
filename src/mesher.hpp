@@ -4,11 +4,10 @@
 #include "doom/map.hpp"
 #include "doom_vertex.hpp"
 #include "engine/render/material.hpp"
-#include "engine/render/mesh.hpp"
 #include "engine/render/texture.hpp"
 #include "glm/ext/vector_float4.hpp"
 #include "split.hpp"
-#include "wad/wad.hpp"
+
 #include <algorithm>
 #include <earcut/earcut.hpp>
 #include <memory>
@@ -52,17 +51,17 @@ struct Shape {
         return false;
     }
 
-    bool contains(const Shape& other, const wad::Map& map) const;
-    bool containsPoint(const glm::vec2& point, const wad::Map& map) const;
+    bool contains(const Shape& other, const doom::Map& map) const;
+    bool containsPoint(const glm::vec2& point, const doom::Map& map) const;
 
     float aabbLeft() const { return m_aabb.x; }
     float aabbRight() const { return m_aabb.z; }
     float aabbBottom() const { return m_aabb.y; }
     float aabbTop() const { return m_aabb.w; }
 
-    std::vector<DoomVertex> getVertices(const wad::Map& map) const;
+    std::vector<DoomVertex> getVertices(const doom::Map& map) const;
 
-    std::vector<uint16_t> m_vertices;
+    std::vector<uint32_t> m_vertices;
     glm::vec4 m_aabb{0.f};
     Kind m_kind = Kind::Shape;
     float m_area = 0.f;
@@ -100,8 +99,6 @@ public:
     std::shared_ptr<Material> m_material = nullptr;
 
 private:
-    int64_t m_frontSector = -1;
-    int64_t m_backSector = -1;
     WallType m_wallType;
     float m_texResY = 0;
     float m_texOffY = 0;
@@ -123,16 +120,16 @@ struct GroundResult {
 };
 
 struct HalfEdge {
-    uint16_t m_from, m_to;
+    uint32_t m_from, m_to;
     size_t m_twin = -1, m_next = -1;
     float m_angle;
-    const wad::Linedef* m_linedef = nullptr;
+    const doom::Linedef* m_linedef = nullptr;
     bool m_visited = false;
 };
 
 struct Graph {
     std::vector<HalfEdge> m_list;
-    ankerl::unordered_dense::map<uint16_t, std::vector<size_t>> m_mapping;
+    ankerl::unordered_dense::map<uint32_t, std::vector<size_t>> m_mapping;
 };
 
 struct OptimizedWalls {
@@ -142,18 +139,18 @@ struct OptimizedWalls {
 
 class Mesher {
 public:
-    Mesher(const wad::Map& map, const doom::Map& dmap, Buffer sectorBuffer);
+    Mesher(const doom::Map& map, Buffer sectorBuffer);
     OptimizedWalls generateWalls();
     std::vector<GroundResult> generateGround();
     std::vector<Shape> detectShapes(int sectorIdx);
 
 private:
-    std::vector<WallResult> wallsFromLinedef(const wad::Linedef& linedef);
+    std::vector<WallResult> wallsFromLinedef(const doom::Linedef& linedef);
 
     WallResult wallFromHeight(float floorHeight,
                               float ceilingHeight,
-                              const wad::Vertex& start,
-                              const wad::Vertex& end,
+                              const doom::Vertex* start,
+                              const doom::Vertex* end,
                               glm::vec2 texRes,
                               glm::vec2 texOff,
                               bool unpegged,
@@ -164,23 +161,22 @@ private:
     void assignMaterial(WallResult& res, std::shared_ptr<Texture> tex, bool sky);
     void assignMaterial(GroundResult& res, std::shared_ptr<Texture> tex, bool sky);
 
-    std::pair<GroundResult, GroundResult> makeGroundResult(std::shared_ptr<DoomMesh> meshFloor, int sectorIdx);
+    std::pair<GroundResult, GroundResult> makeGroundResult(std::shared_ptr<DoomMesh> meshFloor, uint32_t sectorIdx);
     OptimizedWalls optimizeWalls(std::vector<WallResult> meshes);
     std::vector<GroundResult> optimizeGround(std::vector<GroundResult> results);
 
-    Graph buildGraph(int sectorIdx);
+    Graph buildGraph(uint32_t sectorIdx);
     std::vector<std::shared_ptr<ShapeTreeNode>> buildTrees(std::vector<Shape>& shapes);
-    void determineUselessShapes(std::vector<Shape>& shapes, Graph& graph, int sectorIdx);
+    void determineUselessShapes(std::vector<Shape>& shapes, Graph& graph, uint32_t sectorIdx);
     void buildShapesWithHoles(std::shared_ptr<ShapeTreeNode>& tree,
                               std::vector<std::pair<const Shape*, std::vector<const Shape*>>>& res);
     std::shared_ptr<DoomMesh> triangulateShape(const Shape* shape, const std::vector<const Shape*>& holes);
 
-    std::vector<const wad::Linedef*> getSectorLinedefsExcludeInner(int sectorIdx);
-    bool isLinedefInSectorExcludeInner(const wad::Linedef& linedef, int sectorIdx);
+    std::vector<const doom::Linedef*> getSectorLinedefsExcludeInner(uint32_t sectorIdx);
+    bool isLinedefInSectorExcludeInner(const doom::Linedef& linedef, uint32_t sectorIdx);
 
 private:
-    const wad::Map& m_map;
-    const doom::Map& m_dmap;
+    const doom::Map& m_map;
     ankerl::unordered_dense::map<Texture*, std::shared_ptr<Material>> m_cachedMaterials;
     ankerl::unordered_dense::map<std::string, std::shared_ptr<Texture>> m_cachedSkyboxes;
     ankerl::unordered_dense::set<uint32_t> m_movingSectors;

@@ -322,8 +322,10 @@ static int getOffset(Vertex* v1, Vertex* v2) {
 Map::Map(Game* game, const wad::Map& map)
     : m_game(game) {
     m_vertices.reserve(map.getVertices().size());
-    for (auto& wadVtx : map.getVertices())
-        m_vertices.emplace_back(wadVtx);
+    for (size_t i = 0; i < map.getVertices().size(); i++) {
+        auto& wadVtx = map.getVertices()[i];
+        m_vertices.emplace_back(wadVtx).m_index = i;
+    }
 
     m_sectors.reserve(map.getSectors().size());
     for (size_t i = 0; i < map.getSectors().size(); i++) {

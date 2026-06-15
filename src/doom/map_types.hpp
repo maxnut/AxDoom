@@ -26,6 +26,7 @@ struct Vertex {
 
     Fixed m_x = 0, m_y = 0;
     // Fixed m_px, m_py; not sure what this is used for
+    uint32_t m_index = 0;
 };
 
 struct DegenMobj {
