@@ -93,10 +93,9 @@ void InstanceGroup::draw(nvrhi::ICommandList* cmd, nvrhi::GraphicsState& state) 
     else if(m_mobjs.size() > 5000) {
         const BS::multi_future<void> loopFuture = utils::getThreadPool().submit_loop(0, m_mobjs.size(), [&](const size_t i) {
             MobjData& entry = m_mobjs[i];
-            glm::vec3 mpos = {entry.m_mobj->x.toFloat(), entry.m_mobj->z.toFloat(), entry.m_mobj->y.toFloat()};;
-            if(glm::length2(pos - mpos) > 5000 * 5000) return;
             InstanceData& data = m_instances[i];
-            data.m_position = mpos;
+            data.m_position = {entry.m_mobj->x.toFloat(), entry.m_mobj->z.toFloat(), entry.m_mobj->y.toFloat()};;
+            if(glm::length2(pos - data.m_position) > 5000 * 5000) return;
             uint32_t sIdx = entry.m_mobj->subsector ? entry.m_mobj->subsector->sector->m_sectorIndex : 0;
             data.m_sectorIndex = sIdx;
             entry.updateTexture(data);
@@ -106,10 +105,9 @@ void InstanceGroup::draw(nvrhi::ICommandList* cmd, nvrhi::GraphicsState& state) 
     else {
         for(size_t i = 0; i < m_mobjs.size(); i++) {
             MobjData& entry = m_mobjs[i];
-            glm::vec3 mpos = {entry.m_mobj->x.toFloat(), entry.m_mobj->z.toFloat(), entry.m_mobj->y.toFloat()};;
-            if(glm::length2(pos - mpos) > 5000 * 5000) return;
             InstanceData& data = m_instances[i];
-            data.m_position = mpos;
+            data.m_position = {entry.m_mobj->x.toFloat(), entry.m_mobj->z.toFloat(), entry.m_mobj->y.toFloat()};
+            if(glm::length2(pos - data.m_position) > 5000 * 5000) continue;
             uint32_t sIdx = entry.m_mobj->subsector ? entry.m_mobj->subsector->sector->m_sectorIndex : 0;
             data.m_sectorIndex = sIdx;
             entry.updateTexture(data);
