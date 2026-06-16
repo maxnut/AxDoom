@@ -96,6 +96,7 @@ void VSMain(
 	float3 i_pos : POSITION,
     float2 i_uv : TEXCOORD0,
     uint i_sectorIdx : TEXCOORD1,
+    uint i_linedefIdx : TEXCOORD2,
 	out float4 o_pos : SV_Position,
 	out float2 o_uv : TEXCOORD0,
     nointerpolation out float o_lightLevel : TEXCOORD1
@@ -365,6 +366,7 @@ void VSMain(
 	float3 i_pos : POSITION,
     float2 i_uv : TEXCOORD0,
     uint i_sectorIdx : TEXCOORD1,
+    uint i_linedefIdx : TEXCOORD2,
 	out float4 o_pos : SV_Position,
     nointerpolation out float2 o_r : TEXCOORD0,
     out float4 o_p : TEXCOORD1

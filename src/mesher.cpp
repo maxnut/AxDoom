@@ -7,7 +7,6 @@
 #include "nvrhi/nvrhi.h"
 #include "shaders.hpp"
 #include "wad_manager.hpp"
-#include "wad/types.hpp"
 #include "engine/core/app.hpp"
 #include "glm/ext/vector_float2.hpp"
 
@@ -115,8 +114,8 @@ WallResult Mesher::wallFromHeight(float floorHeight,
                                   glm::vec2 texOff,
                                   bool unpegged,
                                   WallType type,
-                                  size_t sectorIdx,
-                                  bool inverted) {
+                                  uint32_t sectorIdx,
+                                  uint32_t linedefIdx) {
     std::shared_ptr<DoomMesh> mesh = std::make_shared<DoomMesh>(DoomMesh::Kind::Wall);
 
     if (type == WallType::MIDDLE_FLOATING) {
@@ -186,7 +185,6 @@ WallResult Mesher::wallFromHeight(float floorHeight,
     res.m_texResY = texRes.y;
     res.m_unpegged = unpegged;
     res.m_wallType = type;
-    res.m_inverted = inverted;
     return res;
 }
 
@@ -271,7 +269,7 @@ std::vector<WallResult> Mesher::wallsFromLinedef(const doom::Linedef& linedef) {
                                              lowerUnpegged,
                                              WallType::MIDDLE,
                                              frontSector->m_sectorIndex,
-                                             false);
+                                             linedef.m_linedefIndex);
             mesh.m_floorHeight = &frontSector->floorheight;
             mesh.m_ceilingHeight = &frontSector->ceilingheight;
             mesh.m_floorSector = frontSector->m_sectorIndex;
@@ -310,7 +308,7 @@ std::vector<WallResult> Mesher::wallsFromLinedef(const doom::Linedef& linedef) {
                            upperUnpegged,
                            WallType::UPPER,
                            frontSector->m_sectorIndex,
-                           invert);
+                           linedef.m_linedefIndex);
         mesh.m_floorHeight = &backSector->ceilingheight;
         mesh.m_ceilingHeight = &frontSector->ceilingheight;
 
@@ -350,7 +348,7 @@ std::vector<WallResult> Mesher::wallsFromLinedef(const doom::Linedef& linedef) {
                            upperUnpegged,
                            WallType::UPPER,
                            backSector->m_sectorIndex,
-                           invert);
+                           linedef.m_linedefIndex);
         mesh.m_floorHeight = &frontSector->ceilingheight;
         mesh.m_ceilingHeight = &backSector->ceilingheight;
 
@@ -390,7 +388,7 @@ std::vector<WallResult> Mesher::wallsFromLinedef(const doom::Linedef& linedef) {
                            lowerUnpegged,
                            WallType::LOWER,
                            frontSector->m_sectorIndex,
-                           invert);
+                           linedef.m_linedefIndex);
         mesh.m_floorHeight = &frontSector->floorheight;
         mesh.m_ceilingHeight = &backSector->floorheight;
 
@@ -430,7 +428,7 @@ std::vector<WallResult> Mesher::wallsFromLinedef(const doom::Linedef& linedef) {
                            lowerUnpegged,
                            WallType::LOWER,
                            backSector->m_sectorIndex,
-                           invert);
+                           linedef.m_linedefIndex);
         mesh.m_floorHeight = &backSector->floorheight;
         mesh.m_ceilingHeight = &frontSector->floorheight;
 
@@ -463,7 +461,7 @@ std::vector<WallResult> Mesher::wallsFromLinedef(const doom::Linedef& linedef) {
                                          lowerUnpegged,
                                          WallType::MIDDLE_FLOATING,
                                          frontSector->m_sectorIndex,
-                                         false);
+                                         linedef.m_linedefIndex);
         mesh.m_floorSector = frontSector->m_sectorIndex;
         mesh.m_ceilingSector = frontSector->m_sectorIndex;
         mesh.m_floorHeight = &frontSector->floorheight;
@@ -490,7 +488,7 @@ std::vector<WallResult> Mesher::wallsFromLinedef(const doom::Linedef& linedef) {
                                          lowerUnpegged,
                                          WallType::MIDDLE_FLOATING,
                                          backSector->m_sectorIndex,
-                                         false);
+                                         linedef.m_linedefIndex);
         mesh.m_floorSector = backSector->m_sectorIndex;
         mesh.m_ceilingSector = backSector->m_sectorIndex;
         mesh.m_floorHeight = &backSector->floorheight;

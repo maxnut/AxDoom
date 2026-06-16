@@ -1,6 +1,6 @@
 #include "doom_vertex.hpp"
 
-std::array<nvrhi::VertexAttributeDesc, 3> DoomVertex::attributes = {
+std::array<nvrhi::VertexAttributeDesc, 4> DoomVertex::attributes = {
     nvrhi::VertexAttributeDesc()
         .setName("POSITION")
         .setFormat(nvrhi::Format::RGB32_FLOAT)
@@ -15,5 +15,10 @@ std::array<nvrhi::VertexAttributeDesc, 3> DoomVertex::attributes = {
         .setName("TEXCOORD1")
         .setFormat(nvrhi::Format::R32_UINT)
         .setOffset(offsetof(DoomVertex, m_sectorIndex))
+        .setElementStride(sizeof(DoomVertex)),
+    nvrhi::VertexAttributeDesc()
+        .setName("TEXCOORD2")
+        .setFormat(nvrhi::Format::R32_UINT)
+        .setOffset(offsetof(DoomVertex, m_linedefIndex))
         .setElementStride(sizeof(DoomVertex)),
 };

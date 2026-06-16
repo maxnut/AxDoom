@@ -16,6 +16,8 @@ void WadManager::loadIWAD(const std::string& path) {
     m_switchList.clear();
     m_colormapTexture = nullptr;
     m_palettesTexture = nullptr;
+    m_textureTable = nullptr;
+    m_spriteTable = nullptr;
 }
 
 void WadManager::loadPWAD(const std::string& path) {
@@ -28,6 +30,8 @@ void WadManager::loadPWAD(const std::string& path) {
     m_switchList.clear();
     m_colormapTexture = nullptr;
     m_palettesTexture = nullptr;
+    m_textureTable = nullptr;
+    m_spriteTable = nullptr;
 }
 
 bool WadManager::hasMaps() {
@@ -101,10 +105,16 @@ LumpTexture WadManager::getTexture(const std::string& name) {
     if (data.empty())
         return {};
 
+    if(!m_textureTable) getTextureTable();
+    size_t index = m_cachedTextures.size();
+
     auto texture =
         App::get()->getAssetManager()->getTexture((uint8_t*)data.data(), width, height, nvrhi::Format::R16_UINT, 2);
-    LumpTexture entry = {outname, texture};
+    LumpTexture entry = {outname, texture, index};
     m_cachedTextures.insert({name, entry});
+
+    nvrhi::BindingSetItem item = nvrhi::BindingSetItem::Texture_SRV(index, texture->getHandle());
+    App::get()->getDeviceManager()->getDevice()->writeDescriptorTable(m_textureTable, item);
 
     return entry;
 }
@@ -182,6 +192,8 @@ void WadManager::clear() {
     m_switchList.clear();
     m_colormapTexture = nullptr;
     m_palettesTexture = nullptr;
+    m_textureTable = nullptr;
+    m_spriteTable = nullptr;
 
     if (m_iwad)
         m_iwad.reset();
@@ -254,17 +266,6 @@ const std::vector<wad::Switch>& WadManager::getSwitchList() {
         m_switchList.insert(m_switchList.begin(), defaultSwitchlist.begin(), defaultSwitchlist.end());
 
     return m_switchList;
-}
-
-uint64_t WadManager::getWadHash() const {
-    uint64_t seed = 0;
-    if (m_iwad) {
-        nvrhi::hash_combine(seed, m_iwad->getPath());
-    }
-    for (auto& wad : m_pwads) {
-        nvrhi::hash_combine(seed, wad.getPath());
-    }
-    return seed;
 }
 
 std::vector<uint16_t> WadManager::getTextureAsIndices(wad::Wad& source, wad::MapTexture& texture) {
@@ -383,3 +384,44 @@ std::shared_ptr<Texture> WadManager::getColormapTexture() {
 
     return m_colormapTexture;
 }
+
+nvrhi::DescriptorTableHandle WadManager::getSpriteTable() {
+    if(m_spriteTable) return m_spriteTable;
+
+    auto device = App::get()->getDeviceManager()->getDevice();
+    auto& sprites = getSprites();
+
+    nvrhi::BindlessLayoutDesc bindlessDesc;
+    bindlessDesc.setVisibility(nvrhi::ShaderType::All);
+    bindlessDesc.setMaxCapacity(sprites.size());
+    bindlessDesc.addRegisterSpace(nvrhi::BindingLayoutItem::Texture_SRV(0));
+    auto bindlessLayout = device->createBindlessLayout(bindlessDesc);
+    m_spriteTable = device->createDescriptorTable(bindlessLayout);
+
+    for (size_t i = 0; i < sprites.size(); i++) {
+        nvrhi::BindingSetItem item = nvrhi::BindingSetItem::Texture_SRV(i, sprites[i].m_texture->getHandle());
+        device->writeDescriptorTable(m_spriteTable, item);
+    }
+
+    return m_spriteTable;
+}
+
+nvrhi::DescriptorTableHandle WadManager::getTextureTable() {
+    if(m_textureTable) return m_textureTable;
+    auto device = App::get()->getDeviceManager()->getDevice();
+
+    size_t maxCapacity = !m_iwad ? 0 : m_iwad->getTexture1().m_textures.size() + m_iwad->getTexture2().m_textures.size();
+    for(auto& pwad : m_pwads) {
+        maxCapacity += pwad.getTexture1().m_textures.size() + pwad.getTexture2().m_textures.size();
+    }
+
+    nvrhi::BindlessLayoutDesc bindlessDesc;
+    bindlessDesc.setVisibility(nvrhi::ShaderType::All);
+    bindlessDesc.setMaxCapacity(maxCapacity);
+    bindlessDesc.addRegisterSpace(nvrhi::BindingLayoutItem::Texture_SRV(0));
+    auto bindlessLayout = device->createBindlessLayout(bindlessDesc);
+    m_textureTable = device->createDescriptorTable(bindlessLayout);
+
+    return m_textureTable;
+}
+

@@ -328,8 +328,8 @@ Map::Map(Game* game, const wad::Map& map)
     }
 
     m_sectors.reserve(map.getSectors().size());
-    for (size_t i = 0; i < map.getSectors().size(); i++) {
-        m_sectors.emplace_back(map.getSectors()[i], i);
+    for (uint32_t i = 0; i < map.getSectors().size(); i++) {
+        m_sectors.emplace_back(map.getSectors()[i]).m_sectorIndex = i;
     }
 
     for (Sector& sector : m_sectors) {
@@ -339,7 +339,7 @@ Map::Map(Game* game, const wad::Map& map)
     m_sidedefs.resize(map.getSidedefs().size());
 
     m_linedefs.reserve(map.getLinedefs().size());
-    for (size_t i = 0; i < map.getLinedefs().size(); i++)
+    for (uint32_t i = 0; i < map.getLinedefs().size(); i++)
         m_linedefs.emplace_back(map.getLinedefs()[i], *this).m_linedefIndex = i;
 
     for (size_t i = 0; i < map.getSidedefs().size(); i++) {

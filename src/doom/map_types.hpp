@@ -73,7 +73,7 @@ struct SecNode {
 
 struct Sector {
     Sector() = default;
-    Sector(const wad::Sector& sector, uint32_t idx);
+    Sector(const wad::Sector& sector);
 
     void addLine(Linedef* line);
     void resetSpecial();
@@ -305,7 +305,7 @@ struct Linedef {
     const byte* tranmap = nullptr;
     float alpha = 1.f;
 
-    size_t m_linedefIndex = 0;
+    uint32_t m_linedefIndex = 0;
 };
 
 // line activation

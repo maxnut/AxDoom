@@ -12,7 +12,7 @@ Vertex::Vertex(const wad::Vertex& vertex) {
     m_y = LittleShort(vertex.m_yPosition) << FRACBITS;
 }
 
-Sector::Sector(const wad::Sector& sector, uint32_t idx) {
+Sector::Sector(const wad::Sector& sector) {
     floorheight = LittleShort(sector.m_floorHeight) << FRACBITS;
     ceilingheight = LittleShort(sector.m_ceilingHeight) << FRACBITS;
     lightlevel = LittleShort(sector.m_lightLevel);
@@ -22,7 +22,6 @@ Sector::Sector(const wad::Sector& sector, uint32_t idx) {
         floorpic = WadManager::get()->getTexture(sector.m_floorTextureName);
     if (sector.m_ceilingTextureName != "-")
         ceilingpic = WadManager::get()->getTexture(sector.m_ceilingTextureName);
-    m_sectorIndex = idx;
 }
 
 void Sector::addLine(Linedef* line) {

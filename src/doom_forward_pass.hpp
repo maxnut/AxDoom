@@ -7,7 +7,6 @@
 class DoomForwardPass : public RenderPass {
 public:
     DoomForwardPass(DeviceManager* deviceManager, Buffer sceneConstants);
-    ~DoomForwardPass() { InstanceGroup::clearStaticData(); }
 
     void draw(const RenderContext& ctx) override;
     void compile(glm::vec2 resolution) override;

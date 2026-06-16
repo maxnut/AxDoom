@@ -1,6 +1,7 @@
 #pragma once
 
 #include "engine/render/texture.hpp"
+#include "nvrhi/nvrhi.h"
 #include "wad/wad.hpp"
 
 #include <optional>
@@ -14,6 +15,7 @@ struct SpriteEntry {
 struct LumpTexture {
     std::string m_name;
     std::shared_ptr<Texture> m_texture = nullptr;
+    size_t m_textureTableIndex = 0;
 };
 
 class WadManager {
@@ -36,15 +38,16 @@ public:
     const std::vector<wad::Switch>& getSwitchList();
 
     LumpTexture getTexture(const std::string& name);
-    std::vector<uint16_t> getTextureAsIndices(const std::string& name, size_t* outWidth = nullptr, size_t* outHeight = nullptr, std::string* outName = nullptr);
-    uint64_t getWadHash() const;
 
     std::shared_ptr<Texture> getPalettesTexture();
     std::shared_ptr<Texture> getColormapTexture();
+    nvrhi::DescriptorTableHandle getSpriteTable();
+    nvrhi::DescriptorTableHandle getTextureTable();
 
 private:
     WadManager() = default;
 
+    std::vector<uint16_t> getTextureAsIndices(const std::string& name, size_t* outWidth = nullptr, size_t* outHeight = nullptr, std::string* outName = nullptr);
     std::vector<uint16_t> getTextureAsIndices(wad::Wad& source, wad::MapTexture& texture);
 
 private:
@@ -55,4 +58,6 @@ private:
     std::vector<wad::Switch> m_switchList;
     std::shared_ptr<Texture> m_palettesTexture = nullptr;
     std::shared_ptr<Texture> m_colormapTexture = nullptr;
+    nvrhi::DescriptorTableHandle m_spriteTable = nullptr;
+    nvrhi::DescriptorTableHandle m_textureTable = nullptr;
 };

@@ -155,8 +155,8 @@ private:
                               glm::vec2 texOff,
                               bool unpegged,
                               WallType type,
-                              size_t sectorIdx,
-                              bool inverted);
+                              uint32_t sectorIdx,
+                              uint32_t linedefIdx);
 
     void assignMaterial(WallResult& res, std::shared_ptr<Texture> tex, bool sky);
     void assignMaterial(GroundResult& res, std::shared_ptr<Texture> tex, bool sky);

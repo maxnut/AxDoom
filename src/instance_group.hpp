@@ -36,8 +36,6 @@ public:
 
     void draw(nvrhi::ICommandList* cmd, nvrhi::GraphicsState& state);
 
-    static void clearStaticData();
-
 public:
     std::vector<MobjData> m_mobjs;
     std::vector<InstanceData> m_instances;
@@ -51,7 +49,5 @@ private:
     Buffer m_instanceBuffer;
 
     static std::shared_ptr<Mesh> s_mesh;
-    static nvrhi::DescriptorTableHandle s_textureTable;
-    static uint64_t s_textureTableHash;
     static nvrhi::BindingLayoutHandle s_bindingLayout;
 };

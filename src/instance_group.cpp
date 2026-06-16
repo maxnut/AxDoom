@@ -6,35 +6,11 @@
 #include "wad_manager.hpp"
 
 std::shared_ptr<Mesh> InstanceGroup::s_mesh = nullptr;
-nvrhi::DescriptorTableHandle InstanceGroup::s_textureTable = nullptr;
-uint64_t InstanceGroup::s_textureTableHash = 0;
 nvrhi::BindingLayoutHandle InstanceGroup::s_bindingLayout = nullptr;
-
-void InstanceGroup::clearStaticData() {
-    s_textureTableHash = 0;
-    s_textureTable = nullptr;
-}
 
 InstanceGroup::InstanceGroup(Buffer sectorBuffer, doom::Game* game, nvrhi::BindingSetHandle sceneSet)
     : m_sceneBindingSet(sceneSet) {
     auto device = App::get()->getDeviceManager()->getDevice();
-
-    if (!s_textureTable || s_textureTableHash != WadManager::get()->getWadHash()) {
-        s_textureTableHash = WadManager::get()->getWadHash();
-        auto& sprites = WadManager::get()->getSprites();
-
-        nvrhi::BindlessLayoutDesc bindlessDesc;
-        bindlessDesc.setVisibility(nvrhi::ShaderType::All);
-        bindlessDesc.setMaxCapacity(sprites.size());
-        bindlessDesc.addRegisterSpace(nvrhi::BindingLayoutItem::Texture_SRV(0));
-        auto bindlessLayout = device->createBindlessLayout(bindlessDesc);
-        s_textureTable = device->createDescriptorTable(bindlessLayout);
-
-        for (size_t i = 0; i < sprites.size(); i++) {
-            nvrhi::BindingSetItem item = nvrhi::BindingSetItem::Texture_SRV(i, sprites[i].m_texture->getHandle());
-            device->writeDescriptorTable(s_textureTable, item);
-        }
-    }
 
     if (!s_mesh) {
         s_mesh = std::make_shared<Mesh>();
@@ -73,7 +49,7 @@ InstanceGroup::InstanceGroup(Buffer sectorBuffer, doom::Game* game, nvrhi::Bindi
     pipelineDesc.setInputLayout(inputLayout).setVertexShader(vs->getHandle()).setPixelShader(ps->getHandle());
     pipelineDesc.addBindingLayout(m_sceneBindingSet->getLayout());
     pipelineDesc.addBindingLayout(s_bindingLayout);
-    pipelineDesc.addBindingLayout(s_textureTable->getLayout());
+    pipelineDesc.addBindingLayout(WadManager::get()->getSpriteTable()->getLayout());
 
     nvrhi::FramebufferInfo info;
     info.sampleCount = 1;
@@ -120,7 +96,7 @@ void InstanceGroup::draw(nvrhi::ICommandList* cmd, nvrhi::GraphicsState& state) 
     state.pipeline = m_pipeline;
     state.vertexBuffers = {{s_mesh->getVertexBuffer(), 0, 0}};
     state.indexBuffer = {s_mesh->getIndexBuffer(), nvrhi::Format::R32_UINT, 0};
-    state.bindings = {m_sceneBindingSet, m_bindingSet, s_textureTable};
+    state.bindings = {m_sceneBindingSet, m_bindingSet, WadManager::get()->getSpriteTable()};
     cmd->setGraphicsState(state);
     nvrhi::DrawArguments args;
     args.setVertexCount(6);
