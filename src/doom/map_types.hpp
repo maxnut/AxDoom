@@ -227,6 +227,8 @@ struct Sidedef {
     int lightlevel_mid = 0;
     int lightlevel_bottom = 0;
     unsigned short flags = 0;
+
+    uint32_t m_index = 0;
 };
 
 //

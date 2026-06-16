@@ -15,7 +15,7 @@ struct SpriteEntry {
 struct LumpTexture {
     std::string m_name;
     std::shared_ptr<Texture> m_texture = nullptr;
-    size_t m_textureTableIndex = 0;
+    uint16_t m_textureTableIndex = 0;
 };
 
 class WadManager {

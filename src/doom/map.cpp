@@ -342,8 +342,8 @@ Map::Map(Game* game, const wad::Map& map)
     for (uint32_t i = 0; i < map.getLinedefs().size(); i++)
         m_linedefs.emplace_back(map.getLinedefs()[i], *this).m_linedefIndex = i;
 
-    for (size_t i = 0; i < map.getSidedefs().size(); i++) {
-        m_sidedefs[i] = Sidedef(map.getSidedefs()[i], *this);
+    for (uint32_t i = 0; i < map.getSidedefs().size(); i++) {
+        (m_sidedefs[i] = Sidedef(map.getSidedefs()[i], *this)).m_index = i;
     }
 
     for (auto& line : m_linedefs) {

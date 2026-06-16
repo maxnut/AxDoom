@@ -10,12 +10,12 @@ public:
     glm::vec3 m_position;
     glm::vec2 m_texCoord;
     uint32_t m_sectorIndex = 0;
-    uint32_t m_linedefIndex = 0; // only useful if mesh is wall, obviously
+    glm::ivec2 m_sideAndTexIndex = {0,0}; // only useful if mesh is wall, obviously
 
     static std::array<nvrhi::VertexAttributeDesc, 4> attributes;
 
     bool operator==(const DoomVertex& other) const {
-        return m_position == other.m_position && m_texCoord == other.m_texCoord && m_sectorIndex == other.m_sectorIndex && m_linedefIndex == other.m_linedefIndex;
+        return m_position == other.m_position && m_texCoord == other.m_texCoord && m_sectorIndex == other.m_sectorIndex && m_sideAndTexIndex == other.m_sideAndTexIndex;
     }
 };
 
@@ -29,7 +29,8 @@ template <> struct hash<DoomVertex> {
         nvrhi::hash_combine(seed, v.m_texCoord.x);
         nvrhi::hash_combine(seed, v.m_texCoord.y);
         nvrhi::hash_combine(seed, v.m_sectorIndex);
-        nvrhi::hash_combine(seed, v.m_linedefIndex);
+        nvrhi::hash_combine(seed, v.m_sideAndTexIndex.x);
+        nvrhi::hash_combine(seed, v.m_sideAndTexIndex.y);
         return seed;
     }
 };

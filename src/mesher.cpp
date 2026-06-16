@@ -6,12 +6,14 @@
 #include "glm/trigonometric.hpp"
 #include "nvrhi/nvrhi.h"
 #include "shaders.hpp"
+#include "split.hpp"
 #include "wad_manager.hpp"
 #include "engine/core/app.hpp"
 #include "glm/ext/vector_float2.hpp"
 
 #include <algorithm>
 #include <cstdint>
+#include <ostream>
 #include <unordered_set>
 
 struct SplitPrepare {
@@ -115,7 +117,7 @@ WallResult Mesher::wallFromHeight(float floorHeight,
                                   bool unpegged,
                                   WallType type,
                                   uint32_t sectorIdx,
-                                  uint32_t linedefIdx) {
+                                  uint32_t sidedefIndex) {
     std::shared_ptr<DoomMesh> mesh = std::make_shared<DoomMesh>(DoomMesh::Kind::Wall);
 
     if (type == WallType::MIDDLE_FLOATING) {
@@ -168,10 +170,20 @@ WallResult Mesher::wallFromHeight(float floorHeight,
     y2 += texOff.y;
     y2 /= texRes.y;
 
-    mesh->addVertex(DoomVertex({start->m_x.toFloat(), floorHeight, start->m_y.toFloat()}, {x1, y1}, sectorIdx));
-    mesh->addVertex(DoomVertex({end->m_x.toFloat(), floorHeight, end->m_y.toFloat()}, {x2, y1}, sectorIdx));
-    mesh->addVertex(DoomVertex({end->m_x.toFloat(), ceilingHeight, end->m_y.toFloat()}, {x2, y2}, sectorIdx));
-    mesh->addVertex(DoomVertex({start->m_x.toFloat(), ceilingHeight, start->m_y.toFloat()}, {x1, y2}, sectorIdx));
+    glm::ivec2 sideAndTextureIndex = {sidedefIndex, 0};
+    if (type == WallType::MIDDLE || type == WallType::MIDDLE_FLOATING)
+        sideAndTextureIndex.y = 1;
+    else if (type == WallType::LOWER)
+        sideAndTextureIndex.y = 2;
+
+    mesh->addVertex(DoomVertex(
+        {start->m_x.toFloat(), floorHeight, start->m_y.toFloat()}, {x1, y1}, sectorIdx, sideAndTextureIndex));
+    mesh->addVertex(
+        DoomVertex({end->m_x.toFloat(), floorHeight, end->m_y.toFloat()}, {x2, y1}, sectorIdx, sideAndTextureIndex));
+    mesh->addVertex(
+        DoomVertex({end->m_x.toFloat(), ceilingHeight, end->m_y.toFloat()}, {x2, y2}, sectorIdx, sideAndTextureIndex));
+    mesh->addVertex(DoomVertex(
+        {start->m_x.toFloat(), ceilingHeight, start->m_y.toFloat()}, {x1, y2}, sectorIdx, sideAndTextureIndex));
 
     mesh->addIndex(2);
     mesh->addIndex(1);
@@ -269,7 +281,7 @@ std::vector<WallResult> Mesher::wallsFromLinedef(const doom::Linedef& linedef) {
                                              lowerUnpegged,
                                              WallType::MIDDLE,
                                              frontSector->m_sectorIndex,
-                                             linedef.m_linedefIndex);
+                                             frontSide->m_index);
             mesh.m_floorHeight = &frontSector->floorheight;
             mesh.m_ceilingHeight = &frontSector->ceilingheight;
             mesh.m_floorSector = frontSector->m_sectorIndex;
@@ -308,7 +320,7 @@ std::vector<WallResult> Mesher::wallsFromLinedef(const doom::Linedef& linedef) {
                            upperUnpegged,
                            WallType::UPPER,
                            frontSector->m_sectorIndex,
-                           linedef.m_linedefIndex);
+                           frontSide->m_index);
         mesh.m_floorHeight = &backSector->ceilingheight;
         mesh.m_ceilingHeight = &frontSector->ceilingheight;
 
@@ -348,7 +360,7 @@ std::vector<WallResult> Mesher::wallsFromLinedef(const doom::Linedef& linedef) {
                            upperUnpegged,
                            WallType::UPPER,
                            backSector->m_sectorIndex,
-                           linedef.m_linedefIndex);
+                           backSide->m_index);
         mesh.m_floorHeight = &frontSector->ceilingheight;
         mesh.m_ceilingHeight = &backSector->ceilingheight;
 
@@ -388,7 +400,7 @@ std::vector<WallResult> Mesher::wallsFromLinedef(const doom::Linedef& linedef) {
                            lowerUnpegged,
                            WallType::LOWER,
                            frontSector->m_sectorIndex,
-                           linedef.m_linedefIndex);
+                           frontSide->m_index);
         mesh.m_floorHeight = &frontSector->floorheight;
         mesh.m_ceilingHeight = &backSector->floorheight;
 
@@ -428,7 +440,7 @@ std::vector<WallResult> Mesher::wallsFromLinedef(const doom::Linedef& linedef) {
                            lowerUnpegged,
                            WallType::LOWER,
                            backSector->m_sectorIndex,
-                           linedef.m_linedefIndex);
+                           backSide->m_index);
         mesh.m_floorHeight = &backSector->floorheight;
         mesh.m_ceilingHeight = &frontSector->floorheight;
 
@@ -461,7 +473,7 @@ std::vector<WallResult> Mesher::wallsFromLinedef(const doom::Linedef& linedef) {
                                          lowerUnpegged,
                                          WallType::MIDDLE_FLOATING,
                                          frontSector->m_sectorIndex,
-                                         linedef.m_linedefIndex);
+                                         frontSide->m_index);
         mesh.m_floorSector = frontSector->m_sectorIndex;
         mesh.m_ceilingSector = frontSector->m_sectorIndex;
         mesh.m_floorHeight = &frontSector->floorheight;
@@ -488,7 +500,7 @@ std::vector<WallResult> Mesher::wallsFromLinedef(const doom::Linedef& linedef) {
                                          lowerUnpegged,
                                          WallType::MIDDLE_FLOATING,
                                          backSector->m_sectorIndex,
-                                         linedef.m_linedefIndex);
+                                         backSide->m_index);
         mesh.m_floorSector = backSector->m_sectorIndex;
         mesh.m_ceilingSector = backSector->m_sectorIndex;
         mesh.m_floorHeight = &backSector->floorheight;

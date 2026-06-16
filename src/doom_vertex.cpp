@@ -18,7 +18,7 @@ std::array<nvrhi::VertexAttributeDesc, 4> DoomVertex::attributes = {
         .setElementStride(sizeof(DoomVertex)),
     nvrhi::VertexAttributeDesc()
         .setName("TEXCOORD2")
-        .setFormat(nvrhi::Format::R32_UINT)
-        .setOffset(offsetof(DoomVertex, m_linedefIndex))
+        .setFormat(nvrhi::Format::RG32_UINT)
+        .setOffset(offsetof(DoomVertex, m_sideAndTexIndex))
         .setElementStride(sizeof(DoomVertex)),
 };

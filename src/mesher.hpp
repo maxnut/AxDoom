@@ -156,7 +156,7 @@ private:
                               bool unpegged,
                               WallType type,
                               uint32_t sectorIdx,
-                              uint32_t linedefIdx);
+                              uint32_t sidedefIndex);
 
     void assignMaterial(WallResult& res, std::shared_ptr<Texture> tex, bool sky);
     void assignMaterial(GroundResult& res, std::shared_ptr<Texture> tex, bool sky);

@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <filesystem>
+#include <stdexcept>
 #include <string>
 
 void WadManager::loadIWAD(const std::string& path) {
@@ -108,9 +109,13 @@ LumpTexture WadManager::getTexture(const std::string& name) {
     if(!m_textureTable) getTextureTable();
     size_t index = m_cachedTextures.size();
 
+    if(index > UINT16_MAX) {
+        throw std::runtime_error("Too many textures!");
+    }
+
     auto texture =
         App::get()->getAssetManager()->getTexture((uint8_t*)data.data(), width, height, nvrhi::Format::R16_UINT, 2);
-    LumpTexture entry = {outname, texture, index};
+    LumpTexture entry = {outname, texture, (uint16_t)index};
     m_cachedTextures.insert({name, entry});
 
     nvrhi::BindingSetItem item = nvrhi::BindingSetItem::Texture_SRV(index, texture->getHandle());
