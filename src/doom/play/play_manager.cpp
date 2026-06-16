@@ -22,6 +22,7 @@
 namespace doom {
 
 void PlayManager::tick() {
+    m_game->m_map.mapStart();
     for (auto& pinfo : m_game->m_playerInfo) {
         if (!pinfo.m_player || !pinfo.m_inGame)
             continue;
@@ -29,6 +30,8 @@ void PlayManager::tick() {
     }
 
     runThinkers();
+    m_game->m_map.mapEnd();
+
     m_levelTime++;
 }
 

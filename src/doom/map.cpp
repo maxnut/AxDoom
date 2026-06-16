@@ -4043,4 +4043,8 @@ void Map::spawnVanillaExtras() {
     }
 }
 
+void Map::mapStart() {
+    if(m_tmThing) abort();
+}
+
 }

@@ -40,6 +40,8 @@ public:
     void applyTorque(Mobj* mo);
     void useLines(Player* player);
     void lineAttack(Mobj* t1, Angle angle, Fixed distance, Fixed slope, int damage);
+    void mapStart();
+    void mapEnd() { m_tmThing = nullptr; }
     bool blockLinesIterator(int x, int y, std::function<bool(Linedef&)> func);
     bool blockLinesIterator2(int x, int y, std::function<bool(Linedef&)> func);
     bool blockThingsIterator(int x, int y, std::function<bool(Mobj*)> func);

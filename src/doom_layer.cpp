@@ -29,10 +29,15 @@ void DoomLayer::onInit() {
     auto deviceManager = App::get()->getDeviceManager();
 
     m_sectorData.reserve(m_game->m_map.m_sectors.size());
-    for(auto& sector : m_game->m_map.m_sectors) {
-        m_sectorData.emplace_back(sector.lightlevel, sector.floorheight.toFloat(), sector.ceilingheight.toFloat(), sector.floorheight.toFloat(), sector.ceilingheight.toFloat());
+    for (auto& sector : m_game->m_map.m_sectors) {
+        m_sectorData.emplace_back(sector.lightlevel,
+                                  sector.floorheight.toFloat(),
+                                  sector.ceilingheight.toFloat(),
+                                  sector.floorheight.toFloat(),
+                                  sector.ceilingheight.toFloat());
     }
-    m_sectorBuffer = deviceManager->getStructuredBuffer<SectorData>(m_game->m_map.m_sectors.size(), m_sectorData.data());
+    m_sectorBuffer =
+        deviceManager->getStructuredBuffer<SectorData>(m_game->m_map.m_sectors.size(), m_sectorData.data());
 
     m_camera = m_scene.addGameObject();
     auto cameraComponent = m_camera->addComponent<CameraComponent>();
@@ -42,9 +47,11 @@ void DoomLayer::onInit() {
 
     std::vector<doom::Mobj*> mobjs;
     for (auto& mobj : m_game->m_mobjList) {
-        if(mobj->isTeleportDestination()) continue;
-        else if(auto player = dyn_cast<doom::Player>(mobj)) {
-            if(m_game->getPlayerID(player.get()) != -1) continue;
+        if (mobj->isTeleportDestination())
+            continue;
+        else if (auto player = dyn_cast<doom::Player>(mobj)) {
+            if (m_game->getPlayerID(player.get()) != -1)
+                continue;
         }
         mobjs.push_back(mobj.get());
     }
@@ -56,11 +63,13 @@ void DoomLayer::onInit() {
     };
 
     m_game->m_removeMobjCallback = [&](doom::Mobj* mobj) {
-        for(auto rit = m_sceneRenderer.m_pass->getGroups().rbegin(); rit != m_sceneRenderer.m_pass->getGroups().rend(); rit++) {
+        for (auto rit = m_sceneRenderer.m_pass->getGroups().rbegin(); rit != m_sceneRenderer.m_pass->getGroups().rend();
+             rit++) {
             auto& group = *rit;
 
-            auto it = std::find_if(group.m_mobjs.begin(), group.m_mobjs.end(), [mobj](MobjData& data) {return data.m_mobj == mobj;});
-            if(it != group.m_mobjs.end()) {
+            auto it = std::find_if(
+                group.m_mobjs.begin(), group.m_mobjs.end(), [mobj](MobjData& data) { return data.m_mobj == mobj; });
+            if (it != group.m_mobjs.end()) {
                 int64_t index = std::distance(group.m_mobjs.begin(), it);
                 group.m_mobjs.erase(group.m_mobjs.begin() + index);
                 group.m_instances.erase(group.m_instances.begin() + index);
@@ -150,11 +159,7 @@ void DoomLayer::update() {
 
     doom::Player* pl = m_game->m_playerInfo[m_game->m_consolePlayer].m_player;
     if (pl && input.isKeyPressed(Key::B)) {
-        bool noclip = pl->cheats & doom::CF_NOCLIP;
-        if (!noclip)
-            pl->cheats |= doom::CF_NOCLIP;
-        else
-            pl->cheats &= ~doom::CF_NOCLIP;
+        m_game->m_cheatsManager.noclip();
     }
 
     ankerl::unordered_dense::set<DoomMesh*> resendMeshes;
@@ -163,7 +168,7 @@ void DoomLayer::update() {
         data.m_floorHeight = sector->floorheight.toFloat();
         data.m_ceilingHeight = sector->ceilingheight.toFloat();
         sector->m_split.recalculate();
-        for(auto& mesh : sector->m_split.m_affectedMeshes) {
+        for (auto& mesh : sector->m_split.m_affectedMeshes) {
             resendMeshes.insert(mesh.get());
         }
     }
@@ -178,8 +183,10 @@ void DoomLayer::update() {
         data.m_ceilingOffset = {sector->ceiling_xoffs.toFloat() / 64.f, -sector->ceiling_yoffs.toFloat() / 64.f};
     }
 
-    if(!m_game->m_dirtyHeightSectors.empty() || !m_game->m_dirtyOffsetSectors.empty()) {
-        m_sectorBuffer.write(App::get()->getDeviceManager()->getCommandList(), m_sectorData.data(), m_sectorData.size() * sizeof(SectorData));
+    if (!m_game->m_dirtyHeightSectors.empty() || !m_game->m_dirtyOffsetSectors.empty()) {
+        m_sectorBuffer.write(App::get()->getDeviceManager()->getCommandList(),
+                             m_sectorData.data(),
+                             m_sectorData.size() * sizeof(SectorData));
     }
 
     m_game->m_dirtyHeightSectors.clear();
@@ -188,8 +195,8 @@ void DoomLayer::update() {
     auto& tr = m_camera->getTransform();
     tr.setPosition({m_game->m_viewX.toFloat(), m_game->m_viewZ.toFloat(), m_game->m_viewY.toFloat()});
 
-    float yAng = (90.f - (float)(m_game->m_viewAngle.m_value>>doom::ANGLETOFINESHIFT) * 360.f / doom::FINEANGLES);
-    float xAng = ((float)(m_game->m_viewPitch.m_value>>doom::ANGLETOFINESHIFT) * 360.f / doom::FINEANGLES);
+    float yAng = (90.f - (float)(m_game->m_viewAngle.m_value >> doom::ANGLETOFINESHIFT) * 360.f / doom::FINEANGLES);
+    float xAng = ((float)(m_game->m_viewPitch.m_value >> doom::ANGLETOFINESHIFT) * 360.f / doom::FINEANGLES);
 
     tr.setEulerAngles({xAng, yAng, 0});
 
@@ -223,24 +230,16 @@ void DoomLayer::gui() {
 
     if (!m_canMove) {
         ImGui::Begin("Settings");
-        doom::Player* pl = m_game->m_playerInfo[m_game->m_consolePlayer].m_player;
-        if (pl) {
-            bool noclip = pl->cheats & doom::CF_NOCLIP;
-            if (ImGui::Checkbox("Noclip", &noclip)) {
-                if (noclip)
-                    pl->cheats |= doom::CF_NOCLIP;
-                else
-                    pl->cheats &= ~doom::CF_NOCLIP;
-            }
+        if (ImGui::Button("Massacre")) {
+            m_game->m_cheatsManager.massacre();
+        }
 
-            if (ImGui::Button("Give Weapons")) {
-                for (bool& b : pl->weaponowned)
-                    b = true;
+        if (ImGui::Button("Give Weapons")) {
+            m_game->m_cheatsManager.kfa();
+        }
 
-                for (int& num : pl->ammo) {
-                    num = INT_MAX;
-                }
-            }
+        if (ImGui::Button("Noclip")) {
+            m_game->m_cheatsManager.noclip();
         }
 
         auto window = App::get()->getWindow();

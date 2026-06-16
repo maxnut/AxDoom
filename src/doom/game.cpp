@@ -47,6 +47,7 @@ void Game::loadMap(const wad::Map& map) {
     m_totalKills = 0;
     m_totalItems = 0;
     m_playerStarts.fill({});
+
     m_map = Map(this, map);
     m_map.spawnSpecials();
 
@@ -64,6 +65,8 @@ void Game::loadMap(const wad::Map& map) {
     }
 
     m_playManager.buildMobjThingIDList();
+    
+    m_map.mapEnd();
 
     m_dirtyHeightSectors.reserve(m_map.m_sectors.size() / 2);
     m_dirtyOffsetSectors.reserve(m_map.m_sectors.size() / 2);
