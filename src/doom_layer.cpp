@@ -35,11 +35,12 @@ void DoomLayer::onInit() {
 
         uint32_t floorpic = sector.floorpic.m_textureTableIndex;
         uint32_t ceilingpic = sector.ceilingpic.m_textureTableIndex;
-        if(utils::isSky(sector.floorpic.m_name)) {
+        if (utils::isSky(sector.floorpic.m_name)) {
             floorpic = utils::tryGetFloorSkyLine(m_game->m_map, &sector, sector.floorpic.m_name).m_textureTableIndex;
         }
-        if(utils::isSky(sector.ceilingpic.m_name)) {
-            ceilingpic = utils::tryGetCeilingSkyLine(m_game->m_map, &sector, sector.ceilingpic.m_name).m_textureTableIndex;
+        if (utils::isSky(sector.ceilingpic.m_name)) {
+            ceilingpic =
+                utils::tryGetCeilingSkyLine(m_game->m_map, &sector, sector.ceilingpic.m_name).m_textureTableIndex;
         }
         m_sectorData.emplace_back(m_game->m_map.getFloorLightLevel(&sector),
                                   m_game->m_map.getCeilingLightLevel(&sector),
@@ -50,22 +51,22 @@ void DoomLayer::onInit() {
                                   heightsec.floorheight.toFloat(),
                                   heightsec.ceilingheight.toFloat());
     }
-    m_sectorBuffer =
-        deviceManager->getStructuredBuffer<SectorData>(m_sectorData.size(), m_sectorData.data());
+    m_sectorBuffer = deviceManager->getStructuredBuffer<SectorData>(m_sectorData.size(), m_sectorData.data());
 
     m_sidedefData.resize(m_game->m_map.m_sidedefs.size());
 
     for (size_t i = 0; i < m_game->m_map.m_sidedefs.size(); i++) {
         auto& side = m_game->m_map.m_sidedefs[i];
-        m_sidedefData[i] = {side.toptexture.m_textureTableIndex, side.midtexture.m_textureTableIndex, side.bottomtexture.m_textureTableIndex};
+        m_sidedefData[i] = {side.toptexture.m_textureTableIndex,
+                            side.midtexture.m_textureTableIndex,
+                            side.bottomtexture.m_textureTableIndex};
     }
 
     Mesher mesher(m_game->m_map, m_sectorBuffer);
     OptimizedWalls walls = mesher.generateWalls(m_sidedefData);
     std::vector<GroundResult> ground = mesher.generateGround();
-    
-    m_sidedefBuffer =
-        deviceManager->getStructuredBuffer<SidedefData>(m_sidedefData.size(), m_sidedefData.data());
+
+    m_sidedefBuffer = deviceManager->getStructuredBuffer<SidedefData>(m_sidedefData.size(), m_sidedefData.data());
 
     m_camera = m_scene.addGameObject();
     auto cameraComponent = m_camera->addComponent<CameraComponent>();
@@ -93,7 +94,8 @@ void DoomLayer::onInit() {
     };
 
     m_game->m_removeMobjCallback = [&](doom::Mobj* mobj) {
-        for (auto rit = m_sceneRenderer->m_pass->getGroups().rbegin(); rit != m_sceneRenderer->m_pass->getGroups().rend();
+        for (auto rit = m_sceneRenderer->m_pass->getGroups().rbegin();
+             rit != m_sceneRenderer->m_pass->getGroups().rend();
              rit++) {
             auto& group = *rit;
 
@@ -159,9 +161,9 @@ void DoomLayer::update() {
         m_game->m_cheatsManager.noclip();
     }
 
-	updateWallHeigts();
-	updateSectorData();
-	updateSidedefData();
+    updateWallHeigts();
+    updateSectorData();
+    updateSidedefData();
 
     m_game->m_dirtyHeightSectors.clear();
     m_game->m_dirtyOffsetSectors.clear();
@@ -323,7 +325,7 @@ void DoomLayer::updateSectorData() {
 }
 
 void DoomLayer::updateSidedefData() {
-    for(auto* sidedef : m_game->m_dirtyTextureSidedefs) {
+    for (auto* sidedef : m_game->m_dirtyTextureSidedefs) {
         SidedefData& data = m_sidedefData[sidedef->m_index];
         data.m_topTexture = sidedef->toptexture.m_textureTableIndex;
         data.m_middleTexture = sidedef->midtexture.m_textureTableIndex;
@@ -332,7 +334,7 @@ void DoomLayer::updateSidedefData() {
 
     if (!m_game->m_dirtyTextureSidedefs.empty()) {
         m_sidedefBuffer.write(App::get()->getDeviceManager()->getCommandList(),
-                             m_sidedefData.data(),
-                             m_sidedefData.size() * sizeof(SidedefData));
+                              m_sidedefData.data(),
+                              m_sidedefData.size() * sizeof(SidedefData));
     }
 }
