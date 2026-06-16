@@ -105,10 +105,9 @@ public:
     std::vector<Mobj*>& getMobjsFromThingId(short tid);
 
 private:
-    // P_RunThinkers
     void runThinkers();
-    // P_CleanThinkers
     void cleanThinkers();
+    void updateSpecials();
 
     MobjType findDoomedNum(short type);
     bool isTypeMatch(unsigned doomednum, int type);

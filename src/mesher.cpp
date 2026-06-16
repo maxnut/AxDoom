@@ -1,4 +1,5 @@
 #include "mesher.hpp"
+#include "BS_thread_pool.hpp"
 #include "ankerl/unordered_dense.h"
 #include "doom/specials.hpp"
 #include "glm/common.hpp"
@@ -14,6 +15,7 @@
 
 #include <algorithm>
 #include <cstdint>
+#include <mutex>
 #include <ostream>
 #include <unordered_set>
 
@@ -96,9 +98,7 @@ OptimizedWalls Mesher::generateWalls(std::vector<SidedefData>& sidedefData) {
 
     for (const doom::Linedef& linedef : m_map.m_linedefs) {
         auto vec = wallsFromLinedef(linedef, sidedefData);
-
-        for (const auto& mesh : vec)
-            meshes.push_back(mesh);
+        meshes.insert(meshes.begin(), vec.begin(), vec.end());
     }
 
     return optimizeWalls(meshes);
@@ -829,7 +829,11 @@ std::vector<std::shared_ptr<ShapeTreeNode>> Mesher::buildTrees(std::vector<Shape
 std::vector<GroundResult> Mesher::generateGround() {
     std::vector<GroundResult> meshes;
 
-    for (uint32_t secIdx = 0; secIdx < m_map.m_sectors.size(); secIdx++) {
+    std::mutex mutex;
+
+    // for (uint32_t secIdx = 0; secIdx < m_map.m_sectors.size(); secIdx++) {
+    BS::multi_future<void> future = utils::getThreadPool().submit_loop(0, m_map.m_sectors.size(), [&](const size_t secIdx) {
+        std::vector<GroundResult> local;
         std::vector<Shape> shapes = detectShapes(secIdx);
         auto trees = buildTrees(shapes);
         for (auto& tree : trees) {
@@ -842,11 +846,15 @@ std::vector<GroundResult> Mesher::generateGround() {
                     continue;
                 }
                 auto pair = makeGroundResult(mesh, secIdx);
-                meshes.push_back(pair.first);
-                meshes.push_back(pair.second);
+                local.push_back(pair.first);
+                local.push_back(pair.second);
             }
         }
-    }
+        mutex.lock();
+        meshes.insert(meshes.begin(), local.begin(), local.end());
+        mutex.unlock();
+    });
+    future.wait();
 
     return optimizeGround(meshes);
 }

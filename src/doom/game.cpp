@@ -237,7 +237,7 @@ Game::Game()
             break;
 
         auto tex1 = WadManager::get()->getTexture(sw.m_name1);
-        auto tex2 = WadManager::get()->getTexture(sw.m_name1);
+        auto tex2 = WadManager::get()->getTexture(sw.m_name2);
 
         if (!tex1.m_texture || !tex2.m_texture)
             continue;

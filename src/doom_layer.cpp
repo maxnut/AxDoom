@@ -5,6 +5,7 @@
 #include "engine/core/window.hpp"
 #include "mesher.hpp"
 #include "select_layer.hpp"
+#include "shaders.hpp"
 #include "utils.hpp"
 #include "wad/wad.hpp"
 #include "engine/world/components/camera_component.hpp"
@@ -158,36 +159,13 @@ void DoomLayer::update() {
         m_game->m_cheatsManager.noclip();
     }
 
-    ankerl::unordered_dense::set<DoomMesh*> resendMeshes;
-    for (auto& sector : m_game->m_dirtyHeightSectors) {
-        auto* heightsec = sector->heightsec == -1 ? sector : &m_game->m_map.m_sectors[sector->heightsec];
-        SectorData& data = m_sectorData[sector->m_sectorIndex];
-        data.m_floorHeight = heightsec->floorheight.toFloat();
-        data.m_ceilingHeight = heightsec->ceilingheight.toFloat();
-        sector->m_split.recalculate();
-        for (auto& mesh : sector->m_split.m_affectedMeshes) {
-            resendMeshes.insert(mesh.get());
-        }
-    }
-
-    for (auto& mesh : resendMeshes) {
-        mesh->updateVertices();
-    }
-
-    for (auto& sector : m_game->m_dirtyOffsetSectors) {
-        SectorData& data = m_sectorData[sector->m_sectorIndex];
-        data.m_floorOffset = {sector->floor_xoffs.toFloat() / 64.f, -sector->floor_yoffs.toFloat() / 64.f};
-        data.m_ceilingOffset = {sector->ceiling_xoffs.toFloat() / 64.f, -sector->ceiling_yoffs.toFloat() / 64.f};
-    }
-
-    if (!m_game->m_dirtyHeightSectors.empty() || !m_game->m_dirtyOffsetSectors.empty()) {
-        m_sectorBuffer.write(App::get()->getDeviceManager()->getCommandList(),
-                             m_sectorData.data(),
-                             m_sectorData.size() * sizeof(SectorData));
-    }
+	updateWallHeigts();
+	updateSectorData();
+	updateSidedefData();
 
     m_game->m_dirtyHeightSectors.clear();
     m_game->m_dirtyOffsetSectors.clear();
+    m_game->m_dirtyTextureSidedefs.clear();
 
     auto& tr = m_camera->getTransform();
     tr.setPosition({m_game->m_viewX.toFloat(), m_game->m_viewZ.toFloat(), m_game->m_viewY.toFloat()});
@@ -310,4 +288,51 @@ void DoomLayer::gui() {
     // }
 
     // ImGui::End();
+}
+
+void DoomLayer::updateWallHeigts() {
+    ankerl::unordered_dense::set<DoomMesh*> resendMeshes;
+    for (auto* sector : m_game->m_dirtyHeightSectors) {
+        auto* heightsec = sector->heightsec == -1 ? sector : &m_game->m_map.m_sectors[sector->heightsec];
+        SectorData& data = m_sectorData[sector->m_sectorIndex];
+        data.m_floorHeight = heightsec->floorheight.toFloat();
+        data.m_ceilingHeight = heightsec->ceilingheight.toFloat();
+        sector->m_split.recalculate();
+        for (auto& mesh : sector->m_split.m_affectedMeshes) {
+            resendMeshes.insert(mesh.get());
+        }
+    }
+
+    for (auto* mesh : resendMeshes) {
+        mesh->updateVertices();
+    }
+}
+
+void DoomLayer::updateSectorData() {
+    for (auto* sector : m_game->m_dirtyOffsetSectors) {
+        SectorData& data = m_sectorData[sector->m_sectorIndex];
+        data.m_floorOffset = {sector->floor_xoffs.toFloat() / 64.f, -sector->floor_yoffs.toFloat() / 64.f};
+        data.m_ceilingOffset = {sector->ceiling_xoffs.toFloat() / 64.f, -sector->ceiling_yoffs.toFloat() / 64.f};
+    }
+
+    if (!m_game->m_dirtyHeightSectors.empty() || !m_game->m_dirtyOffsetSectors.empty()) {
+        m_sectorBuffer.write(App::get()->getDeviceManager()->getCommandList(),
+                             m_sectorData.data(),
+                             m_sectorData.size() * sizeof(SectorData));
+    }
+}
+
+void DoomLayer::updateSidedefData() {
+    for(auto* sidedef : m_game->m_dirtyTextureSidedefs) {
+        SidedefData& data = m_sidedefData[sidedef->m_index];
+        data.m_topTexture = sidedef->toptexture.m_textureTableIndex;
+        data.m_middleTexture = sidedef->midtexture.m_textureTableIndex;
+        data.m_bottomTexture = sidedef->bottomtexture.m_textureTableIndex;
+    }
+
+    if (!m_game->m_dirtyTextureSidedefs.empty()) {
+        m_sidedefBuffer.write(App::get()->getDeviceManager()->getCommandList(),
+                             m_sidedefData.data(),
+                             m_sidedefData.size() * sizeof(SidedefData));
+    }
 }

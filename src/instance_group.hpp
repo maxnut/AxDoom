@@ -12,8 +12,6 @@ struct MobjData {
     void updateTexture(InstanceData& instance);
 
     doom::Mobj* m_mobj = nullptr;
-    doom::Spritenum m_prevNum = doom::DOOM_NUMSPRITES;
-    int m_prevFrame = -1;
 };
 
 class InstanceGroup {
@@ -26,7 +24,7 @@ public:
     std::vector<MobjData> m_mobjs;
     std::vector<InstanceData> m_instances;
     
-    static constexpr size_t INSTANCE_SIZE = 1<<14;
+    static constexpr size_t INSTANCE_SIZE = 1<<15;
 
 private:
     nvrhi::BindingSetHandle m_bindingSet = nullptr;

@@ -19,6 +19,10 @@ public:
 	void draw() override;
 	void gui() override;
 
+	void updateWallHeigts();
+	void updateSectorData();
+	void updateSidedefData();
+
 public:
 	Scene m_scene;
 	MapCanvas m_mapCanvas;

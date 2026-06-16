@@ -1,4 +1,5 @@
 #include "utils.hpp"
+#include "BS_thread_pool.hpp"
 #include "ankerl/unordered_dense.h"
 #include "doom/map.hpp"
 #include "doom/specials.hpp"

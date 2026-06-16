@@ -1,8 +1,12 @@
 #include "instance_group.hpp"
+#include "BS_thread_pool.hpp"
 #include "engine/core/app.hpp"
 #include "engine/render/buffer.hpp"
+#include "engine/world/transform.hpp"
+#include "glm/geometric.hpp"
 #include "nvrhi/nvrhi.h"
 #include "shaders.hpp"
+#include "utils.hpp"
 #include "wad_manager.hpp"
 
 std::shared_ptr<Mesh> InstanceGroup::s_mesh = nullptr;
@@ -72,23 +76,44 @@ void InstanceGroup::draw(nvrhi::ICommandList* cmd, nvrhi::GraphicsState& state) 
 
     cmd->clearState();
 
+    doom::Game* game = m_mobjs.front().m_mobj->getGame();
+    glm::vec3 pos = {game->m_viewX.toFloat(), game->m_viewZ.toFloat(), game->m_viewY.toFloat()};
+
     if (m_instances.size() != m_mobjs.size()) {
         m_instances.resize(m_mobjs.size());
-    }
-
-    for (size_t i = 0; i < m_mobjs.size(); i++) {
-        MobjData& entry = m_mobjs[i];
-        InstanceData& data = m_instances[i];
-
-        // if (entry.m_prevFrame != entry.m_mobj->frame || entry.m_prevNum != entry.m_mobj->spritenum) {
+        for (size_t i = 0; i < m_mobjs.size(); i++) {
+            MobjData& entry = m_mobjs[i];
+            InstanceData& data = m_instances[i];
+            data.m_position = {entry.m_mobj->x.toFloat(), entry.m_mobj->z.toFloat(), entry.m_mobj->y.toFloat()};
+            uint32_t sIdx = entry.m_mobj->subsector ? entry.m_mobj->subsector->sector->m_sectorIndex : 0;
+            data.m_sectorIndex = sIdx;
             entry.updateTexture(data);
-        // }
-        entry.m_prevNum = entry.m_mobj->spritenum;
-        entry.m_prevFrame = entry.m_mobj->frame;
-
-        uint32_t sIdx = entry.m_mobj->subsector ? entry.m_mobj->subsector->sector->m_sectorIndex : 0;
-        data.m_position = {entry.m_mobj->x.toFloat(), entry.m_mobj->z.toFloat(), entry.m_mobj->y.toFloat()};
-        data.m_sectorIndex = sIdx;
+        }
+    }
+    else if(m_mobjs.size() > 5000) {
+        const BS::multi_future<void> loopFuture = utils::getThreadPool().submit_loop(0, m_mobjs.size(), [&](const size_t i) {
+            MobjData& entry = m_mobjs[i];
+            glm::vec3 mpos = {entry.m_mobj->x.toFloat(), entry.m_mobj->z.toFloat(), entry.m_mobj->y.toFloat()};;
+            if(glm::length2(pos - mpos) > 5000 * 5000) return;
+            InstanceData& data = m_instances[i];
+            data.m_position = mpos;
+            uint32_t sIdx = entry.m_mobj->subsector ? entry.m_mobj->subsector->sector->m_sectorIndex : 0;
+            data.m_sectorIndex = sIdx;
+            entry.updateTexture(data);
+        });
+        loopFuture.wait();
+    }
+    else {
+        for(size_t i = 0; i < m_mobjs.size(); i++) {
+            MobjData& entry = m_mobjs[i];
+            glm::vec3 mpos = {entry.m_mobj->x.toFloat(), entry.m_mobj->z.toFloat(), entry.m_mobj->y.toFloat()};;
+            if(glm::length2(pos - mpos) > 5000 * 5000) return;
+            InstanceData& data = m_instances[i];
+            data.m_position = mpos;
+            uint32_t sIdx = entry.m_mobj->subsector ? entry.m_mobj->subsector->sector->m_sectorIndex : 0;
+            data.m_sectorIndex = sIdx;
+            entry.updateTexture(data);
+        }
     }
 
     m_instanceBuffer.write(cmd, m_instances.data(), sizeof(InstanceData) * m_mobjs.size());

@@ -30,6 +30,7 @@ void PlayManager::tick() {
     }
 
     runThinkers();
+    updateSpecials();
     m_game->m_map.mapEnd();
 
     m_levelTime++;
@@ -1772,17 +1773,18 @@ std::vector<Sector*> PlayManager::findGenLinSectors(TriggerKind trig, Linedef* l
 void PlayManager::changeSwitchTexture(Linedef* line, int useAgain) {
     /* Rearranged a bit to avoid too much code duplication */
     LumpTexture *texture, *ttop, *tmid, *tbot;
+    Sidedef& side = m_game->m_map.m_sidedefs[line->sidenum[0]];
 
-    ttop = &m_game->m_map.m_sidedefs[line->sidenum[0]].toptexture;
-    tmid = &m_game->m_map.m_sidedefs[line->sidenum[0]].midtexture;
-    tbot = &m_game->m_map.m_sidedefs[line->sidenum[0]].bottomtexture;
+    ttop = &side.toptexture;
+    tmid = &side.midtexture;
+    tbot = &side.bottomtexture;
 
     /* don't zero line->special until after exit switch test */
     if (!m_game->isHexen() && !useAgain)
         line->special = 0;
 
     /* search for a texture to change */
-    texture = NULL;
+    texture = nullptr;
     ButtonWhere position = top;
     size_t i = 0;
     for (; i < m_game->m_switchList.size(); i++) { /* this could be more efficient... */
@@ -1800,9 +1802,11 @@ void PlayManager::changeSwitchTexture(Linedef* line, int useAgain) {
             break;
         }
     }
-    if (texture == NULL)
+    if (texture == nullptr)
         return; /* no switch texture was found to change */
     *texture = m_game->m_switchList[i ^ 1];
+
+    m_game->m_dirtyTextureSidedefs.insert(&side);
 
     // TODO sound
     // DegenMobj* soundorg = nullptr;
@@ -4729,4 +4733,91 @@ int PlayManager::teleportToDestination(Mobj* destination, Linedef* line, Mobj* t
 
     return 1;
 }
+
+void PlayManager::updateSpecials() {
+    if (!m_game->isHexen()) {
+        // Downcount level timer, exit level if elapsed
+        // if (levelTimer == true) {
+        //     TODO levelTimeCount--;
+        //     if (!levelTimeCount)
+        //         G_ExitLevel(0);
+        // }
+
+        // // Check frag counters, if frag limit reached, exit level // Ty 03/18/98
+        // //  Seems like the total frags should be kept in a simple
+        // //  array somewhere, but until they are...
+        // // TODO
+        // if (levelFragLimit == true) // we used -frags so compare count
+        // {
+        //     int k, m, fragcount, exitflag = false;
+        //     for (k = 0; k < g_maxplayers; k++) {
+        //         if (!playeringame[k])
+        //             continue;
+        //         fragcount = 0;
+        //         for (m = 0; m < g_maxplayers; m++) {
+        //             if (!playeringame[m])
+        //                 continue;
+        //             fragcount += (m != k) ? players[k].frags[m] : -players[k].frags[m];
+        //         }
+        //         if (fragcount >= levelFragLimitCount)
+        //             exitflag = true;
+        //         if (exitflag == true)
+        //             break; // skip out of the loop--we're done
+        //     }
+        //     if (exitflag == true)
+        //         G_ExitLevel(0);
+        // }
+    }
+
+    // TODO
+    // // MAP_FORMAT_TODO: needs investigation
+    // if (!map_format.animdefs) {
+    //     // Animate flats and textures globally
+    //     for (anim = anims; anim < lastanim; anim++) {
+    //         for (i = 0; i < anim->numpics; ++i) {
+    //             pic = anim->basepic + ((leveltime / anim->speed + i) % anim->numpics);
+    //             if (anim->istexture)
+    //                 texturetranslation[anim->basepic + i] = pic;
+    //             else
+    //                 flattranslation[anim->basepic + i] = pic;
+    //         }
+    //     }
+    // }
+
+    // Check buttons (retriggerable switches) and change texture on timeout
+    for (size_t i = 0; i < MAXBUTTONS; i++) {
+        if (m_buttonList[i].m_timer) {
+            m_buttonList[i].m_timer--;
+            if (!m_buttonList[i].m_timer) {
+                Sidedef& side = m_game->m_map.m_sidedefs[m_buttonList[i].m_line->sidenum[0]];
+                switch (m_buttonList[i].m_where) {
+                case top:
+                    side.toptexture = *m_buttonList[i].m_switchIdx;
+                    break;
+
+                case middle:
+                    side.midtexture = *m_buttonList[i].m_switchIdx;
+                    break;
+
+                case bottom:
+                    side.bottomtexture = *m_buttonList[i].m_switchIdx;
+                    break;
+                }
+                m_game->m_dirtyTextureSidedefs.insert(&side);
+                if (!m_game->isHexen()) {
+                    /* don't take the address of the switch's sound origin,
+           * unless in a compatibility mode. */
+                    DegenMobj* so = m_buttonList[i].m_soundOrg;
+                    if (m_game->m_comp[comp_sound] || m_game->m_compLevel < prboom_6_compatibility)
+                        /* since the m_buttonList array is usually zeroed out,
+             * button popouts generally appear to come from (0,0) */
+                        so = (DegenMobj*)&m_buttonList[i].m_soundOrg;
+                    // S_StartLineSound(m_buttonList[i].line, so, g_sfx_swtchn); TODO sounds
+                }
+                m_buttonList.fill({});
+            }
+        }
+    }
+}
+
 }

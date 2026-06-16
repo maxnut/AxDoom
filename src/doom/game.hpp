@@ -254,6 +254,7 @@ public:
     Input m_input;
     ankerl::unordered_dense::set<Sector*> m_dirtyHeightSectors;
     ankerl::unordered_dense::set<Sector*> m_dirtyOffsetSectors;
+    ankerl::unordered_dense::set<Sidedef*> m_dirtyTextureSidedefs;
     std::function<void(Mobj*)> m_addMobjCallback = nullptr;
     std::function<void(Mobj*)> m_removeMobjCallback = nullptr;
 

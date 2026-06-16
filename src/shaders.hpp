@@ -39,7 +39,7 @@ struct alignas(4) SidedefData {
 struct alignas(16) InstanceData {
     glm::vec3 m_position;
     float m_pad;
-    glm::vec2 m_size;
+    glm::vec2 m_size{64, 64};
     uint32_t m_textureIndex = 0;
     uint32_t m_sectorIndex = 0;
     bool m_flip = false;
