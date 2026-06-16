@@ -10,25 +10,6 @@
 
 namespace wad { class Map; }
 
-struct alignas(8) SectorData {
-	uint32_t m_lightLevelFloor = 255;
-	uint32_t m_lightLevelCeiling = 255;
-	uint32_t m_floorPic = 0;
-	uint32_t m_ceilingPic = 0;
-	float m_baseFloorHeight = 0;
-	float m_baseCeilingHeight = 0;
-	float m_floorHeight = 0;
-	float m_ceilingHeight = 0;
-	glm::vec2 m_floorOffset;
-	glm::vec2 m_ceilingOffset;
-};
-
-struct alignas(4) SidedefData {
-	uint32_t m_topTexture = 0;
-	uint32_t m_middleTexture = 0;
-	uint32_t m_bottomTexture = 0;
-};
-
 class DoomLayer : public Layer {
 public:
 	DoomLayer(const wad::Map& map);

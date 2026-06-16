@@ -7,6 +7,7 @@
 #include "nvrhi/nvrhi.h"
 #include "shaders.hpp"
 #include "split.hpp"
+#include "utils.hpp"
 #include "wad_manager.hpp"
 #include "engine/core/app.hpp"
 #include "glm/ext/vector_float2.hpp"
@@ -40,11 +41,6 @@ struct SplitPrepare {
     ankerl::unordered_dense::map<std::shared_ptr<DoomMesh>, std::vector<Entry>> m_affected;
 };
 
-static ankerl::unordered_dense::map<std::string, std::string> s_skyFlatToTexture{
-    {"F_SKY1", "SKY1"},
-    {"F_SKY2", "SKY2"},
-    {"F_SKY3", "SKY3"},
-};
 
 static std::unordered_set<int16_t> s_moving{
     133, 135, 137, 99,  134, 136, 195, 174, 210, 209, 7,   9,   14,  15,  18,  20,  21,  23,  29,  41,  71,
@@ -95,11 +91,11 @@ bool pointInsideAABB(const glm::vec4& aabb, const glm::vec2& point) {
     return point.x >= aabb.x && point.x <= aabb.z && point.y >= aabb.y && point.y <= aabb.w;
 }
 
-OptimizedWalls Mesher::generateWalls() {
+OptimizedWalls Mesher::generateWalls(std::vector<SidedefData>& sidedefData) {
     std::vector<WallResult> meshes;
 
     for (const doom::Linedef& linedef : m_map.m_linedefs) {
-        auto vec = wallsFromLinedef(linedef);
+        auto vec = wallsFromLinedef(linedef, sidedefData);
 
         for (const auto& mesh : vec)
             meshes.push_back(mesh);
@@ -201,7 +197,7 @@ WallResult Mesher::wallFromHeight(float floorHeight,
     return res;
 }
 
-std::vector<WallResult> Mesher::wallsFromLinedef(const doom::Linedef& linedef) {
+std::vector<WallResult> Mesher::wallsFromLinedef(const doom::Linedef& linedef, std::vector<SidedefData>& sidedefData) {
     WadManager* manager = WadManager::get();
 
     const doom::Vertex* start = linedef.v1;
@@ -265,11 +261,15 @@ std::vector<WallResult> Mesher::wallsFromLinedef(const doom::Linedef& linedef) {
     std::shared_ptr<Texture> texture = frontSide->toptexture.m_texture;
     bool sky = false;
     bool invert = frontSector->ceilingheight < backSector->ceilingheight;
-    if (!invert && backSector && s_skyFlatToTexture.contains(backSector->ceilingpic.m_name)) {
-        texture = tryGetSkyLine(backSector, backSector->ceilingpic.m_name);
+    if (!invert && backSector && utils::isSky(backSector->ceilingpic.m_name)) {
+        auto l = utils::tryGetSkyLine(m_map, backSector, backSector->ceilingpic.m_name);
+        texture = l.m_texture;
+        sidedefData[frontSide->m_index].m_topTexture = l.m_textureTableIndex;
         sky = true;
-    } else if (invert && frontSector && s_skyFlatToTexture.contains(frontSector->ceilingpic.m_name)) {
-        texture = tryGetSkyLine(frontSector, frontSector->ceilingpic.m_name);
+    } else if (invert && frontSector && utils::isSky(frontSector->ceilingpic.m_name)) {
+        auto l = utils::tryGetSkyLine(m_map, frontSector, frontSector->ceilingpic.m_name);
+        texture = l.m_texture;
+        sidedefData[frontSide->m_index].m_topTexture = l.m_textureTableIndex;
         sky = true;
     }
     if (texture) {
@@ -304,11 +304,15 @@ std::vector<WallResult> Mesher::wallsFromLinedef(const doom::Linedef& linedef) {
     texture = backSide->toptexture.m_texture;
     sky = false;
     invert = frontSector->ceilingheight > backSector->ceilingheight;
-    if (!invert && frontSector && s_skyFlatToTexture.contains(frontSector->ceilingpic.m_name)) {
-        texture = tryGetSkyLine(frontSector, frontSector->ceilingpic.m_name);
+    if (!invert && frontSector && utils::isSky(frontSector->ceilingpic.m_name)) {
+        auto l = utils::tryGetSkyLine(m_map, frontSector, frontSector->ceilingpic.m_name);
+        texture = l.m_texture;
+        sidedefData[backSide->m_index].m_topTexture = l.m_textureTableIndex;
         sky = true;
-    } else if (invert && backSector && s_skyFlatToTexture.contains(backSector->ceilingpic.m_name)) {
-        texture = tryGetSkyLine(backSector, backSector->ceilingpic.m_name);
+    } else if (invert && backSector && utils::isSky(backSector->ceilingpic.m_name)) {
+        auto l = utils::tryGetSkyLine(m_map, backSector, backSector->ceilingpic.m_name);
+        texture = l.m_texture;
+        sidedefData[backSide->m_index].m_topTexture = l.m_textureTableIndex;
         sky = true;
     }
     if (texture) {
@@ -343,11 +347,15 @@ std::vector<WallResult> Mesher::wallsFromLinedef(const doom::Linedef& linedef) {
     texture = frontSide->bottomtexture.m_texture;
     sky = false;
     invert = frontSector->floorheight > backSector->floorheight;
-    if (!invert && backSector && s_skyFlatToTexture.contains(backSector->floorpic.m_name)) {
-        texture = tryGetSkyLine(backSector, backSector->floorpic.m_name);
+    if (!invert && backSector && utils::isSky(backSector->floorpic.m_name)) {
+        auto l = utils::tryGetSkyLine(m_map, backSector, backSector->floorpic.m_name);
+        texture = l.m_texture;
+        sidedefData[frontSide->m_index].m_bottomTexture = l.m_textureTableIndex;
         sky = true;
-    } else if (invert && frontSector && s_skyFlatToTexture.contains(frontSector->floorpic.m_name)) {
-        texture = tryGetSkyLine(frontSector, frontSector->floorpic.m_name);
+    } else if (invert && frontSector && utils::isSky(frontSector->floorpic.m_name)) {
+        auto l = utils::tryGetSkyLine(m_map, frontSector, frontSector->floorpic.m_name);
+        texture = l.m_texture;
+        sidedefData[frontSide->m_index].m_bottomTexture = l.m_textureTableIndex;
         sky = true;
     }
     if (texture) {
@@ -382,11 +390,15 @@ std::vector<WallResult> Mesher::wallsFromLinedef(const doom::Linedef& linedef) {
     texture = backSide->bottomtexture.m_texture;
     sky = false;
     invert = frontSector->floorheight < backSector->floorheight;
-    if (!invert && frontSector && s_skyFlatToTexture.contains(frontSector->floorpic.m_name)) {
-        texture = tryGetSkyLine(frontSector, frontSector->floorpic.m_name);
+    if (!invert && frontSector && utils::isSky(frontSector->floorpic.m_name)) {
+        auto l = utils::tryGetSkyLine(m_map, frontSector, frontSector->floorpic.m_name);
+        texture = l.m_texture;
+        sidedefData[backSide->m_index].m_bottomTexture = l.m_textureTableIndex;
         sky = true;
-    } else if (invert && backSector && s_skyFlatToTexture.contains(backSector->floorpic.m_name)) {
-        texture = tryGetSkyLine(backSector, backSector->floorpic.m_name);
+    } else if (invert && backSector && utils::isSky(backSector->floorpic.m_name)) {
+        auto l = utils::tryGetSkyLine(m_map, backSector, backSector->floorpic.m_name);
+        texture = l.m_texture;
+        sidedefData[backSide->m_index].m_bottomTexture = l.m_textureTableIndex;
         sky = true;
     }
     if (texture) {
@@ -476,9 +488,7 @@ std::vector<WallResult> Mesher::wallsFromLinedef(const doom::Linedef& linedef) {
 std::pair<GroundResult, GroundResult> Mesher::makeGroundResult(std::shared_ptr<DoomMesh> meshFloor,
                                                                uint32_t sectorIdx) {
     GroundResult resultFloor;
-    resultFloor.m_ceiling = false;
     GroundResult resultCeiling;
-    resultCeiling.m_ceiling = true;
 
     resultFloor.m_mesh = meshFloor;
     auto meshCeiling = std::make_shared<DoomMesh>(DoomMesh::Kind::Ceiling);
@@ -495,21 +505,14 @@ std::pair<GroundResult, GroundResult> Mesher::makeGroundResult(std::shared_ptr<D
 
     if (sector.floorpic.m_texture) {
         std::string textureName = sector.floorpic.m_name;
-        if (auto it = s_skyFlatToTexture.find(sector.floorpic.m_name); it != s_skyFlatToTexture.end()) {
+        if (utils::isSky(sector.floorpic.m_name)) {
             meshFloor->m_kind = DoomMesh::Kind::SkyFloor;
-            // if (sector.floorsky & doom::PL_SKYFLAT_LINE) {
-            //     int index = sector.floorsky & ~doom::PL_SKYFLAT_LINE;
-            //     const doom::Sidedef& s = m_map.m_sidedefs[m_map.m_linedefs[index].sidenum[0]];
-            //     assignMaterial(resultFloor, s.toptexture.m_texture, true);
-            // } else {
-            //     assignMaterial(resultCeiling, WadManager::get()->getTexture(it->second).m_texture, true);
-            // }
         }
     }
 
     if (sector.ceilingpic.m_texture) {
         std::string textureName = sector.ceilingpic.m_name;
-        if (auto it = s_skyFlatToTexture.find(sector.ceilingpic.m_name); it != s_skyFlatToTexture.end()) {
+        if (utils::isSky(sector.ceilingpic.m_name)) {
             meshCeiling->m_kind = DoomMesh::Kind::SkyCeiling;
             // if (sector.ceilingsky & doom::PL_SKYFLAT_LINE) {
             //     int index = sector.ceilingsky & ~doom::PL_SKYFLAT_LINE;
@@ -647,7 +650,6 @@ std::vector<GroundResult> Mesher::optimizeGround(std::vector<GroundResult> resul
         ankerl::unordered_dense::set<uint32_t> sectorsContained;
 
         result.m_height = vec.at(0).m_height;
-        result.m_ceiling = vec.at(0).m_ceiling;
 
         for (const auto& oldGround : vec) {
             for (uint32_t idx : oldGround.m_mesh->getIndices()) {
@@ -1053,15 +1055,4 @@ void Mesher::determineUselessShapes(std::vector<Shape>& shapes, Graph& graph, ui
     }
 
     std::erase_if(shapes, [](const Shape& shape) { return shape.m_kind == Shape::Kind::Useless; });
-}
-
-std::shared_ptr<Texture> Mesher::tryGetSkyLine(const doom::Sector* sec, const std::string& fallback) {
-    const doom::Linedef* skyline = nullptr;
-    if (sec->floorsky & doom::PL_SKYFLAT_LINE) {
-        skyline = &m_map.m_linedefs[sec->floorsky & ~doom::PL_SKYFLAT_LINE];
-    } else if (sec->ceilingsky & doom::PL_SKYFLAT_LINE) {
-        skyline = &m_map.m_linedefs[sec->ceilingsky & ~doom::PL_SKYFLAT_LINE];
-    }
-    return skyline ? m_map.m_sidedefs[skyline->sidenum[0]].toptexture.m_texture
-                   : WadManager::get()->getTexture(s_skyFlatToTexture[fallback]).m_texture;
 }

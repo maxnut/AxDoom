@@ -6,6 +6,7 @@
 #include "engine/render/material.hpp"
 #include "engine/render/texture.hpp"
 #include "glm/ext/vector_float4.hpp"
+#include "shaders.hpp"
 #include "split.hpp"
 
 #include <algorithm>
@@ -111,7 +112,6 @@ private:
 struct GroundResult {
     std::shared_ptr<DoomMesh> m_mesh = nullptr;
     int m_height;
-    bool m_ceiling;
 };
 
 struct HalfEdge {
@@ -135,12 +135,12 @@ struct OptimizedWalls {
 class Mesher {
 public:
     Mesher(const doom::Map& map, Buffer sectorBuffer);
-    OptimizedWalls generateWalls();
+    OptimizedWalls generateWalls(std::vector<SidedefData>& sidedefData);
     std::vector<GroundResult> generateGround();
     std::vector<Shape> detectShapes(int sectorIdx);
 
 private:
-    std::vector<WallResult> wallsFromLinedef(const doom::Linedef& linedef);
+    std::vector<WallResult> wallsFromLinedef(const doom::Linedef& linedef, std::vector<SidedefData>& sidedefData);
 
     WallResult wallFromHeight(float floorHeight,
                               float ceilingHeight,
@@ -167,7 +167,6 @@ private:
 
     std::vector<const doom::Linedef*> getSectorLinedefsExcludeInner(uint32_t sectorIdx);
     bool isLinedefInSectorExcludeInner(const doom::Linedef& linedef, uint32_t sectorIdx);
-    std::shared_ptr<Texture> tryGetSkyLine(const doom::Sector* sec, const std::string& fallback);
 
 private:
     const doom::Map& m_map;

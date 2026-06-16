@@ -358,7 +358,7 @@ static std::string s_skyShaderCode = R"(
 
 #define TILED_BAND_SIZE 0.186f
 
-cbuffer SceneConstants : register(b0, space1) {
+cbuffer SceneConstants : register(b0) {
     float4x4 view;
     float4x4 proj;
     float3 cameraPosition;

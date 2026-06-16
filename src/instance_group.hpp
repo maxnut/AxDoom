@@ -4,23 +4,9 @@
 #include "engine/render/buffer.hpp"
 #include "engine/render/mesh.hpp"
 #include "nvrhi/nvrhi.h"
+#include "shaders.hpp"
 
 #include <memory>
-
-struct alignas(16) InstanceData {
-    glm::vec3 m_position;
-    float m_pad;
-    glm::vec2 m_size;
-    uint32_t m_textureIndex = 0;
-    uint32_t m_sectorIndex = 0;
-    bool m_flip = false;
-};
-
-static_assert(offsetof(InstanceData, m_size) == 16);
-static_assert(offsetof(InstanceData, m_textureIndex) == 24);
-static_assert(offsetof(InstanceData, m_sectorIndex) == 28);
-static_assert(offsetof(InstanceData, m_flip) == 32);
-static_assert(sizeof(InstanceData) == 48);
 
 struct MobjData {
     void updateTexture(InstanceData& instance);

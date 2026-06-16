@@ -1,8 +1,50 @@
 #pragma once
 
 #include "engine/render/shader.hpp"
+#include "glm/vec2.hpp"
+#include "glm/vec3.hpp"
+#include "glm/mat4x4.hpp"
 
 #include <memory>
+
+struct alignas(16) SceneConstants {
+    glm::mat4x4 m_view;
+    glm::mat4x4 m_projection;
+    glm::vec3 m_position;
+    char pad[4];
+    glm::vec3 m_right;
+    uint32_t m_palette = 0;
+};
+
+
+struct alignas(8) SectorData {
+	uint32_t m_lightLevelFloor = 255;
+	uint32_t m_lightLevelCeiling = 255;
+	uint32_t m_floorPic = 0;
+	uint32_t m_ceilingPic = 0;
+	float m_baseFloorHeight = 0;
+	float m_baseCeilingHeight = 0;
+	float m_floorHeight = 0;
+	float m_ceilingHeight = 0;
+	glm::vec2 m_floorOffset;
+	glm::vec2 m_ceilingOffset;
+};
+
+struct alignas(4) SidedefData {
+	uint32_t m_topTexture = 0;
+	uint32_t m_middleTexture = 0;
+	uint32_t m_bottomTexture = 0;
+};
+
+struct alignas(16) InstanceData {
+    glm::vec3 m_position;
+    float m_pad;
+    glm::vec2 m_size;
+    uint32_t m_textureIndex = 0;
+    uint32_t m_sectorIndex = 0;
+    bool m_flip = false;
+};
+
 
 namespace Shaders {
     std::shared_ptr<Shader> getBaseVertexShader();

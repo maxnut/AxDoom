@@ -5,6 +5,7 @@
 #include "engine/core/window.hpp"
 #include "mesher.hpp"
 #include "select_layer.hpp"
+#include "utils.hpp"
 #include "wad/wad.hpp"
 #include "engine/world/components/camera_component.hpp"
 #include "engine/world/components/mesh_renderer.hpp"
@@ -33,15 +34,11 @@ void DoomLayer::onInit() {
 
         uint32_t floorpic = sector.floorpic.m_textureTableIndex;
         uint32_t ceilingpic = sector.ceilingpic.m_textureTableIndex;
-        if (sector.floorsky & doom::PL_SKYFLAT_LINE) {
-            int index = sector.floorsky & ~doom::PL_SKYFLAT_LINE;
-            const doom::Sidedef& s = m_game->m_map.m_sidedefs[m_game->m_map.m_linedefs[index].sidenum[0]];
-            floorpic = s.toptexture.m_textureTableIndex;
+        if(utils::isSky(sector.floorpic.m_name)) {
+            floorpic = utils::tryGetFloorSkyLine(m_game->m_map, &sector, sector.floorpic.m_name).m_textureTableIndex;
         }
-        if (sector.ceilingsky & doom::PL_SKYFLAT_LINE) {
-            int index = sector.ceilingsky & ~doom::PL_SKYFLAT_LINE;
-            const doom::Sidedef& s = m_game->m_map.m_sidedefs[m_game->m_map.m_linedefs[index].sidenum[0]];
-            ceilingpic = s.toptexture.m_textureTableIndex;
+        if(utils::isSky(sector.ceilingpic.m_name)) {
+            ceilingpic = utils::tryGetCeilingSkyLine(m_game->m_map, &sector, sector.ceilingpic.m_name).m_textureTableIndex;
         }
         m_sectorData.emplace_back(m_game->m_map.getFloorLightLevel(&sector),
                                   m_game->m_map.getCeilingLightLevel(&sector),
@@ -55,10 +52,17 @@ void DoomLayer::onInit() {
     m_sectorBuffer =
         deviceManager->getStructuredBuffer<SectorData>(m_sectorData.size(), m_sectorData.data());
 
-    m_sidedefData.reserve(m_game->m_map.m_sidedefs.size());
-    for (auto& side : m_game->m_map.m_sidedefs) {
-        m_sidedefData.emplace_back(side.toptexture.m_textureTableIndex, side.midtexture.m_textureTableIndex, side.bottomtexture.m_textureTableIndex);
+    m_sidedefData.resize(m_game->m_map.m_sidedefs.size());
+
+    for (size_t i = 0; i < m_game->m_map.m_sidedefs.size(); i++) {
+        auto& side = m_game->m_map.m_sidedefs[i];
+        m_sidedefData[i] = {side.toptexture.m_textureTableIndex, side.midtexture.m_textureTableIndex, side.bottomtexture.m_textureTableIndex};
     }
+
+    Mesher mesher(m_game->m_map, m_sectorBuffer);
+    OptimizedWalls walls = mesher.generateWalls(m_sidedefData);
+    std::vector<GroundResult> ground = mesher.generateGround();
+    
     m_sidedefBuffer =
         deviceManager->getStructuredBuffer<SidedefData>(m_sidedefData.size(), m_sidedefData.data());
 
@@ -102,15 +106,6 @@ void DoomLayer::onInit() {
             }
         }
     };
-
-    Mesher mesher(m_game->m_map, m_sectorBuffer);
-
-    // for(size_t i = 0; i < m_map.m_sectors.size(); i++) {
-    //     m_shapes.push_back(mesher.detectShapesNew(i));
-    // }
-
-    OptimizedWalls walls = mesher.generateWalls();
-    std::vector<GroundResult> ground = mesher.generateGround();
 
     for (const auto& meshRes : ground) {
         auto staticMesh = m_scene.addGameObject();
