@@ -241,10 +241,16 @@ std::vector<WallResult> Mesher::wallsFromLinedef(const doom::Linedef& linedef) {
     if (linedef.sidenum[0] != -1) {
         frontSide = &m_map.m_sidedefs.at(linedef.sidenum[0]);
         frontSector = frontSide->sector;
+        if(frontSector->heightsec != -1) {
+            frontSector = &m_map.m_sectors[frontSector->heightsec];
+        }
     }
     if (linedef.sidenum[1] != -1) {
         backSide = &m_map.m_sidedefs.at(linedef.sidenum[1]);
         backSector = backSide->sector;
+        if(backSector->heightsec != -1) {
+            backSector = &m_map.m_sectors[backSector->heightsec];
+        }
     }
 
     const bool upperUnpegged = linedef.flags & 0x0008;
@@ -463,6 +469,9 @@ std::vector<WallResult> Mesher::wallsFromLinedef(const doom::Linedef& linedef) {
                                          frontSector->m_sectorIndex,
                                          false);
         mesh.m_floorSector = frontSector->m_sectorIndex;
+        mesh.m_ceilingSector = frontSector->m_sectorIndex;
+        mesh.m_floorHeight = &frontSector->floorheight;
+        mesh.m_ceilingHeight = &frontSector->ceilingheight;
 
         assignMaterial(mesh, tex, false);
 
@@ -487,6 +496,9 @@ std::vector<WallResult> Mesher::wallsFromLinedef(const doom::Linedef& linedef) {
                                          backSector->m_sectorIndex,
                                          false);
         mesh.m_floorSector = backSector->m_sectorIndex;
+        mesh.m_ceilingSector = backSector->m_sectorIndex;
+        mesh.m_floorHeight = &backSector->floorheight;
+        mesh.m_ceilingHeight = &backSector->ceilingheight;
 
         assignMaterial(mesh, tex, false);
 
@@ -511,9 +523,10 @@ std::pair<GroundResult, GroundResult> Mesher::makeGroundResult(std::shared_ptr<D
     resultCeiling.m_mesh = meshCeiling;
 
     const doom::Sector& sector = m_map.m_sectors[sectorIdx];
+    const doom::Sector& heightsec = sector.heightsec == -1 ? sector : m_map.m_sectors[sector.heightsec];
 
-    resultFloor.m_height = sector.floorheight.toFloat();
-    resultCeiling.m_height = sector.ceilingheight.toFloat();
+    resultFloor.m_height = heightsec.floorheight.toFloat();
+    resultCeiling.m_height = heightsec.ceilingheight.toFloat();
 
     if (sector.floorpic.m_texture) {
         std::string textureName = sector.floorpic.m_name;

@@ -66,7 +66,8 @@ struct Damage {
 class Linedef;
 
 struct SecNode {
-    Mobj* m_mobj = nullptr;
+    // Mobj* m_mobj = nullptr;
+    std::shared_ptr<Mobj> m_mobj = nullptr;
     bool m_visited = false;
 };
 

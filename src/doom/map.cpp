@@ -1246,9 +1246,9 @@ bool Map::blockThingsIterator(int x, int y, std::function<bool(Mobj*)> func) {
 
 void Map::addSecnode(Sector* sector, Mobj* mobj) {
     if (std::find_if(sector->m_touchingMobjs.begin(), sector->m_touchingMobjs.end(), [mobj](const SecNode& node) {
-            return node.m_mobj == mobj;
+            return node.m_mobj.get() == mobj;
         }) == sector->m_touchingMobjs.end()) {
-        sector->m_touchingMobjs.push_back({mobj, false});
+        sector->m_touchingMobjs.push_back({Mobj::ref(mobj), false});
     }
     if (std::find(mobj->m_touchingSectors.begin(), mobj->m_touchingSectors.end(), sector) ==
         mobj->m_touchingSectors.end()) {
@@ -2653,7 +2653,7 @@ bool Map::checkSector(Sector* sector, int crunch) {
             secnode.m_visited = true;
             exit = false;
             if (!(secnode.m_mobj->flags & MF_NOBLOCKMAP)) {
-                ITChangeSector(secnode.m_mobj);
+                ITChangeSector(secnode.m_mobj.get());
             }
             break;
         }

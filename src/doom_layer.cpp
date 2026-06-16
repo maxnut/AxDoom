@@ -30,11 +30,12 @@ void DoomLayer::onInit() {
 
     m_sectorData.reserve(m_game->m_map.m_sectors.size());
     for (auto& sector : m_game->m_map.m_sectors) {
+        auto& heightsec = sector.heightsec == -1 ? sector : m_game->m_map.m_sectors[sector.heightsec];
         m_sectorData.emplace_back(sector.lightlevel,
-                                  sector.floorheight.toFloat(),
-                                  sector.ceilingheight.toFloat(),
-                                  sector.floorheight.toFloat(),
-                                  sector.ceilingheight.toFloat());
+                                  heightsec.floorheight.toFloat(),
+                                  heightsec.ceilingheight.toFloat(),
+                                  heightsec.floorheight.toFloat(),
+                                  heightsec.ceilingheight.toFloat());
     }
     m_sectorBuffer =
         deviceManager->getStructuredBuffer<SectorData>(m_game->m_map.m_sectors.size(), m_sectorData.data());
@@ -164,9 +165,10 @@ void DoomLayer::update() {
 
     ankerl::unordered_dense::set<DoomMesh*> resendMeshes;
     for (auto& sector : m_game->m_dirtyHeightSectors) {
+        auto* heightsec = sector->heightsec == -1 ? sector : &m_game->m_map.m_sectors[sector->heightsec];
         SectorData& data = m_sectorData[sector->m_sectorIndex];
-        data.m_floorHeight = sector->floorheight.toFloat();
-        data.m_ceilingHeight = sector->ceilingheight.toFloat();
+        data.m_floorHeight = heightsec->floorheight.toFloat();
+        data.m_ceilingHeight = heightsec->ceilingheight.toFloat();
         sector->m_split.recalculate();
         for (auto& mesh : sector->m_split.m_affectedMeshes) {
             resendMeshes.insert(mesh.get());

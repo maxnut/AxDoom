@@ -72,7 +72,7 @@ void Mobj::unlinkFromPosition() {
     if (!(flags & MF_NOSECTOR)) {
         std::erase(subsector->sector->m_mobjs, this);
         m_touchingSectors.clear();
-        std::erase_if(subsector->sector->m_touchingMobjs, [&](const SecNode& node) { return this == node.m_mobj; });
+        std::erase_if(subsector->sector->m_touchingMobjs, [&](const SecNode& node) { return this == node.m_mobj.get(); });
         subsector = nullptr;
     }
 

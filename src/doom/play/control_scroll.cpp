@@ -53,7 +53,7 @@ void ControlScroll::carry() {
         : Fixed(INT_MIN);
 
     for (const SecNode& node : sec.m_touchingMobjs) {
-        Mobj* thing = node.m_mobj;
+        Mobj* thing = node.m_mobj.get();
 
         // Move objects only if on floor or underwater, non-floating, and clipped
         if (!(thing->flags & MF_NOCLIP) &&
