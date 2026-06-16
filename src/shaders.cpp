@@ -104,12 +104,12 @@ void VSMain(
     float3 pos = i_pos;
     float2 uvs = i_uv;
 
-    if(g_obj.kind == 2 || g_obj.kind == 5) { // floor, skyFloor
+    if(g_obj.kind == 2) { // floor
         float delta = secData.floorHeight - secData.baseFloorHeight;
         pos.y += delta;
         uvs += secData.floorOffset;
     }
-    else if(g_obj.kind == 3 || g_obj.kind == 6) { // ceiling
+    else if(g_obj.kind == 3) { // ceiling
         float delta = secData.ceilingHeight - secData.baseCeilingHeight;
         pos.y += delta;
         uvs += secData.ceilingOffset;
@@ -160,9 +160,6 @@ void PSMain(
 ) {
     float lightLevel = i_lightLevel;
     float2 uvs = i_uv;
-    if(g_obj.kind > 3) { // sky
-        lightLevel = 1;
-    }
     float light = indexLight(linearizeDepth(i_pos.z, 0.01f, 1.f), lightLevel);
     uint colormapIndex = indexColor(frac(uvs));
     o_col = indexRGB(colormapIndex, light);

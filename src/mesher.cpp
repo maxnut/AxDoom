@@ -119,8 +119,6 @@ WallResult Mesher::wallFromHeight(float floorHeight,
                                   bool inverted) {
     std::shared_ptr<DoomMesh> mesh = std::make_shared<DoomMesh>(DoomMesh::Kind::Wall);
 
-    std::array<glm::vec2, 4> uvs;
-
     if (type == WallType::MIDDLE_FLOATING) {
         if (!unpegged)
             floorHeight = ceilingHeight - texRes.y;
@@ -139,42 +137,42 @@ WallResult Mesher::wallFromHeight(float floorHeight,
         ceilingHeight = floorHeight;
     }
 
-    float u = len / texRes.x;
-    float v = height / texRes.y;
-    float ox = texOff.x / texRes.x;
-    float oy = texOff.y / texRes.y;
+    float x1 = 0, x2 = len, y1 = 0, y2 = 0;
 
-    if (unpegged && type == WallType::LOWER) {
-        float sheight = ceilingHeight - floorHeight;
-        float sv = sheight / texRes.y;
+    auto followFloor = [&]() {
+        y1 = texRes.y;
+        y2 = y1 - height;
+    };
+    auto followCeiling = [&]() {
+        y1 = height;
+        y2 = 0;
+    };
 
-        uvs[3] = {ox, 1.f - sv + v};
-        uvs[0] = {ox, 1.f - sv};
-        uvs[2] = {u + ox, 1.f - sv + v};
-        uvs[1] = {u + ox, 1.f - sv};
-    } else if ((!unpegged && type == WallType::UPPER) ||
-               (unpegged && (type == WallType::MIDDLE || type == WallType::MIDDLE_FLOATING))) {
-        uvs[3] = {ox, v + oy};
-        uvs[0] = {ox, oy};
-        uvs[2] = {u + ox, v + oy};
-        uvs[1] = {u + ox, oy};
-    } else if (type == WallType::MIDDLE_FLOATING) {
-        // offset is applied on vertices. dont shift uvs
-        uvs[3] = {ox, 1.f};
-        uvs[0] = {ox, 1.f - v};
-        uvs[2] = {u + ox, 1.f};
-        uvs[1] = {u + ox, 1.f - v};
+    if (type == WallType::UPPER) {
+        if (unpegged)
+            followCeiling();
+        else
+            followFloor();
     } else {
-        uvs[3] = {ox, 1.f + oy};
-        uvs[0] = {ox, 1.f - v + oy};
-        uvs[2] = {u + ox, 1.f + oy};
-        uvs[1] = {u + ox, 1.f - v + oy};
+        if (unpegged)
+            followFloor();
+        else
+            followCeiling();
     }
 
-    mesh->addVertex(DoomVertex({start->m_x.toFloat(), floorHeight, start->m_y.toFloat()}, uvs[0], sectorIdx));
-    mesh->addVertex(DoomVertex({end->m_x.toFloat(), floorHeight, end->m_y.toFloat()}, uvs[1], sectorIdx));
-    mesh->addVertex(DoomVertex({end->m_x.toFloat(), ceilingHeight, end->m_y.toFloat()}, uvs[2], sectorIdx));
-    mesh->addVertex(DoomVertex({start->m_x.toFloat(), ceilingHeight, start->m_y.toFloat()}, uvs[3], sectorIdx));
+    x1 += texOff.x;
+    x1 /= texRes.x;
+    x2 += texOff.x;
+    x2 /= texRes.x;
+    y1 += texOff.y;
+    y1 /= texRes.y;
+    y2 += texOff.y;
+    y2 /= texRes.y;
+
+    mesh->addVertex(DoomVertex({start->m_x.toFloat(), floorHeight, start->m_y.toFloat()}, {x1, y1}, sectorIdx));
+    mesh->addVertex(DoomVertex({end->m_x.toFloat(), floorHeight, end->m_y.toFloat()}, {x2, y1}, sectorIdx));
+    mesh->addVertex(DoomVertex({end->m_x.toFloat(), ceilingHeight, end->m_y.toFloat()}, {x2, y2}, sectorIdx));
+    mesh->addVertex(DoomVertex({start->m_x.toFloat(), ceilingHeight, start->m_y.toFloat()}, {x1, y2}, sectorIdx));
 
     mesh->addIndex(2);
     mesh->addIndex(1);
@@ -241,14 +239,14 @@ std::vector<WallResult> Mesher::wallsFromLinedef(const doom::Linedef& linedef) {
     if (linedef.sidenum[0] != -1) {
         frontSide = &m_map.m_sidedefs.at(linedef.sidenum[0]);
         frontSector = frontSide->sector;
-        if(frontSector->heightsec != -1) {
+        if (frontSector->heightsec != -1) {
             frontSector = &m_map.m_sectors[frontSector->heightsec];
         }
     }
     if (linedef.sidenum[1] != -1) {
         backSide = &m_map.m_sidedefs.at(linedef.sidenum[1]);
         backSector = backSide->sector;
-        if(backSector->heightsec != -1) {
+        if (backSector->heightsec != -1) {
             backSector = &m_map.m_sectors[backSector->heightsec];
         }
     }
@@ -270,7 +268,7 @@ std::vector<WallResult> Mesher::wallsFromLinedef(const doom::Linedef& linedef) {
                                              end,
                                              {tex->getWidth(), tex->getHeight()},
                                              texOffset,
-                                             upperUnpegged,
+                                             lowerUnpegged,
                                              WallType::MIDDLE,
                                              frontSector->m_sectorIndex,
                                              false);
@@ -300,8 +298,7 @@ std::vector<WallResult> Mesher::wallsFromLinedef(const doom::Linedef& linedef) {
         sky = true;
     }
     if (texture) {
-        glm::vec2 texOffset = {frontSide->textureoffset.toFloat(),
-                               upperUnpegged ? frontSide->rowoffset.toFloat() : -frontSide->rowoffset.toFloat()};
+        glm::vec2 texOffset = {frontSide->textureoffset.toFloat(), frontSide->rowoffset.toFloat()};
 
         WallResult mesh =
             wallFromHeight(invert ? frontSector->ceilingheight.toFloat() : backSector->ceilingheight.toFloat(),
@@ -341,8 +338,7 @@ std::vector<WallResult> Mesher::wallsFromLinedef(const doom::Linedef& linedef) {
         sky = true;
     }
     if (texture) {
-        glm::vec2 texOffset = {backSide->textureoffset.toFloat(),
-                               upperUnpegged ? backSide->rowoffset.toFloat() : -backSide->rowoffset.toFloat()};
+        glm::vec2 texOffset = {backSide->textureoffset.toFloat(), backSide->rowoffset.toFloat()};
 
         WallResult mesh =
             wallFromHeight(invert ? backSector->ceilingheight.toFloat() : frontSector->ceilingheight.toFloat(),

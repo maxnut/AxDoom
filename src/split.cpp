@@ -2,7 +2,8 @@
 #include <algorithm>
 
 void Split::recalculate() {
-    for(auto& entry : m_affectedLinedefs) entry.recalculateVertices();
+    for (auto& entry : m_affectedLinedefs)
+        entry.recalculateVertices();
 }
 
 void Split::Entry::recalculateVertices() {
@@ -21,40 +22,42 @@ void Split::Entry::recalculateVertices() {
 
     float height = std::max(ceilingHeight - floorHeight, 0.f);
 
-    if(height == 0) {
+    if (height == 0) {
         ceilingHeight = floorHeight;
     }
-    
-    float v = height / m_texResY;
-    float oy = m_texOffY / m_texResY;
 
-    if (m_unpegged && m_type == WallType::LOWER) {
-        float sheight = ceilingHeight - floorHeight;
-        float sv = sheight / m_texResY;
+    float y1 = 0, y2 = 0;
 
-        m_vertices[3]->m_texCoord.y = 1.f - sv + v;
-        m_vertices[0]->m_texCoord.y = 1.f - sv;
-        m_vertices[2]->m_texCoord.y = 1.f - sv + v;
-        m_vertices[1]->m_texCoord.y = 1.f - sv;
-    } else if ((!m_unpegged && m_type == WallType::UPPER) ||
-               (m_unpegged && (m_type == WallType::MIDDLE || m_type == WallType::MIDDLE_FLOATING))) {
-        m_vertices[3]->m_texCoord.y = v + oy;
-        m_vertices[0]->m_texCoord.y = oy;
-        m_vertices[2]->m_texCoord.y = v + oy;
-        m_vertices[1]->m_texCoord.y = oy;
-    } else if (m_type == WallType::MIDDLE_FLOATING) {
-        // offset is applied on vertices. dont shift uvs
-        m_vertices[3]->m_texCoord.y = 1.f;
-        m_vertices[0]->m_texCoord.y = 1.f - v;
-        m_vertices[2]->m_texCoord.y = 1.f;
-        m_vertices[1]->m_texCoord.y = 1.f - v;
+    auto followFloor = [&]() {
+        y1 = m_texResY;
+        y2 = y1 - height;
+    };
+    auto followCeiling = [&]() {
+        y1 = height;
+        y2 = 0;
+    };
+
+    if (m_type == WallType::UPPER) {
+        if (m_unpegged)
+            followCeiling();
+        else
+            followFloor();
     } else {
-        m_vertices[3]->m_texCoord.y = 1.f + oy;
-        m_vertices[0]->m_texCoord.y = 1.f - v + oy;
-        m_vertices[2]->m_texCoord.y = 1.f + oy;
-        m_vertices[1]->m_texCoord.y = 1.f - v + oy;
+        if (m_unpegged)
+            followFloor();
+        else
+            followCeiling();
     }
 
+    y1 += m_texOffY;
+    y1 /= m_texResY;
+    y2 += m_texOffY;
+    y2 /= m_texResY;
+
+    m_vertices[0]->m_texCoord.y = y1;
+    m_vertices[1]->m_texCoord.y = y1;
+    m_vertices[2]->m_texCoord.y = y2;
+    m_vertices[3]->m_texCoord.y = y2;
     m_vertices[0]->m_position.y = floorHeight;
     m_vertices[1]->m_position.y = floorHeight;
     m_vertices[2]->m_position.y = ceilingHeight;

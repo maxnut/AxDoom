@@ -267,63 +267,6 @@ uint64_t WadManager::getWadHash() const {
     return seed;
 }
 
-std::vector<unsigned char>
-WadManager::getTextureAsPixels(wad::Wad& source, wad::MapTexture& texture, const wad::Playpal& palette) {
-    const int channels = 4;
-
-    std::vector<unsigned char> pixels;
-    pixels.resize(texture.m_width * texture.m_height * channels, 0);
-
-    std::vector<wad::Wad*> wads;
-    wads.push_back(&m_iwad.value());
-
-    for (auto& wad : m_pwads)
-        wads.push_back(&wad);
-
-    std::reverse(wads.begin(), wads.end());
-
-    for (wad::MapPatch& mappatch : texture.m_patches) {
-        const std::string& patchName = source.getPatchNames().m_patches.at(mappatch.m_patchIndex);
-        for (auto& wad : wads) {
-            std::string nameUpper = patchName;
-            std::transform(patchName.begin(), patchName.end(), nameUpper.begin(), ::toupper);
-
-            bool upper = false;
-            if (!wad->getPatches().contains(patchName)) {
-                if (wad->getPatches().contains(nameUpper))
-                    upper = true;
-                else
-                    continue;
-            }
-
-            const wad::Patch& patch = wad->getPatches().at(upper ? nameUpper : patchName);
-            std::vector<unsigned char> patchPixels = wad->getPatchAsPixels(patch, palette);
-
-            for (int x = 0; x < patch.m_width; x++) {
-                for (int y = 0; y < patch.m_height; y++) {
-                    int pixelX = mappatch.m_xOrigin + x;
-                    int pixelY = mappatch.m_yOrigin + y;
-
-                    if (pixelX < 0 || pixelX >= texture.m_width || pixelY < 0 || pixelY >= texture.m_height)
-                        continue;
-
-                    int textureIndex = (pixelY * texture.m_width + pixelX) * channels;
-
-                    int flippedY = patch.m_height - 1 - y;
-                    int patchIndex = (flippedY * patch.m_width + x) * channels;
-
-                    pixels[textureIndex] = patchPixels.at(patchIndex);
-                    pixels[textureIndex + 1] = patchPixels.at(patchIndex + 1);
-                    pixels[textureIndex + 2] = patchPixels.at(patchIndex + 2);
-                    pixels[textureIndex + 3] = patchPixels.at(patchIndex + 3);
-                }
-            }
-        }
-    }
-
-    return pixels;
-}
-
 std::vector<uint16_t> WadManager::getTextureAsIndices(wad::Wad& source, wad::MapTexture& texture) {
     std::vector<uint16_t> pixels;
     pixels.resize(texture.m_width * texture.m_height);
@@ -363,10 +306,11 @@ std::vector<uint16_t> WadManager::getTextureAsIndices(wad::Wad& source, wad::Map
 
                     int textureIndex = (pixelY * texture.m_width + pixelX);
 
-                    int flippedY = patch.m_height - 1 - y;
-                    int patchIndex = (flippedY * patch.m_width + x);
+                    int patchIndex = (y * patch.m_width + x);
 
-                    pixels[textureIndex] = patchPixels.at(patchIndex);
+                    uint16_t pixel = patchPixels.at(patchIndex);
+                    if(pixel & 0x100)
+                        pixels[textureIndex] = pixel;
                 }
             }
         }
