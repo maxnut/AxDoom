@@ -6,11 +6,11 @@
 
 class DoomForwardPass : public RenderPass {
 public:
-    DoomForwardPass(DeviceManager* deviceManager, Buffer sceneConstants);
+    DoomForwardPass(DeviceManager* deviceManager, Buffer sceneConstants, Buffer sectorBuffer, Buffer sidedefBuffer);
 
     void draw(const RenderContext& ctx) override;
     void compile(glm::vec2 resolution) override;
-    void createInstanceGroups(const std::vector<doom::Mobj*>& mobjs, doom::Game* game, Buffer sectorBuffer);
+    void createInstanceGroups(const std::vector<doom::Mobj*>& mobjs, doom::Game* game);
 
     nvrhi::FramebufferHandle getFramebuffer() { return m_framebuffer; }
     nvrhi::TextureHandle getOutput() { return m_out; }
@@ -26,5 +26,7 @@ private:
     nvrhi::GraphicsPipelineHandle m_pipeline = nullptr;
     nvrhi::GraphicsPipelineHandle m_skyPipeline = nullptr;
     Buffer m_sceneConstants;
+    Buffer m_sectorBuffer;
+    Buffer m_sidedefBuffer;
     std::vector<InstanceGroup> m_groups;
 };

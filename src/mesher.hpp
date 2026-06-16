@@ -91,12 +91,8 @@ public:
     WallResult() = default;
     WallResult(std::shared_ptr<DoomMesh> mesh)
         : m_mesh(mesh) {}
-    WallResult(std::shared_ptr<DoomMesh> mesh, std::shared_ptr<Material> material)
-        : m_mesh(mesh)
-        , m_material(material) {}
 
     std::shared_ptr<DoomMesh> m_mesh = nullptr;
-    std::shared_ptr<Material> m_material = nullptr;
 
 private:
     WallType m_wallType;
@@ -114,7 +110,6 @@ private:
 
 struct GroundResult {
     std::shared_ptr<DoomMesh> m_mesh = nullptr;
-    std::shared_ptr<Material> m_material = nullptr;
     int m_height;
     bool m_ceiling;
 };
@@ -154,12 +149,10 @@ private:
                               glm::vec2 texRes,
                               glm::vec2 texOff,
                               bool unpegged,
+                              bool sky,
                               WallType type,
                               uint32_t sectorIdx,
                               uint32_t sidedefIndex);
-
-    void assignMaterial(WallResult& res, std::shared_ptr<Texture> tex, bool sky);
-    void assignMaterial(GroundResult& res, std::shared_ptr<Texture> tex, bool sky);
 
     std::pair<GroundResult, GroundResult> makeGroundResult(std::shared_ptr<DoomMesh> meshFloor, uint32_t sectorIdx);
     OptimizedWalls optimizeWalls(std::vector<WallResult> meshes);

@@ -65,7 +65,7 @@ static std::string s_baseShaderCode = R"(
 #pragma pack_matrix(column_major)
 #define DOOMLIGHTFACTOR 200.0
 
-cbuffer SceneConstants : register(b0, space1) {
+cbuffer SceneConstants : register(b0) {
     float4x4 view;
     float4x4 proj;
     float3 position;
@@ -78,11 +78,13 @@ struct ObjectConstants {
     uint32_t kind;
 };
 
-DECLARE_PUSH_CONSTANTS(ObjectConstants, g_obj, 1, 1);
+DECLARE_PUSH_CONSTANTS(ObjectConstants, g_obj, 1, 0);
 
 struct SectorData {
     uint floorLightLevel;
     uint ceilingLightLevel;
+    uint floorPic;
+    uint ceilingPic;
     float baseFloorHeight;
     float baseCeilingHeight;
     float floorHeight;
@@ -92,6 +94,13 @@ struct SectorData {
 };
 StructuredBuffer<SectorData> g_sectorBuf : register(t1);
 
+struct SideData {
+    uint topTexture;
+    uint middleTexture;
+    uint bottomTexture;
+};
+StructuredBuffer<SideData> g_sideBuf : register(t2);
+
 void VSMain(
 	float3 i_pos : POSITION,
     float2 i_uv : TEXCOORD0,
@@ -99,7 +108,8 @@ void VSMain(
     uint2 i_sideAndTextureIdx : TEXCOORD2,
 	out float4 o_pos : SV_Position,
 	out float2 o_uv : TEXCOORD0,
-    nointerpolation out float o_lightLevel : TEXCOORD1
+    nointerpolation out float o_lightLevel : TEXCOORD1,
+    nointerpolation out uint o_textureIndex : TEXCOORD2
 ) {
     SectorData secData = g_sectorBuf[i_sectorIdx];
 
@@ -107,28 +117,38 @@ void VSMain(
     float2 uvs = i_uv;
 
     uint lightLevel = secData.floorLightLevel;
+    uint textureIndex = 0;
 
-    if(g_obj.kind == 2) { // floor
+    if(g_obj.kind == 1) { // floor
         float delta = secData.floorHeight - secData.baseFloorHeight;
         pos.y += delta;
         uvs += secData.floorOffset;
+        textureIndex = secData.floorPic;
     }
-    else if(g_obj.kind == 3) { // ceiling
+    else if(g_obj.kind == 2) { // ceiling
         float delta = secData.ceilingHeight - secData.baseCeilingHeight;
         pos.y += delta;
         uvs += secData.ceilingOffset;
         lightLevel = secData.ceilingLightLevel;
+        textureIndex = secData.ceilingPic;
+    }
+    else {
+        SideData sideData = g_sideBuf[i_sideAndTextureIdx.x];
+        if(i_sideAndTextureIdx.y == 0) textureIndex = sideData.topTexture;
+        else if(i_sideAndTextureIdx.y == 1) textureIndex = sideData.middleTexture;
+        else textureIndex = sideData.bottomTexture;
     }
 
     float4 worldPos = mul(g_obj.model, float4(pos, 1));
     o_pos = mul(proj, mul(view, worldPos));
     o_uv = uvs;
     o_lightLevel = lightLevel / 256.f;
+    o_textureIndex = textureIndex;
 }
 
-Texture2D<uint> g_texture : register(t0);
-Texture2D g_palettes : register(t2);
-Texture2D<uint> g_colormaps : register(t3);
+Texture2D g_palettes : register(t3);
+Texture2D<uint> g_colormaps : register(t4);
+Texture2D<uint> g_textures[] : register(t0, space1);
 
 float indexLight(float z, float lightlevel) {
     float L = floor(63.0 * lightlevel + 0.5);
@@ -136,11 +156,11 @@ float indexLight(float z, float lightlevel) {
     return clamp(59.0 + DOOMLIGHTFACTOR - L - DOOMLIGHTFACTOR / max(0.0, z), min_L, 31.0);
 }
 
-uint indexColor(float2 uv) {
+uint indexColor(float2 uv, uint index) {
     uint2 texSize;
-    g_texture.GetDimensions(texSize.x, texSize.y);
+    g_textures[NonUniformResourceIndex(index)].GetDimensions(texSize.x, texSize.y);
     uint2 pixel = uint2(uv * texSize);
-    uint colormapValue = g_texture.Load(int3(pixel, 0));
+    uint colormapValue = g_textures[NonUniformResourceIndex(index)].Load(int3(pixel, 0));
     bool transparent = (colormapValue & 0x100) == 0;
     if(transparent) discard;
     return colormapValue & 0xFF;
@@ -161,12 +181,13 @@ void PSMain(
 	in float4 i_pos : SV_Position,
 	in float2 i_uv : TEXCOORD0,
     nointerpolation in float i_lightLevel : TEXCOORD1,
+    nointerpolation in uint i_textureIndex : TEXCOORD2,
 	out float4 o_col : SV_Target0
 ) {
     float lightLevel = i_lightLevel;
     float2 uvs = i_uv;
     float light = indexLight(linearizeDepth(i_pos.z, 0.01f, 1.f), lightLevel);
-    uint colormapIndex = indexColor(frac(uvs));
+    uint colormapIndex = indexColor(frac(uvs), i_textureIndex);
     o_col = indexRGB(colormapIndex, light);
 }
 )";
@@ -195,6 +216,8 @@ StructuredBuffer<SData> g_buf : register(t1, space1);
 struct SectorData {
     uint floorLightLevel;
     uint ceilingLightLevel;
+    uint floorPic;
+    uint ceilingPic;
     float baseFloorHeight;
     float baseCeilingHeight;
     float floorHeight;
@@ -348,11 +371,13 @@ struct ObjectConstants {
     uint32_t kind;
 };
 
-DECLARE_PUSH_CONSTANTS(ObjectConstants, g_obj, 1, 1);
+DECLARE_PUSH_CONSTANTS(ObjectConstants, g_obj, 1, 0);
 
 struct SectorData {
     uint floorLightLevel;
     uint ceilingLightLevel;
+    uint floorPic;
+    uint ceilingPic;
     float baseFloorHeight;
     float baseCeilingHeight;
     float floorHeight;
@@ -362,6 +387,13 @@ struct SectorData {
 };
 StructuredBuffer<SectorData> g_sectorBuf : register(t1);
 
+struct SideData {
+    uint topTexture;
+    uint middleTexture;
+    uint bottomTexture;
+};
+StructuredBuffer<SideData> g_sideBuf : register(t2);
+
 void VSMain(
 	float3 i_pos : POSITION,
     float2 i_uv : TEXCOORD0,
@@ -369,19 +401,28 @@ void VSMain(
     uint2 i_sideAndTextureIdx : TEXCOORD2,
 	out float4 o_pos : SV_Position,
     nointerpolation out float2 o_r : TEXCOORD0,
-    out float4 o_p : TEXCOORD1
+    out float4 o_p : TEXCOORD1,
+    nointerpolation out uint o_textureIndex : TEXCOORD2
 ) {
     SectorData secData = g_sectorBuf[i_sectorIdx];
 
     float3 pos = i_pos;
 
-    if(g_obj.kind == 2 || g_obj.kind == 5) { // floor, skyFloor
+    if(g_obj.kind == 3) {// skyWall
+        SideData sideData = g_sideBuf[i_sideAndTextureIdx.x];
+        if(i_sideAndTextureIdx.y == 0) o_textureIndex = sideData.topTexture;
+        else if(i_sideAndTextureIdx.y == 1) o_textureIndex = sideData.middleTexture;
+        else o_textureIndex = sideData.bottomTexture;
+    }
+    else if(g_obj.kind == 4) { // skyFloor
         float delta = secData.floorHeight - secData.baseFloorHeight;
         pos.y += delta;
+        o_textureIndex = secData.floorPic;
     }
-    else if(g_obj.kind == 3 || g_obj.kind == 6) { // ceiling, skyCeiling
+    else if(g_obj.kind == 5) { // skyCeiling
         float delta = secData.ceilingHeight - secData.baseCeilingHeight;
         pos.y += delta;
+        o_textureIndex = secData.ceilingPic;
     }
 
     float4x4 transform = mul(proj, mul(view, g_obj.model));
@@ -396,15 +437,15 @@ void VSMain(
     o_pos = o_p;
 }
 
-Texture2D<uint> g_texture : register(t0);
-Texture2D g_palettes : register(t2);
-Texture2D<uint> g_colormaps : register(t3);
+Texture2D g_palettes : register(t3);
+Texture2D<uint> g_colormaps : register(t4);
+Texture2D<uint> g_textures[] : register(t0, space1);
 
-uint indexColor(float2 uv) {
+uint indexColor(float2 uv, uint index) {
     uint2 texSize;
-    g_texture.GetDimensions(texSize.x, texSize.y);
+    g_textures[NonUniformResourceIndex(index)].GetDimensions(texSize.x, texSize.y);
     uint2 pixel = uint2(uv * texSize);
-    uint colormapValue = g_texture.Load(int3(pixel, 0));
+    uint colormapValue = g_textures[NonUniformResourceIndex(index)].Load(int3(pixel, 0));
     bool transparent = (colormapValue & 0x100) == 0;
     // if(transparent) discard;
     return colormapValue & 0xFF;
@@ -440,10 +481,11 @@ void PSMain(
 	in float4 i_pos : SV_Position,
     nointerpolation in float2 i_r : TEXCOORD0,
     in float4 i_p : TEXCOORD1,
+    nointerpolation in uint i_textureIndex : TEXCOORD2,
 	out float4 o_col : SV_Target0
 ) {
     float2 uvs = calculateUVs(i_p, i_r);
-    uint colormapIndex = indexColor(frac(uvs));
+    uint colormapIndex = indexColor(frac(uvs), i_textureIndex);
     o_col = indexRGB(colormapIndex);
 }
 )";

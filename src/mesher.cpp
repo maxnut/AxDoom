@@ -115,10 +115,11 @@ WallResult Mesher::wallFromHeight(float floorHeight,
                                   glm::vec2 texRes,
                                   glm::vec2 texOff,
                                   bool unpegged,
+                                  bool sky,
                                   WallType type,
                                   uint32_t sectorIdx,
                                   uint32_t sidedefIndex) {
-    std::shared_ptr<DoomMesh> mesh = std::make_shared<DoomMesh>(DoomMesh::Kind::Wall);
+    std::shared_ptr<DoomMesh> mesh = std::make_shared<DoomMesh>(sky ? DoomMesh::Kind::SkyWall : DoomMesh::Kind::Wall);
 
     if (type == WallType::MIDDLE_FLOATING) {
         if (!unpegged)
@@ -200,41 +201,6 @@ WallResult Mesher::wallFromHeight(float floorHeight,
     return res;
 }
 
-void Mesher::assignMaterial(WallResult& res, std::shared_ptr<Texture> tex, bool sky) {
-    if (sky) {
-        res.m_mesh->m_kind = DoomMesh::Kind::SkyWall;
-    }
-    if (m_cachedMaterials.contains(tex.get())) {
-        res.m_material = m_cachedMaterials[tex.get()];
-        return;
-    }
-
-    std::shared_ptr<Material> material = std::make_shared<Material>(sky ? m_skyVs : m_vs, sky ? m_skyPs : m_ps);
-    material->setTexture("g_texture", tex);
-    material->setTexture("g_palettes", WadManager::get()->getPalettesTexture());
-    material->setTexture("g_colormaps", WadManager::get()->getColormapTexture());
-    material->replaceStructuredBuffer("g_sectorBuf", m_sectorBuffer, m_map.m_sectors.size());
-    res.m_material = material;
-
-    m_cachedMaterials[tex.get()] = material;
-}
-
-void Mesher::assignMaterial(GroundResult& res, std::shared_ptr<Texture> tex, bool sky) {
-    if (m_cachedMaterials.contains(tex.get())) {
-        res.m_material = m_cachedMaterials[tex.get()];
-        return;
-    }
-
-    std::shared_ptr<Material> material = std::make_shared<Material>(sky ? m_skyVs : m_vs, sky ? m_skyPs : m_ps);
-    material->setTexture("g_texture", tex);
-    material->setTexture("g_palettes", WadManager::get()->getPalettesTexture());
-    material->setTexture("g_colormaps", WadManager::get()->getColormapTexture());
-    material->replaceStructuredBuffer("g_sectorBuf", m_sectorBuffer, m_map.m_sectors.size());
-    res.m_material = material;
-
-    m_cachedMaterials[tex.get()] = material;
-}
-
 std::vector<WallResult> Mesher::wallsFromLinedef(const doom::Linedef& linedef) {
     WadManager* manager = WadManager::get();
 
@@ -279,6 +245,7 @@ std::vector<WallResult> Mesher::wallsFromLinedef(const doom::Linedef& linedef) {
                                              {tex->getWidth(), tex->getHeight()},
                                              texOffset,
                                              lowerUnpegged,
+                                             false,
                                              WallType::MIDDLE,
                                              frontSector->m_sectorIndex,
                                              frontSide->m_index);
@@ -286,8 +253,6 @@ std::vector<WallResult> Mesher::wallsFromLinedef(const doom::Linedef& linedef) {
             mesh.m_ceilingHeight = &frontSector->ceilingheight;
             mesh.m_floorSector = frontSector->m_sectorIndex;
             mesh.m_ceilingSector = frontSector->m_sectorIndex;
-
-            assignMaterial(mesh, tex, false);
 
             return {mesh};
         }
@@ -318,6 +283,7 @@ std::vector<WallResult> Mesher::wallsFromLinedef(const doom::Linedef& linedef) {
                            {texture->getWidth(), texture->getHeight()},
                            texOffset,
                            upperUnpegged,
+                           sky,
                            WallType::UPPER,
                            frontSector->m_sectorIndex,
                            frontSide->m_index);
@@ -331,8 +297,6 @@ std::vector<WallResult> Mesher::wallsFromLinedef(const doom::Linedef& linedef) {
             mesh.m_floorSector = backSector->m_sectorIndex;
             mesh.m_ceilingSector = frontSector->m_sectorIndex;
         }
-
-        assignMaterial(mesh, texture, sky);
 
         meshes.push_back(mesh);
     }
@@ -358,6 +322,7 @@ std::vector<WallResult> Mesher::wallsFromLinedef(const doom::Linedef& linedef) {
                            {texture->getWidth(), texture->getHeight()},
                            texOffset,
                            upperUnpegged,
+                           sky,
                            WallType::UPPER,
                            backSector->m_sectorIndex,
                            backSide->m_index);
@@ -371,8 +336,6 @@ std::vector<WallResult> Mesher::wallsFromLinedef(const doom::Linedef& linedef) {
             mesh.m_floorSector = frontSector->m_sectorIndex;
             mesh.m_ceilingSector = backSector->m_sectorIndex;
         }
-
-        assignMaterial(mesh, texture, sky);
 
         meshes.push_back(mesh);
     }
@@ -398,6 +361,7 @@ std::vector<WallResult> Mesher::wallsFromLinedef(const doom::Linedef& linedef) {
                            {texture->getWidth(), texture->getHeight()},
                            texOffset,
                            lowerUnpegged,
+                           sky,
                            WallType::LOWER,
                            frontSector->m_sectorIndex,
                            frontSide->m_index);
@@ -411,8 +375,6 @@ std::vector<WallResult> Mesher::wallsFromLinedef(const doom::Linedef& linedef) {
             mesh.m_floorSector = frontSector->m_sectorIndex;
             mesh.m_ceilingSector = backSector->m_sectorIndex;
         }
-
-        assignMaterial(mesh, texture, sky);
 
         meshes.push_back(mesh);
     }
@@ -438,6 +400,7 @@ std::vector<WallResult> Mesher::wallsFromLinedef(const doom::Linedef& linedef) {
                            {texture->getWidth(), texture->getHeight()},
                            texOffset,
                            lowerUnpegged,
+                           sky,
                            WallType::LOWER,
                            backSector->m_sectorIndex,
                            backSide->m_index);
@@ -451,8 +414,6 @@ std::vector<WallResult> Mesher::wallsFromLinedef(const doom::Linedef& linedef) {
             mesh.m_floorSector = backSector->m_sectorIndex;
             mesh.m_ceilingSector = frontSector->m_sectorIndex;
         }
-
-        assignMaterial(mesh, texture, sky);
 
         meshes.push_back(mesh);
     }
@@ -471,6 +432,7 @@ std::vector<WallResult> Mesher::wallsFromLinedef(const doom::Linedef& linedef) {
                                          {tex->getWidth(), tex->getHeight()},
                                          texOffset,
                                          lowerUnpegged,
+                                         false,
                                          WallType::MIDDLE_FLOATING,
                                          frontSector->m_sectorIndex,
                                          frontSide->m_index);
@@ -478,8 +440,6 @@ std::vector<WallResult> Mesher::wallsFromLinedef(const doom::Linedef& linedef) {
         mesh.m_ceilingSector = frontSector->m_sectorIndex;
         mesh.m_floorHeight = &frontSector->floorheight;
         mesh.m_ceilingHeight = &frontSector->ceilingheight;
-
-        assignMaterial(mesh, tex, false);
 
         meshes.push_back(mesh);
     }
@@ -498,6 +458,7 @@ std::vector<WallResult> Mesher::wallsFromLinedef(const doom::Linedef& linedef) {
                                          {tex->getWidth(), tex->getHeight()},
                                          texOffset,
                                          lowerUnpegged,
+                                         false,
                                          WallType::MIDDLE_FLOATING,
                                          backSector->m_sectorIndex,
                                          backSide->m_index);
@@ -505,8 +466,6 @@ std::vector<WallResult> Mesher::wallsFromLinedef(const doom::Linedef& linedef) {
         mesh.m_ceilingSector = backSector->m_sectorIndex;
         mesh.m_floorHeight = &backSector->floorheight;
         mesh.m_ceilingHeight = &backSector->ceilingheight;
-
-        assignMaterial(mesh, tex, false);
 
         meshes.push_back(mesh);
     }
@@ -538,15 +497,13 @@ std::pair<GroundResult, GroundResult> Mesher::makeGroundResult(std::shared_ptr<D
         std::string textureName = sector.floorpic.m_name;
         if (auto it = s_skyFlatToTexture.find(sector.floorpic.m_name); it != s_skyFlatToTexture.end()) {
             meshFloor->m_kind = DoomMesh::Kind::SkyFloor;
-            if (sector.floorsky & doom::PL_SKYFLAT_LINE) {
-                int index = sector.floorsky & ~doom::PL_SKYFLAT_LINE;
-                const doom::Sidedef& s = m_map.m_sidedefs[m_map.m_linedefs[index].sidenum[0]];
-                assignMaterial(resultFloor, s.toptexture.m_texture, true);
-            } else {
-                assignMaterial(resultCeiling, WadManager::get()->getTexture(it->second).m_texture, true);
-            }
-        } else {
-            assignMaterial(resultFloor, sector.floorpic.m_texture, false);
+            // if (sector.floorsky & doom::PL_SKYFLAT_LINE) {
+            //     int index = sector.floorsky & ~doom::PL_SKYFLAT_LINE;
+            //     const doom::Sidedef& s = m_map.m_sidedefs[m_map.m_linedefs[index].sidenum[0]];
+            //     assignMaterial(resultFloor, s.toptexture.m_texture, true);
+            // } else {
+            //     assignMaterial(resultCeiling, WadManager::get()->getTexture(it->second).m_texture, true);
+            // }
         }
     }
 
@@ -554,15 +511,13 @@ std::pair<GroundResult, GroundResult> Mesher::makeGroundResult(std::shared_ptr<D
         std::string textureName = sector.ceilingpic.m_name;
         if (auto it = s_skyFlatToTexture.find(sector.ceilingpic.m_name); it != s_skyFlatToTexture.end()) {
             meshCeiling->m_kind = DoomMesh::Kind::SkyCeiling;
-            if (sector.ceilingsky & doom::PL_SKYFLAT_LINE) {
-                int index = sector.ceilingsky & ~doom::PL_SKYFLAT_LINE;
-                const doom::Sidedef& s = m_map.m_sidedefs[m_map.m_linedefs[index].sidenum[0]];
-                assignMaterial(resultCeiling, s.toptexture.m_texture, true);
-            } else {
-                assignMaterial(resultCeiling, WadManager::get()->getTexture(it->second).m_texture, true);
-            }
-        } else {
-            assignMaterial(resultCeiling, sector.ceilingpic.m_texture, false);
+            // if (sector.ceilingsky & doom::PL_SKYFLAT_LINE) {
+            //     int index = sector.ceilingsky & ~doom::PL_SKYFLAT_LINE;
+            //     const doom::Sidedef& s = m_map.m_sidedefs[m_map.m_linedefs[index].sidenum[0]];
+            //     assignMaterial(resultCeiling, s.toptexture.m_texture, true);
+            // } else {
+            //     assignMaterial(resultCeiling, WadManager::get()->getTexture(it->second).m_texture, true);
+            // }
         }
     }
 
@@ -570,15 +525,17 @@ std::pair<GroundResult, GroundResult> Mesher::makeGroundResult(std::shared_ptr<D
 }
 
 struct WallKey {
-    bool operator==(const WallKey& other) const { return m_material == other.m_material; }
+    bool operator==(const WallKey& other) const {
+        return m_kind == other.m_kind;
+    }
 
-    Material* m_material = nullptr;
+    DoomMesh::Kind m_kind = DoomMesh::Kind::Wall;
 };
 
 template <> struct std::hash<WallKey> {
     std::size_t operator()(WallKey const& s) const noexcept {
         size_t seed = 0;
-        nvrhi::hash_combine(seed, s.m_material);
+        nvrhi::hash_combine(seed, s.m_kind);
         return seed;
     }
 };
@@ -589,9 +546,7 @@ OptimizedWalls Mesher::optimizeWalls(std::vector<WallResult> meshes) {
     ankerl::unordered_dense::map<WallKey, std::vector<WallResult>> materialMeshes;
 
     for (const auto& mesh : meshes) {
-        bool bothSectorsAreStationary = true;
-        WallKey key{mesh.m_material.get()};
-        materialMeshes[key].push_back(mesh);
+        materialMeshes[{mesh.m_mesh->getKind()}].push_back(mesh);
     }
 
     ankerl::unordered_dense::map<int64_t, SplitPrepare> splits;
@@ -604,7 +559,6 @@ OptimizedWalls Mesher::optimizeWalls(std::vector<WallResult> meshes) {
         WallResult res;
         std::shared_ptr<DoomMesh> mesh = std::make_shared<DoomMesh>(vec.front().m_mesh->getKind());
         res.m_mesh = mesh;
-        res.m_material = vec.front().m_material;
 
         for (const auto& oldMesh : vec) {
             for (uint32_t idx : oldMesh.m_mesh->getIndices()) {
@@ -659,18 +613,16 @@ OptimizedWalls Mesher::optimizeWalls(std::vector<WallResult> meshes) {
 
 struct GroundKey {
     bool operator==(const GroundKey& other) const {
-        return m_material == other.m_material && m_ceiling == other.m_ceiling;
+        return m_kind == other.m_kind;
     }
 
-    Material* m_material = nullptr;
-    bool m_ceiling = false;
+    DoomMesh::Kind m_kind = DoomMesh::Kind::Wall;
 };
 
 template <> struct std::hash<GroundKey> {
     std::size_t operator()(GroundKey const& s) const noexcept {
         size_t seed = 0;
-        nvrhi::hash_combine(seed, s.m_material);
-        nvrhi::hash_combine(seed, s.m_ceiling);
+        nvrhi::hash_combine(seed, s.m_kind);
         return seed;
     }
 };
@@ -682,7 +634,7 @@ std::vector<GroundResult> Mesher::optimizeGround(std::vector<GroundResult> resul
     ankerl::unordered_dense::map<GroundKey, std::vector<GroundResult>> groundMeshes;
 
     for (const auto& result : results) {
-        GroundKey key{result.m_material.get(), result.m_ceiling};
+        GroundKey key{result.m_mesh->getKind()};
         groundMeshes[key].push_back(result);
     }
 
@@ -694,7 +646,6 @@ std::vector<GroundResult> Mesher::optimizeGround(std::vector<GroundResult> resul
         std::shared_ptr<DoomMesh> mesh = std::make_shared<DoomMesh>(vec.at(0).m_mesh->getKind());
         ankerl::unordered_dense::set<uint32_t> sectorsContained;
 
-        result.m_material = vec.at(0).m_material;
         result.m_height = vec.at(0).m_height;
         result.m_ceiling = vec.at(0).m_ceiling;
 

@@ -4,7 +4,6 @@
 #include "engine/core/app.hpp"
 #include "engine/core/window.hpp"
 #include "mesher.hpp"
-#include "psprite_component.hpp"
 #include "select_layer.hpp"
 #include "wad/wad.hpp"
 #include "engine/world/components/camera_component.hpp"
@@ -31,15 +30,37 @@ void DoomLayer::onInit() {
     m_sectorData.reserve(m_game->m_map.m_sectors.size());
     for (auto& sector : m_game->m_map.m_sectors) {
         auto& heightsec = sector.heightsec == -1 ? sector : m_game->m_map.m_sectors[sector.heightsec];
+
+        uint32_t floorpic = sector.floorpic.m_textureTableIndex;
+        uint32_t ceilingpic = sector.ceilingpic.m_textureTableIndex;
+        if (sector.floorsky & doom::PL_SKYFLAT_LINE) {
+            int index = sector.floorsky & ~doom::PL_SKYFLAT_LINE;
+            const doom::Sidedef& s = m_game->m_map.m_sidedefs[m_game->m_map.m_linedefs[index].sidenum[0]];
+            floorpic = s.toptexture.m_textureTableIndex;
+        }
+        if (sector.ceilingsky & doom::PL_SKYFLAT_LINE) {
+            int index = sector.ceilingsky & ~doom::PL_SKYFLAT_LINE;
+            const doom::Sidedef& s = m_game->m_map.m_sidedefs[m_game->m_map.m_linedefs[index].sidenum[0]];
+            ceilingpic = s.toptexture.m_textureTableIndex;
+        }
         m_sectorData.emplace_back(m_game->m_map.getFloorLightLevel(&sector),
                                   m_game->m_map.getCeilingLightLevel(&sector),
+                                  floorpic,
+                                  ceilingpic,
                                   heightsec.floorheight.toFloat(),
                                   heightsec.ceilingheight.toFloat(),
                                   heightsec.floorheight.toFloat(),
                                   heightsec.ceilingheight.toFloat());
     }
     m_sectorBuffer =
-        deviceManager->getStructuredBuffer<SectorData>(m_game->m_map.m_sectors.size(), m_sectorData.data());
+        deviceManager->getStructuredBuffer<SectorData>(m_sectorData.size(), m_sectorData.data());
+
+    m_sidedefData.reserve(m_game->m_map.m_sidedefs.size());
+    for (auto& side : m_game->m_map.m_sidedefs) {
+        m_sidedefData.emplace_back(side.toptexture.m_textureTableIndex, side.midtexture.m_textureTableIndex, side.bottomtexture.m_textureTableIndex);
+    }
+    m_sidedefBuffer =
+        deviceManager->getStructuredBuffer<SidedefData>(m_sidedefData.size(), m_sidedefData.data());
 
     m_camera = m_scene.addGameObject();
     auto cameraComponent = m_camera->addComponent<CameraComponent>();
@@ -58,14 +79,16 @@ void DoomLayer::onInit() {
         mobjs.push_back(mobj.get());
     }
 
-    m_sceneRenderer.m_pass->createInstanceGroups(mobjs, m_game.get(), m_sectorBuffer);
+    m_sceneRenderer = std::make_unique<DoomSceneRenderer>(m_scene, *this);
+
+    m_sceneRenderer->m_pass->createInstanceGroups(mobjs, m_game.get());
 
     m_game->m_addMobjCallback = [&](doom::Mobj* mobj) {
-        m_sceneRenderer.m_pass->getGroups().back().m_mobjs.push_back({mobj});
+        m_sceneRenderer->m_pass->getGroups().back().m_mobjs.push_back({mobj});
     };
 
     m_game->m_removeMobjCallback = [&](doom::Mobj* mobj) {
-        for (auto rit = m_sceneRenderer.m_pass->getGroups().rbegin(); rit != m_sceneRenderer.m_pass->getGroups().rend();
+        for (auto rit = m_sceneRenderer->m_pass->getGroups().rbegin(); rit != m_sceneRenderer->m_pass->getGroups().rend();
              rit++) {
             auto& group = *rit;
 
@@ -80,28 +103,6 @@ void DoomLayer::onInit() {
         }
     };
 
-    doom::Player* player = m_game->m_playerInfo[m_game->m_displayPlayer].m_player;
-    {
-        m_pspriteWp = m_scene.addGameObject();
-        m_pspriteWp->addComponent<MeshRenderer>();
-        auto ps = m_pspriteWp->addComponent<PspriteComponent>();
-        ps->setup(player, doom::PsprNum::ps_weapon, m_sectorBuffer);
-        m_camera->getTransform().addChild(&m_pspriteWp->getTransform());
-        m_pspriteWp->getTransform().setPosition({0, -0.30f, 0.8f});
-        m_pspriteWp->getTransform().setEulerAngles({0, 180, 0});
-        ps->saveBasePosition();
-    }
-    {
-        m_pspriteFl = m_scene.addGameObject();
-        m_pspriteFl->addComponent<MeshRenderer>();
-        auto ps = m_pspriteFl->addComponent<PspriteComponent>();
-        ps->setup(player, doom::PsprNum::ps_weapon, m_sectorBuffer);
-        m_camera->getTransform().addChild(&m_pspriteFl->getTransform());
-        m_pspriteFl->getTransform().setPosition({0, -0.30f, 0.79f});
-        m_pspriteFl->getTransform().setEulerAngles({0, 180, 0});
-        ps->saveBasePosition();
-    }
-
     Mesher mesher(m_game->m_map, m_sectorBuffer);
 
     // for(size_t i = 0; i < m_map.m_sectors.size(); i++) {
@@ -115,14 +116,12 @@ void DoomLayer::onInit() {
         auto staticMesh = m_scene.addGameObject();
         auto meshRenderer = staticMesh->addComponent<MeshRenderer>();
         meshRenderer->setMesh(meshRes.m_mesh);
-        meshRenderer->setMaterial(meshRes.m_material);
     }
 
     for (const auto& meshRes : walls.m_walls) {
         auto staticMesh = m_scene.addGameObject();
         auto meshRenderer = staticMesh->addComponent<MeshRenderer>();
         meshRenderer->setMesh(meshRes.m_mesh);
-        meshRenderer->setMaterial(meshRes.m_material);
     }
 
     for (auto& splitPair : walls.m_splits) {
@@ -217,13 +216,13 @@ void DoomLayer::update() {
 
     if (m_resizeRequested) {
         m_camera->getComponent<CameraComponent>()->resize({m_viewportSize.x, m_viewportSize.y});
-        m_sceneRenderer.resize({m_viewportSize.x, m_viewportSize.y});
+        m_sceneRenderer->resize({m_viewportSize.x, m_viewportSize.y});
         m_resizeRequested = false;
     }
 }
 
 void DoomLayer::draw() {
-    m_sceneRenderer.draw();
+    m_sceneRenderer->draw();
 }
 
 void DoomLayer::gui() {
@@ -255,7 +254,7 @@ void DoomLayer::gui() {
 
     ImGui::Begin("Viewport");
     ImVec2 viewportSize = ImGui::GetContentRegionAvail();
-    ImGui::Image(m_sceneRenderer.getOutput().Get(), viewportSize);
+    ImGui::Image(m_sceneRenderer->getOutput().Get(), viewportSize);
     if ((viewportSize.x != m_viewportSize.x || viewportSize.y != m_viewportSize.y) &&
         !ImGui::IsMouseDragging(ImGuiMouseButton_Left) && viewportSize.x > 0 && viewportSize.y > 0) {
         m_viewportSize = {viewportSize.x, viewportSize.y};

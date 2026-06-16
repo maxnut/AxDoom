@@ -6,7 +6,6 @@
 #include "engine/utils.hpp"
 #include "engine/world/scene.hpp"
 #include "engine/world/components/mesh_renderer.hpp"
-#include "instance_group.hpp"
 #include "nvrhi/utils.h"
 
 static std::string s_shader = R"(
@@ -52,7 +51,7 @@ DoomSceneRenderer::DoomSceneRenderer(Scene& scene, DoomLayer& doomLayer)
     AssetManager* assetManager = App::get()->getAssetManager();
 
     m_sceneConstants = deviceManager->getConstantBuffer(sizeof(SceneConstants));
-    auto pass = std::make_unique<DoomForwardPass>(deviceManager, m_sceneConstants);
+    auto pass = std::make_unique<DoomForwardPass>(deviceManager, m_sceneConstants, doomLayer.m_sectorBuffer, doomLayer.m_sidedefBuffer);
     m_pass = pass.get();
     m_renderGraph.addRenderPass(std::move(pass));
     m_vs = assetManager->getShaderFromCode(s_shader, "VSMain", ShaderType::Vertex, ShaderLanguage::HLSL);
@@ -157,16 +156,11 @@ void DoomSceneRenderer::draw() {
     for (MeshRenderer* mr : m_meshRenderers) {
         RenderSceneEntry& entry = m_renderScene.m_entries[i++];
 
-        if (entry.m_mesh != mr->getMesh().get() || entry.m_material != mr->getMaterial().get()) {
-            needsSort = true;
-        }
-
         auto& tr = mr->getGameObject()->getTransform();
         glm::mat4 mat = tr.getGlobalMatrix();
         DoomMesh* doomMesh = (DoomMesh*)mr->getMesh().get();
 
         entry.m_bounds = mr->getAABB();
-        entry.m_material = mr->getMaterial().get();
         entry.m_mesh = mr->getMesh().get();
         entry.m_model = mat;
         entry.m_skip = !mr->isVisible();

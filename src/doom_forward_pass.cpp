@@ -16,18 +16,29 @@ struct DoomPushConstants {
     uint32_t kind;
 };
 
-DoomForwardPass::DoomForwardPass(DeviceManager* deviceManager, Buffer sceneConstants)
+DoomForwardPass::DoomForwardPass(DeviceManager* deviceManager, Buffer sceneConstants, Buffer sectorBuffer, Buffer sidedefBuffer)
     : RenderPass(deviceManager)
-    , m_sceneConstants(sceneConstants) {
+    , m_sceneConstants(sceneConstants)
+    , m_sectorBuffer(sectorBuffer)
+    , m_sidedefBuffer(sidedefBuffer)
+     {
     nvrhi::BindingLayoutDesc layoutDesc;
     nvrhi::BindingSetDesc setDesc;
 
     layoutDesc.setVisibility(nvrhi::ShaderType::All)
         .addItem(nvrhi::BindingLayoutItem::ConstantBuffer(0))
-        .addItem(nvrhi::BindingLayoutItem::PushConstants(1, sizeof(DoomPushConstants)));
+        .addItem(nvrhi::BindingLayoutItem::PushConstants(1, sizeof(DoomPushConstants)))
+        .addItem(nvrhi::BindingLayoutItem::StructuredBuffer_SRV(1))
+        .addItem(nvrhi::BindingLayoutItem::StructuredBuffer_SRV(2))
+        .addItem(nvrhi::BindingLayoutItem::Texture_SRV(3))
+        .addItem(nvrhi::BindingLayoutItem::Texture_SRV(4));
 
     setDesc.addItem(nvrhi::BindingSetItem::ConstantBuffer(0, m_sceneConstants.getHandle()));
     setDesc.addItem(nvrhi::BindingSetItem::PushConstants(1, sizeof(DoomPushConstants)));
+    setDesc.addItem(nvrhi::BindingSetItem::StructuredBuffer_SRV(1, m_sectorBuffer.getHandle()));
+    setDesc.addItem(nvrhi::BindingSetItem::StructuredBuffer_SRV(2, m_sidedefBuffer.getHandle()));
+    setDesc.addItem(nvrhi::BindingSetItem::Texture_SRV(3, WadManager::get()->getPalettesTexture()->getHandle()));
+    setDesc.addItem(nvrhi::BindingSetItem::Texture_SRV(4, WadManager::get()->getColormapTexture()->getHandle()));
 
     m_sceneBindingSet = deviceManager->getDevice()->createBindingSet(
         setDesc, deviceManager->getDevice()->createBindingLayout(layoutDesc));
@@ -72,12 +83,10 @@ void DoomForwardPass::draw(const RenderContext& ctx) {
 
     for (uint64_t index : scene.m_sortedIndices) {
         const RenderSceneEntry& entry = scene.m_entries[index];
-        if (entry.m_skip || !entry.m_mesh || !entry.m_material)
+        if (entry.m_skip || !entry.m_mesh)
             continue;
         if (!entry.m_bounds.testFrustum(scene.m_camera.m_frustumPlanes))
             continue;
-
-        auto set = getMaterialSet(entry.m_material);
 
         DoomMesh* doomMesh = (DoomMesh*)entry.m_mesh;
 
@@ -93,8 +102,8 @@ void DoomForwardPass::draw(const RenderContext& ctx) {
                 pDesc.renderState.depthStencilState.enableDepthTest();
                 pDesc.renderState.depthStencilState.enableDepthWrite();
                 pDesc.renderState.rasterState.cullMode = nvrhi::RasterCullMode::Back;
-                pDesc.bindingLayouts.push_back(set->getLayout());
                 pDesc.bindingLayouts.push_back(m_sceneBindingSet->getLayout());
+                pDesc.bindingLayouts.push_back(WadManager::get()->getTextureTable()->getLayout());
                 pDesc.setInputLayout(inputLayout)
                     .setVertexShader(Shaders::getBaseVertexShader()->getHandle())
                     .setPixelShader(Shaders::getBasePixelShader()->getHandle());
@@ -119,8 +128,8 @@ void DoomForwardPass::draw(const RenderContext& ctx) {
                 pDesc.renderState.depthStencilState.enableDepthTest();
                 pDesc.renderState.depthStencilState.enableDepthWrite();
                 pDesc.renderState.rasterState.cullMode = nvrhi::RasterCullMode::Back;
-                pDesc.bindingLayouts.push_back(set->getLayout());
                 pDesc.bindingLayouts.push_back(m_sceneBindingSet->getLayout());
+                pDesc.bindingLayouts.push_back(WadManager::get()->getTextureTable()->getLayout());
                 pDesc.setInputLayout(inputLayout)
                     .setVertexShader(Shaders::getSkyVertexShader()->getHandle())
                     .setPixelShader(Shaders::getSkyPixelShader()->getHandle());
@@ -137,7 +146,7 @@ void DoomForwardPass::draw(const RenderContext& ctx) {
 
         state.vertexBuffers = {{entry.m_mesh->getVertexBuffer(), 0, 0}};
         state.indexBuffer = {entry.m_mesh->getIndexBuffer(), nvrhi::Format::R32_UINT, 0};
-        state.bindings = {set, m_sceneBindingSet};
+        state.bindings = {m_sceneBindingSet, WadManager::get()->getTextureTable()};
         cmd->setGraphicsState(state);
 
         DoomPushConstants pc = {entry.m_model, (uint32_t)doomMesh->getKind()};
@@ -159,8 +168,7 @@ void DoomForwardPass::draw(const RenderContext& ctx) {
 }
 
 void DoomForwardPass::createInstanceGroups(const std::vector<doom::Mobj*>& mobjs,
-                                           doom::Game* game,
-                                           Buffer sectorBuffer) {
+                                           doom::Game* game) {
     nvrhi::BindingLayoutDesc layoutDesc;
     layoutDesc.setVisibility(nvrhi::ShaderType::All);
     layoutDesc.addItem(nvrhi::BindingLayoutItem::ConstantBuffer(0));
@@ -177,11 +185,11 @@ void DoomForwardPass::createInstanceGroups(const std::vector<doom::Mobj*>& mobjs
 
     m_groups.clear();
     for (size_t i = 0; i < mobjs.size(); i += InstanceGroup::INSTANCE_SIZE) {
-        InstanceGroup group(sectorBuffer, game, set);
+        InstanceGroup group(m_sectorBuffer, game, set);
         for (size_t j = i; j < std::min(size_t(i + InstanceGroup::INSTANCE_SIZE), mobjs.size()); j++) {
             group.m_mobjs.push_back({mobjs[j]});
         }
         m_groups.push_back(group);
     }
-    m_groups.push_back(InstanceGroup(sectorBuffer, game, set));
+    m_groups.push_back(InstanceGroup(m_sectorBuffer, game, set));
 }
