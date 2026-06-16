@@ -1,5 +1,6 @@
 #include "select_layer.hpp"
 #include "doom_layer.hpp"
+#include "imgui.h"
 #include "wad_manager.hpp"
 #include "engine/core/app.hpp"
 #include "pfd/portable-file-dialogs.h"
@@ -44,6 +45,13 @@ void SelectLayer::gui() {
     if(ImGui::Button("Ti setuppo abandon")) {
         WadManager::get()->loadIWAD("Doom2.wad");
         WadManager::get()->loadPWAD("Abandon.wad");
+    }
+
+    ImGui::SameLine();
+
+    if(ImGui::Button("Ti setuppo entropy")) {
+        WadManager::get()->loadIWAD("Doom2.wad");
+        WadManager::get()->loadPWAD("Entropy.wad");
     }
 
     if(ImGui::Button("Clear"))

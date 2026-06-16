@@ -80,6 +80,8 @@ struct Sector {
     void transferSpecial(NewSpecial& newSpecial);
     void copySpecial(Sector& other);
     bool isSpecialSector() const { return special || flags & SECF_SECRET || damage.amount; }
+    short getFloorLightLevel();
+    short getCeilingLightLevel();
 
     unsigned int flags = 0; //e6y: instead of .no_toptextures and .no_bottomtextures
     Fixed floorheight = 0;

@@ -31,7 +31,8 @@ void DoomLayer::onInit() {
     m_sectorData.reserve(m_game->m_map.m_sectors.size());
     for (auto& sector : m_game->m_map.m_sectors) {
         auto& heightsec = sector.heightsec == -1 ? sector : m_game->m_map.m_sectors[sector.heightsec];
-        m_sectorData.emplace_back(sector.lightlevel,
+        m_sectorData.emplace_back(m_game->m_map.getFloorLightLevel(&sector),
+                                  m_game->m_map.getCeilingLightLevel(&sector),
                                   heightsec.floorheight.toFloat(),
                                   heightsec.ceilingheight.toFloat(),
                                   heightsec.floorheight.toFloat(),

@@ -448,7 +448,8 @@ void Map::spawnSpecials() {
         m_game->m_mapFormat->spawnScroller(&m_linedefs[i], i);
     }
 
-    if(m_game->hasDemoCompatibility()) return spawnVanillaExtras();
+    if (m_game->hasDemoCompatibility())
+        return spawnVanillaExtras();
 
     for (size_t i = 0; i < m_linedefs.size(); i++) {
         m_game->m_mapFormat->spawnExtra(&m_linedefs[i], i);
@@ -4044,7 +4045,22 @@ void Map::spawnVanillaExtras() {
 }
 
 void Map::mapStart() {
-    if(m_tmThing) abort();
+    if (m_tmThing)
+        abort();
+}
+
+short Map::getFloorLightLevel(Sector* sec) {
+    return sec->lightlevel_floor +
+        ((sec->flags & SECF_LIGHTFLOORABSOLUTE)
+             ? 0
+             : (sec->floorlightsec == -1 ? sec->lightlevel : m_sectors[sec->floorlightsec].lightlevel));
+}
+
+short Map::getCeilingLightLevel(Sector* sec) {
+    return sec->lightlevel_ceiling +
+        ((sec->flags & SECF_LIGHTCEILINGABSOLUTE)
+             ? 0
+             : (sec->ceilinglightsec == -1 ? sec->lightlevel : m_sectors[sec->ceilinglightsec].lightlevel));
 }
 
 }
