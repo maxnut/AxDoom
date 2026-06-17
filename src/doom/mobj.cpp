@@ -2435,7 +2435,7 @@ bool Mobj::smartMove() {
 
 // HERETIC_NOTE: Quite sure P_SmartMove == P_Move for heretic
 bool Mobj::tryWalk() {
-    if (smartMove())
+    if (!smartMove())
         return false;
     movecount = m_game->m_rng.random(pr_trywalk) & 15;
     return true;

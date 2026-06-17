@@ -3396,15 +3396,16 @@ bool Map::crossSubsectorDoom(int num) {
 }
 
 bool Map::crossSubsectorBoom(int num) {
-    Ssline* ssline = &m_ssLines[m_sslineIndices[num]];
-    const Ssline* ssline_last = &m_ssLines[m_sslineIndices[num + 1]];
+    const size_t beg = m_sslineIndices[num];
+    const size_t last = m_sslineIndices[num + 1];
 
     // #ifdef RANGECHECK
     //     if (num >= numsubsectors)
     //         I_Error("P_CrossSubsector: ss %i with numss = %i", num, numsubsectors);
     // #endif
 
-    for (; ssline < ssline_last; ssline++) {
+    for (size_t i = beg; i < last; i++) {
+        Ssline* ssline = &m_ssLines[i];
         Divline divl;
         Fixed opentop, openbottom;
         const Sector *front, *back;

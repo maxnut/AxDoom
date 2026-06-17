@@ -46,6 +46,7 @@ const std::array<unsigned char, 256> RNG::s_hexenRndTable = {
 
 RNG::RNG(bool hexen, Game& game) : m_game(game) {
     m_rndTable = hexen ? s_hexenRndTable : s_doomRndTable;
+    clear();
 }
 
 int RNG::random(RandomClass rclass)
@@ -100,8 +101,7 @@ int RNG::random(RandomClass rclass)
 }
 
 void RNG::clear() {
-    // unsigned int seed = m_game.m_rngSeed*2+1;
-    unsigned int seed = 1993*2+1;
+    unsigned int seed = m_game.m_rngSeed*2+1;
     for(size_t i = 0; i < NUMPRCLASS; i++) {
         m_seed[i] = seed *= 69069ul;
     }
