@@ -3,7 +3,6 @@
 #include "engine/core/app.hpp"
 #include "engine/render/buffer.hpp"
 #include "engine/world/transform.hpp"
-#include "glm/geometric.hpp"
 #include "nvrhi/nvrhi.h"
 #include "shaders.hpp"
 #include "utils.hpp"
@@ -129,7 +128,6 @@ void InstanceGroup::draw(nvrhi::ICommandList* cmd, nvrhi::GraphicsState& state) 
 
 void MobjData::updateTexture(InstanceData& instance) {
     constexpr int FF_FRAMEMASK = 0x7fff;
-    auto& sprites = WadManager::get()->getSprites();
 
     doom::SpriteDef& def = m_mobj->getGame()->m_spriteDefs[m_mobj->spritenum];
     doom::SpriteFrame& frame = def.m_spriteFrames[m_mobj->frame & FF_FRAMEMASK];
@@ -155,8 +153,5 @@ void MobjData::updateTexture(InstanceData& instance) {
         instance.m_flip = (bool)(frame.m_flip & 1);
     }
 
-    const SpriteEntry& entry = sprites[idx];
-
     instance.m_textureIndex = idx;
-    instance.m_size = {entry.m_texture->getWidth(), entry.m_texture->getHeight()};
 }

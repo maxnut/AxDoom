@@ -206,7 +206,6 @@ cbuffer SceneConstants : register(b0) {
 
 struct SData {
     float3 position;
-    float2 size;
     uint index;
     uint sectorIndex;
     bool flip;
@@ -227,6 +226,8 @@ struct SectorData {
 };
 StructuredBuffer<SectorData> g_sectorBuf : register(t2, space1);
 
+Texture2D<uint> g_textures[] : register(t0, space2);
+
 void VSMain(
 	float3 i_pos : POSITION,
     float2 i_uv : TEXCOORD0,
@@ -238,10 +239,13 @@ void VSMain(
 ) {
     SData data = g_buf[instanceID];
 
+    uint2 texSize;
+    g_textures[NonUniformResourceIndex(data.index)].GetDimensions(texSize.x, texSize.y);
+
     float3 worldPos =
         data.position +
-        right * (i_pos.x * data.size.x) +
-        float3(0, 1, 0) * (i_pos.y * data.size.y);
+        right * (i_pos.x * texSize.x) +
+        float3(0, 1, 0) * (i_pos.y * texSize.y);
 
     o_pos = mul(proj, mul(view, float4(worldPos, 1)));
     o_uv = data.flip ? float2(1.f - i_uv.x, i_uv.y) : i_uv;
@@ -251,7 +255,6 @@ void VSMain(
 
 Texture2D g_palettes : register(t3);
 Texture2D<uint> g_colormaps : register(t4);
-Texture2D<uint> g_textures[] : register(t0, space2);
 
 float indexLight(float z, float lightlevel) {
     float L = floor(63.0 * lightlevel + 0.5);
