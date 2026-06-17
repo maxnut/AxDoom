@@ -224,16 +224,16 @@ std::array<State, DOOM_NUMSTATES> g_doomStates = {
     {SPR_PLAY, 20, 5, NULL, S_PLAY_XDIE8, 0, 0}, // S_PLAY_XDIE7
     {SPR_PLAY, 21, 5, NULL, S_PLAY_XDIE9, 0, 0}, // S_PLAY_XDIE8
     {SPR_PLAY, 22, -1, NULL, S_NULL, 0, 0}, // S_PLAY_XDIE9
-    {SPR_POSS, 0, 10, /*A_Look*/ nullptr, S_POSS_STND2, 0, 0}, // S_POSS_STND
-    {SPR_POSS, 1, 10, /*A_Look*/ nullptr, S_POSS_STND, 0, 0}, // S_POSS_STND2
-    {SPR_POSS, 0, 4, /*A_Chase*/ nullptr, S_POSS_RUN2, 0, 0}, // S_POSS_RUN1
-    {SPR_POSS, 0, 4, /*A_Chase*/ nullptr, S_POSS_RUN3, 0, 0}, // S_POSS_RUN2
-    {SPR_POSS, 1, 4, /*A_Chase*/ nullptr, S_POSS_RUN4, 0, 0}, // S_POSS_RUN3
-    {SPR_POSS, 1, 4, /*A_Chase*/ nullptr, S_POSS_RUN5, 0, 0}, // S_POSS_RUN4
-    {SPR_POSS, 2, 4, /*A_Chase*/ nullptr, S_POSS_RUN6, 0, 0}, // S_POSS_RUN5
-    {SPR_POSS, 2, 4, /*A_Chase*/ nullptr, S_POSS_RUN7, 0, 0}, // S_POSS_RUN6
-    {SPR_POSS, 3, 4, /*A_Chase*/ nullptr, S_POSS_RUN8, 0, 0}, // S_POSS_RUN7
-    {SPR_POSS, 3, 4, /*A_Chase*/ nullptr, S_POSS_RUN1, 0, 0}, // S_POSS_RUN8
+    {SPR_POSS, 0, 10, StateFn{.mobjFn=Mobj::look}, S_POSS_STND2, 0, 0}, // S_POSS_STND
+    {SPR_POSS, 1, 10, StateFn{.mobjFn=Mobj::look}, S_POSS_STND, 0, 0}, // S_POSS_STND2
+    {SPR_POSS, 0, 4, StateFn{.mobjFn=Mobj::chase}, S_POSS_RUN2, 0, 0}, // S_POSS_RUN1
+    {SPR_POSS, 0, 4, StateFn{.mobjFn=Mobj::chase}, S_POSS_RUN3, 0, 0}, // S_POSS_RUN2
+    {SPR_POSS, 1, 4, StateFn{.mobjFn=Mobj::chase}, S_POSS_RUN4, 0, 0}, // S_POSS_RUN3
+    {SPR_POSS, 1, 4, StateFn{.mobjFn=Mobj::chase}, S_POSS_RUN5, 0, 0}, // S_POSS_RUN4
+    {SPR_POSS, 2, 4, StateFn{.mobjFn=Mobj::chase}, S_POSS_RUN6, 0, 0}, // S_POSS_RUN5
+    {SPR_POSS, 2, 4, StateFn{.mobjFn=Mobj::chase}, S_POSS_RUN7, 0, 0}, // S_POSS_RUN6
+    {SPR_POSS, 3, 4, StateFn{.mobjFn=Mobj::chase}, S_POSS_RUN8, 0, 0}, // S_POSS_RUN7
+    {SPR_POSS, 3, 4, StateFn{.mobjFn=Mobj::chase}, S_POSS_RUN1, 0, 0}, // S_POSS_RUN8
     {SPR_POSS, 4, 10, /*A_FaceTarget*/ nullptr, S_POSS_ATK2, 0, 0}, // S_POSS_ATK1
     {SPR_POSS, 5, 8, /*A_PosAttack*/ nullptr, S_POSS_ATK3, 0, 0}, // S_POSS_ATK2
     {SPR_POSS, 4, 8, NULL, S_POSS_RUN1, 0, 0}, // S_POSS_ATK3
@@ -257,16 +257,16 @@ std::array<State, DOOM_NUMSTATES> g_doomStates = {
     {SPR_POSS, 9, 5, NULL, S_POSS_RAISE3, 0, 0}, // S_POSS_RAISE2
     {SPR_POSS, 8, 5, NULL, S_POSS_RAISE4, 0, 0}, // S_POSS_RAISE3
     {SPR_POSS, 7, 5, NULL, S_POSS_RUN1, 0, 0}, // S_POSS_RAISE4
-    {SPR_SPOS, 0, 10, /*A_Look*/ nullptr, S_SPOS_STND2, 0, 0}, // S_SPOS_STND
-    {SPR_SPOS, 1, 10, /*A_Look*/ nullptr, S_SPOS_STND, 0, 0}, // S_SPOS_STND2
-    {SPR_SPOS, 0, 3, /*A_Chase*/ nullptr, S_SPOS_RUN2, 0, 0}, // S_SPOS_RUN1
-    {SPR_SPOS, 0, 3, /*A_Chase*/ nullptr, S_SPOS_RUN3, 0, 0}, // S_SPOS_RUN2
-    {SPR_SPOS, 1, 3, /*A_Chase*/ nullptr, S_SPOS_RUN4, 0, 0}, // S_SPOS_RUN3
-    {SPR_SPOS, 1, 3, /*A_Chase*/ nullptr, S_SPOS_RUN5, 0, 0}, // S_SPOS_RUN4
-    {SPR_SPOS, 2, 3, /*A_Chase*/ nullptr, S_SPOS_RUN6, 0, 0}, // S_SPOS_RUN5
-    {SPR_SPOS, 2, 3, /*A_Chase*/ nullptr, S_SPOS_RUN7, 0, 0}, // S_SPOS_RUN6
-    {SPR_SPOS, 3, 3, /*A_Chase*/ nullptr, S_SPOS_RUN8, 0, 0}, // S_SPOS_RUN7
-    {SPR_SPOS, 3, 3, /*A_Chase*/ nullptr, S_SPOS_RUN1, 0, 0}, // S_SPOS_RUN8
+    {SPR_SPOS, 0, 10, StateFn{.mobjFn=Mobj::look}, S_SPOS_STND2, 0, 0}, // S_SPOS_STND
+    {SPR_SPOS, 1, 10, StateFn{.mobjFn=Mobj::look}, S_SPOS_STND, 0, 0}, // S_SPOS_STND2
+    {SPR_SPOS, 0, 3, StateFn{.mobjFn=Mobj::chase}, S_SPOS_RUN2, 0, 0}, // S_SPOS_RUN1
+    {SPR_SPOS, 0, 3, StateFn{.mobjFn=Mobj::chase}, S_SPOS_RUN3, 0, 0}, // S_SPOS_RUN2
+    {SPR_SPOS, 1, 3, StateFn{.mobjFn=Mobj::chase}, S_SPOS_RUN4, 0, 0}, // S_SPOS_RUN3
+    {SPR_SPOS, 1, 3, StateFn{.mobjFn=Mobj::chase}, S_SPOS_RUN5, 0, 0}, // S_SPOS_RUN4
+    {SPR_SPOS, 2, 3, StateFn{.mobjFn=Mobj::chase}, S_SPOS_RUN6, 0, 0}, // S_SPOS_RUN5
+    {SPR_SPOS, 2, 3, StateFn{.mobjFn=Mobj::chase}, S_SPOS_RUN7, 0, 0}, // S_SPOS_RUN6
+    {SPR_SPOS, 3, 3, StateFn{.mobjFn=Mobj::chase}, S_SPOS_RUN8, 0, 0}, // S_SPOS_RUN7
+    {SPR_SPOS, 3, 3, StateFn{.mobjFn=Mobj::chase}, S_SPOS_RUN1, 0, 0}, // S_SPOS_RUN8
     {SPR_SPOS, 4, 10, /*A_FaceTarget*/ nullptr, S_SPOS_ATK2, 0, 0}, // S_SPOS_ATK1
     {SPR_SPOS, 32773, 10, /*A_SPosAttack*/ nullptr, S_SPOS_ATK3, 0, 0}, // S_SPOS_ATK2
     {SPR_SPOS, 4, 10, NULL, S_SPOS_RUN1, 0, 0}, // S_SPOS_ATK3
@@ -291,8 +291,8 @@ std::array<State, DOOM_NUMSTATES> g_doomStates = {
     {SPR_SPOS, 9, 5, NULL, S_SPOS_RAISE4, 0, 0}, // S_SPOS_RAISE3
     {SPR_SPOS, 8, 5, NULL, S_SPOS_RAISE5, 0, 0}, // S_SPOS_RAISE4
     {SPR_SPOS, 7, 5, NULL, S_SPOS_RUN1, 0, 0}, // S_SPOS_RAISE5
-    {SPR_VILE, 0, 10, /*A_Look*/ nullptr, S_VILE_STND2, 0, 0}, // S_VILE_STND
-    {SPR_VILE, 1, 10, /*A_Look*/ nullptr, S_VILE_STND, 0, 0}, // S_VILE_STND2
+    {SPR_VILE, 0, 10, StateFn{.mobjFn=Mobj::look}, S_VILE_STND2, 0, 0}, // S_VILE_STND
+    {SPR_VILE, 1, 10, StateFn{.mobjFn=Mobj::look}, S_VILE_STND, 0, 0}, // S_VILE_STND2
     {SPR_VILE, 0, 2, /*A_VileChase*/ nullptr, S_VILE_RUN2, 0, 0}, // S_VILE_RUN1
     {SPR_VILE, 0, 2, /*A_VileChase*/ nullptr, S_VILE_RUN3, 0, 0}, // S_VILE_RUN2
     {SPR_VILE, 1, 2, /*A_VileChase*/ nullptr, S_VILE_RUN4, 0, 0}, // S_VILE_RUN3
@@ -371,20 +371,20 @@ std::array<State, DOOM_NUMSTATES> g_doomStates = {
     {SPR_FBXP, 32768, 8, NULL, S_TRACEEXP2, 0, 0}, // S_TRACEEXP1
     {SPR_FBXP, 32769, 6, NULL, S_TRACEEXP3, 0, 0}, // S_TRACEEXP2
     {SPR_FBXP, 32770, 4, NULL, S_NULL, 0, 0}, // S_TRACEEXP3
-    {SPR_SKEL, 0, 10, /*A_Look*/ nullptr, S_SKEL_STND2, 0, 0}, // S_SKEL_STND
-    {SPR_SKEL, 1, 10, /*A_Look*/ nullptr, S_SKEL_STND, 0, 0}, // S_SKEL_STND2
-    {SPR_SKEL, 0, 2, /*A_Chase*/ nullptr, S_SKEL_RUN2, 0, 0}, // S_SKEL_RUN1
-    {SPR_SKEL, 0, 2, /*A_Chase*/ nullptr, S_SKEL_RUN3, 0, 0}, // S_SKEL_RUN2
-    {SPR_SKEL, 1, 2, /*A_Chase*/ nullptr, S_SKEL_RUN4, 0, 0}, // S_SKEL_RUN3
-    {SPR_SKEL, 1, 2, /*A_Chase*/ nullptr, S_SKEL_RUN5, 0, 0}, // S_SKEL_RUN4
-    {SPR_SKEL, 2, 2, /*A_Chase*/ nullptr, S_SKEL_RUN6, 0, 0}, // S_SKEL_RUN5
-    {SPR_SKEL, 2, 2, /*A_Chase*/ nullptr, S_SKEL_RUN7, 0, 0}, // S_SKEL_RUN6
-    {SPR_SKEL, 3, 2, /*A_Chase*/ nullptr, S_SKEL_RUN8, 0, 0}, // S_SKEL_RUN7
-    {SPR_SKEL, 3, 2, /*A_Chase*/ nullptr, S_SKEL_RUN9, 0, 0}, // S_SKEL_RUN8
-    {SPR_SKEL, 4, 2, /*A_Chase*/ nullptr, S_SKEL_RUN10, 0, 0}, // S_SKEL_RUN9
-    {SPR_SKEL, 4, 2, /*A_Chase*/ nullptr, S_SKEL_RUN11, 0, 0}, // S_SKEL_RUN10
-    {SPR_SKEL, 5, 2, /*A_Chase*/ nullptr, S_SKEL_RUN12, 0, 0}, // S_SKEL_RUN11
-    {SPR_SKEL, 5, 2, /*A_Chase*/ nullptr, S_SKEL_RUN1, 0, 0}, // S_SKEL_RUN12
+    {SPR_SKEL, 0, 10, StateFn{.mobjFn=Mobj::look}, S_SKEL_STND2, 0, 0}, // S_SKEL_STND
+    {SPR_SKEL, 1, 10, StateFn{.mobjFn=Mobj::look}, S_SKEL_STND, 0, 0}, // S_SKEL_STND2
+    {SPR_SKEL, 0, 2, StateFn{.mobjFn=Mobj::chase}, S_SKEL_RUN2, 0, 0}, // S_SKEL_RUN1
+    {SPR_SKEL, 0, 2, StateFn{.mobjFn=Mobj::chase}, S_SKEL_RUN3, 0, 0}, // S_SKEL_RUN2
+    {SPR_SKEL, 1, 2, StateFn{.mobjFn=Mobj::chase}, S_SKEL_RUN4, 0, 0}, // S_SKEL_RUN3
+    {SPR_SKEL, 1, 2, StateFn{.mobjFn=Mobj::chase}, S_SKEL_RUN5, 0, 0}, // S_SKEL_RUN4
+    {SPR_SKEL, 2, 2, StateFn{.mobjFn=Mobj::chase}, S_SKEL_RUN6, 0, 0}, // S_SKEL_RUN5
+    {SPR_SKEL, 2, 2, StateFn{.mobjFn=Mobj::chase}, S_SKEL_RUN7, 0, 0}, // S_SKEL_RUN6
+    {SPR_SKEL, 3, 2, StateFn{.mobjFn=Mobj::chase}, S_SKEL_RUN8, 0, 0}, // S_SKEL_RUN7
+    {SPR_SKEL, 3, 2, StateFn{.mobjFn=Mobj::chase}, S_SKEL_RUN9, 0, 0}, // S_SKEL_RUN8
+    {SPR_SKEL, 4, 2, StateFn{.mobjFn=Mobj::chase}, S_SKEL_RUN10, 0, 0}, // S_SKEL_RUN9
+    {SPR_SKEL, 4, 2, StateFn{.mobjFn=Mobj::chase}, S_SKEL_RUN11, 0, 0}, // S_SKEL_RUN10
+    {SPR_SKEL, 5, 2, StateFn{.mobjFn=Mobj::chase}, S_SKEL_RUN12, 0, 0}, // S_SKEL_RUN11
+    {SPR_SKEL, 5, 2, StateFn{.mobjFn=Mobj::chase}, S_SKEL_RUN1, 0, 0}, // S_SKEL_RUN12
     {SPR_SKEL, 6, 0, /*A_FaceTarget*/ nullptr, S_SKEL_FIST2, 0, 0}, // S_SKEL_FIST1
     {SPR_SKEL, 6, 6, /*A_SkelWhoosh*/ nullptr, S_SKEL_FIST3, 0, 0}, // S_SKEL_FIST2
     {SPR_SKEL, 7, 6, /*A_FaceTarget*/ nullptr, S_SKEL_FIST4, 0, 0}, // S_SKEL_FIST3
@@ -412,20 +412,20 @@ std::array<State, DOOM_NUMSTATES> g_doomStates = {
     {SPR_MISL, 32769, 8, NULL, S_FATSHOTX2, 0, 0}, // S_FATSHOTX1
     {SPR_MISL, 32770, 6, NULL, S_FATSHOTX3, 0, 0}, // S_FATSHOTX2
     {SPR_MISL, 32771, 4, NULL, S_NULL, 0, 0}, // S_FATSHOTX3
-    {SPR_FATT, 0, 15, /*A_Look*/ nullptr, S_FATT_STND2, 0, 0}, // S_FATT_STND
-    {SPR_FATT, 1, 15, /*A_Look*/ nullptr, S_FATT_STND, 0, 0}, // S_FATT_STND2
-    {SPR_FATT, 0, 4, /*A_Chase*/ nullptr, S_FATT_RUN2, 0, 0}, // S_FATT_RUN1
-    {SPR_FATT, 0, 4, /*A_Chase*/ nullptr, S_FATT_RUN3, 0, 0}, // S_FATT_RUN2
-    {SPR_FATT, 1, 4, /*A_Chase*/ nullptr, S_FATT_RUN4, 0, 0}, // S_FATT_RUN3
-    {SPR_FATT, 1, 4, /*A_Chase*/ nullptr, S_FATT_RUN5, 0, 0}, // S_FATT_RUN4
-    {SPR_FATT, 2, 4, /*A_Chase*/ nullptr, S_FATT_RUN6, 0, 0}, // S_FATT_RUN5
-    {SPR_FATT, 2, 4, /*A_Chase*/ nullptr, S_FATT_RUN7, 0, 0}, // S_FATT_RUN6
-    {SPR_FATT, 3, 4, /*A_Chase*/ nullptr, S_FATT_RUN8, 0, 0}, // S_FATT_RUN7
-    {SPR_FATT, 3, 4, /*A_Chase*/ nullptr, S_FATT_RUN9, 0, 0}, // S_FATT_RUN8
-    {SPR_FATT, 4, 4, /*A_Chase*/ nullptr, S_FATT_RUN10, 0, 0}, // S_FATT_RUN9
-    {SPR_FATT, 4, 4, /*A_Chase*/ nullptr, S_FATT_RUN11, 0, 0}, // S_FATT_RUN10
-    {SPR_FATT, 5, 4, /*A_Chase*/ nullptr, S_FATT_RUN12, 0, 0}, // S_FATT_RUN11
-    {SPR_FATT, 5, 4, /*A_Chase*/ nullptr, S_FATT_RUN1, 0, 0}, // S_FATT_RUN12
+    {SPR_FATT, 0, 15, StateFn{.mobjFn=Mobj::look}, S_FATT_STND2, 0, 0}, // S_FATT_STND
+    {SPR_FATT, 1, 15, StateFn{.mobjFn=Mobj::look}, S_FATT_STND, 0, 0}, // S_FATT_STND2
+    {SPR_FATT, 0, 4, StateFn{.mobjFn=Mobj::chase}, S_FATT_RUN2, 0, 0}, // S_FATT_RUN1
+    {SPR_FATT, 0, 4, StateFn{.mobjFn=Mobj::chase}, S_FATT_RUN3, 0, 0}, // S_FATT_RUN2
+    {SPR_FATT, 1, 4, StateFn{.mobjFn=Mobj::chase}, S_FATT_RUN4, 0, 0}, // S_FATT_RUN3
+    {SPR_FATT, 1, 4, StateFn{.mobjFn=Mobj::chase}, S_FATT_RUN5, 0, 0}, // S_FATT_RUN4
+    {SPR_FATT, 2, 4, StateFn{.mobjFn=Mobj::chase}, S_FATT_RUN6, 0, 0}, // S_FATT_RUN5
+    {SPR_FATT, 2, 4, StateFn{.mobjFn=Mobj::chase}, S_FATT_RUN7, 0, 0}, // S_FATT_RUN6
+    {SPR_FATT, 3, 4, StateFn{.mobjFn=Mobj::chase}, S_FATT_RUN8, 0, 0}, // S_FATT_RUN7
+    {SPR_FATT, 3, 4, StateFn{.mobjFn=Mobj::chase}, S_FATT_RUN9, 0, 0}, // S_FATT_RUN8
+    {SPR_FATT, 4, 4, StateFn{.mobjFn=Mobj::chase}, S_FATT_RUN10, 0, 0}, // S_FATT_RUN9
+    {SPR_FATT, 4, 4, StateFn{.mobjFn=Mobj::chase}, S_FATT_RUN11, 0, 0}, // S_FATT_RUN10
+    {SPR_FATT, 5, 4, StateFn{.mobjFn=Mobj::chase}, S_FATT_RUN12, 0, 0}, // S_FATT_RUN11
+    {SPR_FATT, 5, 4, StateFn{.mobjFn=Mobj::chase}, S_FATT_RUN1, 0, 0}, // S_FATT_RUN12
     {SPR_FATT, 6, 20, /*A_FatRaise*/ nullptr, S_FATT_ATK2, 0, 0}, // S_FATT_ATK1
     {SPR_FATT, 32775, 10, /*A_FatAttack1*/ nullptr, S_FATT_ATK3, 0, 0}, // S_FATT_ATK2
     {SPR_FATT, 8, 5, /*A_FaceTarget*/ nullptr, S_FATT_ATK4, 0, 0}, // S_FATT_ATK3
@@ -456,16 +456,16 @@ std::array<State, DOOM_NUMSTATES> g_doomStates = {
     {SPR_FATT, 12, 5, NULL, S_FATT_RAISE7, 0, 0}, // S_FATT_RAISE6
     {SPR_FATT, 11, 5, NULL, S_FATT_RAISE8, 0, 0}, // S_FATT_RAISE7
     {SPR_FATT, 10, 5, NULL, S_FATT_RUN1, 0, 0}, // S_FATT_RAISE8
-    {SPR_CPOS, 0, 10, /*A_Look*/ nullptr, S_CPOS_STND2, 0, 0}, // S_CPOS_STND
-    {SPR_CPOS, 1, 10, /*A_Look*/ nullptr, S_CPOS_STND, 0, 0}, // S_CPOS_STND2
-    {SPR_CPOS, 0, 3, /*A_Chase*/ nullptr, S_CPOS_RUN2, 0, 0}, // S_CPOS_RUN1
-    {SPR_CPOS, 0, 3, /*A_Chase*/ nullptr, S_CPOS_RUN3, 0, 0}, // S_CPOS_RUN2
-    {SPR_CPOS, 1, 3, /*A_Chase*/ nullptr, S_CPOS_RUN4, 0, 0}, // S_CPOS_RUN3
-    {SPR_CPOS, 1, 3, /*A_Chase*/ nullptr, S_CPOS_RUN5, 0, 0}, // S_CPOS_RUN4
-    {SPR_CPOS, 2, 3, /*A_Chase*/ nullptr, S_CPOS_RUN6, 0, 0}, // S_CPOS_RUN5
-    {SPR_CPOS, 2, 3, /*A_Chase*/ nullptr, S_CPOS_RUN7, 0, 0}, // S_CPOS_RUN6
-    {SPR_CPOS, 3, 3, /*A_Chase*/ nullptr, S_CPOS_RUN8, 0, 0}, // S_CPOS_RUN7
-    {SPR_CPOS, 3, 3, /*A_Chase*/ nullptr, S_CPOS_RUN1, 0, 0}, // S_CPOS_RUN8
+    {SPR_CPOS, 0, 10, StateFn{.mobjFn=Mobj::look}, S_CPOS_STND2, 0, 0}, // S_CPOS_STND
+    {SPR_CPOS, 1, 10, StateFn{.mobjFn=Mobj::look}, S_CPOS_STND, 0, 0}, // S_CPOS_STND2
+    {SPR_CPOS, 0, 3, StateFn{.mobjFn=Mobj::chase}, S_CPOS_RUN2, 0, 0}, // S_CPOS_RUN1
+    {SPR_CPOS, 0, 3, StateFn{.mobjFn=Mobj::chase}, S_CPOS_RUN3, 0, 0}, // S_CPOS_RUN2
+    {SPR_CPOS, 1, 3, StateFn{.mobjFn=Mobj::chase}, S_CPOS_RUN4, 0, 0}, // S_CPOS_RUN3
+    {SPR_CPOS, 1, 3, StateFn{.mobjFn=Mobj::chase}, S_CPOS_RUN5, 0, 0}, // S_CPOS_RUN4
+    {SPR_CPOS, 2, 3, StateFn{.mobjFn=Mobj::chase}, S_CPOS_RUN6, 0, 0}, // S_CPOS_RUN5
+    {SPR_CPOS, 2, 3, StateFn{.mobjFn=Mobj::chase}, S_CPOS_RUN7, 0, 0}, // S_CPOS_RUN6
+    {SPR_CPOS, 3, 3, StateFn{.mobjFn=Mobj::chase}, S_CPOS_RUN8, 0, 0}, // S_CPOS_RUN7
+    {SPR_CPOS, 3, 3, StateFn{.mobjFn=Mobj::chase}, S_CPOS_RUN1, 0, 0}, // S_CPOS_RUN8
     {SPR_CPOS, 4, 10, /*A_FaceTarget*/ nullptr, S_CPOS_ATK2, 0, 0}, // S_CPOS_ATK1
     {SPR_CPOS, 32773, 4, /*A_CPosAttack*/ nullptr, S_CPOS_ATK3, 0, 0}, // S_CPOS_ATK2
     {SPR_CPOS, 32772, 4, /*A_CPosAttack*/ nullptr, S_CPOS_ATK4, 0, 0}, // S_CPOS_ATK3
@@ -492,16 +492,16 @@ std::array<State, DOOM_NUMSTATES> g_doomStates = {
     {SPR_CPOS, 9, 5, NULL, S_CPOS_RAISE6, 0, 0}, // S_CPOS_RAISE5
     {SPR_CPOS, 8, 5, NULL, S_CPOS_RAISE7, 0, 0}, // S_CPOS_RAISE6
     {SPR_CPOS, 7, 5, NULL, S_CPOS_RUN1, 0, 0}, // S_CPOS_RAISE7
-    {SPR_TROO, 0, 10, /*A_Look*/ nullptr, S_TROO_STND2, 0, 0}, // S_TROO_STND
-    {SPR_TROO, 1, 10, /*A_Look*/ nullptr, S_TROO_STND, 0, 0}, // S_TROO_STND2
-    {SPR_TROO, 0, 3, /*A_Chase*/ nullptr, S_TROO_RUN2, 0, 0}, // S_TROO_RUN1
-    {SPR_TROO, 0, 3, /*A_Chase*/ nullptr, S_TROO_RUN3, 0, 0}, // S_TROO_RUN2
-    {SPR_TROO, 1, 3, /*A_Chase*/ nullptr, S_TROO_RUN4, 0, 0}, // S_TROO_RUN3
-    {SPR_TROO, 1, 3, /*A_Chase*/ nullptr, S_TROO_RUN5, 0, 0}, // S_TROO_RUN4
-    {SPR_TROO, 2, 3, /*A_Chase*/ nullptr, S_TROO_RUN6, 0, 0}, // S_TROO_RUN5
-    {SPR_TROO, 2, 3, /*A_Chase*/ nullptr, S_TROO_RUN7, 0, 0}, // S_TROO_RUN6
-    {SPR_TROO, 3, 3, /*A_Chase*/ nullptr, S_TROO_RUN8, 0, 0}, // S_TROO_RUN7
-    {SPR_TROO, 3, 3, /*A_Chase*/ nullptr, S_TROO_RUN1, 0, 0}, // S_TROO_RUN8
+    {SPR_TROO, 0, 10, StateFn{.mobjFn=Mobj::look}, S_TROO_STND2, 0, 0}, // S_TROO_STND
+    {SPR_TROO, 1, 10, StateFn{.mobjFn=Mobj::look}, S_TROO_STND, 0, 0}, // S_TROO_STND2
+    {SPR_TROO, 0, 3, StateFn{.mobjFn=Mobj::chase}, S_TROO_RUN2, 0, 0}, // S_TROO_RUN1
+    {SPR_TROO, 0, 3, StateFn{.mobjFn=Mobj::chase}, S_TROO_RUN3, 0, 0}, // S_TROO_RUN2
+    {SPR_TROO, 1, 3, StateFn{.mobjFn=Mobj::chase}, S_TROO_RUN4, 0, 0}, // S_TROO_RUN3
+    {SPR_TROO, 1, 3, StateFn{.mobjFn=Mobj::chase}, S_TROO_RUN5, 0, 0}, // S_TROO_RUN4
+    {SPR_TROO, 2, 3, StateFn{.mobjFn=Mobj::chase}, S_TROO_RUN6, 0, 0}, // S_TROO_RUN5
+    {SPR_TROO, 2, 3, StateFn{.mobjFn=Mobj::chase}, S_TROO_RUN7, 0, 0}, // S_TROO_RUN6
+    {SPR_TROO, 3, 3, StateFn{.mobjFn=Mobj::chase}, S_TROO_RUN8, 0, 0}, // S_TROO_RUN7
+    {SPR_TROO, 3, 3, StateFn{.mobjFn=Mobj::chase}, S_TROO_RUN1, 0, 0}, // S_TROO_RUN8
     {SPR_TROO, 4, 8, /*A_FaceTarget*/ nullptr, S_TROO_ATK2, 0, 0}, // S_TROO_ATK1
     {SPR_TROO, 5, 8, /*A_FaceTarget*/ nullptr, S_TROO_ATK3, 0, 0}, // S_TROO_ATK2
     {SPR_TROO, 6, 6, /*A_TroopAttack*/ nullptr, S_TROO_RUN1, 0, 0}, // S_TROO_ATK3
@@ -525,16 +525,16 @@ std::array<State, DOOM_NUMSTATES> g_doomStates = {
     {SPR_TROO, 10, 6, NULL, S_TROO_RAISE4, 0, 0}, // S_TROO_RAISE3
     {SPR_TROO, 9, 6, NULL, S_TROO_RAISE5, 0, 0}, // S_TROO_RAISE4
     {SPR_TROO, 8, 6, NULL, S_TROO_RUN1, 0, 0}, // S_TROO_RAISE5
-    {SPR_SARG, 0, 10, /*A_Look*/ nullptr, S_SARG_STND2, 0, 0}, // S_SARG_STND
-    {SPR_SARG, 1, 10, /*A_Look*/ nullptr, S_SARG_STND, 0, 0}, // S_SARG_STND2
-    {SPR_SARG, 0, 2, /*A_Chase*/ nullptr, S_SARG_RUN2, 0, 0}, // S_SARG_RUN1
-    {SPR_SARG, 0, 2, /*A_Chase*/ nullptr, S_SARG_RUN3, 0, 0}, // S_SARG_RUN2
-    {SPR_SARG, 1, 2, /*A_Chase*/ nullptr, S_SARG_RUN4, 0, 0}, // S_SARG_RUN3
-    {SPR_SARG, 1, 2, /*A_Chase*/ nullptr, S_SARG_RUN5, 0, 0}, // S_SARG_RUN4
-    {SPR_SARG, 2, 2, /*A_Chase*/ nullptr, S_SARG_RUN6, 0, 0}, // S_SARG_RUN5
-    {SPR_SARG, 2, 2, /*A_Chase*/ nullptr, S_SARG_RUN7, 0, 0}, // S_SARG_RUN6
-    {SPR_SARG, 3, 2, /*A_Chase*/ nullptr, S_SARG_RUN8, 0, 0}, // S_SARG_RUN7
-    {SPR_SARG, 3, 2, /*A_Chase*/ nullptr, S_SARG_RUN1, 0, 0}, // S_SARG_RUN8
+    {SPR_SARG, 0, 10, StateFn{.mobjFn=Mobj::look}, S_SARG_STND2, 0, 0}, // S_SARG_STND
+    {SPR_SARG, 1, 10, StateFn{.mobjFn=Mobj::look}, S_SARG_STND, 0, 0}, // S_SARG_STND2
+    {SPR_SARG, 0, 2, StateFn{.mobjFn=Mobj::chase}, S_SARG_RUN2, 0, 0}, // S_SARG_RUN1
+    {SPR_SARG, 0, 2, StateFn{.mobjFn=Mobj::chase}, S_SARG_RUN3, 0, 0}, // S_SARG_RUN2
+    {SPR_SARG, 1, 2, StateFn{.mobjFn=Mobj::chase}, S_SARG_RUN4, 0, 0}, // S_SARG_RUN3
+    {SPR_SARG, 1, 2, StateFn{.mobjFn=Mobj::chase}, S_SARG_RUN5, 0, 0}, // S_SARG_RUN4
+    {SPR_SARG, 2, 2, StateFn{.mobjFn=Mobj::chase}, S_SARG_RUN6, 0, 0}, // S_SARG_RUN5
+    {SPR_SARG, 2, 2, StateFn{.mobjFn=Mobj::chase}, S_SARG_RUN7, 0, 0}, // S_SARG_RUN6
+    {SPR_SARG, 3, 2, StateFn{.mobjFn=Mobj::chase}, S_SARG_RUN8, 0, 0}, // S_SARG_RUN7
+    {SPR_SARG, 3, 2, StateFn{.mobjFn=Mobj::chase}, S_SARG_RUN1, 0, 0}, // S_SARG_RUN8
     {SPR_SARG, 4, 8, /*A_FaceTarget*/ nullptr, S_SARG_ATK2, 0, 0}, // S_SARG_ATK1
     {SPR_SARG, 5, 8, /*A_FaceTarget*/ nullptr, S_SARG_ATK3, 0, 0}, // S_SARG_ATK2
     {SPR_SARG, 6, 8, /*A_SargAttack*/ nullptr, S_SARG_RUN1, 0, 0}, // S_SARG_ATK3
@@ -552,8 +552,8 @@ std::array<State, DOOM_NUMSTATES> g_doomStates = {
     {SPR_SARG, 10, 5, NULL, S_SARG_RAISE5, 0, 0}, // S_SARG_RAISE4
     {SPR_SARG, 9, 5, NULL, S_SARG_RAISE6, 0, 0}, // S_SARG_RAISE5
     {SPR_SARG, 8, 5, NULL, S_SARG_RUN1, 0, 0}, // S_SARG_RAISE6
-    {SPR_HEAD, 0, 10, /*A_Look*/ nullptr, S_HEAD_STND, 0, 0}, // S_HEAD_STND
-    {SPR_HEAD, 0, 3, /*A_Chase*/ nullptr, S_HEAD_RUN1, 0, 0}, // S_HEAD_RUN1
+    {SPR_HEAD, 0, 10, StateFn{.mobjFn=Mobj::look}, S_HEAD_STND, 0, 0}, // S_HEAD_STND
+    {SPR_HEAD, 0, 3, StateFn{.mobjFn=Mobj::chase}, S_HEAD_RUN1, 0, 0}, // S_HEAD_RUN1
     {SPR_HEAD, 1, 5, /*A_FaceTarget*/ nullptr, S_HEAD_ATK2, 0, 0}, // S_HEAD_ATK1
     {SPR_HEAD, 2, 5, /*A_FaceTarget*/ nullptr, S_HEAD_ATK3, 0, 0}, // S_HEAD_ATK2
     {SPR_HEAD, 32771, 5, /*A_HeadAttack*/ nullptr, S_HEAD_RUN1, 0, 0}, // S_HEAD_ATK3
@@ -577,16 +577,16 @@ std::array<State, DOOM_NUMSTATES> g_doomStates = {
     {SPR_BAL7, 32770, 6, NULL, S_BRBALLX2, 0, 0}, // S_BRBALLX1
     {SPR_BAL7, 32771, 6, NULL, S_BRBALLX3, 0, 0}, // S_BRBALLX2
     {SPR_BAL7, 32772, 6, NULL, S_NULL, 0, 0}, // S_BRBALLX3
-    {SPR_BOSS, 0, 10, /*A_Look*/ nullptr, S_BOSS_STND2, 0, 0}, // S_BOSS_STND
-    {SPR_BOSS, 1, 10, /*A_Look*/ nullptr, S_BOSS_STND, 0, 0}, // S_BOSS_STND2
-    {SPR_BOSS, 0, 3, /*A_Chase*/ nullptr, S_BOSS_RUN2, 0, 0}, // S_BOSS_RUN1
-    {SPR_BOSS, 0, 3, /*A_Chase*/ nullptr, S_BOSS_RUN3, 0, 0}, // S_BOSS_RUN2
-    {SPR_BOSS, 1, 3, /*A_Chase*/ nullptr, S_BOSS_RUN4, 0, 0}, // S_BOSS_RUN3
-    {SPR_BOSS, 1, 3, /*A_Chase*/ nullptr, S_BOSS_RUN5, 0, 0}, // S_BOSS_RUN4
-    {SPR_BOSS, 2, 3, /*A_Chase*/ nullptr, S_BOSS_RUN6, 0, 0}, // S_BOSS_RUN5
-    {SPR_BOSS, 2, 3, /*A_Chase*/ nullptr, S_BOSS_RUN7, 0, 0}, // S_BOSS_RUN6
-    {SPR_BOSS, 3, 3, /*A_Chase*/ nullptr, S_BOSS_RUN8, 0, 0}, // S_BOSS_RUN7
-    {SPR_BOSS, 3, 3, /*A_Chase*/ nullptr, S_BOSS_RUN1, 0, 0}, // S_BOSS_RUN8
+    {SPR_BOSS, 0, 10, StateFn{.mobjFn=Mobj::look}, S_BOSS_STND2, 0, 0}, // S_BOSS_STND
+    {SPR_BOSS, 1, 10, StateFn{.mobjFn=Mobj::look}, S_BOSS_STND, 0, 0}, // S_BOSS_STND2
+    {SPR_BOSS, 0, 3, StateFn{.mobjFn=Mobj::chase}, S_BOSS_RUN2, 0, 0}, // S_BOSS_RUN1
+    {SPR_BOSS, 0, 3, StateFn{.mobjFn=Mobj::chase}, S_BOSS_RUN3, 0, 0}, // S_BOSS_RUN2
+    {SPR_BOSS, 1, 3, StateFn{.mobjFn=Mobj::chase}, S_BOSS_RUN4, 0, 0}, // S_BOSS_RUN3
+    {SPR_BOSS, 1, 3, StateFn{.mobjFn=Mobj::chase}, S_BOSS_RUN5, 0, 0}, // S_BOSS_RUN4
+    {SPR_BOSS, 2, 3, StateFn{.mobjFn=Mobj::chase}, S_BOSS_RUN6, 0, 0}, // S_BOSS_RUN5
+    {SPR_BOSS, 2, 3, StateFn{.mobjFn=Mobj::chase}, S_BOSS_RUN7, 0, 0}, // S_BOSS_RUN6
+    {SPR_BOSS, 3, 3, StateFn{.mobjFn=Mobj::chase}, S_BOSS_RUN8, 0, 0}, // S_BOSS_RUN7
+    {SPR_BOSS, 3, 3, StateFn{.mobjFn=Mobj::chase}, S_BOSS_RUN1, 0, 0}, // S_BOSS_RUN8
     {SPR_BOSS, 4, 8, /*A_FaceTarget*/ nullptr, S_BOSS_ATK2, 0, 0}, // S_BOSS_ATK1
     {SPR_BOSS, 5, 8, /*A_FaceTarget*/ nullptr, S_BOSS_ATK3, 0, 0}, // S_BOSS_ATK2
     {SPR_BOSS, 6, 8, /*A_BruisAttack*/ nullptr, S_BOSS_RUN1, 0, 0}, // S_BOSS_ATK3
@@ -606,16 +606,16 @@ std::array<State, DOOM_NUMSTATES> g_doomStates = {
     {SPR_BOSS, 10, 8, NULL, S_BOSS_RAISE6, 0, 0}, // S_BOSS_RAISE5
     {SPR_BOSS, 9, 8, NULL, S_BOSS_RAISE7, 0, 0}, // S_BOSS_RAISE6
     {SPR_BOSS, 8, 8, NULL, S_BOSS_RUN1, 0, 0}, // S_BOSS_RAISE7
-    {SPR_BOS2, 0, 10, /*A_Look*/ nullptr, S_BOS2_STND2, 0, 0}, // S_BOS2_STND
-    {SPR_BOS2, 1, 10, /*A_Look*/ nullptr, S_BOS2_STND, 0, 0}, // S_BOS2_STND2
-    {SPR_BOS2, 0, 3, /*A_Chase*/ nullptr, S_BOS2_RUN2, 0, 0}, // S_BOS2_RUN1
-    {SPR_BOS2, 0, 3, /*A_Chase*/ nullptr, S_BOS2_RUN3, 0, 0}, // S_BOS2_RUN2
-    {SPR_BOS2, 1, 3, /*A_Chase*/ nullptr, S_BOS2_RUN4, 0, 0}, // S_BOS2_RUN3
-    {SPR_BOS2, 1, 3, /*A_Chase*/ nullptr, S_BOS2_RUN5, 0, 0}, // S_BOS2_RUN4
-    {SPR_BOS2, 2, 3, /*A_Chase*/ nullptr, S_BOS2_RUN6, 0, 0}, // S_BOS2_RUN5
-    {SPR_BOS2, 2, 3, /*A_Chase*/ nullptr, S_BOS2_RUN7, 0, 0}, // S_BOS2_RUN6
-    {SPR_BOS2, 3, 3, /*A_Chase*/ nullptr, S_BOS2_RUN8, 0, 0}, // S_BOS2_RUN7
-    {SPR_BOS2, 3, 3, /*A_Chase*/ nullptr, S_BOS2_RUN1, 0, 0}, // S_BOS2_RUN8
+    {SPR_BOS2, 0, 10, StateFn{.mobjFn=Mobj::look}, S_BOS2_STND2, 0, 0}, // S_BOS2_STND
+    {SPR_BOS2, 1, 10, StateFn{.mobjFn=Mobj::look}, S_BOS2_STND, 0, 0}, // S_BOS2_STND2
+    {SPR_BOS2, 0, 3, StateFn{.mobjFn=Mobj::chase}, S_BOS2_RUN2, 0, 0}, // S_BOS2_RUN1
+    {SPR_BOS2, 0, 3, StateFn{.mobjFn=Mobj::chase}, S_BOS2_RUN3, 0, 0}, // S_BOS2_RUN2
+    {SPR_BOS2, 1, 3, StateFn{.mobjFn=Mobj::chase}, S_BOS2_RUN4, 0, 0}, // S_BOS2_RUN3
+    {SPR_BOS2, 1, 3, StateFn{.mobjFn=Mobj::chase}, S_BOS2_RUN5, 0, 0}, // S_BOS2_RUN4
+    {SPR_BOS2, 2, 3, StateFn{.mobjFn=Mobj::chase}, S_BOS2_RUN6, 0, 0}, // S_BOS2_RUN5
+    {SPR_BOS2, 2, 3, StateFn{.mobjFn=Mobj::chase}, S_BOS2_RUN7, 0, 0}, // S_BOS2_RUN6
+    {SPR_BOS2, 3, 3, StateFn{.mobjFn=Mobj::chase}, S_BOS2_RUN8, 0, 0}, // S_BOS2_RUN7
+    {SPR_BOS2, 3, 3, StateFn{.mobjFn=Mobj::chase}, S_BOS2_RUN1, 0, 0}, // S_BOS2_RUN8
     {SPR_BOS2, 4, 8, /*A_FaceTarget*/ nullptr, S_BOS2_ATK2, 0, 0}, // S_BOS2_ATK1
     {SPR_BOS2, 5, 8, /*A_FaceTarget*/ nullptr, S_BOS2_ATK3, 0, 0}, // S_BOS2_ATK2
     {SPR_BOS2, 6, 8, /*A_BruisAttack*/ nullptr, S_BOS2_RUN1, 0, 0}, // S_BOS2_ATK3
@@ -635,10 +635,10 @@ std::array<State, DOOM_NUMSTATES> g_doomStates = {
     {SPR_BOS2, 10, 8, NULL, S_BOS2_RAISE6, 0, 0}, // S_BOS2_RAISE5
     {SPR_BOS2, 9, 8, NULL, S_BOS2_RAISE7, 0, 0}, // S_BOS2_RAISE6
     {SPR_BOS2, 8, 8, NULL, S_BOS2_RUN1, 0, 0}, // S_BOS2_RAISE7
-    {SPR_SKUL, 32768, 10, /*A_Look*/ nullptr, S_SKULL_STND2, 0, 0}, // S_SKULL_STND
-    {SPR_SKUL, 32769, 10, /*A_Look*/ nullptr, S_SKULL_STND, 0, 0}, // S_SKULL_STND2
-    {SPR_SKUL, 32768, 6, /*A_Chase*/ nullptr, S_SKULL_RUN2, 0, 0}, // S_SKULL_RUN1
-    {SPR_SKUL, 32769, 6, /*A_Chase*/ nullptr, S_SKULL_RUN1, 0, 0}, // S_SKULL_RUN2
+    {SPR_SKUL, 32768, 10, StateFn{.mobjFn=Mobj::look}, S_SKULL_STND2, 0, 0}, // S_SKULL_STND
+    {SPR_SKUL, 32769, 10, StateFn{.mobjFn=Mobj::look}, S_SKULL_STND, 0, 0}, // S_SKULL_STND2
+    {SPR_SKUL, 32768, 6, StateFn{.mobjFn=Mobj::chase}, S_SKULL_RUN2, 0, 0}, // S_SKULL_RUN1
+    {SPR_SKUL, 32769, 6, StateFn{.mobjFn=Mobj::chase}, S_SKULL_RUN1, 0, 0}, // S_SKULL_RUN2
     {SPR_SKUL, 32770, 10, /*A_FaceTarget*/ nullptr, S_SKULL_ATK2, 0, 0}, // S_SKULL_ATK1
     {SPR_SKUL, 32771, 4, /*A_SkullAttack*/ nullptr, S_SKULL_ATK3, 0, 0}, // S_SKULL_ATK2
     {SPR_SKUL, 32770, 4, NULL, S_SKULL_ATK4, 0, 0}, // S_SKULL_ATK3
@@ -651,20 +651,20 @@ std::array<State, DOOM_NUMSTATES> g_doomStates = {
     {SPR_SKUL, 32776, 6, StateFn{.mobjFn = Mobj::fall}, S_SKULL_DIE5, 0, 0}, // S_SKULL_DIE4
     {SPR_SKUL, 9, 6, NULL, S_SKULL_DIE6, 0, 0}, // S_SKULL_DIE5
     {SPR_SKUL, 10, 6, NULL, S_NULL, 0, 0}, // S_SKULL_DIE6
-    {SPR_SPID, 0, 10, /*A_Look*/ nullptr, S_SPID_STND2, 0, 0}, // S_SPID_STND
-    {SPR_SPID, 1, 10, /*A_Look*/ nullptr, S_SPID_STND, 0, 0}, // S_SPID_STND2
+    {SPR_SPID, 0, 10, StateFn{.mobjFn=Mobj::look}, S_SPID_STND2, 0, 0}, // S_SPID_STND
+    {SPR_SPID, 1, 10, StateFn{.mobjFn=Mobj::look}, S_SPID_STND, 0, 0}, // S_SPID_STND2
     {SPR_SPID, 0, 3, /*A_Metal*/ nullptr, S_SPID_RUN2, 0, 0}, // S_SPID_RUN1
-    {SPR_SPID, 0, 3, /*A_Chase*/ nullptr, S_SPID_RUN3, 0, 0}, // S_SPID_RUN2
-    {SPR_SPID, 1, 3, /*A_Chase*/ nullptr, S_SPID_RUN4, 0, 0}, // S_SPID_RUN3
-    {SPR_SPID, 1, 3, /*A_Chase*/ nullptr, S_SPID_RUN5, 0, 0}, // S_SPID_RUN4
+    {SPR_SPID, 0, 3, StateFn{.mobjFn=Mobj::chase}, S_SPID_RUN3, 0, 0}, // S_SPID_RUN2
+    {SPR_SPID, 1, 3, StateFn{.mobjFn=Mobj::chase}, S_SPID_RUN4, 0, 0}, // S_SPID_RUN3
+    {SPR_SPID, 1, 3, StateFn{.mobjFn=Mobj::chase}, S_SPID_RUN5, 0, 0}, // S_SPID_RUN4
     {SPR_SPID, 2, 3, /*A_Metal*/ nullptr, S_SPID_RUN6, 0, 0}, // S_SPID_RUN5
-    {SPR_SPID, 2, 3, /*A_Chase*/ nullptr, S_SPID_RUN7, 0, 0}, // S_SPID_RUN6
-    {SPR_SPID, 3, 3, /*A_Chase*/ nullptr, S_SPID_RUN8, 0, 0}, // S_SPID_RUN7
-    {SPR_SPID, 3, 3, /*A_Chase*/ nullptr, S_SPID_RUN9, 0, 0}, // S_SPID_RUN8
+    {SPR_SPID, 2, 3, StateFn{.mobjFn=Mobj::chase}, S_SPID_RUN7, 0, 0}, // S_SPID_RUN6
+    {SPR_SPID, 3, 3, StateFn{.mobjFn=Mobj::chase}, S_SPID_RUN8, 0, 0}, // S_SPID_RUN7
+    {SPR_SPID, 3, 3, StateFn{.mobjFn=Mobj::chase}, S_SPID_RUN9, 0, 0}, // S_SPID_RUN8
     {SPR_SPID, 4, 3, /*A_Metal*/ nullptr, S_SPID_RUN10, 0, 0}, // S_SPID_RUN9
-    {SPR_SPID, 4, 3, /*A_Chase*/ nullptr, S_SPID_RUN11, 0, 0}, // S_SPID_RUN10
-    {SPR_SPID, 5, 3, /*A_Chase*/ nullptr, S_SPID_RUN12, 0, 0}, // S_SPID_RUN11
-    {SPR_SPID, 5, 3, /*A_Chase*/ nullptr, S_SPID_RUN1, 0, 0}, // S_SPID_RUN12
+    {SPR_SPID, 4, 3, StateFn{.mobjFn=Mobj::chase}, S_SPID_RUN11, 0, 0}, // S_SPID_RUN10
+    {SPR_SPID, 5, 3, StateFn{.mobjFn=Mobj::chase}, S_SPID_RUN12, 0, 0}, // S_SPID_RUN11
+    {SPR_SPID, 5, 3, StateFn{.mobjFn=Mobj::chase}, S_SPID_RUN1, 0, 0}, // S_SPID_RUN12
     {SPR_SPID, 32768, 20, /*A_FaceTarget*/ nullptr, S_SPID_ATK2, 0, 0}, // S_SPID_ATK1
     {SPR_SPID, 32774, 4, /*A_SPosAttack*/ nullptr, S_SPID_ATK3, 0, 0}, // S_SPID_ATK2
     {SPR_SPID, 32775, 4, /*A_SPosAttack*/ nullptr, S_SPID_ATK4, 0, 0}, // S_SPID_ATK3
@@ -682,21 +682,21 @@ std::array<State, DOOM_NUMSTATES> g_doomStates = {
     {SPR_SPID, 17, 10, NULL, S_SPID_DIE10, 0, 0}, // S_SPID_DIE9
     {SPR_SPID, 18, 30, NULL, S_SPID_DIE11, 0, 0}, // S_SPID_DIE10
     {SPR_SPID, 18, -1, /*A_BossDeath*/ nullptr, S_NULL, 0, 0}, // S_SPID_DIE11
-    {SPR_BSPI, 0, 10, /*A_Look*/ nullptr, S_BSPI_STND2, 0, 0}, // S_BSPI_STND
-    {SPR_BSPI, 1, 10, /*A_Look*/ nullptr, S_BSPI_STND, 0, 0}, // S_BSPI_STND2
+    {SPR_BSPI, 0, 10, StateFn{.mobjFn=Mobj::look}, S_BSPI_STND2, 0, 0}, // S_BSPI_STND
+    {SPR_BSPI, 1, 10, StateFn{.mobjFn=Mobj::look}, S_BSPI_STND, 0, 0}, // S_BSPI_STND2
     {SPR_BSPI, 0, 20, NULL, S_BSPI_RUN1, 0, 0}, // S_BSPI_SIGHT
     {SPR_BSPI, 0, 3, /*A_BabyMetal*/ nullptr, S_BSPI_RUN2, 0, 0}, // S_BSPI_RUN1
-    {SPR_BSPI, 0, 3, /*A_Chase*/ nullptr, S_BSPI_RUN3, 0, 0}, // S_BSPI_RUN2
-    {SPR_BSPI, 1, 3, /*A_Chase*/ nullptr, S_BSPI_RUN4, 0, 0}, // S_BSPI_RUN3
-    {SPR_BSPI, 1, 3, /*A_Chase*/ nullptr, S_BSPI_RUN5, 0, 0}, // S_BSPI_RUN4
-    {SPR_BSPI, 2, 3, /*A_Chase*/ nullptr, S_BSPI_RUN6, 0, 0}, // S_BSPI_RUN5
-    {SPR_BSPI, 2, 3, /*A_Chase*/ nullptr, S_BSPI_RUN7, 0, 0}, // S_BSPI_RUN6
+    {SPR_BSPI, 0, 3, StateFn{.mobjFn=Mobj::chase}, S_BSPI_RUN3, 0, 0}, // S_BSPI_RUN2
+    {SPR_BSPI, 1, 3, StateFn{.mobjFn=Mobj::chase}, S_BSPI_RUN4, 0, 0}, // S_BSPI_RUN3
+    {SPR_BSPI, 1, 3, StateFn{.mobjFn=Mobj::chase}, S_BSPI_RUN5, 0, 0}, // S_BSPI_RUN4
+    {SPR_BSPI, 2, 3, StateFn{.mobjFn=Mobj::chase}, S_BSPI_RUN6, 0, 0}, // S_BSPI_RUN5
+    {SPR_BSPI, 2, 3, StateFn{.mobjFn=Mobj::chase}, S_BSPI_RUN7, 0, 0}, // S_BSPI_RUN6
     {SPR_BSPI, 3, 3, /*A_BabyMetal*/ nullptr, S_BSPI_RUN8, 0, 0}, // S_BSPI_RUN7
-    {SPR_BSPI, 3, 3, /*A_Chase*/ nullptr, S_BSPI_RUN9, 0, 0}, // S_BSPI_RUN8
-    {SPR_BSPI, 4, 3, /*A_Chase*/ nullptr, S_BSPI_RUN10, 0, 0}, // S_BSPI_RUN9
-    {SPR_BSPI, 4, 3, /*A_Chase*/ nullptr, S_BSPI_RUN11, 0, 0}, // S_BSPI_RUN10
-    {SPR_BSPI, 5, 3, /*A_Chase*/ nullptr, S_BSPI_RUN12, 0, 0}, // S_BSPI_RUN11
-    {SPR_BSPI, 5, 3, /*A_Chase*/ nullptr, S_BSPI_RUN1, 0, 0}, // S_BSPI_RUN12
+    {SPR_BSPI, 3, 3, StateFn{.mobjFn=Mobj::chase}, S_BSPI_RUN9, 0, 0}, // S_BSPI_RUN8
+    {SPR_BSPI, 4, 3, StateFn{.mobjFn=Mobj::chase}, S_BSPI_RUN10, 0, 0}, // S_BSPI_RUN9
+    {SPR_BSPI, 4, 3, StateFn{.mobjFn=Mobj::chase}, S_BSPI_RUN11, 0, 0}, // S_BSPI_RUN10
+    {SPR_BSPI, 5, 3, StateFn{.mobjFn=Mobj::chase}, S_BSPI_RUN12, 0, 0}, // S_BSPI_RUN11
+    {SPR_BSPI, 5, 3, StateFn{.mobjFn=Mobj::chase}, S_BSPI_RUN1, 0, 0}, // S_BSPI_RUN12
     {SPR_BSPI, 32768, 20, /*A_FaceTarget*/ nullptr, S_BSPI_ATK2, 0, 0}, // S_BSPI_ATK1
     {SPR_BSPI, 32774, 4, /*A_BspiAttack*/ nullptr, S_BSPI_ATK3, 0, 0}, // S_BSPI_ATK2
     {SPR_BSPI, 32775, 4, NULL, S_BSPI_ATK4, 0, 0}, // S_BSPI_ATK3
@@ -724,16 +724,16 @@ std::array<State, DOOM_NUMSTATES> g_doomStates = {
     {SPR_APBX, 32770, 5, NULL, S_ARACH_PLEX4, 0, 0}, // S_ARACH_PLEX3
     {SPR_APBX, 32771, 5, NULL, S_ARACH_PLEX5, 0, 0}, // S_ARACH_PLEX4
     {SPR_APBX, 32772, 5, NULL, S_NULL, 0, 0}, // S_ARACH_PLEX5
-    {SPR_CYBR, 0, 10, /*A_Look*/ nullptr, S_CYBER_STND2, 0, 0}, // S_CYBER_STND
-    {SPR_CYBR, 1, 10, /*A_Look*/ nullptr, S_CYBER_STND, 0, 0}, // S_CYBER_STND2
+    {SPR_CYBR, 0, 10, StateFn{.mobjFn=Mobj::look}, S_CYBER_STND2, 0, 0}, // S_CYBER_STND
+    {SPR_CYBR, 1, 10, StateFn{.mobjFn=Mobj::look}, S_CYBER_STND, 0, 0}, // S_CYBER_STND2
     {SPR_CYBR, 0, 3, /*A_Hoof*/ nullptr, S_CYBER_RUN2, 0, 0}, // S_CYBER_RUN1
-    {SPR_CYBR, 0, 3, /*A_Chase*/ nullptr, S_CYBER_RUN3, 0, 0}, // S_CYBER_RUN2
-    {SPR_CYBR, 1, 3, /*A_Chase*/ nullptr, S_CYBER_RUN4, 0, 0}, // S_CYBER_RUN3
-    {SPR_CYBR, 1, 3, /*A_Chase*/ nullptr, S_CYBER_RUN5, 0, 0}, // S_CYBER_RUN4
-    {SPR_CYBR, 2, 3, /*A_Chase*/ nullptr, S_CYBER_RUN6, 0, 0}, // S_CYBER_RUN5
-    {SPR_CYBR, 2, 3, /*A_Chase*/ nullptr, S_CYBER_RUN7, 0, 0}, // S_CYBER_RUN6
+    {SPR_CYBR, 0, 3, StateFn{.mobjFn=Mobj::chase}, S_CYBER_RUN3, 0, 0}, // S_CYBER_RUN2
+    {SPR_CYBR, 1, 3, StateFn{.mobjFn=Mobj::chase}, S_CYBER_RUN4, 0, 0}, // S_CYBER_RUN3
+    {SPR_CYBR, 1, 3, StateFn{.mobjFn=Mobj::chase}, S_CYBER_RUN5, 0, 0}, // S_CYBER_RUN4
+    {SPR_CYBR, 2, 3, StateFn{.mobjFn=Mobj::chase}, S_CYBER_RUN6, 0, 0}, // S_CYBER_RUN5
+    {SPR_CYBR, 2, 3, StateFn{.mobjFn=Mobj::chase}, S_CYBER_RUN7, 0, 0}, // S_CYBER_RUN6
     {SPR_CYBR, 3, 3, /*A_Metal*/ nullptr, S_CYBER_RUN8, 0, 0}, // S_CYBER_RUN7
-    {SPR_CYBR, 3, 3, /*A_Chase*/ nullptr, S_CYBER_RUN1, 0, 0}, // S_CYBER_RUN8
+    {SPR_CYBR, 3, 3, StateFn{.mobjFn=Mobj::chase}, S_CYBER_RUN1, 0, 0}, // S_CYBER_RUN8
     {SPR_CYBR, 4, 6, /*A_FaceTarget*/ nullptr, S_CYBER_ATK2, 0, 0}, // S_CYBER_ATK1
     {SPR_CYBR, 5, 12, /*A_CyberAttack*/ nullptr, S_CYBER_ATK3, 0, 0}, // S_CYBER_ATK2
     {SPR_CYBR, 4, 12, /*A_FaceTarget*/ nullptr, S_CYBER_ATK4, 0, 0}, // S_CYBER_ATK3
@@ -751,13 +751,13 @@ std::array<State, DOOM_NUMSTATES> g_doomStates = {
     {SPR_CYBR, 14, 10, NULL, S_CYBER_DIE9, 0, 0}, // S_CYBER_DIE8
     {SPR_CYBR, 15, 30, NULL, S_CYBER_DIE10, 0, 0}, // S_CYBER_DIE9
     {SPR_CYBR, 15, -1, /*A_BossDeath*/ nullptr, S_NULL, 0, 0}, // S_CYBER_DIE10
-    {SPR_PAIN, 0, 10, /*A_Look*/ nullptr, S_PAIN_STND, 0, 0}, // S_PAIN_STND
-    {SPR_PAIN, 0, 3, /*A_Chase*/ nullptr, S_PAIN_RUN2, 0, 0}, // S_PAIN_RUN1
-    {SPR_PAIN, 0, 3, /*A_Chase*/ nullptr, S_PAIN_RUN3, 0, 0}, // S_PAIN_RUN2
-    {SPR_PAIN, 1, 3, /*A_Chase*/ nullptr, S_PAIN_RUN4, 0, 0}, // S_PAIN_RUN3
-    {SPR_PAIN, 1, 3, /*A_Chase*/ nullptr, S_PAIN_RUN5, 0, 0}, // S_PAIN_RUN4
-    {SPR_PAIN, 2, 3, /*A_Chase*/ nullptr, S_PAIN_RUN6, 0, 0}, // S_PAIN_RUN5
-    {SPR_PAIN, 2, 3, /*A_Chase*/ nullptr, S_PAIN_RUN1, 0, 0}, // S_PAIN_RUN6
+    {SPR_PAIN, 0, 10, StateFn{.mobjFn=Mobj::look}, S_PAIN_STND, 0, 0}, // S_PAIN_STND
+    {SPR_PAIN, 0, 3, StateFn{.mobjFn=Mobj::chase}, S_PAIN_RUN2, 0, 0}, // S_PAIN_RUN1
+    {SPR_PAIN, 0, 3, StateFn{.mobjFn=Mobj::chase}, S_PAIN_RUN3, 0, 0}, // S_PAIN_RUN2
+    {SPR_PAIN, 1, 3, StateFn{.mobjFn=Mobj::chase}, S_PAIN_RUN4, 0, 0}, // S_PAIN_RUN3
+    {SPR_PAIN, 1, 3, StateFn{.mobjFn=Mobj::chase}, S_PAIN_RUN5, 0, 0}, // S_PAIN_RUN4
+    {SPR_PAIN, 2, 3, StateFn{.mobjFn=Mobj::chase}, S_PAIN_RUN6, 0, 0}, // S_PAIN_RUN5
+    {SPR_PAIN, 2, 3, StateFn{.mobjFn=Mobj::chase}, S_PAIN_RUN1, 0, 0}, // S_PAIN_RUN6
     {SPR_PAIN, 3, 5, /*A_FaceTarget*/ nullptr, S_PAIN_ATK2, 0, 0}, // S_PAIN_ATK1
     {SPR_PAIN, 4, 5, /*A_FaceTarget*/ nullptr, S_PAIN_ATK3, 0, 0}, // S_PAIN_ATK2
     {SPR_PAIN, 32773, 5, /*A_FaceTarget*/ nullptr, S_PAIN_ATK4, 0, 0}, // S_PAIN_ATK3
@@ -776,16 +776,16 @@ std::array<State, DOOM_NUMSTATES> g_doomStates = {
     {SPR_PAIN, 9, 8, NULL, S_PAIN_RAISE5, 0, 0}, // S_PAIN_RAISE4
     {SPR_PAIN, 8, 8, NULL, S_PAIN_RAISE6, 0, 0}, // S_PAIN_RAISE5
     {SPR_PAIN, 7, 8, NULL, S_PAIN_RUN1, 0, 0}, // S_PAIN_RAISE6
-    {SPR_SSWV, 0, 10, /*A_Look*/ nullptr, S_SSWV_STND2, 0, 0}, // S_SSWV_STND
-    {SPR_SSWV, 1, 10, /*A_Look*/ nullptr, S_SSWV_STND, 0, 0}, // S_SSWV_STND2
-    {SPR_SSWV, 0, 3, /*A_Chase*/ nullptr, S_SSWV_RUN2, 0, 0}, // S_SSWV_RUN1
-    {SPR_SSWV, 0, 3, /*A_Chase*/ nullptr, S_SSWV_RUN3, 0, 0}, // S_SSWV_RUN2
-    {SPR_SSWV, 1, 3, /*A_Chase*/ nullptr, S_SSWV_RUN4, 0, 0}, // S_SSWV_RUN3
-    {SPR_SSWV, 1, 3, /*A_Chase*/ nullptr, S_SSWV_RUN5, 0, 0}, // S_SSWV_RUN4
-    {SPR_SSWV, 2, 3, /*A_Chase*/ nullptr, S_SSWV_RUN6, 0, 0}, // S_SSWV_RUN5
-    {SPR_SSWV, 2, 3, /*A_Chase*/ nullptr, S_SSWV_RUN7, 0, 0}, // S_SSWV_RUN6
-    {SPR_SSWV, 3, 3, /*A_Chase*/ nullptr, S_SSWV_RUN8, 0, 0}, // S_SSWV_RUN7
-    {SPR_SSWV, 3, 3, /*A_Chase*/ nullptr, S_SSWV_RUN1, 0, 0}, // S_SSWV_RUN8
+    {SPR_SSWV, 0, 10, StateFn{.mobjFn=Mobj::look}, S_SSWV_STND2, 0, 0}, // S_SSWV_STND
+    {SPR_SSWV, 1, 10, StateFn{.mobjFn=Mobj::look}, S_SSWV_STND, 0, 0}, // S_SSWV_STND2
+    {SPR_SSWV, 0, 3, StateFn{.mobjFn=Mobj::chase}, S_SSWV_RUN2, 0, 0}, // S_SSWV_RUN1
+    {SPR_SSWV, 0, 3, StateFn{.mobjFn=Mobj::chase}, S_SSWV_RUN3, 0, 0}, // S_SSWV_RUN2
+    {SPR_SSWV, 1, 3, StateFn{.mobjFn=Mobj::chase}, S_SSWV_RUN4, 0, 0}, // S_SSWV_RUN3
+    {SPR_SSWV, 1, 3, StateFn{.mobjFn=Mobj::chase}, S_SSWV_RUN5, 0, 0}, // S_SSWV_RUN4
+    {SPR_SSWV, 2, 3, StateFn{.mobjFn=Mobj::chase}, S_SSWV_RUN6, 0, 0}, // S_SSWV_RUN5
+    {SPR_SSWV, 2, 3, StateFn{.mobjFn=Mobj::chase}, S_SSWV_RUN7, 0, 0}, // S_SSWV_RUN6
+    {SPR_SSWV, 3, 3, StateFn{.mobjFn=Mobj::chase}, S_SSWV_RUN8, 0, 0}, // S_SSWV_RUN7
+    {SPR_SSWV, 3, 3, StateFn{.mobjFn=Mobj::chase}, S_SSWV_RUN1, 0, 0}, // S_SSWV_RUN8
     {SPR_SSWV, 4, 10, /*A_FaceTarget*/ nullptr, S_SSWV_ATK2, 0, 0}, // S_SSWV_ATK1
     {SPR_SSWV, 5, 10, /*A_FaceTarget*/ nullptr, S_SSWV_ATK3, 0, 0}, // S_SSWV_ATK2
     {SPR_SSWV, 32774, 4, /*A_CPosAttack*/ nullptr, S_SSWV_ATK4, 0, 0}, // S_SSWV_ATK3
@@ -834,7 +834,7 @@ std::array<State, DOOM_NUMSTATES> g_doomStates = {
     {SPR_BBRN, 0, 10, NULL, S_BRAIN_DIE3, 0, 0}, // S_BRAIN_DIE2
     {SPR_BBRN, 0, 10, NULL, S_BRAIN_DIE4, 0, 0}, // S_BRAIN_DIE3
     {SPR_BBRN, 0, -1, /*A_BrainDie*/ nullptr, S_NULL, 0, 0}, // S_BRAIN_DIE4
-    {SPR_SSWV, 0, 10, /*A_Look*/ nullptr, S_BRAINEYE, 0, 0}, // S_BRAINEYE
+    {SPR_SSWV, 0, 10, StateFn{.mobjFn=Mobj::look}, S_BRAINEYE, 0, 0}, // S_BRAINEYE
     {SPR_SSWV, 0, 181, /*A_BrainAwake*/ nullptr, S_BRAINEYE1, 0, 0}, // S_BRAINEYESEE
     {SPR_SSWV, 0, 150, /*A_BrainSpit*/ nullptr, S_BRAINEYE1, 0, 0}, // S_BRAINEYE1
     {SPR_BOSF, 32768, 3, /*A_SpawnSound*/ nullptr, S_SPAWN2, 0, 0}, // S_SPAWN1
@@ -1028,16 +1028,16 @@ std::array<State, DOOM_NUMSTATES> g_doomStates = {
     {SPR_MISL, 32771, 10, NULL, S_NULL}, // S_DETONATE3
 
     // killough 7/19/98: Marine's best friend :)
-    {SPR_DOGS, 0, 10, /*A_Look*/ nullptr, S_DOGS_STND2}, // S_DOGS_STND
-    {SPR_DOGS, 1, 10, /*A_Look*/ nullptr, S_DOGS_STND}, // S_DOGS_STND2
-    {SPR_DOGS, 0, 2, /*A_Chase*/ nullptr, S_DOGS_RUN2}, // S_DOGS_RUN1
-    {SPR_DOGS, 0, 2, /*A_Chase*/ nullptr, S_DOGS_RUN3}, // S_DOGS_RUN2
-    {SPR_DOGS, 1, 2, /*A_Chase*/ nullptr, S_DOGS_RUN4}, // S_DOGS_RUN3
-    {SPR_DOGS, 1, 2, /*A_Chase*/ nullptr, S_DOGS_RUN5}, // S_DOGS_RUN4
-    {SPR_DOGS, 2, 2, /*A_Chase*/ nullptr, S_DOGS_RUN6}, // S_DOGS_RUN5
-    {SPR_DOGS, 2, 2, /*A_Chase*/ nullptr, S_DOGS_RUN7}, // S_DOGS_RUN6
-    {SPR_DOGS, 3, 2, /*A_Chase*/ nullptr, S_DOGS_RUN8}, // S_DOGS_RUN7
-    {SPR_DOGS, 3, 2, /*A_Chase*/ nullptr, S_DOGS_RUN1}, // S_DOGS_RUN8
+    {SPR_DOGS, 0, 10, StateFn{.mobjFn=Mobj::look}, S_DOGS_STND2}, // S_DOGS_STND
+    {SPR_DOGS, 1, 10, StateFn{.mobjFn=Mobj::look}, S_DOGS_STND}, // S_DOGS_STND2
+    {SPR_DOGS, 0, 2, StateFn{.mobjFn=Mobj::chase}, S_DOGS_RUN2}, // S_DOGS_RUN1
+    {SPR_DOGS, 0, 2, StateFn{.mobjFn=Mobj::chase}, S_DOGS_RUN3}, // S_DOGS_RUN2
+    {SPR_DOGS, 1, 2, StateFn{.mobjFn=Mobj::chase}, S_DOGS_RUN4}, // S_DOGS_RUN3
+    {SPR_DOGS, 1, 2, StateFn{.mobjFn=Mobj::chase}, S_DOGS_RUN5}, // S_DOGS_RUN4
+    {SPR_DOGS, 2, 2, StateFn{.mobjFn=Mobj::chase}, S_DOGS_RUN6}, // S_DOGS_RUN5
+    {SPR_DOGS, 2, 2, StateFn{.mobjFn=Mobj::chase}, S_DOGS_RUN7}, // S_DOGS_RUN6
+    {SPR_DOGS, 3, 2, StateFn{.mobjFn=Mobj::chase}, S_DOGS_RUN8}, // S_DOGS_RUN7
+    {SPR_DOGS, 3, 2, StateFn{.mobjFn=Mobj::chase}, S_DOGS_RUN1}, // S_DOGS_RUN8
     {SPR_DOGS, 4, 8, /*A_FaceTarget*/ nullptr, S_DOGS_ATK2}, // S_DOGS_ATK1
     {SPR_DOGS, 5, 8, /*A_FaceTarget*/ nullptr, S_DOGS_ATK3}, // S_DOGS_ATK2
     {SPR_DOGS, 6, 8, /*A_SargAttack*/ nullptr, S_DOGS_RUN1}, // S_DOGS_ATK3
@@ -1098,13 +1098,13 @@ std::array<State, DOOM_NUMSTATES> g_doomStates = {
     // This is an approximation, but I'm sure it can be improved.
 
     // spawnstate
-    {SPR_SKUL, 0, 10, /*A_Look*/ nullptr, S_BSKUL_STND}, // S_BSKUL_STND
+    {SPR_SKUL, 0, 10, StateFn{.mobjFn=Mobj::look}, S_BSKUL_STND}, // S_BSKUL_STND
 
     // chasestate
-    {SPR_SKUL, 1, 5, /*A_Chase*/ nullptr, S_BSKUL_RUN2}, // S_BSKUL_RUN1
-    {SPR_SKUL, 2, 5, /*A_Chase*/ nullptr, S_BSKUL_RUN3}, // S_BSKUL_RUN2
-    {SPR_SKUL, 3, 5, /*A_Chase*/ nullptr, S_BSKUL_RUN4}, // S_BSKUL_RUN3
-    {SPR_SKUL, 0, 5, /*A_Chase*/ nullptr, S_BSKUL_RUN1}, // S_BSKUL_RUN4
+    {SPR_SKUL, 1, 5, StateFn{.mobjFn=Mobj::chase}, S_BSKUL_RUN2}, // S_BSKUL_RUN1
+    {SPR_SKUL, 2, 5, StateFn{.mobjFn=Mobj::chase}, S_BSKUL_RUN3}, // S_BSKUL_RUN2
+    {SPR_SKUL, 3, 5, StateFn{.mobjFn=Mobj::chase}, S_BSKUL_RUN4}, // S_BSKUL_RUN3
+    {SPR_SKUL, 0, 5, StateFn{.mobjFn=Mobj::chase}, S_BSKUL_RUN1}, // S_BSKUL_RUN4
 
     // missilestate
     {SPR_SKUL, 4, 4, /*A_FaceTarget*/ nullptr, S_BSKUL_ATK2}, // S_BSKUL_ATK1

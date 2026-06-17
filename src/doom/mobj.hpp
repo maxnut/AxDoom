@@ -24,8 +24,14 @@ public:
     void think() override;
 
     Fixed getGravity() const;
+    Fixed avoidDropoff();
+
     int getSpawnHealth() const;
     int getFloorType() const;
+    int getFriction(int* frictionFactor);
+    int hitFloor();
+    int isUnderDamage() const;
+
     bool isAlive() const;
     bool isSentient() const;
     bool isTeleportDestination() const;
@@ -33,16 +39,30 @@ public:
     bool useTeleportDestinationHeight() const;
     bool isInfightingImmune(Mobj* source) const;
     bool isProjectileImmune(Mobj* source) const;
-
-    int getFriction(int* frictionFactor);
-    int hitFloor();
     bool setState(Statenum state);
+    bool isVisible(Mobj* mo, bool allAround);
+    bool lookForPlayers(bool allAround);
+    bool lookForMonsters(bool allAround);
+    bool lookForTargets(bool allAround);
+    bool isOnLift() const;
+    bool move(bool dropoff);
+    bool smartMove();
+    bool tryWalk();
+    bool checkRange(Fixed range);
+    bool checkMeleeRange();
+    bool hitFriend();
+    bool checkMissileRange();
+    bool helpFriend();
+
     void linkFromPosition();
     void unlinkFromPosition();
     void dealDamage(Mobj* inflictor, Mobj* source, int damage);
     void XYMovement();
     void ZMovement();
     void floorBounceMissile();
+    void faceTarget();
+    void doNewChaseDir(Fixed deltax, Fixed deltay);
+    void newChaseDir();
 
     static std::shared_ptr<Mobj> ref(Mobj* mobj) { return mobj ? cast<Mobj>(mobj->shared_from_this()) : nullptr; }
 
@@ -51,6 +71,8 @@ public:
     static void pain(Mobj& mobj);
     static void fall(Mobj& mobj);
     static void faceTarget(Mobj& mobj);
+    static void look(Mobj& mobj);
+    static void chase(Mobj& mobj);
 
 public:
     Fixed x = 0, y = 0, z = 0;

@@ -100,7 +100,8 @@ int RNG::random(RandomClass rclass)
 }
 
 void RNG::clear() {
-    unsigned int seed = m_game.m_rngSeed*2+1;
+    // unsigned int seed = m_game.m_rngSeed*2+1;
+    unsigned int seed = 1993*2+1;
     for(size_t i = 0; i < NUMPRCLASS; i++) {
         m_seed[i] = seed *= 69069ul;
     }

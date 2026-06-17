@@ -4070,4 +4070,68 @@ short Map::getCeilingLightLevel(Sector* sec) {
              : (sec->ceilinglightsec == -1 ? sec->lightlevel : m_sectors[sec->ceilinglightsec].lightlevel));
 }
 
+bool Map::ITFindTarget(Mobj* mo) {
+    Mobj* actor = m_currentActor;
+
+    if (!((mo->flags ^ actor->flags) & MF_FRIEND && // Invalid target
+          mo->health > 0 && (mo->flags & MF_COUNTKILL || mo->type == MT_SKULL)))
+        return true;
+
+    // If the monster is already engaged in a one-on-one attack
+    // with a healthy friend, don't attack around 60% the time
+    {
+        const Mobj* targ = mo->target.get();
+        if (targ && targ->target.get() == mo && m_game->m_rng.random(pr_skiptarget) > 100 &&
+            (targ->flags ^ mo->flags) & MF_FRIEND && targ->health * 2 >= targ->getSpawnHealth())
+            return true;
+    }
+
+    if (!actor->isVisible(mo, m_currentAllAround))
+        return true;
+
+    actor->lastenemy = actor->target; // Remember previous target
+    actor->target = Mobj::ref(mo); // Found target
+
+    // Move the selected monster to the end of its associated
+    // list, so that it gets searched last next time.
+
+    {
+        auto& container = m_game->m_playManager.m_thinkers[mo->flags & MF_FRIEND ? th_friends : th_enemies];
+        auto it = std::find(container.begin(), container.end(), mo->shared_from_this());
+        container.push_back(*it);
+        container.erase(it);
+    }
+
+    return false;
+}
+
+bool Map::ITAvoidDropoff(Linedef& line) {
+    if (line.backsector && // Ignore one-sided linedefs
+        m_tmBbox.m_box[BOXRIGHT] > line.m_bbox.m_box[BOXLEFT] &&
+        m_tmBbox.m_box[BOXLEFT] < line.m_bbox.m_box[BOXRIGHT] &&
+        m_tmBbox.m_box[BOXTOP] > line.m_bbox.m_box[BOXBOTTOM] && // Linedef must be contacted
+        m_tmBbox.m_box[BOXBOTTOM] < line.m_bbox.m_box[BOXTOP] &&
+        m_game->m_mapFormat->boxOnLineSide(m_tmBbox, line) == -1) {
+        Fixed front = line.frontsector->floorheight;
+        Fixed back = line.backsector->floorheight;
+        Angle angle;
+
+        // The monster must contact one of the two floors,
+        // and the other must be a tall dropoff (more than 24).
+
+        if (back == m_floorZ && front < m_floorZ - FRACUNIT * 24)
+            angle = m_game->pointToAngle2(0, 0, line.dx, line.dy); // front side dropoff
+        else if (front == m_floorZ && back < m_floorZ - FRACUNIT * 24)
+            angle = m_game->pointToAngle2(line.dx, line.dy, 0, 0); // back side dropoff
+        else
+            return true;
+
+        // Move away from dropoff at a standard speed.
+        // Multiple contacted linedefs are cumulative (e.g. hanging over corner)
+        m_dropoffDeltaX -= m_game->m_fineSine[angle >> ANGLETOFINESHIFT] * 32;
+        m_dropoffDeltaY += m_game->m_fineCosine[angle >> ANGLETOFINESHIFT] * 32;
+    }
+    return true;
+}
+
 }

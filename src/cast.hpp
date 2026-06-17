@@ -21,3 +21,8 @@ template<typename T, typename U>
 T* dyn_cast(U* ptr) {
     return dynamic_cast<T*>(ptr);
 }
+
+template<typename T, typename U>
+T* dyn_cast_n(U* ptr) {
+    return ptr ? dynamic_cast<T*>(ptr) : nullptr;
+}

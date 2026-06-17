@@ -50,6 +50,8 @@ public:
     bool checkSector(Sector* sector, int crunch);
     bool changeSector(Sector* sector, int crunch);
     bool ITChangeSector(Mobj* thing);
+    bool ITFindTarget(Mobj* thing);
+    bool ITAvoidDropoff(Linedef& line);
     bool thingHeightClip(Mobj* thing);
     bool tryMove(Mobj* thing, Fixed x, Fixed y, int dropoff);
     bool teleportMove(Mobj* mo, Fixed x, Fixed y, bool boss);
@@ -121,6 +123,7 @@ public:
     Blockmap m_blockmap;
 
     bool m_floatOk = false, m_fellDown = false, m_noFit = false;
+    bool m_currentAllAround = false;
     bool m_telefrag = false;
     int m_validCount = 1, m_validCount2 = 1;
     int m_tmFlags = 0, m_tmUnstuck = 0;
@@ -134,6 +137,7 @@ public:
     Mobj* m_useThing = nullptr;
     Mobj* m_lineTarget = nullptr;
     Mobj* m_shootThing = nullptr;
+    Mobj* m_currentActor = nullptr;
     Linedef* m_bestSlideLine = nullptr;
     Linedef* m_floorLine = nullptr, *m_blockLine = nullptr, *m_ceilingLine = nullptr;
     Fixed m_bestSlideFrac = 0;
@@ -145,6 +149,7 @@ public:
     Fixed m_topSlope = 0, m_bottomSlope = 0;
     Fixed m_attackRange = 0;
     Fixed m_aimSlope = 0;
+    Fixed m_dropoffDeltaX = 0, m_dropoffDeltaY = 0, m_floorZ = 0;
     BoundingBox m_tmBbox;
     LineOpening m_lineOpening;
     Divline m_trace;

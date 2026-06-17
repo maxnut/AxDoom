@@ -2087,11 +2087,11 @@ void Game::reloadDefaults() {
         m_comp[comp_reservedlineflag] = options.comp_reservedlineflag;
     }
 
-    m_demoInsurance = false;
-
     compatibility();
 
-    m_rngSeed = time(nullptr) + m_gameTic;
+    m_demoInsurance = false;
+
+    m_rngSeed += time(nullptr) + m_gameTic;
 }
 
 void Game::compatibility() {

@@ -1,10 +1,16 @@
 #include "mobj.hpp"
 #include "cast.hpp"
+#include "doom/defs.hpp"
 #include "doom/game.hpp"
 #include "doom/info.hpp"
 #include "doom/linespecial.hpp"
 #include "doom/math.hpp"
+#include "doom/play/ceiling.hpp"
+#include "doom/play/map.hpp"
+#include "doom/play/plat.hpp"
 #include "doom/play/thinker.hpp"
+#include "doom/sounds.hpp"
+#include "doom/specials.hpp"
 #include "wad_manager.hpp"
 #include <algorithm>
 #include <format>
@@ -72,7 +78,8 @@ void Mobj::unlinkFromPosition() {
     if (!(flags & MF_NOSECTOR)) {
         std::erase(subsector->sector->m_mobjs, this);
         m_touchingSectors.clear();
-        std::erase_if(subsector->sector->m_touchingMobjs, [&](const SecNode& node) { return this == node.m_mobj.get(); });
+        std::erase_if(subsector->sector->m_touchingMobjs,
+                      [&](const SecNode& node) { return this == node.m_mobj.get(); });
         subsector = nullptr;
     }
 
@@ -733,7 +740,6 @@ void Mobj::dealDamage(Mobj* inflictor, Mobj* source, int damage) {
         if (health * 2 < getSpawnHealth()) {
             auto& container = m_game->m_playManager.m_thinkers[flags & MF_FRIEND ? th_friends : th_enemies];
             auto it = std::find(container.begin(), container.end(), shared_from_this());
-
             container.push_back(*it);
             container.erase(it);
         }
@@ -1881,6 +1887,205 @@ std::shared_ptr<Mobj> Mobj::substNullMobj(std::shared_ptr<Mobj> mobj, Game* game
     return mobj;
 }
 
+bool Mobj::isVisible(Mobj* mo, bool allAround) {
+    if (!allAround) {
+        Angle an = m_game->pointToAngle2(x, y, mo->x, mo->y) - angle;
+        if (an > ANG90 && an < ANG270 && approxDistance(mo->x - x, mo->y - y) > WAKEUPRANGE)
+            return false;
+    }
+    return m_game->m_map.checkSight(this, mo);
+}
+
+bool Mobj::lookForPlayers(bool allAround) {
+    Player* player;
+    int stop, stopc, c;
+    std::array<bool, MAX_MAXPLAYERS> unseen{0};
+
+    auto& pinfo = m_game->m_playerInfo;
+
+    // if (raven)
+    //     return Raven_P_LookForPlayers(actor, allaround);
+
+    if (flags & MF_FRIEND) { // killough 9/9/98: friendly monsters go about players differently
+        int anyone;
+
+        // Go back to a player, no matter whether it's visible or not
+        for (anyone = 0; anyone <= 1; anyone++)
+            for (c = 0; c < m_game->m_maxPlayers; c++)
+                if (pinfo[c].m_inGame && pinfo[c].m_player->playerstate == PST_LIVE &&
+                    (anyone || isVisible(pinfo[c].m_player, allAround))) {
+                    target = Mobj::ref(pinfo[c].m_player);
+
+                    // killough 12/98:
+                    // get out of refiring loop, to avoid hitting player accidentally
+
+                    if (info->m_missilestate) {
+                        setState((Statenum)info->m_seestate);
+                        flags &= ~MF_JUSTHIT;
+                    }
+
+                    return true;
+                }
+
+        return false;
+    }
+
+    // Change mask of 3 to (g_maxplayers-1) -- killough 2/15/98:
+    stop = (lastlook - 1) & (m_game->m_maxPlayers - 1);
+
+    c = 0;
+
+    stopc = !m_game->hasMBFFeatures() && !m_game->hasDemoCompatibility() && m_game->m_monstersRemember
+        ? m_game->m_maxPlayers
+        : 2; // killough 9/9/98
+
+    for (;; lastlook = (lastlook + 1) & (m_game->m_maxPlayers - 1)) {
+        if (!pinfo[lastlook].m_inGame)
+            continue;
+
+        // killough 2/15/98, 9/9/98:
+        if (c++ == stopc || lastlook == stop) // done looking
+        {
+            // e6y
+            // Fixed Boom incompatibilities. The following code was missed.
+            // There are no more desyncs on Donce's demos on horror.wad
+
+            // Use last known enemy if no players sighted -- killough 2/15/98:
+            if (!m_game->hasMBFFeatures() && !m_game->hasDemoCompatibility() && m_game->m_monstersRemember) {
+                if (lastenemy && lastenemy->health > 0) {
+                    target = lastenemy;
+                    lastenemy = NULL;
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        player = pinfo[lastlook].m_player;
+
+        if (player->cheats & CF_NOTARGET)
+            continue; // no target
+
+        if (player->health <= 0)
+            continue; // dead
+
+        if (unseen[lastlook] || !isVisible(player, allAround)) {
+            unseen[lastlook] = true;
+            continue;
+        }
+
+        target = Mobj::ref(player);
+
+        /* killough 9/9/98: give monsters a threshold towards getting players
+       * (we don't want it to be too easy for a player with dogs :)
+       */
+        if (!m_game->m_comp[comp_pursuit])
+            threshold = 60;
+
+        return true;
+    }
+}
+
+bool Mobj::lookForMonsters(bool allAround) {
+    if (m_game->hasDemoCompatibility())
+        return false;
+
+    if (lastenemy && lastenemy->health > 0 && m_game->m_monstersRemember &&
+        !(lastenemy->flags & flags & MF_FRIEND)) // not friends
+    {
+        target = lastenemy;
+        lastenemy = nullptr;
+        return true;
+    }
+
+    /* Old demos do not support monster-seeking bots */
+    if (!m_game->hasMBFFeatures())
+        return false;
+
+    // Search the threaded list corresponding to this object's potential targets
+    auto& list = m_game->m_playManager.m_thinkers[flags & MF_FRIEND ? th_enemies : th_friends];
+
+    // Search for new enemy
+
+    auto& map = m_game->m_map;
+
+    if (!list.empty()) // Empty list? bail out early
+    {
+        int x = map.getSafeBlockX(x - map.m_blockmap.m_xOrigin);
+        int y = map.getSafeBlockY(y - map.m_blockmap.m_yOrigin);
+        int d;
+
+        map.m_currentActor = this;
+        map.m_currentAllAround = allAround;
+
+        // There is a bug in cl11+ that causes the player to get added
+        //   to the monster friend list when damaged to below 50% health.
+        // This causes all monsters to believe friend monsters exist.
+        // The search algorithm is expensive and massively so on maps with many monsters.
+        // We still need to match rng calls for demo sync, but PIT_FindTarget is a no op.
+        // if (((mobj_t*)cap->cnext)->player && cap->cnext == cap->cprev) {
+        if (dyn_cast<Player>(list.front()) && list.front() == list.back()) {
+            m_game->m_rng.random(pr_friends);
+            return false;
+        }
+
+        // Search first in the immediate vicinity.
+
+        if (!map.blockThingsIterator(x, y, [&](Mobj* m) { return map.ITFindTarget(m); }))
+            return true;
+
+        for (d = 1; d < 5; d++) {
+            int i = 1 - d;
+            do
+                if (!map.blockThingsIterator(x + i, y - d, [&](Mobj* m) { return map.ITFindTarget(m); }) ||
+                    !map.blockThingsIterator(x + i, y + d, [&](Mobj* m) { return map.ITFindTarget(m); }))
+                    return true;
+            while (++i < d);
+
+            do
+                if (!map.blockThingsIterator(x - d, y + i, [&](Mobj* m) { return map.ITFindTarget(m); }) ||
+                    !map.blockThingsIterator(x + d, y + i, [&](Mobj* m) { return map.ITFindTarget(m); }))
+                    return true;
+            while (--i + d >= 0);
+        }
+
+        { // Random number of monsters, to prevent patterns from forming
+            int n = (m_game->m_rng.random(pr_friends) & 31) + 15;
+            const int searchedCount = n;
+
+            for (auto& th : list) {
+                if (--n < 0) {
+                    // Only a subset of the monsters were searched. Move all of
+                    // the ones which were searched so far, to the end of the list.
+
+                    std::rotate(list.begin(), list.begin() + searchedCount, list.end()); // TODO is this correct
+                    break;
+                } else if (!map.ITFindTarget((Mobj*)th.get())) // If target sighted
+                    return true;
+            }
+        }
+    }
+
+    return false; // No monster found
+}
+
+bool Mobj::lookForTargets(bool allAround) {
+    return flags & MF_FRIEND ? lookForMonsters(allAround) || lookForPlayers(allAround)
+                             : lookForPlayers(allAround) || lookForMonsters(allAround);
+}
+
+void Mobj::faceTarget() {
+    if (!target)
+        return;
+    flags &= ~MF_AMBUSH;
+    angle = m_game->pointToAngle2(x, y, target->x, target->y);
+    if (target->flags & MF_SHADOW) { // killough 5/5/98: remove dependence on order of evaluation:
+        int t = m_game->m_rng.random(pr_facetarget);
+        angle.m_value += (t - m_game->m_rng.random(pr_facetarget)) << 21;
+    }
+}
+
 void Mobj::scream(Mobj& mobj) {
     // TODO sound
     // int sound;
@@ -1937,6 +2142,736 @@ void Mobj::faceTarget(Mobj& actor) {
         int t = game->m_rng.random(pr_facetarget);
         actor.angle.m_value += (t - game->m_rng.random(pr_facetarget)) << 21;
     }
+}
+
+Fixed Mobj::avoidDropoff() {
+    auto& map = m_game->m_map;
+
+    int yh = map.getSafeBlockY((map.m_tmBbox.m_box[BOXTOP] = y + radius) - map.m_blockmap.m_yOrigin);
+    int yl = map.getSafeBlockY((map.m_tmBbox.m_box[BOXBOTTOM] = y - radius) - map.m_blockmap.m_yOrigin);
+    int xh = map.getSafeBlockX((map.m_tmBbox.m_box[BOXRIGHT] = x + radius) - map.m_blockmap.m_xOrigin);
+    int xl = map.getSafeBlockX((map.m_tmBbox.m_box[BOXLEFT] = x - radius) - map.m_blockmap.m_xOrigin);
+    int bx, by;
+
+    floorz = z; // remember floor height
+
+    map.m_dropoffDeltaX = map.m_dropoffDeltaY = 0;
+
+    // check lines
+
+    validcount++;
+    for (bx = xl; bx <= xh; bx++) {
+        for (by = yl; by <= yh; by++) {
+            map.blockLinesIterator(bx, by, [&](Linedef& l) { return map.ITAvoidDropoff(l); }); // all contacted lines
+        }
+    }
+
+    return map.m_dropoffDeltaX | map.m_dropoffDeltaY; // Non-zero if movement prescribed
+}
+
+bool Mobj::isOnLift() const {
+    const Sector* sec = subsector->sector;
+    const int* l;
+
+    // Short-circuit: it's on a lift which is active.
+    // if (sec->m_floordata && ((thinker_t*)sec->floordata)->function == T_PlatRaise) {
+    if (auto plat = dyn_cast_n<Plat>(sec->m_floordata)) {
+        if (plat->status != in_stasis)
+            return true;
+    }
+
+    // Check to see if it's in a sector which can be activated as a lift.
+    if (sec->tag)
+        for (Linedef* line : m_game->m_map.getLinesForTag(sec->tag)) {
+            switch (line->special) {
+            case 10:
+            case 14:
+            case 15:
+            case 20:
+            case 21:
+            case 22:
+            case 47:
+            case 53:
+            case 62:
+            case 66:
+            case 67:
+            case 68:
+            case 87:
+            case 88:
+            case 95:
+            case 120:
+            case 121:
+            case 122:
+            case 123:
+            case 143:
+            case 162:
+            case 163:
+            case 181:
+            case 182:
+            case 144:
+            case 148:
+            case 149:
+            case 211:
+            case 227:
+            case 228:
+            case 231:
+            case 232:
+            case 235:
+            case 236:
+                return true;
+            }
+        }
+    return false;
+}
+
+int Mobj::isUnderDamage() const {
+    int dir = 0;
+    for (Sector* sec : m_touchingSectors) {
+        if (auto cl = dyn_cast_n<Ceiling>(sec->m_ceilingdata)) {
+            dir |= cl->direction;
+        }
+    }
+    return dir;
+}
+
+enum DirType : int {
+    DI_EAST,
+    DI_NORTHEAST,
+    DI_NORTH,
+    DI_NORTHWEST,
+    DI_WEST,
+    DI_SOUTHWEST,
+    DI_SOUTH,
+    DI_SOUTHEAST,
+    DI_NODIR,
+    NUMDIRS
+};
+
+static std::array<Fixed, 8> xspeed = {FRACUNIT, 47000, 0, -47000, -FRACUNIT, -47000, 0, 47000};
+static std::array<Fixed, 8> yspeed = {0, 47000, FRACUNIT, 47000, 0, -47000, -FRACUNIT, -47000};
+
+bool Mobj::move(bool dropoff) {
+    Fixed tryx, tryy, deltax, deltay, origx, origy;
+    bool try_ok;
+    int movefactor = ORIG_FRICTION_FACTOR; // killough 10/98
+    int friction = ORIG_FRICTION;
+    int speed;
+
+    auto& map = m_game->m_map;
+
+    if (flags2 & MF2_BLASTED)
+        return true;
+    if (movedir == DI_NODIR)
+        return false;
+
+    // #ifdef RANGECHECK
+    //     if ((unsigned)actor->movedir >= 8)
+    //         I_Error("P_Move: Weird actor->movedir!");
+    // #endif
+
+    // killough 10/98: make monsters get affected by ice and sludge too:
+
+    if (m_game->m_monsterFriction)
+        movefactor = map.getMoveFactor(this, &friction);
+
+    speed = info->m_speed;
+
+    if (friction < ORIG_FRICTION && // sludge
+        !(speed = ((ORIG_FRICTION_FACTOR - (ORIG_FRICTION_FACTOR - movefactor) / 2) * speed) / ORIG_FRICTION_FACTOR))
+        speed = 1; // always give the monster a little bit of speed
+
+    tryx = (origx = x) + (deltax = speed * xspeed[movedir]);
+    tryy = (origy = y) + (deltay = speed * yspeed[movedir]);
+
+    try_ok = map.tryMove(this, tryx, tryy, dropoff);
+
+    // killough 10/98:
+    // Let normal momentum carry them, instead of steptoeing them across ice.
+
+    if (try_ok && friction > ORIG_FRICTION) {
+        x = origx;
+        y = origy;
+        movefactor *= FRACUNIT / ORIG_FRICTION_FACTOR / 4;
+        momx += Fixed::mul(deltax, movefactor);
+        momy += Fixed::mul(deltay, movefactor);
+    }
+
+    // [RH] If a walking monster is no longer on the floor, move it down
+    // to the floor if it is within MaxStepHeight, presuming that it is
+    // actually walking down a step.
+    if (try_ok && m_game->m_mapFormat->zdoom && z > floorz && z <= floorz + (24 << FRACBITS) &&
+        !(flags & MF_NOGRAVITY) && !(flags2 & MF2_ONMOBJ)) {
+        Fixed saved_z = z;
+
+        z = floorz;
+
+        // Make sure that there isn't some other actor between us and
+        // the floor we could get stuck in. The old code did not do this.
+        if (!map.checkPosition(this, x, y)) {
+            z = saved_z;
+        }
+    }
+
+    if (!try_ok) { // open any specials
+        int good;
+
+        if (flags & MF_FLOAT && map.m_floatOk) {
+            if (z < map.m_tmFloorZ) // must adjust height
+                z += FLOATSPEED;
+            else
+                z -= FLOATSPEED;
+
+            flags |= MF_INFLOAT;
+
+            return true;
+        }
+
+        if (map.m_specHits.empty())
+            return false;
+
+        movedir = DI_NODIR;
+
+        /* if the special is not a door that can be opened, return false
+        *
+        * killough 8/9/98: this is what caused monsters to get stuck in
+        * doortracks, because it thought that the monster freed itself
+        * by opening a door, even if it was moving towards the doortrack,
+        * and not the door itself.
+        *
+        * killough 9/9/98: If a line blocking the monster is activated,
+        * return true 90% of the time. If a line blocking the monster is
+        * not activated, but some other line is, return false 90% of the
+        * time. A bit of randomness is needed to ensure it's free from
+        * lockups, but for most cases, it returns the correct result.
+        *
+        * Do NOT simply return false 1/4th of the time (causes monsters to
+        * back out when they shouldn't, and creates secondary stickiness).
+        */
+
+        int numspechit = map.m_specHits.size();
+        for (good = false; numspechit--;)
+            if (m_game->m_playManager.useSpecialLine(this, map.m_specHits[numspechit], 0, false))
+                good |= map.m_specHits[numspechit] == map.m_blockLine ? 1 : 2;
+
+        map.m_specHits.clear();
+
+        if (m_game->isRaven())
+            return good > 0;
+
+        /* cph - compatibility maze here
+        * Boom v2.01 and orig. Doom return "good"
+        * Boom v2.02 and LxDoom return good && (P_Random(pr_trywalk)&3)
+        * MBF plays even more games
+        */
+        if (!good || m_game->m_comp[comp_doorstuck])
+            return good;
+        if (!m_game->hasMBFFeatures())
+            return (m_game->m_rng.random(pr_trywalk) & 3); /* jff 8/13/98 */
+        else /* finally, MBF code */
+            return ((m_game->m_rng.random(pr_opendoor) >= 230) ^ (good & 1));
+    } else
+        flags &= ~MF_INFLOAT;
+
+    /* killough 11/98: fall more slowly, under gravity, if felldown==true */
+    if (!m_game->m_mapFormat->zdoom && !(flags & MF_FLOAT) && (!map.m_fellDown || !m_game->hasMBFFeatures())) {
+        if (m_game->isRaven() && z > floorz) {
+            hitFloor();
+        }
+        z = floorz;
+    }
+
+    return true;
+}
+
+bool Mobj::smartMove() {
+    Mobj* target = target;
+    int on_lift, dropoff = false, under_damage;
+    int tmp_monster_avoid_hazards =
+        (m_game->m_prboomComp[PC_MONSTER_AVOID_HAZARDS].state
+             ? true
+             : (m_game->hasDemoCompatibility() ? false : m_game->m_monsterAvoidHazards)); //e6y
+
+    /* killough 9/12/98: Stay on a lift if target is on one */
+    on_lift = !m_game->m_comp[comp_staylift] && target && target->health > 0 &&
+        target->subsector->sector->tag == subsector->sector->tag && isOnLift();
+
+    under_damage = tmp_monster_avoid_hazards && isUnderDamage(); //e6y
+
+    // killough 10/98: allow dogs to drop off of taller ledges sometimes.
+    // dropoff==1 means always allow it, dropoff==2 means only up to 128 high,
+    // and only if the target is immediately on the other side of the line.
+
+    // haleyjd: allow all friends of HelperType to also jump down
+
+    if ((type == MT_DOGS || (type == (m_game->m_helperThing - 1) && flags & MF_FRIEND)) && target &&
+        m_game->m_dogJumping && !((target->flags ^ flags) & MF_FRIEND) &&
+        approxDistance(x - target->x, y - target->y) < FRACUNIT * 144 && m_game->m_rng.random(pr_dropoff) < 235)
+        dropoff = 2;
+
+    if (!move(dropoff))
+        return false;
+
+    // killough 9/9/98: avoid crushing ceilings or other damaging areas
+    if ((on_lift && m_game->m_rng.random(pr_stayonlift) < 230 && // Stay on lift
+         !isOnLift()) ||
+        (tmp_monster_avoid_hazards && !under_damage && //e6y  // Get away from damage
+         (under_damage = isUnderDamage()) && (under_damage < 0 || m_game->m_rng.random(pr_avoidcrush) < 200)))
+        movedir = DI_NODIR; // avoid the area (most of the time anyway)
+
+    return true;
+}
+
+//
+// TryWalk
+// Attempts to move actor on
+// in its current (ob->moveangle) direction.
+// If blocked by either a wall or an actor
+// returns FALSE
+// If move is either clear or blocked only by a door,
+// returns TRUE and sets...
+// If a door is in the way,
+// an OpenDoor call is made to start it opening.
+//
+
+// HERETIC_NOTE: Quite sure P_SmartMove == P_Move for heretic
+bool Mobj::tryWalk() {
+    if (smartMove())
+        return false;
+    movecount = m_game->m_rng.random(pr_trywalk) & 15;
+    return true;
+}
+
+void Mobj::doNewChaseDir(Fixed deltax, Fixed deltay) {
+    int xdir, ydir, tdir;
+    int olddir = movedir;
+    int turnaround = olddir;
+
+    if (turnaround != DI_NODIR) // find reverse direction
+        turnaround ^= 4;
+
+    xdir = deltax > 10 * FRACUNIT ? DI_EAST : deltax < -10 * FRACUNIT ? DI_WEST : DI_NODIR;
+
+    ydir = deltay < -10 * FRACUNIT ? DI_SOUTH : deltay > 10 * FRACUNIT ? DI_NORTH : DI_NODIR;
+
+    // try direct route
+    if (xdir != DI_NODIR && ydir != DI_NODIR &&
+        turnaround !=
+            (movedir = deltay < 0 ? deltax > 0 ? DI_SOUTHEAST : DI_SOUTHWEST
+                 : deltax > 0     ? DI_NORTHEAST
+                                  : DI_NORTHWEST) &&
+        tryWalk())
+        return;
+
+    // try other directions
+    if (m_game->m_rng.random(pr_newchase) > 200 || std::abs(deltay) > std::abs(deltax))
+        tdir = xdir, xdir = ydir, ydir = tdir;
+
+    if ((xdir == turnaround ? xdir = DI_NODIR : xdir) != DI_NODIR && (movedir = xdir, tryWalk()))
+        return; // either moved forward or attacked
+
+    if ((ydir == turnaround ? ydir = DI_NODIR : ydir) != DI_NODIR && (movedir = ydir, tryWalk()))
+        return;
+
+    // there is no direct path to the player, so pick another direction.
+    if (olddir != DI_NODIR && (movedir = olddir, tryWalk()))
+        return;
+
+    // randomly determine direction of search
+    if (m_game->m_rng.random(pr_newchasedir) & 1) {
+        for (tdir = DI_EAST; tdir <= DI_SOUTHEAST; tdir++)
+            if (tdir != turnaround && (movedir = tdir, tryWalk()))
+                return;
+    } else
+        for (tdir = DI_SOUTHEAST; tdir != DI_EAST - 1; tdir--)
+            if (tdir != turnaround && (movedir = tdir, tryWalk()))
+                return;
+
+    if ((movedir = turnaround) != DI_NODIR && !tryWalk())
+        movedir = DI_NODIR;
+}
+
+bool Mobj::checkRange(Fixed range) {
+    Mobj* pl = target.get();
+
+    return // killough 7/18/98: friendly monsters don't attack other friends
+        pl && !(flags & pl->flags & MF_FRIEND) && approxDistance(pl->x - x, pl->y - y) < range &&
+        m_game->m_map.checkSight(this, target.get()) &&
+        ( // finite height!
+            !(m_game->isRaven() /*|| map_info.flags & MI_PASSOVER TODO map info mapinfo*/) ||
+            (pl->z <= z + height && z <= pl->z + pl->height));
+}
+
+bool Mobj::checkMeleeRange() {
+    if (subsector->sector->flags & SECF_NOATTACK)
+        return false;
+
+    int range = info->m_meleerange;
+
+    if (m_game->m_compLevel != doom_12_compatibility)
+        range += target->info->m_radius - 20 * FRACUNIT;
+
+    return checkRange(range);
+}
+
+bool Mobj::hitFriend() {
+    auto& map = m_game->m_map;
+    return flags & MF_FRIEND && target &&
+        (map.aimLineAttack(
+             this, m_game->pointToAngle2(x, y, target->x, target->y), approxDistance(x - target->x, y - target->y), 0),
+         map.m_lineTarget) &&
+        map.m_lineTarget != target.get() && !((map.m_lineTarget->flags ^ flags) & MF_FRIEND);
+}
+
+bool Mobj::checkMissileRange() {
+    if (subsector->sector->flags & SECF_NOATTACK)
+        return false;
+
+    auto& map = m_game->m_map;
+
+    if (!map.checkSight(this, target.get()))
+        return false;
+
+    if (flags & MF_JUSTHIT) { // the target just hit the enemy, so fight back!
+        flags &= ~MF_JUSTHIT;
+
+        /* killough 7/18/98: no friendly fire at corpses
+        * killough 11/98: prevent too much infighting among friends
+        * cph - yikes, talk about fitting everything on one line... */
+
+        return !(flags & MF_FRIEND) ||
+            (target->health > 0 &&
+             (!(target->flags & MF_FRIEND) ||
+              (dyn_cast<Player>(target.get())
+                   ? m_game->m_monsterInfighting || m_game->m_rng.random(pr_defect) > 128
+                   : !(target->flags & MF_JUSTHIT) && m_game->m_rng.random(pr_defect) > 128)));
+    }
+
+    /* killough 7/18/98: friendly monsters don't attack other friendly
+   * monsters or players (except when attacked, and then only once)
+   */
+    if (flags & target->flags & MF_FRIEND)
+        return false;
+
+    if (reactiontime)
+        return false; // do not attack yet
+
+    // OPTIMIZE: get this from a global checksight
+    Fixed dist = approxDistance(x - target->x, y - target->y) - 64 * FRACUNIT;
+
+    if (!info->m_meleestate)
+        dist -= 128 * FRACUNIT; // no melee attack, so fire more
+
+    dist.m_value >>= FRACBITS;
+
+    if (flags2 & MF2_SHORTMRANGE)
+        if (dist > 14 * 64)
+            return false; // too far away
+
+    if (flags2 & MF2_LONGMELEE) {
+        if (dist < 196)
+            return false; // close for fist attack
+    }
+
+    if (flags2 & MF2_RANGEHALF)
+        dist.m_value >>= 1;
+
+    if (dist > 200)
+        dist = 200;
+
+    if (flags2 & MF2_HIGHERMPROB && dist > 160)
+        dist = 160;
+
+    if (m_game->m_rng.random(pr_missrange) < dist)
+        return false;
+
+    if (hitFriend())
+        return false;
+
+    return true;
+}
+
+bool Mobj::helpFriend() {
+    // If less than 33% health, self-preservation rules
+    if (health * 3 < getSpawnHealth())
+        return false;
+
+    auto& map = m_game->m_map;
+
+    map.m_currentActor = this;
+    map.m_currentAllAround = true;
+
+    // Possibly help a friend under 50% health
+    auto& list = m_game->m_playManager.m_thinkers[flags & MF_FRIEND ? th_friends : th_enemies];
+
+    for (auto& thinker : list) {
+        Mobj* mo = (Mobj*)thinker.get();
+        if (mo->health * 2 >= mo->getSpawnHealth()) {
+            if (m_game->m_rng.random(pr_helpfriend) < 180)
+                break;
+        } else if (mo->flags & MF_JUSTHIT && mo->target && mo->target != target &&
+                   !map.ITFindTarget(mo->target.get())) {
+            // Ignore any attacking monsters, while searching for friend
+            threshold = BASETHRESHOLD;
+            return true;
+        }
+    }
+
+    return false;
+}
+
+void Mobj::newChaseDir() {
+    Mobj* target = this->target.get();
+    Player* targetPlayer = dyn_cast<Player>(target);
+    Fixed deltax = target->x - x;
+    Fixed deltay = target->y - y;
+
+    // killough 8/8/98: sometimes move away from target, keeping distance
+    //
+    // 1) Stay a certain distance away from a friend, to avoid being in their way
+    // 2) Take advantage over an enemy without missiles, by keeping distance
+
+    strafecount = 0;
+
+    if (m_game->hasMBFFeatures()) {
+        if (floorz - dropoffz > FRACUNIT * 24 && z <= floorz && !(flags & (MF_DROPOFF | MF_FLOAT)) &&
+            !m_game->m_comp[comp_dropoff] && avoidDropoff()) /* Move away from dropoff */
+        {
+            doNewChaseDir(m_game->m_map.m_dropoffDeltaX, m_game->m_map.m_dropoffDeltaY);
+
+            // If moving away from dropoff, set movecount to 1 so that
+            // small steps are taken to get monster away from dropoff.
+
+            movecount = 1;
+            return;
+        } else {
+            Fixed dist = approxDistance(deltax, deltay);
+
+            // Move away from friends when too close, except
+            // in certain situations (e.g. a crowded lift)
+
+            if (flags & target->flags & MF_FRIEND && m_game->m_distFriend << FRACBITS > dist && !target->isOnLift() &&
+                !isUnderDamage()) {
+                deltax = -deltax, deltay = -deltay;
+            } else if (target->health > 0 && (flags ^ target->flags) & MF_FRIEND) { // Live enemy target
+                if (m_game->m_monsterBacking && info->m_missilestate && type != MT_SKULL &&
+                    ((!target->info->m_missilestate && dist < target->info->m_meleerange * 2) ||
+                     (targetPlayer && dist < targetPlayer->info->m_meleerange * 3 &&
+                      m_game->m_weaponInfo[targetPlayer->readyweapon].flags &
+                          WPF_FLEEMELEE))) { // Back away from melee attacker
+                    strafecount = m_game->m_rng.random(pr_enemystrafe) & 15;
+                    deltax = -deltax, deltay = -deltay;
+                }
+            }
+        }
+    }
+
+    doNewChaseDir(deltax, deltay);
+
+    // If strafing, set movecount to strafecount so that old Doom
+    // logic still works the same, except in the strafing part
+
+    if (strafecount)
+        movecount = strafecount;
+}
+
+void Mobj::chase(Mobj& actor) {
+    Game* game = actor.m_game;
+
+    if (actor.reactiontime)
+        actor.reactiontime--;
+
+    if (actor.threshold) { /* modify target threshold */
+        if (game->m_compLevel == doom_12_compatibility) {
+            actor.threshold--;
+        } else {
+            if (!actor.target || actor.target->health <= 0)
+                actor.threshold = 0;
+            else
+                actor.threshold--;
+        }
+    }
+
+    if (game->isRaven() && game->m_skillInfo.flags & SI_FAST_MONSTERS) { // Monsters move faster in nightmare mode
+        actor.tics -= actor.tics / 2;
+        if (actor.tics < 3) {
+            actor.tics = 3;
+        }
+    }
+
+    /* turn towards movement direction if not there yet
+   * killough 9/7/98: keep facing towards target if strafing or backing out
+   */
+
+    if (actor.strafecount)
+        actor.faceTarget();
+    else if (actor.movedir < 8) {
+        int delta = (actor.angle.m_value &= (7 << 29)) - (actor.movedir << 29);
+        if (delta > 0)
+            actor.angle.m_value -= ANG90 / 2;
+        else if (delta < 0)
+            actor.angle.m_value += ANG90 / 2;
+    }
+
+    if (!actor.target || !(actor.target->flags & MF_SHOOTABLE)) {
+        if (!actor.lookForTargets(true)) // look for a new target
+            actor.setState((Statenum)actor.info->m_spawnstate); // no new target
+        return;
+    }
+
+    // do not attack twice in a row
+    if (actor.flags & MF_JUSTATTACKED) {
+        actor.flags &= ~MF_JUSTATTACKED;
+        if (!(game->m_skillInfo.flags & SI_FAST_MONSTERS))
+            actor.newChaseDir();
+        return;
+    }
+
+    // check for melee attack
+    if (actor.info->m_meleestate && actor.checkMeleeRange()) {
+        // if (actor.info->m_attacksound) TODO sounds
+        //     S_StartMobjSound(actor, actor.info->m_attacksound);
+        actor.setState((Statenum)actor.info->m_meleestate);
+        /* killough 8/98: remember an attack
+    * cph - DEMOSYNC? */
+        if (!actor.info->m_missilestate && !game->isRaven())
+            actor.flags |= MF_JUSTHIT;
+        return;
+    }
+
+    // check for missile attack
+    if (actor.info->m_missilestate)
+        if (!(!(game->m_skillInfo.flags & SI_FAST_MONSTERS) && actor.movecount))
+            if (actor.checkMissileRange()) {
+                actor.setState((Statenum)actor.info->m_missilestate);
+                actor.flags |= MF_JUSTATTACKED;
+                return;
+            }
+
+    if (!actor.threshold) {
+        if (!game->hasMBFFeatures()) { /* killough 9/9/98: for backward demo compatibility */
+            if (game->m_netGame && !game->m_map.checkSight(&actor, actor.target.get()) && actor.lookForPlayers(true))
+                return;
+        }
+        /* killough 7/18/98, 9/9/98: new monster AI */
+        else if (game->m_helpFriends && actor.helpFriend())
+            return; /* killough 9/8/98: Help friends in need */
+        /* Look for new targets if current one is bad or is out of view */
+        else if (actor.pursuecount)
+            actor.pursuecount--;
+        else {
+            /* Our pursuit time has expired. We're going to think about
+       * changing targets */
+            actor.pursuecount = BASETHRESHOLD;
+
+            // look for new target, unless conditions are met
+            if (!(actor.target && // have a target
+                  actor.target->health > 0 && // and the target is alive
+                  ((game->m_comp[comp_pursuit] && !game->m_netGame) || // and using old pursuit behaviour
+                   (( // or the target is not friendly
+                        (actor.target->flags ^ actor.flags) & MF_FRIEND ||
+                        (!(actor.flags & MF_FRIEND) && game->m_monsterInfighting)) &&
+                    game->m_map.checkSight(&actor, actor.target.get()) // and we can see it
+                    ))) &&
+                actor.lookForTargets(true))
+                return;
+
+            /* (Current target was good, or no new target was found.)
+       *
+       * If monster is a missile-less friend, give up pursuit and
+       * return to player, if no attacks have occurred recently.
+       */
+
+            if (!actor.info->m_missilestate && actor.flags & MF_FRIEND) {
+                if (actor.flags & MF_JUSTHIT) /* if recent action, */
+                    actor.flags &= ~MF_JUSTHIT; /* keep fighting */
+                else if (actor.lookForPlayers(true)) /* else return to player */
+                    return;
+            }
+        }
+    }
+
+    if (actor.strafecount)
+        actor.strafecount--;
+
+    // chase towards player
+    if (--actor.movecount < 0 || !actor.smartMove())
+        actor.newChaseDir();
+
+    // make active sound
+    if (actor.info->m_activesound && game->m_rng.random(pr_see) < 3) {
+        if (game->isHeretic() && actor.type == HERETIC_MT_WIZARD && game->m_rng.random(pr_heretic) < 128) {
+            // S_StartMobjSound(actor, actor.info->m_seesound); TODO sound
+        } else if (game->isHeretic() && actor.type == HERETIC_MT_SORCERER2) {
+            // S_StartVoidSound(actor.info->m_activesound);
+        } else if (game->isHexen() && actor.type == HEXEN_MT_BISHOP && game->m_rng.random(pr_hexen) < 128) {
+            // S_StartMobjSound(actor, actor.info->m_seesound);
+        } else if (game->isHexen() && actor.type == HEXEN_MT_PIG) {
+            // S_StartMobjSound(actor, hexen_sfx_pig_active1 + (game->m_rng.random(pr_hexen) & 1));
+        } else if (game->isHexen() && actor.flags2 & MF2_BOSS) {
+            // S_StartVoidSound(actor.info->m_activesound);
+        } else {
+            // S_StartMobjSound(actor, actor.info->m_activesound);
+        }
+    }
+}
+
+void Mobj::look(Mobj& actor) {
+    Mobj* targ = actor.subsector->sector->soundtarget;
+    actor.threshold = 0; // any shot will wake up
+    Player* targPlayer = dyn_cast_n<Player>(targ);
+    Game* game = actor.m_game;
+
+    if (targ && targPlayer && (targPlayer->cheats & CF_NOTARGET))
+        return;
+
+    /* killough 7/18/98:
+    * Friendly monsters go after other monsters first, but
+    * also return to player, without attacking them, if they
+    * cannot find any targets. A marine's best friend :)
+    */
+    actor.pursuecount = 0;
+
+    if (!(actor.flags & MF_FRIEND && actor.lookForTargets(false)) &&
+        !((targ = actor.subsector->sector->soundtarget) && targ->flags & MF_SHOOTABLE &&
+          ((actor.target = Mobj::ref(targ)), !(actor.flags & MF_AMBUSH) || game->m_map.checkSight(&actor, targ))) &&
+        (actor.flags & MF_FRIEND || !actor.lookForTargets(false)))
+        return;
+
+    // go into chase state
+
+    if (actor.info->m_seesound) {
+        int sound;
+        sound = actor.info->m_seesound;
+
+        if (!game->isRaven())
+            switch (sound) {
+            case sfx_posit1:
+            case sfx_posit2:
+            case sfx_posit3:
+                sound = sfx_posit1 + game->m_rng.random(pr_see) % 3;
+                break;
+
+            case sfx_bgsit1:
+            case sfx_bgsit2:
+                sound = sfx_bgsit1 + game->m_rng.random(pr_see) % 2;
+                break;
+
+            default:
+                break;
+            }
+
+        // TODO sounds
+        // if (actor.flags2 & (MF2_BOSS | MF2_FULLVOLSOUNDS))
+        //     S_StartVoidSound(sound); // full volume
+        else {
+            // S_StartMobjSound(actor, sound);
+
+            // [FG] make seesounds uninterruptible
+            // if (full_sounds)
+            //     S_UnlinkSound(actor);
+        }
+    }
+    actor.setState((Statenum)actor.info->m_seestate);
 }
 
 }
