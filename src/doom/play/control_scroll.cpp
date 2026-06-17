@@ -26,14 +26,24 @@ void ControlScroll::update() {
     }
 }
 
-void ControlScroll::effect() {
+void ControlScroll::floor() {
     update();
     if (!vdx && !vdy)
         return;
     Sector& sec = m_game->m_map.m_sectors[affectee];
     sec.floor_xoffs += vdx;
     sec.floor_yoffs += vdy;
-    m_game->m_dirtyOffsetSectors.insert(&sec);
+    m_game->m_dirtyOtherSectors.insert(&sec);
+}
+
+void ControlScroll::ceiling() {
+    update();
+    if (!vdx && !vdy)
+        return;
+    Sector& sec = m_game->m_map.m_sectors[affectee];
+    sec.ceiling_xoffs += vdx;
+    sec.ceiling_yoffs += vdy;
+    m_game->m_dirtyOtherSectors.insert(&sec);
 }
 
 void ControlScroll::carry() {
@@ -63,6 +73,11 @@ void ControlScroll::carry() {
             thing->intflags |= MIF_SCROLLING;
         }
     }
+}
+
+void ControlScroll::side() {
+    update();
+    updateSideScrollerPosition(vdx, vdy);
 }
 
 }

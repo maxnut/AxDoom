@@ -84,7 +84,7 @@ class DoomMapFormat : public MapFormat {
 public:
     DoomMapFormat(Game* game);
 
-    void initSectorSpecial(Sector*, int) override {};
+    void initSectorSpecial(Sector*, int) override;
     void playerInSpecialSector(Player*, Sector*) override {} // TODO
     bool mobjInSpecialSector(Mobj*) override;
     void spawnScroller(Linedef*, int) override;

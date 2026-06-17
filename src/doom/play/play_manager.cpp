@@ -7,6 +7,7 @@
 #include "doom/play/ceiling.hpp"
 #include "doom/play/door.hpp"
 #include "doom/play/elevator.hpp"
+#include "doom/play/lights.hpp"
 #include "doom/play/map.hpp"
 #include "doom/play/plat.hpp"
 #include "doom/play/floor.hpp"
@@ -1806,7 +1807,7 @@ void PlayManager::changeSwitchTexture(Linedef* line, int useAgain) {
         return; /* no switch texture was found to change */
     *texture = m_game->m_switchList[i ^ 1];
 
-    m_game->m_dirtyTextureSidedefs.insert(&side);
+    m_game->m_dirtySidedefs.insert(&side);
 
     // TODO sound
     // DegenMobj* soundorg = nullptr;
@@ -2293,35 +2294,35 @@ bool PlayManager::useSpecialLine(Mobj* thing, Linedef* line, int side, bool boss
             case 169:
                 // Lights to brightest neighbor sector
                 // 169 S1  EV_LightTurnOn(0)
-                // EV_LightTurnOn(line, 0);
+                lightTurnOn(line, 0);
                 changeSwitchTexture(line, 0);
                 return true;
 
             case 170:
                 // Lights to near dark
                 // 170 S1  EV_LightTurnOn(35)
-                // EV_LightTurnOn(line, 35);
+                lightTurnOn(line, 35);
                 changeSwitchTexture(line, 0);
                 return true;
 
             case 171:
                 // Lights on full
                 // 171 S1  EV_LightTurnOn(255)
-                // EV_LightTurnOn(line, 255);
+                lightTurnOn(line, 255);
                 changeSwitchTexture(line, 0);
                 return true;
 
             case 172:
                 // Start Lights Strobing
                 // 172 S1  EV_StartLightStrobing()
-                // EV_StartLightStrobing(line);
+                startLightStrobing(line);
                 changeSwitchTexture(line, 0);
                 return true;
 
             case 173:
                 // Lights to Dimmest Near
                 // 173 S1  EV_TurnTagLightsOff()
-                // EV_TurnTagLightsOff(line);
+                turnTagLightsOff(line);
                 changeSwitchTexture(line, 0);
                 return true;
 
@@ -2342,8 +2343,8 @@ bool PlayManager::useSpecialLine(Mobj* thing, Linedef* line, int side, bool boss
             case 189: //jff 3/15/98 create texture change no motion type
                 // Texture Change Only (Trigger)
                 // 189 S1 Change Texture/Type Only
-                // if (EV_DoChange(line, trigChangeOnly, line->special_args[0]))
-                //     P_ChangeSwitchTexture(line, 0);
+                if (doChange(line, trigChangeOnly, line->special_args[0]))
+                    changeSwitchTexture(line, 0);
                 return true;
 
             case 203:
@@ -2370,8 +2371,8 @@ bool PlayManager::useSpecialLine(Mobj* thing, Linedef* line, int side, bool boss
             case 241: //jff 3/15/98 create texture change no motion type
                 // Texture Change Only (Numeric)
                 // 241 S1 Change Texture/Type Only
-                // if (EV_DoChange(line, numChangeOnly, line->special_args[0]))
-                //     P_ChangeSwitchTexture(line, 0);
+                if (doChange(line, numChangeOnly, line->special_args[0]))
+                    changeSwitchTexture(line, 0);
                 return true;
 
             case 221:
@@ -2410,8 +2411,8 @@ bool PlayManager::useSpecialLine(Mobj* thing, Linedef* line, int side, bool boss
             case 78: //jff 3/15/98 create texture change no motion type
                 // Texture Change Only (Numeric)
                 // 78 SR Change Texture/Type Only
-                // if (EV_DoChange(line, numChangeOnly, line->special_args[0]))
-                //     P_ChangeSwitchTexture(line, 1);
+                if (doChange(line, numChangeOnly, line->special_args[0]))
+                    changeSwitchTexture(line, 1);
                 return true;
 
             case 176:
@@ -2509,8 +2510,8 @@ bool PlayManager::useSpecialLine(Mobj* thing, Linedef* line, int side, bool boss
             case 190: //jff 3/15/98 create texture change no motion type
                 // Texture Change Only (Trigger)
                 // 190 SR Change Texture/Type Only
-                // if (EV_DoChange(line, trigChangeOnly, line->special_args[0]))
-                //     P_ChangeSwitchTexture(line, 1);
+                if (doChange(line, trigChangeOnly, line->special_args[0]))
+                    changeSwitchTexture(line, 1);
                 return true;
 
             case 191:
@@ -2523,21 +2524,21 @@ bool PlayManager::useSpecialLine(Mobj* thing, Linedef* line, int side, bool boss
             case 192:
                 // Lights to brightest neighbor sector
                 // 192 SR  EV_LightTurnOn(0)
-                // EV_LightTurnOn(line, 0);
+                lightTurnOn(line, 0);
                 changeSwitchTexture(line, 1);
                 return true;
 
             case 193:
                 // Start Lights Strobing
                 // 193 SR  EV_StartLightStrobing()
-                // EV_StartLightStrobing(line);
+                startLightStrobing(line);
                 changeSwitchTexture(line, 1);
                 return true;
 
             case 194:
                 // Lights to Dimmest Near
                 // 194 SR  EV_TurnTagLightsOff()
-                // EV_TurnTagLightsOff(line);
+                turnTagLightsOff(line);
                 changeSwitchTexture(line, 1);
                 return true;
 
@@ -2756,13 +2757,13 @@ bool PlayManager::useSpecialLine(Mobj* thing, Linedef* line, int side, bool boss
 
     case 138:
         // Light Turn On
-        // EV_LightTurnOn(line, 255);
+        lightTurnOn(line, 255);
         changeSwitchTexture(line, 1);
         return true;
 
     case 139:
         // Light Turn Off
-        // EV_LightTurnOn(line, 35);
+        lightTurnOn(line, 35);
         changeSwitchTexture(line, 1);
         return true;
     }
@@ -4505,7 +4506,26 @@ int PlayManager::doGenCrusher(Linedef* line) {
 }
 
 void PlayManager::addControlFloorScroller(Fixed dx, Fixed dy, int control, int affectee, int accel, int flags) {
-    auto scroll = std::make_shared<ControlScroll>(m_game, ControlScroll::Effect);
+    auto scroll = std::make_shared<ControlScroll>(m_game, ControlScroll::Floor);
+    scroll->dx = dx;
+    scroll->dy = dy;
+    scroll->flags = flags;
+    scroll->affectee = affectee;
+    scroll->accel = accel;
+    scroll->vdx = 0;
+    scroll->vdy = 0;
+    scroll->control = control;
+    scroll->last_height = 0;
+
+    if (scroll->control != -1)
+        scroll->last_height =
+            m_game->m_map.m_sectors[control].floorheight + m_game->m_map.m_sectors[control].ceilingheight;
+
+    addThinker(scroll);
+}
+
+void PlayManager::addControlCeilingScroller(Fixed dx, Fixed dy, int control, int affectee, int accel, int flags) {
+    auto scroll = std::make_shared<ControlScroll>(m_game, ControlScroll::Ceiling);
     scroll->dx = dx;
     scroll->dy = dy;
     scroll->flags = flags;
@@ -4803,7 +4823,7 @@ void PlayManager::updateSpecials() {
                     side.bottomtexture = *m_buttonList[i].m_switchIdx;
                     break;
                 }
-                m_game->m_dirtyTextureSidedefs.insert(&side);
+                m_game->m_dirtySidedefs.insert(&side);
                 if (!m_game->isHexen()) {
                     /* don't take the address of the switch's sound origin,
            * unless in a compatibility mode. */
@@ -4818,6 +4838,420 @@ void PlayManager::updateSpecials() {
             }
         }
     }
+}
+
+int PlayManager::lightTurnOn(Linedef* line, int bright) {
+    for (Sector* sector : m_game->m_map.getSectorsForTag(line->special_args[0])) {
+        int tbright = bright; //jff 5/17/98 search for maximum PER sector
+
+        // bright = 0 means to search for highest light level surrounding sector
+
+        if (!bright) {
+            Sector* temp;
+            for (size_t j = 0; j < sector->m_lines.size(); j++) {
+                if ((temp = getNextSector(sector->m_lines[j], sector)) && temp->lightlevel > tbright)
+                    tbright = temp->lightlevel;
+            }
+        }
+
+        sector->lightlevel = tbright;
+        m_game->m_dirtyOtherSectors.insert(sector);
+
+        //jff 5/17/98 unless compatibility optioned
+        //then maximum near ANY tagged sector
+        if (m_game->m_comp[comp_model])
+            bright = tbright;
+    }
+    return 1;
+}
+
+void PlayManager::clearNonGeneralizedSectorSpecial(Sector* sector) {
+    // jff 3/14/98 clear non-generalized sector type
+    sector->special &= m_game->m_mapFormat->generalized_mask;
+}
+
+int PlayManager::findMinSurroundingLight(Sector* sector, int max) {
+    int min = max;
+    for (size_t i = 0; i < sector->m_lines.size(); i++) {
+        Linedef* line = sector->m_lines[i];
+        Sector* check = getNextSector(line, sector);
+
+        if (!check)
+            continue;
+
+        if (check->lightlevel < min)
+            min = check->lightlevel;
+    }
+    return min;
+}
+
+void PlayManager::spawnFireFlicker(Sector* sector) {
+    clearNonGeneralizedSectorSpecial(sector);
+
+    auto flick = std::make_shared<FireFlicker>(m_game);
+    addThinker(flick);
+
+    flick->sector = sector;
+    sector->m_lightingdata = flick.get();
+    flick->maxlight = sector->lightlevel;
+    flick->minlight = findMinSurroundingLight(sector, sector->lightlevel) + 16;
+    flick->count = 4;
+}
+
+void PlayManager::spawnLightFlash(Sector* sector) {
+    clearNonGeneralizedSectorSpecial(sector);
+
+    auto flash = std::make_shared<LightFlash>(m_game);
+    addThinker(flash);
+
+    flash->sector = sector;
+    sector->m_lightingdata = flash.get();
+    flash->maxlight = sector->lightlevel;
+
+    flash->minlight = findMinSurroundingLight(sector, sector->lightlevel);
+    flash->maxtime = 64;
+    flash->mintime = 7;
+    flash->count = (m_game->m_rng.random(pr_lights) & flash->maxtime) + 1;
+}
+
+void PlayManager::spawnStrobeFlash(Sector* sector, int fastOrSlow, int inSync) {
+    auto flash = std::make_shared<Strobe>(m_game);
+    addThinker(flash);
+
+    flash->sector = sector;
+    sector->m_lightingdata = flash.get();
+    flash->darktime = fastOrSlow;
+    flash->brighttime = STROBEBRIGHT;
+    flash->maxlight = sector->lightlevel;
+    flash->minlight = findMinSurroundingLight(sector, sector->lightlevel);
+
+    if (flash->minlight == flash->maxlight)
+        flash->minlight = 0;
+
+    clearNonGeneralizedSectorSpecial(sector);
+
+    if (!inSync)
+        flash->count = (m_game->m_rng.random(pr_lights) & 7) + 1;
+    else
+        flash->count = 1;
+}
+
+void PlayManager::spawnGlowingLight(Sector* sector) {
+    auto g = std::make_shared<Glow>(m_game);
+    addThinker(g);
+
+    g->sector = sector;
+    sector->m_lightingdata = g.get();
+    g->minlight = findMinSurroundingLight(sector, sector->lightlevel);
+    g->maxlight = sector->lightlevel;
+    g->direction = -1;
+
+    clearNonGeneralizedSectorSpecial(sector);
+}
+
+int PlayManager::startLightStrobing(Linedef* line) {
+    for (Sector* sec : m_game->m_map.getSectorsForTag(line->special_args[0])) {
+        // Original code never stored lighting data,
+        //   so this only stops a light appearing in old complevels,
+        //   and only when there is a floor or ceiling thinker.
+        if (m_game->hasDemoCompatibility() && planeActive(sec))
+            continue;
+
+        spawnStrobeFlash(sec, SLOWDARK, 0);
+    }
+    return 1;
+}
+
+int PlayManager::turnTagLightsOff(Linedef* line) {
+    for (Sector* sector : m_game->m_map.getSectorsForTag(line->special_args[0])) {
+        Sector* tsec;
+        int min = sector->lightlevel;
+        // find min neighbor light level
+        for (size_t i = 0; i < sector->m_lines.size(); i++)
+            if ((tsec = getNextSector(sector->m_lines[i], sector)) && tsec->lightlevel < min)
+                min = tsec->lightlevel;
+        sector->lightlevel = min;
+        m_game->m_dirtyOtherSectors.insert(sector);
+    }
+    return 1;
+}
+
+int PlayManager::doChange(Linedef* line, TextureChange changetype, int tag) {
+    int rtn = 0;
+    for (Sector* sec : m_game->m_map.getSectorsForTag(tag)) {
+        rtn = 1;
+        // handle trigger or numeric change type
+        switch (changetype) {
+        case trigChangeOnly:
+            if (line) {
+                sec->floorpic = line->frontsector->floorpic;
+                sec->copySpecial(*line->frontsector);
+                m_game->m_dirtyOtherSectors.insert(sec);
+            }
+            break;
+        case numChangeOnly: {
+            Sector* secm = findModelFloorSector(sec->floorheight, sec);
+            if (secm) { // if no model, no change
+                sec->floorpic = secm->floorpic;
+                sec->copySpecial(*secm);
+                m_game->m_dirtyOtherSectors.insert(sec);
+            }
+            break;
+        }
+        default:
+            break;
+        }
+    }
+    return rtn;
+}
+
+void PlayManager::addSectorSecret(Sector* sector) {
+    m_totalSecrets++;
+    sector->flags |= SECF_SECRET | SECF_WASSECRET;
+}
+
+void PlayManager::addMobjSecret(Mobj* mobj) {
+    m_totalSecrets++;
+    mobj->flags2 |= MF2_COUNTSECRET;
+}
+
+void PlayManager::spawnDoorCloseIn30(Sector* sec) {
+    auto door = std::make_shared<Door>(m_game);
+    addThinker(door);
+    sec->m_ceilingdata = door.get(); //jff 2/22/98
+    sec->special = 0;
+    door->sector = sec;
+    door->direction = 0;
+    door->type = m_game->m_doorNormal;
+    door->speed = VDOORSPEED;
+    door->topcountdown = 30 * 35;
+    door->line = NULL; // jff 1/31/98 remember line that triggered us
+    door->lighttag = 0; /* killough 10/98: no lighting changes */
+}
+
+void PlayManager::spawnDoorRaiseIn5Mins(Sector* sec) {
+    auto door = std::make_shared<Door>(m_game);
+    addThinker(door);
+    sec->m_ceilingdata = door.get(); //jff 2/22/98
+    sec->special = 0;
+    door->sector = sec;
+    door->direction = 2;
+    door->type = m_game->m_doorRaiseIn5Mins;
+    door->speed = VDOORSPEED;
+    door->topheight = findLowestCeilingSurrounding(sec);
+    door->topheight -= 4 * FRACUNIT;
+    door->topwait = VDOORWAIT;
+    door->topcountdown = 5 * 60 * 35;
+    door->line = NULL; // jff 1/31/98 remember line that triggered us
+    door->lighttag = 0; /* killough 10/98: no lighting changes */
+}
+
+//
+// Silent linedef-based TELEPORTATION, by Lee Killough
+// Primarily for rooms-over-rooms etc.
+// This is the complete player-preserving kind of teleporter.
+// It has advantages over the teleporter with thing exits.
+//
+
+// maximum fixed_t units to move object to avoid hiccups
+#define FUDGEFACTOR 10
+
+int PlayManager::silentLineTeleport(Linedef* line, int side, Mobj* thing, int tag, bool reverse) {
+    if (side || thing->flags & MF_MISSILE)
+        return 0;
+
+    for (Linedef* l : m_game->m_map.getLinesForTag(tag))
+        if (l->backsector) {
+            // Get the thing's position along the source linedef
+            Fixed pos = std::abs(line->dx) > std::abs(line->dy) ? Fixed::div(thing->x - line->v1->m_x, line->dx)
+                                                                : Fixed::div(thing->y - line->v1->m_y, line->dy);
+
+            // Get the angle between the two linedefs, for rotating
+            // orientation and momentum. Rotate 180 degrees, and flip
+            // the position across the exit linedef, if reversed.
+            Angle angle = (reverse ? pos = FRACUNIT - pos, 0 : ANG180) + m_game->pointToAngle2(0, 0, l->dx, l->dy) -
+                m_game->pointToAngle2(0, 0, line->dx, line->dy);
+
+            // Interpolate position across the exit linedef
+            Fixed x = l->v2->m_x - Fixed::mul(pos, l->dx);
+            Fixed y = l->v2->m_y - Fixed::mul(pos, l->dy);
+
+            // Sine, cosine of angle adjustment
+            Fixed s = m_game->m_fineSine[angle >> ANGLETOFINESHIFT];
+            Fixed c = m_game->m_fineCosine[angle >> ANGLETOFINESHIFT];
+
+            // Maximum distance thing can be moved away from interpolated
+            // exit, to ensure that it is on the correct side of exit linedef
+            int fudge = FUDGEFACTOR;
+
+            // Whether this is a player, and if so, a pointer to its player_t.
+            // Voodoo dolls are excluded by making sure thing->player->mo==thing.
+            Player* player = nullptr;
+            if (auto p = dyn_cast<Player>(thing)) {
+                player = m_game->getPlayerID(p) != -1 ? p : nullptr;
+            }
+
+            // Whether walking towards first side of exit linedef steps down
+            int stepdown = l->frontsector->floorheight < l->backsector->floorheight;
+
+            // Height of thing above ground
+            Fixed z = thing->z - thing->floorz;
+
+            // Side to exit the linedef on positionally.
+            //
+            // Notes:
+            //
+            // This flag concerns exit position, not momentum. Due to
+            // roundoff error, the thing can land on either the left or
+            // the right side of the exit linedef, and steps must be
+            // taken to make sure it does not end up on the wrong side.
+            //
+            // Exit momentum is always towards side 1 in a reversed
+            // teleporter, and always towards side 0 otherwise.
+            //
+            // Exiting positionally on side 1 is always safe, as far
+            // as avoiding oscillations and stuck-in-wall problems,
+            // but may not be optimum for non-reversed teleporters.
+            //
+            // Exiting on side 0 can cause oscillations if momentum
+            // is towards side 1, as it is with reversed teleporters.
+            //
+            // Exiting on side 1 slightly improves player viewing
+            // when going down a step on a non-reversed teleporter.
+
+            int side = reverse || (player && stepdown);
+
+            // Make sure we are on correct side of exit linedef.
+            while (m_game->m_mapFormat->pointOnLineSide(x, y, *l) != side && --fudge >= 0)
+                if (std::abs(l->dx) > std::abs(l->dy))
+                    y -= (l->dx < 0) != side ? -1 : 1;
+                else
+                    x += (l->dy < 0) != side ? -1 : 1;
+
+            // Attempt to teleport, aborting if blocked
+            if (!m_game->m_map.teleportMove(thing, x, y, false)) /* killough 8/9/98 */
+                return 0;
+
+            // e6y
+            if (player && player == thing)
+                player->resetAfterTeleport();
+
+            // Adjust z position to be same height above ground as before.
+            // Ground level at the exit is measured as the higher of the
+            // two floor heights at the exit linedef.
+            thing->z = z + m_game->m_map.m_sidedefs[l->sidenum[stepdown]].sector->floorheight;
+            thing->PrevZ = thing->z;
+
+            // Rotate thing's orientation according to difference in linedef angles
+            thing->angle.m_value += angle;
+
+            // Momentum of thing crossing teleporter linedef
+            x = thing->momx;
+            y = thing->momy;
+
+            // Rotate thing's momentum to come out of exit just like it entered
+            thing->momx = Fixed::mul(x, c) - Fixed::mul(y, s);
+            thing->momy = Fixed::mul(y, c) + Fixed::mul(x, s);
+
+            // Adjust a player's view, in case there has been a height change
+            if (player) {
+                // Save the current deltaviewheight, used in stepping
+                Fixed deltaviewheight = player->deltaviewheight;
+
+                // Clear deltaviewheight, since we don't want any changes now
+                player->deltaviewheight = 0;
+
+                // Set player's view according to the newly set parameters
+                player->calcHeight();
+
+                // Reset the delta to have the same dynamics as before
+                player->deltaviewheight = deltaviewheight;
+            }
+
+            // e6y
+            if (player && player == thing)
+                player->resetAfterTeleport();
+
+            return 1;
+        }
+    return 0;
+}
+
+void PlayManager::addSideScroller(Fixed dx, Fixed dy, int affectee, int flags) {
+    auto scroll = std::make_shared<Scroll>(m_game, Scroll::Side);
+    scroll->dx = dx;
+    scroll->dy = dy;
+    scroll->flags = flags;
+    scroll->affectee = affectee;
+    addThinker(scroll);
+}
+
+void PlayManager::addControlSideScroller(Fixed dx, Fixed dy, int control, int affectee, int accel, int flags) {
+    auto scroll = std::make_shared<ControlScroll>(m_game, ControlScroll::Side);
+    scroll->dx = dx;
+    scroll->dy = dy;
+    scroll->flags = flags;
+    scroll->affectee = affectee;
+    scroll->accel = accel;
+    scroll->vdx = 0;
+    scroll->vdy = 0;
+    scroll->control = control;
+    scroll->last_height = 0;
+
+    if (scroll->control != -1)
+        scroll->last_height =
+            m_game->m_map.m_sectors[control].floorheight + m_game->m_map.m_sectors[control].ceilingheight;
+
+    addThinker(scroll);
+}
+
+void PlayManager::addWallScroller(Fixed dx, Fixed dy, const Linedef* l, int control, int accel) {
+    Fixed x = std::abs(l->dx);
+    Fixed y = std::abs(l->dy);
+    Fixed d;
+
+    if (y > x)
+        d = x, x = y, y = d;
+
+    d = Fixed::div(x,
+                   m_game->m_fineSine[(m_game->m_tanToAngle[Fixed::div(y, x) >> DBITS] + ANG90) >> ANGLETOFINESHIFT]);
+
+    // CPhipps - Import scroller calc overflow fix, compatibility optioned
+    if (m_game->m_compLevel >= lxdoom_1_compatibility) {
+        x = (Fixed)(((int64_t)dy * -l->dy - (int64_t)dx * l->dx) / d);
+        y = (Fixed)(((int64_t)dy * l->dx - (int64_t)dx * l->dy) / d);
+    } else {
+        x = -Fixed::div(Fixed::mul(dy, l->dy) + Fixed::mul(dx, l->dx), d);
+        y = -Fixed::div(Fixed::mul(dx, l->dy) - Fixed::mul(dy, l->dx), d);
+    }
+
+    addControlSideScroller(x, y, control, l->sidenum[0], accel, 0);
+}
+
+int PlayManager::lightTurnOnPartway(Linedef* line, Fixed level) {
+    if (level < 0) // clip at extremes
+        level = 0;
+    if (level > FRACUNIT)
+        level = FRACUNIT;
+
+    // search all sectors for ones with same tag as activating line
+    for (Sector* sector : m_game->m_map.getSectorsForTag(line->special_args[0])) {
+        Sector* temp;
+        int j, bright = 0, min = sector->lightlevel;
+
+        for (j = 0; j < sector->m_lines.size(); j++)
+            if ((temp = getNextSector(sector->m_lines[j], sector))) {
+                if (temp->lightlevel > bright)
+                    bright = temp->lightlevel;
+                if (temp->lightlevel < min)
+                    min = temp->lightlevel;
+            }
+
+        sector->lightlevel = // Set level in-between extremes
+            (level * bright + (FRACUNIT - level) * min) >> FRACBITS;
+        m_game->m_dirtyOtherSectors.insert(sector);
+    }
+    return 1;
 }
 
 }

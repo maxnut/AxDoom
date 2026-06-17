@@ -168,8 +168,8 @@ void DoomLayer::update() {
     updateSidedefData();
 
     m_game->m_dirtyHeightSectors.clear();
-    m_game->m_dirtyOffsetSectors.clear();
-    m_game->m_dirtyTextureSidedefs.clear();
+    m_game->m_dirtyOtherSectors.clear();
+    m_game->m_dirtySidedefs.clear();
 
     auto& tr = m_camera->getTransform();
     tr.setPosition({m_game->m_viewX.toFloat(), m_game->m_viewZ.toFloat(), m_game->m_viewY.toFloat()});
@@ -313,13 +313,17 @@ void DoomLayer::updateWallHeigts() {
 }
 
 void DoomLayer::updateSectorData() {
-    for (auto* sector : m_game->m_dirtyOffsetSectors) {
+    for (auto* sector : m_game->m_dirtyOtherSectors) {
         SectorData& data = m_sectorData[sector->m_sectorIndex];
         data.m_floorOffset = {sector->floor_xoffs.toFloat(), -sector->floor_yoffs.toFloat()};
         data.m_ceilingOffset = {sector->ceiling_xoffs.toFloat(), -sector->ceiling_yoffs.toFloat()};
+        data.m_lightLevelFloor = m_game->m_map.getFloorLightLevel(sector);
+        data.m_lightLevelCeiling = m_game->m_map.getCeilingLightLevel(sector);
+        data.m_floorPic = sector->floorpic.m_textureTableIndex;
+        data.m_ceilingPic = sector->ceilingpic.m_textureTableIndex;
     }
 
-    if (!m_game->m_dirtyHeightSectors.empty() || !m_game->m_dirtyOffsetSectors.empty()) {
+    if (!m_game->m_dirtyHeightSectors.empty() || !m_game->m_dirtyOtherSectors.empty()) {
         m_sectorBuffer.write(App::get()->getDeviceManager()->getCommandList(),
                              m_sectorData.data(),
                              m_sectorData.size() * sizeof(SectorData));
@@ -327,7 +331,7 @@ void DoomLayer::updateSectorData() {
 }
 
 void DoomLayer::updateSidedefData() {
-    for (auto* sidedef : m_game->m_dirtyTextureSidedefs) {
+    for (auto* sidedef : m_game->m_dirtySidedefs) {
         SidedefData& data = m_sidedefData[sidedef->m_index];
         data.m_topTexture = sidedef->toptexture.m_textureTableIndex;
         data.m_middleTexture = sidedef->midtexture.m_textureTableIndex;
@@ -336,7 +340,7 @@ void DoomLayer::updateSidedefData() {
         data.m_yOffset = sidedef->rowoffset.toFloat();
     }
 
-    if (!m_game->m_dirtyTextureSidedefs.empty()) {
+    if (!m_game->m_dirtySidedefs.empty()) {
         m_sidedefBuffer.write(App::get()->getDeviceManager()->getCommandList(),
                               m_sidedefData.data(),
                               m_sidedefData.size() * sizeof(SidedefData));

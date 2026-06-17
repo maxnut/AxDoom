@@ -67,6 +67,7 @@ public:
     short getFloorLightLevel(Sector* sec);
     short getCeilingLightLevel(Sector* sec);
     const std::vector<Sector*>& getSectorsForTag(int64_t tag) { return m_sectorsForTag[tag]; }
+    const std::vector<Linedef*>& getLinesForTag(int64_t tag) { return m_linesForTag[tag]; }
     Fixed aimLineAttack(Mobj* t1, Angle angle, Fixed distance, uint64_t mask);
     Sector* getSectorAtNullAddress();
 
@@ -151,6 +152,7 @@ public:
     std::vector<Linedef*> m_specHits;
     std::vector<Intercept> m_intercepts;
     std::unordered_map<int64_t, std::vector<Sector*>> m_sectorsForTag;
+    std::unordered_map<int64_t, std::vector<Linedef*>> m_linesForTag;
     std::array<int, 3> m_sightcounts; // is this even needed
 
     Game* m_game = nullptr;

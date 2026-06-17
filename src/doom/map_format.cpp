@@ -296,14 +296,14 @@ void DoomMapFormat::crossSpecialLine(Linedef* line, int side, Mobj* thing, bool 
 
     case 12:
         // Light Turn On - brightest near
-        // if (EV_LightTurnOn(line, 0) || m_game->hasDemoCompatibility()) TODO light turn on
-        //     line->special = 0;
+        if (p.lightTurnOn(line, 0) || m_game->hasDemoCompatibility())
+            line->special = 0;
         break;
 
     case 13:
         // Light Turn On 255
-        // if (EV_LightTurnOn(line, 255) || m_game->hasDemoCompatibility())
-        //     line->special = 0;
+        if (p.lightTurnOn(line, 255) || m_game->hasDemoCompatibility())
+            line->special = 0;
         break;
 
     case 16:
@@ -314,8 +314,8 @@ void DoomMapFormat::crossSpecialLine(Linedef* line, int side, Mobj* thing, bool 
 
     case 17:
         // Start Light Strobing
-        // if (EV_StartLightStrobing(line) || m_game->hasDemoCompatibility())
-        //     line->special = 0;
+        if (p.startLightStrobing(line) || m_game->hasDemoCompatibility())
+            line->special = 0;
         break;
 
     case 19:
@@ -345,8 +345,8 @@ void DoomMapFormat::crossSpecialLine(Linedef* line, int side, Mobj* thing, bool 
 
     case 35:
         // Lights Very Dark
-        // if (EV_LightTurnOn(line, 35) || m_game->hasDemoCompatibility())
-        //     line->special = 0;
+        if (p.lightTurnOn(line, 35) || m_game->hasDemoCompatibility())
+            line->special = 0;
         break;
 
     case 36:
@@ -441,8 +441,8 @@ void DoomMapFormat::crossSpecialLine(Linedef* line, int side, Mobj* thing, bool 
 
     case 104:
         // Turn lights off in sector(tag)
-        // if (EV_TurnTagLightsOff(line) || m_game->hasDemoCompatibility())
-        //     line->special = 0;
+        if (p.turnTagLightsOff(line) || m_game->hasDemoCompatibility())
+            line->special = 0;
         break;
 
     case 108:
@@ -537,17 +537,17 @@ void DoomMapFormat::crossSpecialLine(Linedef* line, int side, Mobj* thing, bool 
 
     case 79:
         // Lights Very Dark
-        // EV_LightTurnOn(line, 35);
+        p.lightTurnOn(line, 35);
         break;
 
     case 80:
         // Light Turn On - brightest near
-        // EV_LightTurnOn(line, 0);
+        p.lightTurnOn(line, 0);
         break;
 
     case 81:
         // Light Turn On 255
-        // EV_LightTurnOn(line, 255);
+        p.lightTurnOn(line, 255);
         break;
 
     case 82:
@@ -743,15 +743,15 @@ void DoomMapFormat::crossSpecialLine(Linedef* line, int side, Mobj* thing, bool 
             case 153: //jff 3/15/98 create texture change no motion type
                 // Texture/Type Change Only (Trig)
                 // 153 W1 Change Texture/Type Only
-                // if (EV_DoChange(line, trigChangeOnly, line->special_args[0]))
-                //     line->special = 0;
+                if (p.doChange(line, trigChangeOnly, line->special_args[0]))
+                    line->special = 0;
                 break;
 
             case 239: //jff 3/15/98 create texture change no motion type
                 // Texture/Type Change Only (Numeric)
                 // 239 W1 Change Texture/Type Only
-                // if (EV_DoChange(line, numChangeOnly, line->special_args[0]))
-                //     line->special = 0;
+                if (p.doChange(line, numChangeOnly, line->special_args[0]))
+                    line->special = 0;
                 break;
 
             case 219:
@@ -784,13 +784,13 @@ void DoomMapFormat::crossSpecialLine(Linedef* line, int side, Mobj* thing, bool 
 
             case 243: //jff 3/6/98 make fit within DCK's 256 linedef types
                 // killough 2/16/98: W1 silent teleporter (linedef-linedef kind)
-                // if (EV_SilentLineTeleport(line, side, thing, line->special_args[0], false))
-                //     line->special = 0;
+                if (p.silentLineTeleport(line, side, thing, line->special_args[0], false))
+                    line->special = 0;
                 break;
 
             case 262: //jff 4/14/98 add silent line-line reversed
-                // if (EV_SilentLineTeleport(line, side, thing, line->special_args[0], true))
-                //     line->special = 0;
+                if (p.silentLineTeleport(line, side, thing, line->special_args[0], true))
+                    line->special = 0;
                 break;
 
             case 264: //jff 4/14/98 add monster-only silent line-line reversed
@@ -877,13 +877,13 @@ void DoomMapFormat::crossSpecialLine(Linedef* line, int side, Mobj* thing, bool 
             case 156:
                 // Start lights strobing
                 // 156 WR Lights V_StartLightStrobing()
-                // EV_StartLightStrobing(line);
+                p.startLightStrobing(line);
                 break;
 
             case 157:
                 // Lights to dimmest near
                 // 157 WR Lights EV_TurnTagLightsOff()
-                // EV_TurnTagLightsOff(line);
+                p.turnTagLightsOff(line);
                 break;
 
             case 201:
@@ -913,13 +913,13 @@ void DoomMapFormat::crossSpecialLine(Linedef* line, int side, Mobj* thing, bool 
             case 154: //jff 3/15/98 create texture change no motion type
                 // Texture/Type Change Only (Trigger)
                 // 154 WR Change Texture/Type Only
-                // EV_DoChange(line, trigChangeOnly, line->special_args[0]);
+                p.doChange(line, trigChangeOnly, line->special_args[0]);
                 break;
 
             case 240: //jff 3/15/98 create texture change no motion type
                 // Texture/Type Change Only (Numeric)
                 // 240 WR Change Texture/Type Only
-                // EV_DoChange(line, numChangeOnly, line->special_args[0]);
+                p.doChange(line, numChangeOnly, line->special_args[0]);
                 break;
 
             case 220:
@@ -1230,10 +1230,10 @@ void DoomMapFormat::verticalDoor(Door* door) {
         // e6y: "Tagged doors don't trigger special lighting" handled wrong
         // http://sourceforge.net/tracker/index.php?func=detail&aid=1411400&group_id=148658&atid=772943
         // Old code: if (door->lighttag && door->topheight - door->sector->floorheight)
-        // if (door->lighttag && door->topheight - door->sector->floorheight && m_game->m_compLevel >= mbf_compatibility)
-        //     EV_LightTurnOnPartway(door->line,
-        //                           Fixed::div(door->sector->ceilingheight - door->sector->floorheight,
-        //                                      door->topheight - door->sector->floorheight));
+        if (door->lighttag && door->topheight - door->sector->floorheight && m_game->m_compLevel >= mbf_compatibility)
+            m_game->m_playManager.lightTurnOnPartway(door->line,
+                                                     Fixed::div(door->sector->ceilingheight - door->sector->floorheight,
+                                                                door->topheight - door->sector->floorheight));
 
         // handle door reaching bottom
         if (res == pastdest) {
@@ -1283,9 +1283,9 @@ void DoomMapFormat::verticalDoor(Door* door) {
             }
             // e6y: "Tagged doors don't trigger special lighting" handled wrong
             // http://sourceforge.net/tracker/index.php?func=detail&aid=1411400&group_id=148658&atid=772943
-            // if (!m_game->isHeretic() && door->lighttag && door->topheight - door->sector->floorheight &&
-            //     m_game->m_compLevel < mbf_compatibility)
-            //     EV_LightTurnOnPartway(door->line, 0);
+            if (!m_game->isHeretic() && door->lighttag && door->topheight - door->sector->floorheight &&
+                m_game->m_compLevel < mbf_compatibility)
+                m_game->m_playManager.lightTurnOnPartway(door->line, 0);
         }
         /* jff 1/31/98 turn lighting off in tagged sectors of manual doors
        * killough 10/98: replaced with gradual lighting code
@@ -1326,10 +1326,10 @@ void DoomMapFormat::verticalDoor(Door* door) {
         // e6y: "Tagged doors don't trigger special lighting" handled wrong
         // http://sourceforge.net/tracker/index.php?func=detail&aid=1411400&group_id=148658&atid=772943
         // Old code: if (door->lighttag && door->topheight - door->sector->floorheight)
-        // if (door->lighttag && door->topheight - door->sector->floorheight && m_game->m_compLevel >= mbf_compatibility)
-        //     EV_LightTurnOnPartway(door->line,
-        //                           Fixed::div(door->sector->ceilingheight - door->sector->floorheight,
-        //                                      door->topheight - door->sector->floorheight));
+        if (door->lighttag && door->topheight - door->sector->floorheight && m_game->m_compLevel >= mbf_compatibility)
+            m_game->m_playManager.lightTurnOnPartway(door->line,
+                                                     Fixed::div(door->sector->ceilingheight - door->sector->floorheight,
+                                                                door->topheight - door->sector->floorheight));
 
         // handle door reaching the top
         if (res == pastdest) {
@@ -1369,9 +1369,9 @@ void DoomMapFormat::verticalDoor(Door* door) {
    * killough 10/98: replaced with gradual lighting code */
             // e6y: "Tagged doors don't trigger special lighting" handled wrong
             // http://sourceforge.net/tracker/index.php?func=detail&aid=1411400&group_id=148658&atid=772943
-            // if (!m_game->isHeretic() && door->lighttag && door->topheight - door->sector->floorheight &&
-            //     m_game->m_compLevel < mbf_compatibility)
-            //     EV_LightTurnOnPartway(door->line, FRACUNIT); TODO lighting
+            if (!m_game->isHeretic() && door->lighttag && door->topheight - door->sector->floorheight &&
+                m_game->m_compLevel < mbf_compatibility)
+                m_game->m_playManager.lightTurnOnPartway(door->line, FRACUNIT);
         }
         break;
     }
@@ -1794,6 +1794,7 @@ constexpr int CARRYFACTOR = (FRACUNIT * .09375);
 
 void DoomMapFormat::spawnScroller(Linedef* l, int i) {
     auto& p = m_game->m_playManager;
+    auto& map = m_game->m_map;
 
     Fixed dx = l->dx >> SCROLL_SHIFT; // direction and speed of scrolling
     Fixed dy = l->dy >> SCROLL_SHIFT;
@@ -1814,25 +1815,26 @@ void DoomMapFormat::spawnScroller(Linedef* l, int i) {
     if (special >= 245 && special <= 249) // displacement scrollers
     {
         special += 250 - 245;
-        control = m_game->m_map.m_sidedefs[l->sidenum[0]].sector->m_sectorIndex;
+        control = map.m_sidedefs[l->sidenum[0]].sector->m_sectorIndex;
     } else if (special >= 214 && special <= 218) // accelerative scrollers
     {
         accel = 1;
         special += 250 - 214;
-        control = m_game->m_map.m_sidedefs[l->sidenum[0]].sector->m_sectorIndex;
+        control = map.m_sidedefs[l->sidenum[0]].sector->m_sectorIndex;
     }
 
     switch (special) {
         int side;
 
     case 250: // scroll effect ceiling
-        // FIND_SECTORS(id_p, l->special_args[0])
-        // dsda_AddControlCeilingScroller(-dx, dy, control, *id_p, accel, 0);
+        for (Sector* sector : map.getSectorsForTag(l->special_args[0])) {
+            p.addControlCeilingScroller(-dx, dy, control, sector->m_sectorIndex, accel, 0);
+        }
         break;
 
     case 251: // scroll effect floor
     case 253: // scroll and carry objects on floor
-        for (Sector* sector : m_game->m_map.getSectorsForTag(l->special_args[0])) {
+        for (Sector* sector : map.getSectorsForTag(l->special_args[0])) {
             p.addControlFloorScroller(-dx, dy, control, sector->m_sectorIndex, accel, 0);
         }
         if (special != 253)
@@ -1842,7 +1844,7 @@ void DoomMapFormat::spawnScroller(Linedef* l, int i) {
     case 252: // carry objects on floor
         dx = Fixed::mul(dx, CARRYFACTOR);
         dy = Fixed::mul(dy, CARRYFACTOR);
-        for (Sector* sector : m_game->m_map.getSectorsForTag(l->special_args[0])) {
+        for (Sector* sector : map.getSectorsForTag(l->special_args[0])) {
             p.addControlFloorCarryScroller(dx, dy, control, sector->m_sectorIndex, accel, 0);
         }
         break;
@@ -1850,43 +1852,47 @@ void DoomMapFormat::spawnScroller(Linedef* l, int i) {
         // killough 3/1/98: scroll wall according to linedef
         // (same direction and speed as scrolling floors)
     case 254:
-        // FIND_LINES(id_p, l->special_args[0])
-        // if (*id_p != i)
-        //     Add_WallScroller(dx, dy, lines + *id_p, control, accel);
+        for (Linedef* line : map.getLinesForTag(l->special_args[0])) {
+            if (line != l)
+                p.addWallScroller(dx, dy, line, control, accel);
+        }
         break;
 
     case 255: // killough 3/2/98: scroll according to sidedef offsets
-        // side = lines[i].sidenum[0];
-        // dsda_AddSideScroller(-sides[side].textureoffset, sides[side].rowoffset, side, 0);
+        side = map.m_linedefs[i].sidenum[0];
+        p.addSideScroller(-map.m_sidedefs[side].textureoffset, map.m_sidedefs[side].rowoffset, side, 0);
         break;
 
     case 1024: // special 255 with tag control
     case 1025:
     case 1026:
-        // if (l->special_args[0] == 0)
-        //     I_Error("Line %d is missing a tag!", i);
+        if (l->special_args[0] == 0) {
+            // I_Error("Line %d is missing a tag!", i);
+            abort();
+        }
 
-        // if (special > 1024)
-        //     control = sides[*l->sidenum].sector->iSectorID;
+        if (special > 1024)
+            control = map.m_sidedefs[l->sidenum[0]].sector->m_sectorIndex;
 
-        // if (special == 1026)
-        //     accel = 1;
+        if (special == 1026)
+            accel = 1;
 
-        // side = lines[i].sidenum[0];
-        // dx = -sides[side].textureoffset / 8;
-        // dy = sides[side].rowoffset / 8;
-        // FIND_LINES(id_p, l->special_args[0])
-        // if (*id_p != i)
-        //     dsda_AddControlSideScroller(dx, dy, control, lines[*id_p].sidenum[0], accel, 0);
+        side = map.m_linedefs[i].sidenum[0];
+        dx = -map.m_sidedefs[side].textureoffset / 8;
+        dy = map.m_sidedefs[side].rowoffset / 8;
+        for (Linedef* line : map.getLinesForTag(l->special_args[0])) {
+            if (line != l)
+                p.addControlSideScroller(dx, dy, control, line->sidenum[0], accel, 0);
+        }
 
         break;
 
     case 48: // scroll first side
-        // dsda_AddSideScroller(FRACUNIT, 0, lines[i].sidenum[0], 0);
+        p.addSideScroller(FRACUNIT, 0, map.m_linedefs[i].sidenum[0], 0);
         break;
 
     case 85: // jff 1/30/98 2-way scroll
-        // dsda_AddSideScroller(-FRACUNIT, 0, lines[i].sidenum[0], 0);
+        p.addSideScroller(-FRACUNIT, 0, map.m_linedefs[i].sidenum[0], 0);
         break;
     }
 }
@@ -1912,7 +1918,7 @@ void DoomMapFormat::spawnExtra(Linedef* l, int i) {
     // support for drawn heights coming from different sector
     case 242:
         sec = map.m_sidedefs[l->sidenum[0]].sector->m_sectorIndex;
-        for(Sector* s : map.getSectorsForTag(map.m_linedefs[i].special_args[0]))
+        for (Sector* s : map.getSectorsForTag(map.m_linedefs[i].special_args[0]))
             s->heightsec = sec;
         break;
 
@@ -1920,7 +1926,7 @@ void DoomMapFormat::spawnExtra(Linedef* l, int i) {
     // floor lighting independently (e.g. lava)
     case 213:
         sec = map.m_sidedefs[l->sidenum[0]].sector->m_sectorIndex;
-        for(Sector* s : map.getSectorsForTag(map.m_linedefs[i].special_args[0]))
+        for (Sector* s : map.getSectorsForTag(map.m_linedefs[i].special_args[0]))
             s->floorlightsec = sec;
         break;
 
@@ -1928,7 +1934,7 @@ void DoomMapFormat::spawnExtra(Linedef* l, int i) {
     // ceiling lighting independently
     case 261:
         sec = map.m_sidedefs[l->sidenum[0]].sector->m_sectorIndex;
-        for(Sector* s : map.getSectorsForTag(map.m_linedefs[i].special_args[0]))
+        for (Sector* s : map.getSectorsForTag(map.m_linedefs[i].special_args[0]))
             s->ceilinglightsec = sec;
         break;
 
@@ -1943,10 +1949,86 @@ void DoomMapFormat::spawnExtra(Linedef* l, int i) {
 
     case 271: // Regular sky
     case 272: // Same, only flipped
-        for(Sector* s : map.getSectorsForTag(map.m_linedefs[i].special_args[0])) {
+        for (Sector* s : map.getSectorsForTag(map.m_linedefs[i].special_args[0])) {
             s->floorsky = i | PL_SKYFLAT_LINE;
             s->ceilingsky = i | PL_SKYFLAT_LINE;
         }
+        break;
+    }
+}
+
+void DoomMapFormat::initSectorSpecial(Sector* sector, int i) {
+    auto& p = m_game->m_playManager;
+
+    if (sector->special & SECRET_MASK) //jff 3/15/98 count extended
+        p.addSectorSecret(sector);
+
+    if (sector->special & FRICTION_MASK)
+        sector->flags |= SECF_FRICTION;
+
+    if (sector->special & PUSH_MASK)
+        sector->flags |= SECF_PUSH;
+
+    switch ((m_game->hasDemoCompatibility() && !m_game->m_prboomComp[PC_TRUNCATED_SECTOR_SPECIALS].state)
+                ? sector->special
+                : sector->special & 31) {
+    case 1:
+        // random off
+        p.spawnLightFlash(sector);
+        break;
+
+    case 2:
+        // strobe fast
+        p.spawnStrobeFlash(sector, FASTDARK, 0);
+        break;
+
+    case 3:
+        // strobe slow
+        p.spawnStrobeFlash(sector, SLOWDARK, 0);
+        break;
+
+    case 4:
+        // strobe fast/death slime
+        p.spawnStrobeFlash(sector, FASTDARK, 0);
+        if (m_game->isHeretic())
+            sector->special = 4;
+        else
+            sector->special |= 3 << DAMAGE_SHIFT; //jff 3/14/98 put damage bits in
+        break;
+
+    case 8:
+        // glowing light
+        p.spawnGlowingLight(sector);
+        break;
+    case 9:
+        // secret sector
+        if (sector->special < 32) //jff 3/14/98 bits don't count unless not
+            p.addSectorSecret(sector);
+        break;
+
+    case 10:
+        // door close in 30 seconds
+        p.spawnDoorCloseIn30(sector);
+        break;
+
+    case 12:
+        // sync strobe slow
+        p.spawnStrobeFlash(sector, SLOWDARK, 1);
+        break;
+
+    case 13:
+        // sync strobe fast
+        p.spawnStrobeFlash(sector, FASTDARK, 1);
+        break;
+
+    case 14:
+        // door raise in 5 minutes
+        p.spawnDoorRaiseIn5Mins(sector);
+        break;
+
+    case 17:
+        // fire flickering
+        p.spawnFireFlicker(sector);
         break;
     }
 }

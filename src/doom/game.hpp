@@ -160,6 +160,8 @@ public:
     MobjType m_mtBlood = MT_NULL;
     MobjType m_mtSkullPop = MT_NULL;
     DoorType m_doorNormal = DoorType::normal;
+    DoorType m_doorOpen = DoorType::normal;
+    DoorType m_doorRaiseIn5Mins = DoorType::normal;
     int m_gameTic = 0;
     int m_boomBaseTic = 0;
     int m_trueBaseTic = 0;
@@ -195,7 +197,6 @@ public:
     int m_newTorch = 0;
     int m_newTorchDelta = 0;
     int m_demoVer = 0;
-    int m_doorOpen = 0;
     int m_thrustFactor;
     int m_bloodSplatterShift;
     int m_bloodSplatterWeight;
@@ -253,8 +254,8 @@ public:
     TicVars m_ticVars;
     Input m_input;
     ankerl::unordered_dense::set<Sector*> m_dirtyHeightSectors;
-    ankerl::unordered_dense::set<Sector*> m_dirtyOffsetSectors;
-    ankerl::unordered_dense::set<Sidedef*> m_dirtyTextureSidedefs;
+    ankerl::unordered_dense::set<Sector*> m_dirtyOtherSectors;
+    ankerl::unordered_dense::set<Sidedef*> m_dirtySidedefs;
     std::function<void(Mobj*)> m_addMobjCallback = nullptr;
     std::function<void(Mobj*)> m_removeMobjCallback = nullptr;
 

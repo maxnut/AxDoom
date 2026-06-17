@@ -69,7 +69,7 @@ void Game::loadMap(const wad::Map& map) {
     m_map.mapEnd();
 
     m_dirtyHeightSectors.reserve(m_map.m_sectors.size() / 2);
-    m_dirtyOffsetSectors.reserve(m_map.m_sectors.size() / 2);
+    m_dirtyOtherSectors.reserve(m_map.m_sectors.size() / 2);
 
     assert(m_playerInfo[m_consolePlayer].m_player);
     assert(m_playerInfo[m_displayPlayer].m_player);
@@ -132,7 +132,8 @@ DoomGame::DoomGame() {
     m_mtSkullPop = MT_NULL;
     m_jump = 8;
     m_doorNormal = DoorType::normal;
-    m_doorOpen = openDoor;
+    m_doorOpen = DoorType::openDoor;
+    m_doorRaiseIn5Mins = DoorType::waitRaiseDoor;
 
     initSpriteDefs();
 

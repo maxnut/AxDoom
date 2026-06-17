@@ -46,8 +46,21 @@ public:
     void activateInStasis(int tag);
     void spawnElevator(Sector* sec, Linedef* line, ElevatorType type, Fixed speed, Fixed height);
     void addControlFloorScroller(Fixed dx, Fixed dy, int control, int affectee, int accel, int flags);
+    void addControlCeilingScroller(Fixed dx, Fixed dy, int control, int affectee, int accel, int flags);
     void addControlFloorCarryScroller(Fixed dx, Fixed dy, int control, int affectee, int accel, int flags);
+    void addControlSideScroller(Fixed dx, Fixed dy, int control, int affectee, int accel, int flags);
+    void addWallScroller(Fixed dx, Fixed dy, const Linedef* l, int control, int accel);
+    void addSideScroller(Fixed dx, Fixed dy, int affectee, int flags);
     void buildMobjThingIDList();
+    void clearNonGeneralizedSectorSpecial(Sector* sector);
+    void spawnFireFlicker(Sector* sector);
+    void spawnLightFlash(Sector* sector);
+    void spawnStrobeFlash(Sector* sector, int fastOrSlow, int inSync);
+    void spawnGlowingLight(Sector* sector);
+    void addSectorSecret(Sector* sector);
+    void addMobjSecret(Mobj* mobj);
+    void spawnDoorCloseIn30(Sector* sec);
+    void spawnDoorRaiseIn5Mins(Sector* sec);
 
     PlaneMoveResult moveFloorPlane(Sector* sector, Fixed speed, Fixed dest, int crush, int direction, bool hexencrush);
     PlaneMoveResult moveCeilingPlane(Sector* sector, Fixed speed, Fixed dest, int crush, int direction, bool hexencrush);
@@ -73,6 +86,13 @@ public:
     int doGenStairs(Linedef* line);
     int doGenCrusher(Linedef* line);
     int teleportToDestination(Mobj* destination, Linedef* line, Mobj* thing, int flags);
+    int lightTurnOn(Linedef* line, int bright);
+    int lightTurnOnPartway(Linedef* line, Fixed level);
+    int findMinSurroundingLight(Sector* sector, int max);
+    int startLightStrobing(Linedef* line);
+    int turnTagLightsOff(Linedef* line);
+    int doChange(Linedef* line, TextureChange changetype, int tag);
+    int silentLineTeleport(Linedef* line, int side, Mobj* thing, int tag, bool reverse);
 
     bool useSpecialLine(Mobj* thing, Linedef* line, int side, bool bossaction);
     bool checkTag(Linedef* line);
@@ -127,6 +147,7 @@ public:
     std::array<Button, MAXBUTTONS> m_buttonList;
     ankerl::unordered_dense::map<short, std::vector<Mobj*>> m_thingIdMobjs;
     size_t m_levelTime = 0;
+    size_t m_totalSecrets = 0;
 };
 
 }

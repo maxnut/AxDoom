@@ -5,22 +5,26 @@ namespace doom {
 
 class ControlScroll : public Scroll {
 public:
-    enum Kind { Effect, Carry };
+    enum Kind { Floor, Carry, Side, Ceiling };
 
     ControlScroll(Game* game, Kind kind)
-        : Scroll(game), m_kind(kind) {}
+        : Scroll(game, Scroll::Kind::Control), m_kind(kind) {}
 
     void think() override {
-        if (m_kind == Effect)
-            effect();
-        else
-            carry();
+        switch(m_kind) {
+            case Floor: return floor();
+            case Ceiling: return ceiling();
+            case Carry: return carry();
+            case Side: return side();
+        }
     }
 
     void update();
 
-    void effect();
+    void floor();
+    void ceiling();
     void carry();
+    void side();
 
     Kind getKind() const { return m_kind; }
 

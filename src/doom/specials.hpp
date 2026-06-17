@@ -561,6 +561,12 @@ enum ElevatorType {
     elevateRaise,
 };
 
+//jff 3/15/98 pure texture/type change for better generalized support
+enum TextureChange {
+    trigChangeOnly,
+    numChangeOnly,
+};
+
 constexpr int NO_CRUSH = -1;
 constexpr int DOOM_CRUSH = 10;
 constexpr int TELF_DESTFOG = 0x01;
@@ -575,6 +581,6 @@ constexpr int TELF_SILENT = (TELF_KEEPORIENTATION | TELF_ROTATEBOOM | TELF_KEEPH
 
 constexpr int PL_SKYFLAT_LINE = (0x80000000);
 constexpr int PL_SKYFLAT_SECTOR = (0x40000000);
-constexpr int PL_SKYFLAT = (PL_SKYFLAT_LINE|PL_SKYFLAT_SECTOR);
+constexpr int PL_SKYFLAT = (PL_SKYFLAT_LINE | PL_SKYFLAT_SECTOR);
 
 }

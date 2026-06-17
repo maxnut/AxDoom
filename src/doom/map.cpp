@@ -339,8 +339,11 @@ Map::Map(Game* game, const wad::Map& map)
     m_sidedefs.resize(map.getSidedefs().size());
 
     m_linedefs.reserve(map.getLinedefs().size());
-    for (uint32_t i = 0; i < map.getLinedefs().size(); i++)
-        m_linedefs.emplace_back(map.getLinedefs()[i], *this).m_linedefIndex = i;
+    for (uint32_t i = 0; i < map.getLinedefs().size(); i++) {
+        Linedef& line = m_linedefs.emplace_back(map.getLinedefs()[i], *this);
+        line.m_linedefIndex = i;
+        m_linesForTag[line.id].push_back(&line);
+    }
 
     for (uint32_t i = 0; i < map.getSidedefs().size(); i++) {
         (m_sidedefs[i] = Sidedef(map.getSidedefs()[i], *this)).m_index = i;
@@ -444,6 +447,10 @@ Map::Map(Game* game, const wad::Map& map)
 }
 
 void Map::spawnSpecials() {
+    for (size_t i = 0; i < m_sectors.size(); i++) {
+        m_game->m_mapFormat->initSectorSpecial(&m_sectors[i], i);
+    }
+
     for (size_t i = 0; i < m_linedefs.size(); i++) {
         m_game->m_mapFormat->spawnScroller(&m_linedefs[i], i);
     }
