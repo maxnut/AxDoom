@@ -53,4 +53,6 @@ namespace Shaders {
     std::shared_ptr<Shader> getInstancePixelShader();
     std::shared_ptr<Shader> getSkyVertexShader();
     std::shared_ptr<Shader> getSkyPixelShader();
+    std::shared_ptr<Shader> getPspriteVertexShader();
+    std::shared_ptr<Shader> getPspritePixelShader();
 }

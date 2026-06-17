@@ -51,7 +51,12 @@ DoomSceneRenderer::DoomSceneRenderer(Scene& scene, DoomLayer& doomLayer)
     AssetManager* assetManager = App::get()->getAssetManager();
 
     m_sceneConstants = deviceManager->getConstantBuffer(sizeof(SceneConstants));
-    auto pass = std::make_unique<DoomForwardPass>(deviceManager, m_sceneConstants, doomLayer.m_sectorBuffer, doomLayer.m_sidedefBuffer);
+    auto pass =
+        std::make_unique<DoomForwardPass>(deviceManager,
+                                          m_sceneConstants,
+                                          doomLayer.m_sectorBuffer,
+                                          doomLayer.m_sidedefBuffer,
+                                          doomLayer.m_game->m_playerInfo[doomLayer.m_game->m_displayPlayer].m_player);
     m_pass = pass.get();
     m_renderGraph.addRenderPass(std::move(pass));
     m_vs = assetManager->getShaderFromCode(s_shader, "VSMain", ShaderType::Vertex, ShaderLanguage::HLSL);

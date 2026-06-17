@@ -6,7 +6,7 @@
 
 class DoomForwardPass : public RenderPass {
 public:
-    DoomForwardPass(DeviceManager* deviceManager, Buffer sceneConstants, Buffer sectorBuffer, Buffer sidedefBuffer);
+    DoomForwardPass(DeviceManager* deviceManager, Buffer sceneConstants, Buffer sectorBuffer, Buffer sidedefBuffer, doom::Player* player);
 
     void draw(const RenderContext& ctx) override;
     void compile(glm::vec2 resolution) override;
@@ -18,13 +18,21 @@ public:
     std::vector<InstanceGroup>& getGroups() { return m_groups; }
 
 private:
+    void createBindingSets();
+    void createPipelines();
+    void drawPsprites(const RenderContext& ctx);
+
+private:
     nvrhi::TextureHandle m_out = nullptr;
     nvrhi::TextureHandle m_depth = nullptr;
     nvrhi::FramebufferHandle m_framebuffer = nullptr;
 
     nvrhi::BindingSetHandle m_sceneBindingSet = nullptr;
+    nvrhi::BindingSetHandle m_pspriteBindingSet = nullptr;
     nvrhi::GraphicsPipelineHandle m_pipeline = nullptr;
     nvrhi::GraphicsPipelineHandle m_skyPipeline = nullptr;
+    nvrhi::GraphicsPipelineHandle m_pspritePipeline = nullptr;
+    doom::Player* m_player = nullptr;
     Buffer m_sceneConstants;
     Buffer m_sectorBuffer;
     Buffer m_sidedefBuffer;

@@ -504,32 +504,206 @@ void PSMain(
 }
 )";
 
+static std::string s_pspriteShaderCode = R"(
+#ifndef BINDING_HELPERS_HLSLI
+#define BINDING_HELPERS_HLSLI
+
+#if defined(SPIRV) || defined(TARGET_VULKAN) // Support old-style and new-style platform macros
+
+#define VK_PUSH_CONSTANT [[vk::push_constant]]
+#define VK_BINDING(reg,dset) [[vk::binding(reg,dset)]]
+#define VK_DESCRIPTOR_SET(dset) ,space##dset
+#define VK_IMAGE_FORMAT(format) [[vk::image_format(format)]]
+
+// To use dual-source blending on Vulkan, a pixel shader must specify the same Location but different Index
+// decorations for two outputs. In HLSL, that can only be achieved with explicit attributes.
+// Use on the declarations of pixel shader outputs.
+#define VK_LOCATION(loc) [[vk::location(loc)]]
+#define VK_LOCATION_INDEX(loc,idx) [[vk::location(loc)]] [[vk::index(idx)]]
+
+// Allows RWTexture2D<float4> to map to any compatible type
+// see https://registry.khronos.org/vulkan/specs/latest/html/vkspec.html#formats-without-shader-storage-format
+// shaderStorageImageWriteWithoutFormat and shaderStorageImageReadWithoutFormat 
+#define VK_IMAGE_FORMAT_UNKNOWN [[vk::image_format("unknown")]]
+
+#else
+
+#define VK_PUSH_CONSTANT
+#define VK_BINDING(reg,dset) 
+#define VK_DESCRIPTOR_SET(dset)
+#define VK_IMAGE_FORMAT(format)
+#define VK_LOCATION(loc)
+#define VK_LOCATION_INDEX(loc,idx)
+#define VK_IMAGE_FORMAT_UNKNOWN
+
+#endif
+
+// Helper macro to expand the register and space macros before concatenating tokens.
+// Declares a register space explicitly on DX12 and Vulkan, skips it on DX11.
+#ifdef TARGET_D3D11
+#define REGISTER_HELPER(TY,REG,SPACE) register(TY##REG)
+#else
+#define REGISTER_HELPER(TY,REG,SPACE) register(TY##REG, space##SPACE)
+#endif
+
+// Macros to declare bindings for various resource types in a cross-platform way
+// using register and space indices coming from other preprocessor macros.
+#define REGISTER_CBUFFER(reg,space) REGISTER_HELPER(b,reg,space)
+#define REGISTER_SAMPLER(reg,space) REGISTER_HELPER(s,reg,space)
+#define REGISTER_SRV(reg,space)     REGISTER_HELPER(t,reg,space)
+#define REGISTER_UAV(reg,space)     REGISTER_HELPER(u,reg,space)
+
+// Macro to declare a constant buffer in a cross-platform way, compatible with the VK_PUSH_CONSTANT attribute.
+#ifdef TARGET_D3D11
+#define DECLARE_CBUFFER(ty,name,reg,space) cbuffer c_##name : REGISTER_CBUFFER(reg,space) { ty name; }
+#else
+#define DECLARE_CBUFFER(ty,name,reg,space) ConstantBuffer<ty> name : REGISTER_CBUFFER(reg,space)
+#endif
+
+// Macro to declare a push constant block on Vulkan and a regular cbuffer on other platforms.
+#define DECLARE_PUSH_CONSTANTS(ty,name,reg,space) VK_PUSH_CONSTANT DECLARE_CBUFFER(ty,name,reg,space)
+
+#endif // BINDING_HELPERS_HLSLI
+
+#pragma pack_matrix(column_major)
+#define DOOMLIGHTFACTOR 200.0
+
+cbuffer SceneConstants : register(b0) {
+    float4x4 view;
+    float4x4 proj;
+    float3 position;
+    float3 right;
+    uint palette;
+};
+
+struct ObjectConstants {
+    float2 position;
+    uint texture;
+    uint sector;
+};
+
+DECLARE_PUSH_CONSTANTS(ObjectConstants, g_obj, 1, 0);
+
+struct SectorData {
+    uint floorLightLevel;
+    uint ceilingLightLevel;
+    uint floorPic;
+    uint ceilingPic;
+    float baseFloorHeight;
+    float baseCeilingHeight;
+    float floorHeight;
+    float ceilingHeight;
+    float2 floorOffset;
+    float2 ceilingOffset;
+};
+StructuredBuffer<SectorData> g_sectorBuf : register(t1);
+
+Texture2D<uint> g_textures[] : register(t0, space1);
+
+void VSMain(
+    uint vertexID : SV_VertexID,
+	float3 i_pos : POSITION,
+    float2 i_uv : TEXCOORD0,
+	out float4 o_pos : SV_Position,
+	out float2 o_uv : TEXCOORD0,
+    nointerpolation out float o_lightLevel : TEXCOORD1
+) {
+    SectorData secData = g_sectorBuf[g_obj.sector];
+    uint lightLevel = secData.floorLightLevel;
+
+    o_pos = float4(i_pos.xy + g_obj.position, 0, 1);
+    o_uv = i_uv;
+    o_lightLevel = lightLevel / 256.f;
+}
+
+Texture2D g_palettes : register(t2);
+Texture2D<uint> g_colormaps : register(t3);
+
+float indexLight(float z, float lightlevel) {
+    float L = floor(63.0 * lightlevel + 0.5);
+    float min_L = clamp(36.0 - L, 0.0, 31.0);
+    return clamp(59.0 + DOOMLIGHTFACTOR - L - DOOMLIGHTFACTOR / max(0.0, z), min_L, 31.0);
+}
+
+uint indexColor(float2 uv, uint index) {
+    uint2 texSize;
+    g_textures[NonUniformResourceIndex(index)].GetDimensions(texSize.x, texSize.y);
+    uint2 pixel = uint2(uv * texSize);
+    uint colormapValue = g_textures[NonUniformResourceIndex(index)].Load(int3(pixel, 0));
+    bool transparent = (colormapValue & 0x100) == 0;
+    if(transparent) discard;
+    return colormapValue & 0xFF;
+}
+
+float4 indexRGB(uint colorIndex, float lightIndex) {
+    uint li = uint(clamp(floor(lightIndex + 0.5), 0.0, 31.0));
+    uint paletteIndex = g_colormaps.Load(int3(colorIndex, li, 0));
+    return g_palettes.Load(int3(paletteIndex, palette, 0));
+}
+
+float linearizeDepth(float z, float nearZ, float farZ)
+{
+    return nearZ / (farZ - z * (farZ - nearZ));
+}
+
+void PSMain(
+	in float4 i_pos : SV_Position,
+	in float2 i_uv : TEXCOORD0,
+    nointerpolation in float i_lightLevel : TEXCOORD1,
+	out float4 o_col : SV_Target0
+) {
+    float2 uvs = i_uv;
+    float lightLevel = i_lightLevel;
+    float light = indexLight(linearizeDepth(i_pos.z, 0.01f, 1.f), lightLevel);
+    uint colormapIndex = indexColor(frac(uvs), g_obj.texture);
+    o_col = indexRGB(colormapIndex, light);
+}
+)";
+
 std::shared_ptr<Shader> Shaders::getBaseVertexShader() {
-    static std::shared_ptr<Shader> instance = App::get()->getAssetManager()->getShaderFromCode(s_baseShaderCode, "VSMain", ShaderType::Vertex, ShaderLanguage::HLSL);
+    static std::shared_ptr<Shader> instance = App::get()->getAssetManager()->getShaderFromCode(
+        s_baseShaderCode, "VSMain", ShaderType::Vertex, ShaderLanguage::HLSL);
     return instance;
 }
 
 std::shared_ptr<Shader> Shaders::getBasePixelShader() {
-    static std::shared_ptr<Shader> instance = App::get()->getAssetManager()->getShaderFromCode(s_baseShaderCode, "PSMain", ShaderType::Pixel, ShaderLanguage::HLSL);
+    static std::shared_ptr<Shader> instance = App::get()->getAssetManager()->getShaderFromCode(
+        s_baseShaderCode, "PSMain", ShaderType::Pixel, ShaderLanguage::HLSL);
     return instance;
 }
 
 std::shared_ptr<Shader> Shaders::getInstanceVertexShader() {
-    static std::shared_ptr<Shader> instance = App::get()->getAssetManager()->getShaderFromCode(s_instanceShaderCode, "VSMain", ShaderType::Vertex, ShaderLanguage::HLSL);
+    static std::shared_ptr<Shader> instance = App::get()->getAssetManager()->getShaderFromCode(
+        s_instanceShaderCode, "VSMain", ShaderType::Vertex, ShaderLanguage::HLSL);
     return instance;
 }
 
 std::shared_ptr<Shader> Shaders::getInstancePixelShader() {
-    static std::shared_ptr<Shader> instance = App::get()->getAssetManager()->getShaderFromCode(s_instanceShaderCode, "PSMain", ShaderType::Pixel, ShaderLanguage::HLSL);
+    static std::shared_ptr<Shader> instance = App::get()->getAssetManager()->getShaderFromCode(
+        s_instanceShaderCode, "PSMain", ShaderType::Pixel, ShaderLanguage::HLSL);
     return instance;
 }
 
 std::shared_ptr<Shader> Shaders::getSkyVertexShader() {
-    static std::shared_ptr<Shader> instance = App::get()->getAssetManager()->getShaderFromCode(s_skyShaderCode, "VSMain", ShaderType::Vertex, ShaderLanguage::HLSL);
+    static std::shared_ptr<Shader> instance = App::get()->getAssetManager()->getShaderFromCode(
+        s_skyShaderCode, "VSMain", ShaderType::Vertex, ShaderLanguage::HLSL);
     return instance;
 }
 
 std::shared_ptr<Shader> Shaders::getSkyPixelShader() {
-    static std::shared_ptr<Shader> instance = App::get()->getAssetManager()->getShaderFromCode(s_skyShaderCode, "PSMain", ShaderType::Pixel, ShaderLanguage::HLSL);
+    static std::shared_ptr<Shader> instance = App::get()->getAssetManager()->getShaderFromCode(
+        s_skyShaderCode, "PSMain", ShaderType::Pixel, ShaderLanguage::HLSL);
+    return instance;
+}
+
+std::shared_ptr<Shader> Shaders::getPspriteVertexShader() {
+    static std::shared_ptr<Shader> instance = App::get()->getAssetManager()->getShaderFromCode(
+        s_pspriteShaderCode, "VSMain", ShaderType::Vertex, ShaderLanguage::HLSL);
+    return instance;
+}
+
+std::shared_ptr<Shader> Shaders::getPspritePixelShader() {
+    static std::shared_ptr<Shader> instance = App::get()->getAssetManager()->getShaderFromCode(
+        s_pspriteShaderCode, "PSMain", ShaderType::Pixel, ShaderLanguage::HLSL);
     return instance;
 }
