@@ -59,7 +59,9 @@ void DoomLayer::onInit() {
         auto& side = m_game->m_map.m_sidedefs[i];
         m_sidedefData[i] = {side.toptexture.m_textureTableIndex,
                             side.midtexture.m_textureTableIndex,
-                            side.bottomtexture.m_textureTableIndex};
+                            side.bottomtexture.m_textureTableIndex,
+                            side.textureoffset.toFloat(),
+                            side.rowoffset.toFloat()};
     }
 
     Mesher mesher(m_game->m_map, m_sectorBuffer);
@@ -313,8 +315,8 @@ void DoomLayer::updateWallHeigts() {
 void DoomLayer::updateSectorData() {
     for (auto* sector : m_game->m_dirtyOffsetSectors) {
         SectorData& data = m_sectorData[sector->m_sectorIndex];
-        data.m_floorOffset = {sector->floor_xoffs.toFloat() / 64.f, -sector->floor_yoffs.toFloat() / 64.f};
-        data.m_ceilingOffset = {sector->ceiling_xoffs.toFloat() / 64.f, -sector->ceiling_yoffs.toFloat() / 64.f};
+        data.m_floorOffset = {sector->floor_xoffs.toFloat(), -sector->floor_yoffs.toFloat()};
+        data.m_ceilingOffset = {sector->ceiling_xoffs.toFloat(), -sector->ceiling_yoffs.toFloat()};
     }
 
     if (!m_game->m_dirtyHeightSectors.empty() || !m_game->m_dirtyOffsetSectors.empty()) {
@@ -330,6 +332,8 @@ void DoomLayer::updateSidedefData() {
         data.m_topTexture = sidedef->toptexture.m_textureTableIndex;
         data.m_middleTexture = sidedef->midtexture.m_textureTableIndex;
         data.m_bottomTexture = sidedef->bottomtexture.m_textureTableIndex;
+        data.m_xOffset = sidedef->textureoffset.toFloat();
+        data.m_yOffset = sidedef->rowoffset.toFloat();
     }
 
     if (!m_game->m_dirtyTextureSidedefs.empty()) {

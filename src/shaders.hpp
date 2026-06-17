@@ -34,6 +34,8 @@ struct alignas(4) SidedefData {
 	uint32_t m_topTexture = 0;
 	uint32_t m_middleTexture = 0;
 	uint32_t m_bottomTexture = 0;
+    float m_xOffset = 0;
+    float m_yOffset = 0;
 };
 
 struct alignas(16) InstanceData {

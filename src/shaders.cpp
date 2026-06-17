@@ -98,8 +98,12 @@ struct SideData {
     uint topTexture;
     uint middleTexture;
     uint bottomTexture;
+    float xOffset;
+    float yOffset;
 };
 StructuredBuffer<SideData> g_sideBuf : register(t2);
+
+Texture2D<uint> g_textures[] : register(t0, space1);
 
 void VSMain(
 	float3 i_pos : POSITION,
@@ -137,7 +141,13 @@ void VSMain(
         if(i_sideAndTextureIdx.y == 0) textureIndex = sideData.topTexture;
         else if(i_sideAndTextureIdx.y == 1) textureIndex = sideData.middleTexture;
         else textureIndex = sideData.bottomTexture;
+        uvs.x += sideData.xOffset;
+        uvs.y += sideData.yOffset;
     }
+
+    uint2 texSize;
+    g_textures[NonUniformResourceIndex(textureIndex)].GetDimensions(texSize.x, texSize.y);
+    uvs /= texSize;
 
     float4 worldPos = mul(g_obj.model, float4(pos, 1));
     o_pos = mul(proj, mul(view, worldPos));
@@ -148,7 +158,6 @@ void VSMain(
 
 Texture2D g_palettes : register(t3);
 Texture2D<uint> g_colormaps : register(t4);
-Texture2D<uint> g_textures[] : register(t0, space1);
 
 float indexLight(float z, float lightlevel) {
     float L = floor(63.0 * lightlevel + 0.5);
@@ -184,8 +193,8 @@ void PSMain(
     nointerpolation in uint i_textureIndex : TEXCOORD2,
 	out float4 o_col : SV_Target0
 ) {
-    float lightLevel = i_lightLevel;
     float2 uvs = i_uv;
+    float lightLevel = i_lightLevel;
     float light = indexLight(linearizeDepth(i_pos.z, 0.01f, 1.f), lightLevel);
     uint colormapIndex = indexColor(frac(uvs), i_textureIndex);
     o_col = indexRGB(colormapIndex, light);
@@ -394,6 +403,8 @@ struct SideData {
     uint topTexture;
     uint middleTexture;
     uint bottomTexture;
+    float xOffset;
+    float yOffset;
 };
 StructuredBuffer<SideData> g_sideBuf : register(t2);
 

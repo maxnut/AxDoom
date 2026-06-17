@@ -158,15 +158,6 @@ WallResult Mesher::wallFromHeight(float floorHeight,
             followCeiling();
     }
 
-    x1 += texOff.x;
-    x1 /= texRes.x;
-    x2 += texOff.x;
-    x2 /= texRes.x;
-    y1 += texOff.y;
-    y1 /= texRes.y;
-    y2 += texOff.y;
-    y2 /= texRes.y;
-
     glm::ivec2 sideAndTextureIndex = {sidedefIndex, 0};
     if (type == WallType::MIDDLE || type == WallType::MIDDLE_FLOATING)
         sideAndTextureIndex.y = 1;
@@ -995,7 +986,7 @@ std::shared_ptr<DoomMesh> Mesher::triangulateShape(const Shape* shape, const std
     }
 
     for (DoomVertex& vert : mesh->getVertices())
-        vert.m_texCoord = {vert.m_position.x / 64.f, vert.m_position.z / 64.f};
+        vert.m_texCoord = {vert.m_position.x, vert.m_position.z};
 
     return mesh;
 }

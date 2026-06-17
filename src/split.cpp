@@ -49,11 +49,6 @@ void Split::Entry::recalculateVertices() {
             followCeiling();
     }
 
-    y1 += m_texOffY;
-    y1 /= m_texResY;
-    y2 += m_texOffY;
-    y2 /= m_texResY;
-
     m_vertices[0]->m_texCoord.y = y1;
     m_vertices[1]->m_texCoord.y = y1;
     m_vertices[2]->m_texCoord.y = y2;
