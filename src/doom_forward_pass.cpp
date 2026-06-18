@@ -38,6 +38,23 @@ DoomForwardPass::DoomForwardPass(DeviceManager* deviceManager,
     createPipelines();
 }
 
+// DWF 2012-05-10
+// Euclid's algorithm to find the greatest common divisor.
+static uint32_t gcd(uint32_t n, uint32_t d) {
+    return (d ? gcd(d, n % d) : n);
+}
+
+// DWF 2012-05-10
+// Reduce aspect ratio fractions to make the log messages nicer.  Even if
+// integer math were still being used for FPS scaling, this would not
+// necessarily speed it up, but it does no harm.
+// Order of parameters (numerator, denominator) doesn't matter.
+static void reduceFraction(uint32_t& num1, uint32_t& num2) {
+    uint32_t g = gcd(num1, num2);
+    num1 /= g;
+    num2 /= g;
+}
+
 void DoomForwardPass::compile(glm::vec2 res) {
     auto device = m_deviceManager->getDevice();
 
@@ -63,6 +80,43 @@ void DoomForwardPass::compile(glm::vec2 res) {
     m_framebuffer = device->createFramebuffer(fbDesc);
 
     addWrite("Custom_Output", m_out);
+
+    m_ratioMultiplier = res.x;
+    m_ratioScale = res.y;
+    reduceFraction(m_ratioMultiplier, m_ratioScale);
+
+    if (res.y == 200 || res.y == 400) {
+        m_ratioMultiplier = res.x * 5;
+        m_ratioScale = res.y * 6;
+        reduceFraction(m_ratioMultiplier, m_ratioScale);
+    }
+
+    std::swap(m_ratioMultiplier, m_ratioScale);
+    m_ratioMultiplier *= 4;
+    m_ratioScale *= 3;
+    reduceFraction(m_ratioMultiplier, m_ratioScale);
+    m_tallScreen = m_ratioScale < m_ratioMultiplier;
+
+    if (m_tallScreen) {
+        float ratioQuotient = (float)m_ratioMultiplier / m_ratioScale;
+        float ratioPercentage = (ratioQuotient - 1) * 100.0;
+        m_pspriteOffset = (int)(ratioPercentage * doom::FRACUNIT);
+
+        std::swap(m_ratioMultiplier, m_ratioScale);
+    } else {
+        m_pspriteOffset = 0;
+    }
+
+    if (m_tallScreen) {
+        m_wideWidth = res.x;
+        m_wideHeight = res.y * m_ratioMultiplier / m_ratioScale;
+    } else {
+        m_wideWidth = res.x * m_ratioMultiplier / m_ratioScale;
+        m_wideHeight = res.y;
+    }
+
+    m_wideWidth = std::max(1, m_wideWidth);
+    m_wideHeight = std::max(1, m_wideHeight);
 }
 
 void DoomForwardPass::draw(const RenderContext& ctx) {
@@ -158,8 +212,17 @@ void DoomForwardPass::drawPsprites(const RenderContext& ctx) {
     int centerY = fbi.height / 2;
     Fixed centerXFrac = centerX << FRACBITS;
     Fixed centerYFrac = centerY << FRACBITS;
-    int wideCenterX = centerX;
-    int cHeight = fbi.height;
+    int wideCenterX;
+    int cHeight;
+
+    if (m_tallScreen) {
+        wideCenterX = centerX;
+        cHeight = fbi.height * m_ratioMultiplier / m_ratioScale;
+    } else {
+        wideCenterX = centerX * m_ratioMultiplier / m_ratioScale;
+        cHeight = fbi.height;
+    }
+
     Fixed pspritexscale = (wideCenterX << FRACBITS) / 160;
     float pspriteXScaleF = (float)wideCenterX / 160.0f;
     float pspriteYScaleF = (float)cHeight / 200.0f;
