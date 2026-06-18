@@ -4,9 +4,21 @@
 #include "instance_group.hpp"
 #include "nvrhi/nvrhi.h"
 
+struct PspInterpolate {
+    int x1 = 0;
+    int x1_prev = 0;
+    int texturemid = 0;
+    int texturemid_prev = 0;
+    int lump = 0;
+};
+
 class DoomForwardPass : public RenderPass {
 public:
-    DoomForwardPass(DeviceManager* deviceManager, Buffer sceneConstants, Buffer sectorBuffer, Buffer sidedefBuffer, doom::Player* player);
+    DoomForwardPass(DeviceManager* deviceManager,
+                    Buffer sceneConstants,
+                    Buffer sectorBuffer,
+                    Buffer sidedefBuffer,
+                    doom::Player* player);
 
     void draw(const RenderContext& ctx) override;
     void compile(glm::vec2 resolution) override;
@@ -37,4 +49,8 @@ private:
     Buffer m_sectorBuffer;
     Buffer m_sidedefBuffer;
     std::vector<InstanceGroup> m_groups;
+
+    bool m_realFrame = false;
+    int m_savedGametic = -1;
+    PspInterpolate m_pspInterpolate;
 };

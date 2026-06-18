@@ -577,7 +577,7 @@ cbuffer SceneConstants : register(b0) {
 };
 
 struct ObjectConstants {
-    float2 position;
+    float4 position;
     uint texture;
     uint sector;
 };
@@ -611,7 +611,29 @@ void VSMain(
     SectorData secData = g_sectorBuf[g_obj.sector];
     uint lightLevel = secData.floorLightLevel;
 
-    o_pos = float4(i_pos.xy + g_obj.position, 0, 1);
+    float2 pos;
+    float4 vtPos = g_obj.position;
+
+    switch(vertexID)
+    {
+        case 0:
+            pos = float2(vtPos.x, vtPos.w);
+            break;
+
+        case 1:
+            pos = float2(vtPos.y, vtPos.w);
+            break;
+
+        case 2:
+            pos = float2(vtPos.y, vtPos.z);
+            break;
+
+        default:
+            pos = float2(vtPos.x, vtPos.z);
+            break;
+    }
+
+    o_pos = float4(pos, 0, 1);
     o_uv = i_uv;
     o_lightLevel = lightLevel / 256.f;
 }

@@ -1,4 +1,5 @@
 #include "doom_forward_pass.hpp"
+#include "doom/fixed.hpp"
 #include "doom/player.hpp"
 #include "doom_vertex.hpp"
 #include "engine/core/app.hpp"
@@ -18,7 +19,7 @@ struct DoomPushConstants {
 };
 
 struct PspritePushConstants {
-    glm::vec2 pos;
+    glm::vec4 position;
     uint32_t texture;
     uint32_t sector;
 };
@@ -115,8 +116,17 @@ void DoomForwardPass::draw(const RenderContext& ctx) {
 }
 
 void DoomForwardPass::drawPsprites(const RenderContext& ctx) {
+    using namespace doom;
+
     if (!m_player)
         return;
+
+    Game* game = m_player->getGame();
+
+    m_realFrame = (!game->m_movementSmooth) || (game->m_gameTic > m_savedGametic);
+    if (m_realFrame) {
+        m_savedGametic = game->m_gameTic;
+    }
 
     auto device = App::get()->getDeviceManager()->getDevice();
     auto& sprites = WadManager::get()->getSprites();
@@ -140,30 +150,82 @@ void DoomForwardPass::drawPsprites(const RenderContext& ctx) {
     nvrhi::ICommandList* cmd = ctx.m_cmdList;
     cmd->clearState();
 
-    nvrhi::GraphicsState state;
-    state.viewport.addViewportAndScissorRect(m_framebuffer->getFramebufferInfo().getViewport());
-    state.framebuffer = m_framebuffer;
-
-    state.pipeline = m_pspritePipeline;
-    state.vertexBuffers = {{s_mesh->getVertexBuffer(), 0, 0}};
-    state.indexBuffer = {s_mesh->getIndexBuffer(), nvrhi::Format::R32_UINT, 0};
-    state.bindings = {m_pspriteBindingSet, WadManager::get()->getSpriteTable()};
-    cmd->setGraphicsState(state);
-
     nvrhi::DrawArguments args;
     args.setVertexCount(6);
 
-    for(auto& psp : m_player->psprites) {
-        if(!psp.state) continue;
-        doom::Spritenum num = psp.state->m_sprite;
+    const nvrhi::FramebufferInfoEx& fbi = m_framebuffer->getFramebufferInfo();
+    int centerX = fbi.width / 2;
+    int centerY = fbi.height / 2;
+    Fixed centerXFrac = centerX << FRACBITS;
+    Fixed centerYFrac = centerY << FRACBITS;
+    int wideCenterX = centerX;
+    int cHeight = fbi.height;
+    Fixed pspritexscale = (wideCenterX << FRACBITS) / 160;
+    float pspriteXScaleF = (float)wideCenterX / 160.0f;
+    float pspriteYScaleF = (float)cHeight / 200.0f;
 
-        doom::SpriteDef& def = m_player->getGame()->m_spriteDefs[num];
-        doom::SpriteFrame& frame = def.m_spriteFrames[psp.state->m_frame & doom::FF_FRAMEMASK];
+    for (auto& psp : m_player->psprites) {
+        if (!psp.state)
+            continue;
+        Spritenum num = psp.state->m_sprite;
+
+        SpriteDef& def = game->m_spriteDefs[num];
+        SpriteFrame& frame = def.m_spriteFrames[psp.state->m_frame & FF_FRAMEMASK];
 
         uint32_t idx = frame.m_idx[0];
         auto& entry = sprites[idx];
 
-        PspritePushConstants pc{{0, 0}, idx, m_player->subsector->sector->m_sectorIndex};
+        Fixed pspSx = psp.sx;
+        Fixed pspSy = psp.sy;
+        Fixed tx = pspSx - 160 * FRACUNIT;
+        tx -= entry.m_patch->m_leftOffset << FRACBITS;
+
+        int x1 = (centerXFrac + Fixed::mul(tx, pspritexscale)) >> FRACBITS;
+        if (x1 > fbi.width)
+            continue;
+        x1 = x1 < 0 ? 0 : x1;
+        Fixed textureMid = (100 << FRACBITS) - (pspSy - (entry.m_patch->m_topOffset << FRACBITS));
+
+        if (game->m_movementSmooth) {
+            if (m_realFrame) {
+                m_pspInterpolate.x1 = m_pspInterpolate.x1_prev;
+                m_pspInterpolate.texturemid = m_pspInterpolate.texturemid_prev;
+            }
+
+            m_pspInterpolate.x1_prev = x1;
+            m_pspInterpolate.texturemid_prev = textureMid;
+
+            if (game->m_playManager.m_levelTime > 1) {
+                if (idx == m_pspInterpolate.lump) {
+                    x1 = m_pspInterpolate.x1 + Fixed::mul(game->m_ticVars.frac, (x1 - m_pspInterpolate.x1));
+                    textureMid = m_pspInterpolate.texturemid +
+                        Fixed::mul(game->m_ticVars.frac, (textureMid - m_pspInterpolate.texturemid));
+                } else {
+                    m_pspInterpolate.x1 = x1;
+                    m_pspInterpolate.texturemid = textureMid;
+                    m_pspInterpolate.lump = idx;
+                }
+            }
+        }
+
+        float vx1 = x1;
+        float vx2 = std::roundf(x1 + entry.m_texture->getWidth() * pspriteXScaleF);
+        float vy1 = std::roundf(fbi.height / 2.0 - textureMid * pspriteYScaleF / FRACUNIT);
+        float vy2 = std::roundf(vy1 + entry.m_texture->getHeight() * pspriteYScaleF);
+        auto toNdcX = [&](float x) { return (x / fbi.width) * 2.0f - 1.0f; };
+        auto toNdcY = [&](float y) { return 1.0f - (y / fbi.height) * 2.0f; };
+        nvrhi::GraphicsState state;
+        state.viewport.addViewportAndScissorRect(m_framebuffer->getFramebufferInfo().getViewport());
+        state.framebuffer = m_framebuffer;
+
+        state.pipeline = m_pspritePipeline;
+        state.vertexBuffers = {{s_mesh->getVertexBuffer(), 0, 0}};
+        state.indexBuffer = {s_mesh->getIndexBuffer(), nvrhi::Format::R32_UINT, 0};
+        state.bindings = {m_pspriteBindingSet, WadManager::get()->getSpriteTable()};
+        cmd->setGraphicsState(state);
+
+        PspritePushConstants pc{
+            {toNdcX(vx1), toNdcX(vx2), toNdcY(vy1), toNdcY(vy2)}, idx, m_player->subsector->sector->m_sectorIndex};
         cmd->setPushConstants(&pc, sizeof(PspritePushConstants));
         cmd->drawIndexed(args);
     }
