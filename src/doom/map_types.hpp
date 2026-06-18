@@ -567,4 +567,12 @@ struct PolyBlock {
 #define PO_LINE_START 1 // polyobj line start special
 #define PO_LINE_EXPLICIT 5
 
+struct Bomb {
+    Mobj* source = nullptr;
+    Mobj* spot = nullptr;
+    int damage = 0;
+    int distance = 0;
+    int flags = 0;
+};
+
 }

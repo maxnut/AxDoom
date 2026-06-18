@@ -148,6 +148,7 @@ void DoomSceneRenderer::draw(Camera& camera) {
     con.m_position = camera.m_cameraPosition;
     con.m_right = camera.m_cameraRight;
     con.m_palette = 0;
+    con.m_extraLight = m_doomLayer.m_game->m_playerInfo[m_doomLayer.m_game->m_displayPlayer].m_player->extralight << 4;
     m_sceneConstants.write(cmd, &con);
 
     m_pass->draw(m_renderContext);

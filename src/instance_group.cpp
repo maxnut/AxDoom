@@ -120,6 +120,7 @@ void InstanceGroup::draw(nvrhi::ICommandList* cmd, nvrhi::GraphicsState& state) 
     state.indexBuffer = {s_mesh->getIndexBuffer(), nvrhi::Format::R32_UINT, 0};
     state.bindings = {m_sceneBindingSet, m_bindingSet, WadManager::get()->getSpriteTable()};
     cmd->setGraphicsState(state);
+
     nvrhi::DrawArguments args;
     args.setVertexCount(6);
     args.setInstanceCount(m_mobjs.size());

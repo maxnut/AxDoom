@@ -4135,4 +4135,143 @@ bool Map::ITAvoidDropoff(Linedef& line) {
     return true;
 }
 
+int Map::splashDamage(Fixed dist) {
+    int damage;
+
+    // [XA] independent damage/distance calculation.
+    //      same formula as eternity; thanks Quas :P
+    if (!m_game->isHexen() && m_bomb.damage == m_bomb.distance)
+        damage = m_bomb.damage - dist;
+    else
+        damage = (m_bomb.damage * (m_bomb.distance - dist) / m_bomb.distance) + 1;
+
+    return damage;
+}
+
+bool Map::ITRadiusAttack(Mobj* thing) {
+    Fixed dx;
+    Fixed dy;
+    Fixed dist;
+    int damage;
+
+    /* killough 8/20/98: allow bouncers to take damage
+   * (missile bouncers are already excluded with MF_NOBLOCKMAP)
+   */
+
+    if (!(thing->flags & (MF_SHOOTABLE | MF_BOUNCES)))
+        return true;
+
+    if (thing->isSplashImmune(m_bomb.spot))
+        return true;
+
+    if (m_game->isHexen()) {
+        if (!(m_bomb.flags & BF_DAMAGESOURCE) && thing == m_bomb.source) { // don't damage the source of the explosion
+            return true;
+        }
+        if (std::abs((thing->z - m_bomb.spot->z) >> FRACBITS) > 2 * m_bomb.distance) { // too high/low
+            return true;
+        }
+    } else {
+        // Boss spider and cyborg
+        // take no damage from concussion.
+
+        // killough 8/10/98: allow grenades to hurt anyone, unless
+        // fired by Cyberdemons, in which case it won't hurt Cybers.
+
+        if (m_bomb.spot->flags & MF_BOUNCES
+                ? thing->type == MT_CYBORG && m_bomb.source->type == MT_CYBORG
+                : thing->flags2 & (MF2_NORADIUSDMG | MF2_BOSS) && !(m_bomb.spot->flags2 & MF2_FORCERADIUSDMG))
+            return true;
+    }
+
+    dx = std::abs(thing->x - m_bomb.spot->x);
+    dy = std::abs(thing->y - m_bomb.spot->y);
+
+    dist = dx > dy ? dx : dy;
+
+    // TODO map info mapinfo
+    // if (map_info.flags & MI_EXPLODE_IN_3D &&
+    //     (m_bomb.spot->z < thing->z || m_bomb.spot->z >= thing->z + thing->height)) {
+    //     fixed_t dz;
+
+    //     if (m_bomb.spot->z > thing->z) {
+    //         dz = m_bomb.spot->z - thing->z - thing->height;
+    //     } else {
+    //         dz = thing->z - m_bomb.spot->z;
+    //     }
+
+    //     if (dist <= thing->radius) {
+    //         dist = dz;
+    //     } else {
+    //         dist -= thing->radius;
+    //         dist = P_AproxDistance(dist, dz);
+    //     }
+    // } else {
+    dist -= thing->radius;
+
+    if (dist < 0)
+        dist = 0;
+    // }
+
+    dist.m_value >>= FRACBITS;
+
+    if (dist >= m_bomb.distance)
+        return true; // out of range
+
+    if (checkSight(thing, m_bomb.spot)) {
+        // must be in direct path
+
+        damage = splashDamage(dist);
+
+        if (m_game->isHexen() && dyn_cast<Player>(thing)) {
+            damage >>= 2;
+        }
+
+        thing->dealDamage(m_bomb.spot, m_bomb.source, damage);
+
+        // TODO map info mapinfo
+        // if (map_info.flags & MI_VERTICAL_EXPLOSION_THRUST && !(m_bomb.flags & BF_HORIZONTAL)) {
+        //     fixed_t thrust;
+        //     fixed_t dxy, dz;
+        //     angle_t an;
+
+        //     dxy = P_AproxDistance(dx, dy);
+        //     dz = thing->z + thing->height / 2 - m_bomb.spot->z;
+        //     an = R_PointToAngle2(0, 0, dxy, dz);
+
+        //     thrust = damage * (FRACUNIT >> 3) * g_thrust_factor / thing->info->mass;
+
+        //     thing->momz += FixedMul(thrust, finesine[an >> ANGLETOFINESHIFT]);
+        // }
+    }
+
+    return true;
+}
+
+void Map::radiusAttack(Mobj* spot, Mobj* source, int damage, int distance, int flags) {
+    Fixed dist = (distance + MAXRADIUS) << FRACBITS;
+    int yh = getSafeBlockY(spot->y + dist - m_blockmap.m_yOrigin);
+    int yl = getSafeBlockY(spot->y - dist - m_blockmap.m_yOrigin);
+    int xh = getSafeBlockX(spot->x + dist - m_blockmap.m_xOrigin);
+    int xl = getSafeBlockX(spot->x - dist - m_blockmap.m_xOrigin);
+
+    m_bomb.spot = spot;
+    if (m_game->isHeretic() && spot->type == HERETIC_MT_POD && spot->target) {
+        m_bomb.source = spot->target.get();
+    } else {
+        m_bomb.source = source;
+    }
+    m_bomb.damage = damage;
+    m_bomb.distance = distance;
+    m_bomb.flags = flags;
+
+    for (int y = yl; y <= yh; y++)
+        for (int x = xl; x <= xh; x++)
+            blockThingsIterator(x, y, [&](Mobj* mobj){return ITRadiusAttack(mobj);});
+
+    if (m_game->m_mapFormat->zdoom) {
+        // dsda_RadiusAttackDestructibles(xl, xh, yl, yh); TODO ?
+    }
+}
+
 }

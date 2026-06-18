@@ -1050,7 +1050,39 @@ void Player::fireWeapon() {
     // }
 }
 
-void Player::aimBad(Angle angle, Aim& aim, uint64_t targetMask) {
+void Player::doAim(Angle angle, Aim& aim, uint64_t targetMask) {
+    auto& map = m_game->m_map;
+
+    aim.m_angle = angle;
+
+    if (m_game->m_freeAim) {
+        aim.m_slope = m_game->m_fineTangent[(ANG90 - pitch) >> ANGLETOFINESHIFT];
+        aim.m_zOffset = 0;
+    } else {
+        do {
+            aim.m_slope = map.aimLineAttack(this, aim.m_angle, 16 * 64 * FRACUNIT, targetMask);
+
+            if (!map.m_lineTarget) {
+                aim.m_angle.m_value += 1 << 26;
+                aim.m_slope = map.aimLineAttack(this, aim.m_angle, 16 * 64 * FRACUNIT, targetMask);
+            }
+
+            if (!map.m_lineTarget) {
+                aim.m_angle.m_value -= 2 << 26;
+                aim.m_slope = map.aimLineAttack(this, aim.m_angle, 16 * 64 * FRACUNIT, targetMask);
+            }
+
+            if (!map.m_lineTarget) {
+                aim.m_angle.m_value = angle;
+                aim.m_slope = m_game->isRaven() ? ((lookdir) << FRACBITS) / 173 : 0;
+            }
+        } while (targetMask && (targetMask = 0, !map.m_lineTarget)); // killough 8/2/98
+
+        aim.m_zOffset = m_game->isRaven() ? ((lookdir) << FRACBITS) / 173 : 0;
+    }
+}
+
+void Player::doAimBad(Angle angle, Aim& aim, uint64_t targetMask) {
     aim.m_angle = angle;
     aim.m_zOffset = 0;
 
@@ -1088,7 +1120,7 @@ void Player::fireSomething(int adder) {
 
 void Player::bulletSlope() {
     Aim aim;
-    aimBad(angle, aim, m_game->hasMBFFeatures() ? MF_FRIEND : 0);
+    doAimBad(angle, aim, m_game->hasMBFFeatures() ? MF_FRIEND : 0);
     s_bulletSlope = aim.m_slope;
 }
 
@@ -1635,11 +1667,10 @@ void Player::touchSpecialThing(Mobj* special) {
         // We always give armor type 1 for the armor bonuses;
         // dehacked only affects the GreenArmor.
         if (!armortype)
-            armortype =
-                ((!m_game
-                       ->hasDemoCompatibility() || m_game->m_prboomComp[PC_APPLY_GREEN_ARMOR_CLASS_TO_ARMOR_BONUSES].state)
-                     ? m_game->m_greenArmorClass
-                     : 1);
+            armortype = ((!m_game->hasDemoCompatibility() ||
+                          m_game->m_prboomComp[PC_APPLY_GREEN_ARMOR_CLASS_TO_ARMOR_BONUSES].state)
+                             ? m_game->m_greenArmorClass
+                             : 1);
         // dsda_AddPlayerMessage(s_GOTARMBONUS, player);
         break;
 
@@ -1660,11 +1691,10 @@ void Player::touchSpecialThing(Mobj* special) {
         // e6y
         // We always give armor type 2 for the megasphere;
         // dehacked only affects the MegaArmor.
-        giveArmor((
-            (!m_game
-                  ->hasDemoCompatibility() || m_game->m_prboomComp[PC_APPLY_BLUE_ARMOR_CLASS_TO_MEGASPHERE].state)
-                ? m_game->m_blueArmorClass
-                : 2));
+        giveArmor(
+            ((!m_game->hasDemoCompatibility() || m_game->m_prboomComp[PC_APPLY_BLUE_ARMOR_CLASS_TO_MEGASPHERE].state)
+                 ? m_game->m_blueArmorClass
+                 : 2));
         //dsda_AddPlayerMessage(s_GOTMSPHERE, player);
         sound = sfx_getpow;
         break;
@@ -1927,6 +1957,109 @@ void Player::touchSpecialThing(Mobj* special) {
 void Player::resetAfterTeleport() {
     m_game->resetViewInterpolation();
     // R_SmoothPlaying_Reset(player);
+}
+
+void Player::checkReload(Player& player, PspDef& psp) {
+    if (!player.checkAmmo() && player.getGame()->m_compLevel >= prboom_4_compatibility) {
+        /* cph 2002/08/08 - In old Doom, P_CheckAmmo would start the weapon lowering
+        * immediately. This was lost in Boom when the weapon switching logic was
+        * rewritten. But we must tell Doom that we don't need to complete the
+        * reload frames for the weapon here. G_BuildTiccmd will set ->pendingweapon
+        * for us later on. */
+        // boom_weapon_state_injection = true; TODO
+        player.setPsprite(ps_weapon, (Statenum)player.getGame()->m_weaponInfo[player.readyweapon].downstate);
+    }
+}
+
+void Player::gunFlash(Player& player, PspDef& psp) {
+    player.setState(S_PLAY_ATK2);
+    player.fireSomething(0);
+}
+
+std::shared_ptr<Mobj> Player::spawnMissile(MobjType type) {
+    Fixed x, y, z;
+    Aim aim;
+
+    // see which target is to be aimed at
+    doAim(angle, aim, m_game->hasMBFFeatures() ? MF_FRIEND : 0);
+
+    x = this->x;
+    y = this->y;
+
+    if (!m_game->isRaven()) {
+        z = this->z + 4 * 8 * FRACUNIT + aim.m_zOffset;
+    } else {
+        if (type == HEXEN_MT_LIGHTNING_FLOOR) {
+            z = ONFLOORZ;
+            aim.m_slope = 0;
+        } else if (type == HEXEN_MT_LIGHTNING_CEILING) {
+            z = ONCEILINGZ;
+            aim.m_slope = 0;
+        } else {
+            z = this->z + 4 * 8 * FRACUNIT + aim.m_zOffset;
+
+            if (m_game->isHexen()) {
+                z -= floorclip;
+            } else if (flags2 & MF2_FEETARECLIPPED) {
+                z -= FOOTCLIPSIZE;
+            }
+        }
+    }
+    auto th = m_game->m_playManager.spawnMobj(x, y, z, type);
+
+    // heretic global MissileMobj
+    m_game->m_missileMobj = th.get();
+
+    // TODO sound
+    // if (!m_game->isHexen() && th->info->m_seesound)
+    //     S_StartMobjSound(th, th->info->seesound);
+
+    th->target = Mobj::ref(this);
+    th->angle = aim.m_angle;
+
+    if (m_game->m_freeAim) {
+        Fixed horizontal_speed;
+
+        horizontal_speed = Fixed::mul(th->info->m_speed, m_game->m_fineCosine[pitch >> ANGLETOFINESHIFT]);
+        th->momx = Fixed::mul(horizontal_speed, m_game->m_fineCosine[aim.m_angle.m_value >> ANGLETOFINESHIFT]);
+        th->momy = Fixed::mul(horizontal_speed, m_game->m_fineSine[aim.m_angle.m_value >> ANGLETOFINESHIFT]);
+        th->momz = Fixed::mul(th->info->m_speed, -m_game->m_fineSine[pitch >> ANGLETOFINESHIFT]);
+    } else {
+        th->momx = Fixed::mul(th->info->m_speed, m_game->m_fineCosine[aim.m_angle.m_value >> ANGLETOFINESHIFT]);
+        th->momy = Fixed::mul(th->info->m_speed, m_game->m_fineSine[aim.m_angle.m_value >> ANGLETOFINESHIFT]);
+        th->momz = Fixed::mul(th->info->m_speed, aim.m_slope);
+    }
+
+    if (m_game->isHexen()) {
+        if (th->type == HEXEN_MT_MWAND_MISSILE ||
+            th->type == HEXEN_MT_CFLAME_MISSILE) { // Ultra-fast ripper spawning missile
+            th->x += (th->momx >> 3);
+            th->y += (th->momy >> 3);
+            th->z += (th->momz >> 3);
+        } else { // Normal missile
+            th->x += (th->momx >> 1);
+            th->y += (th->momy >> 1);
+            th->z += (th->momz >> 1);
+        }
+        if (!m_game->m_map.tryMove(th.get(), th->x, th->y, false)) { // Exploded immediately
+            th->explodeMissile();
+            return (NULL);
+        }
+        return (th);
+    }
+
+    // heretic - return missile if it's ok
+    return th->checkMissileSpawn() ? th : nullptr;
+}
+
+void Player::fireMissile(Player& player, PspDef& psp) {
+    player.subtractAmmo(1);
+    player.spawnMissile(MT_ROCKET);
+}
+
+void Player::fireBFG(Player& player, PspDef& psp) {
+    player.subtractAmmo(player.m_game->m_bfgCells);
+    player.spawnMissile(MT_BFG);
 }
 
 }

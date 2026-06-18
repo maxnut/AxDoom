@@ -288,6 +288,9 @@ public:
         {0x00000000, 0x02050104, 0, dsda_arg_reset_monsterspawner_params_after_loading},
     };
 
+    // moved globals
+    Mobj* m_missileMobj = nullptr;
+
 private:
     std::unordered_map<std::string, int> m_terrainTypes;
 };

@@ -71,10 +71,11 @@ cbuffer SceneConstants : register(b0) {
     float3 position;
     float3 right;
     uint palette;
+    uint extraLight;
 };
 
 struct ObjectConstants {
-    uint32_t kind;
+    uint kind;
 };
 
 DECLARE_PUSH_CONSTANTS(ObjectConstants, g_obj, 1, 0);
@@ -144,6 +145,8 @@ void VSMain(
         uvs.y += sideData.yOffset;
     }
 
+    lightLevel += extraLight;
+
     uint2 texSize;
     g_textures[NonUniformResourceIndex(textureIndex)].GetDimensions(texSize.x, texSize.y);
     uvs /= texSize;
@@ -209,6 +212,7 @@ cbuffer SceneConstants : register(b0) {
     float3 position;
     float3 right;
     uint palette;
+    uint extraLight;
 };
 
 struct SData {
@@ -257,7 +261,7 @@ void VSMain(
     o_pos = mul(proj, mul(view, float4(worldPos, 1)));
     o_uv = data.flip ? float2(1.f - i_uv.x, i_uv.y) : i_uv;
     o_index = data.index;
-    o_lightLevel = g_sectorBuf[data.sectorIndex].floorLightLevel / 256.0f;
+    o_lightLevel = (g_sectorBuf[data.sectorIndex].floorLightLevel + extraLight) / 256.0f;
 }
 
 Texture2D g_palettes : register(t3);

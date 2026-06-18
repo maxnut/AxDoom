@@ -14,6 +14,7 @@ struct alignas(16) SceneConstants {
     char pad[4];
     glm::vec3 m_right;
     uint32_t m_palette = 0;
+    uint32_t m_extraLight = 0;
 };
 
 

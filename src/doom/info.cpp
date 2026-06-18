@@ -51,7 +51,7 @@ MobjInfo::MobjInfo(const DoomMobjInfo& doomMobjInfo) {
 // std::array<State, DOOM_NUMSTATES> g_doomStates;
 std::array<State, DOOM_NUMSTATES> g_doomStates = {
     State{SPR_TROO, 0, -1, NULL, S_NULL, 0, 0}, // S_NULL
-    {SPR_SHTG, 4, 0, /*A_Light0*/ nullptr, S_NULL, 0, 0}, // S_LIGHTDONE
+    {SPR_SHTG, 4, 0, StateFn{.pspFn=Player::light0}, S_NULL, 0, 0}, // S_LIGHTDONE
     {SPR_PUNG, 0, 1, StateFn{.pspFn = Player::weaponReady}, S_PUNCH, 0, 0}, // S_PUNCH
     {SPR_PUNG, 0, 1, StateFn{.pspFn = Player::lower}, S_PUNCHDOWN, 0, 0}, // S_PUNCHDOWN
     {SPR_PUNG, 0, 1, StateFn{.pspFn = Player::raise}, S_PUNCHUP, 0, 0}, // S_PUNCHUP
@@ -67,7 +67,7 @@ std::array<State, DOOM_NUMSTATES> g_doomStates = {
     {SPR_PISG, 1, 6, StateFn{.pspFn = Player::firePistol}, S_PISTOL3, 0, 0}, // S_PISTOL2
     {SPR_PISG, 2, 4, NULL, S_PISTOL4, 0, 0}, // S_PISTOL3
     {SPR_PISG, 1, 5, StateFn{.pspFn = Player::doRefire}, S_PISTOL, 0, 0}, // S_PISTOL4
-    {SPR_PISF, 32768, 7, /*A_Light1*/ nullptr, S_LIGHTDONE, 0, 0}, // S_PISTOLFLASH
+    {SPR_PISF, 32768, 7, StateFn{.pspFn=Player::light1}, S_LIGHTDONE, 0, 0}, // S_PISTOLFLASH
     {SPR_SHTG, 0, 1, StateFn{.pspFn = Player::weaponReady}, S_SGUN, 0, 0}, // S_SGUN
     {SPR_SHTG, 0, 1, StateFn{.pspFn = Player::lower}, S_SGUNDOWN, 0, 0}, // S_SGUNDOWN
     {SPR_SHTG, 0, 1, StateFn{.pspFn = Player::raise}, S_SGUNUP, 0, 0}, // S_SGUNUP
@@ -80,15 +80,15 @@ std::array<State, DOOM_NUMSTATES> g_doomStates = {
     {SPR_SHTG, 1, 5, NULL, S_SGUN8, 0, 0}, // S_SGUN7
     {SPR_SHTG, 0, 3, NULL, S_SGUN9, 0, 0}, // S_SGUN8
     {SPR_SHTG, 0, 7, StateFn{.pspFn = Player::doRefire}, S_SGUN, 0, 0}, // S_SGUN9
-    {SPR_SHTF, 32768, 4, /*A_Light1*/ nullptr, S_SGUNFLASH2, 0, 0}, // S_SGUNFLASH1
-    {SPR_SHTF, 32769, 3, /*A_Light2*/ nullptr, S_LIGHTDONE, 0, 0}, // S_SGUNFLASH2
+    {SPR_SHTF, 32768, 4, StateFn{.pspFn=Player::light1}, S_SGUNFLASH2, 0, 0}, // S_SGUNFLASH1
+    {SPR_SHTF, 32769, 3, StateFn{.pspFn=Player::light2}, S_LIGHTDONE, 0, 0}, // S_SGUNFLASH2
     {SPR_SHT2, 0, 1, StateFn{.pspFn = Player::weaponReady}, S_DSGUN, 0, 0}, // S_DSGUN
     {SPR_SHT2, 0, 1, StateFn{.pspFn = Player::lower}, S_DSGUNDOWN, 0, 0}, // S_DSGUNDOWN
     {SPR_SHT2, 0, 1, StateFn{.pspFn = Player::raise}, S_DSGUNUP, 0, 0}, // S_DSGUNUP
     {SPR_SHT2, 0, 3, NULL, S_DSGUN2, 0, 0}, // S_DSGUN1
     {SPR_SHT2, 0, 7, StateFn{.pspFn = Player::fireShotgun2}, S_DSGUN3, 0, 0}, // S_DSGUN2
     {SPR_SHT2, 1, 7, NULL, S_DSGUN4, 0, 0}, // S_DSGUN3
-    {SPR_SHT2, 2, 7, /*A_CheckReload*/ nullptr, S_DSGUN5, 0, 0}, // S_DSGUN4
+    {SPR_SHT2, 2, 7, StateFn{.pspFn=Player::checkReload}, S_DSGUN5, 0, 0}, // S_DSGUN4
     {SPR_SHT2, 3, 7, /*A_OpenShotgun2*/ nullptr, S_DSGUN6, 0, 0}, // S_DSGUN5
     {SPR_SHT2, 4, 7, NULL, S_DSGUN7, 0, 0}, // S_DSGUN6
     {SPR_SHT2, 5, 7, /*A_LoadShotgun2*/ nullptr, S_DSGUN8, 0, 0}, // S_DSGUN7
@@ -97,26 +97,26 @@ std::array<State, DOOM_NUMSTATES> g_doomStates = {
     {SPR_SHT2, 0, 5, StateFn{.pspFn = Player::doRefire}, S_DSGUN, 0, 0}, // S_DSGUN10
     {SPR_SHT2, 1, 7, NULL, S_DSNR2, 0, 0}, // S_DSNR1
     {SPR_SHT2, 0, 3, NULL, S_DSGUNDOWN, 0, 0}, // S_DSNR2
-    {SPR_SHT2, 32776, 5, /*A_Light1*/ nullptr, S_DSGUNFLASH2, 0, 0}, // S_DSGUNFLASH1
-    {SPR_SHT2, 32777, 4, /*A_Light2*/ nullptr, S_LIGHTDONE, 0, 0}, // S_DSGUNFLASH2
+    {SPR_SHT2, 32776, 5, StateFn{.pspFn=Player::light1}, S_DSGUNFLASH2, 0, 0}, // S_DSGUNFLASH1
+    {SPR_SHT2, 32777, 4, StateFn{.pspFn=Player::light2}, S_LIGHTDONE, 0, 0}, // S_DSGUNFLASH2
     {SPR_CHGG, 0, 1, StateFn{.pspFn = Player::weaponReady}, S_CHAIN, 0, 0}, // S_CHAIN
     {SPR_CHGG, 0, 1, StateFn{.pspFn = Player::lower}, S_CHAINDOWN, 0, 0}, // S_CHAINDOWN
     {SPR_CHGG, 0, 1, StateFn{.pspFn = Player::raise}, S_CHAINUP, 0, 0}, // S_CHAINUP
     {SPR_CHGG, 0, 4, StateFn{.pspFn = Player::fireCGun}, S_CHAIN2, 0, 0}, // S_CHAIN1
     {SPR_CHGG, 1, 4, StateFn{.pspFn = Player::fireCGun}, S_CHAIN3, 0, 0}, // S_CHAIN2
     {SPR_CHGG, 1, 0, StateFn{.pspFn = Player::doRefire}, S_CHAIN, 0, 0}, // S_CHAIN3
-    {SPR_CHGF, 32768, 5, /*A_Light1*/ nullptr, S_LIGHTDONE, 0, 0}, // S_CHAINFLASH1
-    {SPR_CHGF, 32769, 5, /*A_Light2*/ nullptr, S_LIGHTDONE, 0, 0}, // S_CHAINFLASH2
+    {SPR_CHGF, 32768, 5, StateFn{.pspFn=Player::light1}, S_LIGHTDONE, 0, 0}, // S_CHAINFLASH1
+    {SPR_CHGF, 32769, 5, StateFn{.pspFn=Player::light2}, S_LIGHTDONE, 0, 0}, // S_CHAINFLASH2
     {SPR_MISG, 0, 1, StateFn{.pspFn = Player::weaponReady}, S_MISSILE, 0, 0}, // S_MISSILE
     {SPR_MISG, 0, 1, StateFn{.pspFn = Player::lower}, S_MISSILEDOWN, 0, 0}, // S_MISSILEDOWN
     {SPR_MISG, 0, 1, StateFn{.pspFn = Player::raise}, S_MISSILEUP, 0, 0}, // S_MISSILEUP
-    {SPR_MISG, 1, 8, /*A_GunFlash*/ nullptr, S_MISSILE2, 0, 0}, // S_MISSILE1
-    {SPR_MISG, 1, 12, /*A_FireMissile*/ nullptr, S_MISSILE3, 0, 0}, // S_MISSILE2
+    {SPR_MISG, 1, 8, StateFn{.pspFn=Player::gunFlash}, S_MISSILE2, 0, 0}, // S_MISSILE1
+    {SPR_MISG, 1, 12, StateFn{.pspFn=Player::fireMissile}, S_MISSILE3, 0, 0}, // S_MISSILE2
     {SPR_MISG, 1, 0, StateFn{.pspFn = Player::doRefire}, S_MISSILE, 0, 0}, // S_MISSILE3
-    {SPR_MISF, 32768, 3, /*A_Light1*/ nullptr, S_MISSILEFLASH2, 0, 0}, // S_MISSILEFLASH1
+    {SPR_MISF, 32768, 3, StateFn{.pspFn=Player::light1}, S_MISSILEFLASH2, 0, 0}, // S_MISSILEFLASH1
     {SPR_MISF, 32769, 4, NULL, S_MISSILEFLASH3, 0, 0}, // S_MISSILEFLASH2
-    {SPR_MISF, 32770, 4, /*A_Light2*/ nullptr, S_MISSILEFLASH4, 0, 0}, // S_MISSILEFLASH3
-    {SPR_MISF, 32771, 4, /*A_Light2*/ nullptr, S_LIGHTDONE, 0, 0}, // S_MISSILEFLASH4
+    {SPR_MISF, 32770, 4, StateFn{.pspFn=Player::light2}, S_MISSILEFLASH4, 0, 0}, // S_MISSILEFLASH3
+    {SPR_MISF, 32771, 4, StateFn{.pspFn=Player::light2}, S_LIGHTDONE, 0, 0}, // S_MISSILEFLASH4
     {SPR_SAWG, 2, 4, StateFn{.pspFn = Player::weaponReady}, S_SAWB, 0, 0}, // S_SAW
     {SPR_SAWG, 3, 4, StateFn{.pspFn = Player::weaponReady}, S_SAW, 0, 0}, // S_SAWB
     {SPR_SAWG, 2, 1, StateFn{.pspFn = Player::lower}, S_SAWDOWN, 0, 0}, // S_SAWDOWN
@@ -129,17 +129,17 @@ std::array<State, DOOM_NUMSTATES> g_doomStates = {
     {SPR_PLSG, 0, 1, StateFn{.pspFn = Player::raise}, S_PLASMAUP, 0, 0}, // S_PLASMAUP
     {SPR_PLSG, 0, 3, /*A_FirePlasma*/ nullptr, S_PLASMA2, 0, 0}, // S_PLASMA1
     {SPR_PLSG, 1, 20, StateFn{.pspFn = Player::doRefire}, S_PLASMA, 0, 0}, // S_PLASMA2
-    {SPR_PLSF, 32768, 4, /*A_Light1*/ nullptr, S_LIGHTDONE, 0, 0}, // S_PLASMAFLASH1
-    {SPR_PLSF, 32769, 4, /*A_Light1*/ nullptr, S_LIGHTDONE, 0, 0}, // S_PLASMAFLASH2
+    {SPR_PLSF, 32768, 4, StateFn{.pspFn=Player::light1}, S_LIGHTDONE, 0, 0}, // S_PLASMAFLASH1
+    {SPR_PLSF, 32769, 4, StateFn{.pspFn=Player::light1}, S_LIGHTDONE, 0, 0}, // S_PLASMAFLASH2
     {SPR_BFGG, 0, 1, StateFn{.pspFn = Player::weaponReady}, S_BFG, 0, 0}, // S_BFG
     {SPR_BFGG, 0, 1, StateFn{.pspFn = Player::lower}, S_BFGDOWN, 0, 0}, // S_BFGDOWN
     {SPR_BFGG, 0, 1, StateFn{.pspFn = Player::raise}, S_BFGUP, 0, 0}, // S_BFGUP
     {SPR_BFGG, 0, 20, /*A_BFGsound*/ nullptr, S_BFG2, 0, 0}, // S_BFG1
-    {SPR_BFGG, 1, 10, /*A_GunFlash*/ nullptr, S_BFG3, 0, 0}, // S_BFG2
-    {SPR_BFGG, 1, 10, /*A_FireBFG*/ nullptr, S_BFG4, 0, 0}, // S_BFG3
+    {SPR_BFGG, 1, 10, StateFn{.pspFn=Player::gunFlash}, S_BFG3, 0, 0}, // S_BFG2
+    {SPR_BFGG, 1, 10, StateFn{.pspFn=Player::fireBFG}, S_BFG4, 0, 0}, // S_BFG3
     {SPR_BFGG, 1, 20, StateFn{.pspFn = Player::doRefire}, S_BFG, 0, 0}, // S_BFG4
-    {SPR_BFGF, 32768, 11, /*A_Light1*/ nullptr, S_BFGFLASH2, 0, 0}, // S_BFGFLASH1
-    {SPR_BFGF, 32769, 6, /*A_Light2*/ nullptr, S_LIGHTDONE, 0, 0}, // S_BFGFLASH2
+    {SPR_BFGF, 32768, 11, StateFn{.pspFn=Player::light1}, S_BFGFLASH2, 0, 0}, // S_BFGFLASH1
+    {SPR_BFGF, 32769, 6, StateFn{.pspFn=Player::light2}, S_LIGHTDONE, 0, 0}, // S_BFGFLASH2
     {SPR_BLUD, 2, 8, NULL, S_BLOOD2, 0, 0}, // S_BLOOD1
     {SPR_BLUD, 1, 8, NULL, S_BLOOD3, 0, 0}, // S_BLOOD2
     {SPR_BLUD, 0, 8, NULL, S_NULL, 0, 0}, // S_BLOOD3
@@ -177,7 +177,7 @@ std::array<State, DOOM_NUMSTATES> g_doomStates = {
     {SPR_BFE2, 32769, 8, NULL, S_BFGEXP3, 0, 0}, // S_BFGEXP2
     {SPR_BFE2, 32770, 8, NULL, S_BFGEXP4, 0, 0}, // S_BFGEXP3
     {SPR_BFE2, 32771, 8, NULL, S_NULL, 0, 0}, // S_BFGEXP4
-    {SPR_MISL, 32769, 8, /*A_Explode*/ nullptr, S_EXPLODE2, 0, 0}, // S_EXPLODE1
+    {SPR_MISL, 32769, 8, StateFn{.mobjFn=Mobj::explode}, S_EXPLODE2, 0, 0}, // S_EXPLODE1
     {SPR_MISL, 32770, 6, NULL, S_EXPLODE3, 0, 0}, // S_EXPLODE2
     {SPR_MISL, 32771, 4, NULL, S_NULL, 0, 0}, // S_EXPLODE3
     {SPR_TFOG, 32768, 6, NULL, S_TFOG01, 0, 0}, // S_TFOG
@@ -394,7 +394,7 @@ std::array<State, DOOM_NUMSTATES> g_doomStates = {
     {SPR_SKEL, 10, 10, /*A_SkelMissile*/ nullptr, S_SKEL_MISS4, 0, 0}, // S_SKEL_MISS3
     {SPR_SKEL, 10, 10, /*A_FaceTarget*/ nullptr, S_SKEL_RUN1, 0, 0}, // S_SKEL_MISS4
     {SPR_SKEL, 11, 5, NULL, S_SKEL_PAIN2, 0, 0}, // S_SKEL_PAIN
-    {SPR_SKEL, 11, 5, /*A_Pain*/ nullptr, S_SKEL_RUN1, 0, 0}, // S_SKEL_PAIN/*2A_Light0*/nullptr
+    {SPR_SKEL, 11, 5, /*A_Pain*/ nullptr, S_SKEL_RUN1, 0, 0}, // S_SKEL_PAIN2
     {SPR_SKEL, 11, 7, NULL, S_SKEL_DIE2, 0, 0}, // S_SKEL_DIE1
     {SPR_SKEL, 12, 7, NULL, S_SKEL_DIE3, 0, 0}, // S_SKEL_DIE2
     {SPR_SKEL, 13, 7, StateFn{.mobjFn = Mobj::scream}, S_SKEL_DIE4, 0, 0}, // S_SKEL_DIE3
@@ -861,7 +861,7 @@ std::array<State, DOOM_NUMSTATES> g_doomStates = {
     {SPR_BEXP, 32768, 5, NULL, S_BEXP2, 0, 0}, // S_BEXP
     {SPR_BEXP, 32769, 5, StateFn{.mobjFn = Mobj::scream}, S_BEXP3, 0, 0}, // S_BEXP2
     {SPR_BEXP, 32770, 5, NULL, S_BEXP4, 0, 0}, // S_BEXP3
-    {SPR_BEXP, 32771, 10, /*A_Explode*/ nullptr, S_BEXP5, 0, 0}, // S_BEXP4
+    {SPR_BEXP, 32771, 10, StateFn{.mobjFn=Mobj::explode}, S_BEXP5, 0, 0}, // S_BEXP4
     {SPR_BEXP, 32772, 10, NULL, S_NULL, 0, 0}, // S_BEXP5
     {SPR_FCAN, 32768, 4, NULL, S_BBAR2, 0, 0}, // S_BBAR1
     {SPR_FCAN, 32769, 4, NULL, S_BBAR3, 0, 0}, // S_BBAR2
@@ -1069,7 +1069,7 @@ std::array<State, DOOM_NUMSTATES> g_doomStates = {
     OLDBFG_8FRAMES(0) OLDBFG_8FRAMES(8) OLDBFG_8FRAMES(16) OLDBFG_8FRAMES(24) OLDBFG_8FRAMES(32)
 
     //{SPR_DOGS,7,2,/*A_Pain*/nullptr,S_DOGS_RUN1},
-    {SPR_BFGG, 1, 0, /*A_Light0*/ nullptr, S_OLDBFG43}, // S_OLDBFG42
+    {SPR_BFGG, 1, 0, StateFn{.pspFn=Player::light0}, S_OLDBFG43}, // S_OLDBFG42
     {SPR_BFGG, 1, 20, StateFn{.pspFn = Player::doRefire}, S_BFG}, // S_OLDBFG43
 
     // killough 7/11/98: end of beta BFG

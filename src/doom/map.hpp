@@ -31,6 +31,9 @@ public:
 
     int getSafeBlockX(int coord);
     int getSafeBlockY(int coord);
+    int untouched(Linedef& line);
+    int getMoveFactor(Mobj* mo, int* frictionp);
+    int splashDamage(Fixed dist);
 
     void spawnSpecials();
     void spawnVanillaExtras();
@@ -40,8 +43,10 @@ public:
     void applyTorque(Mobj* mo);
     void useLines(Player* player);
     void lineAttack(Mobj* t1, Angle angle, Fixed distance, Fixed slope, int damage);
+    void radiusAttack(Mobj* spot, Mobj* source, int damage, int distance, int flags);
     void mapStart();
     void mapEnd() { m_tmThing = nullptr; }
+
     bool blockLinesIterator(int x, int y, std::function<bool(Linedef&)> func);
     bool blockLinesIterator2(int x, int y, std::function<bool(Linedef&)> func);
     bool blockThingsIterator(int x, int y, std::function<bool(Mobj*)> func);
@@ -51,6 +56,7 @@ public:
     bool changeSector(Sector* sector, int crunch);
     bool ITChangeSector(Mobj* thing);
     bool ITFindTarget(Mobj* thing);
+    bool ITRadiusAttack(Mobj* thing);
     bool ITAvoidDropoff(Linedef& line);
     bool thingHeightClip(Mobj* thing);
     bool tryMove(Mobj* thing, Fixed x, Fixed y, int dropoff);
@@ -64,13 +70,15 @@ public:
     bool crossBSPNode(int bspnum);
     bool checkSight(Mobj* t1, Mobj* t2);
     bool checkSight12(Mobj* t1, Mobj* t2);
-    int untouched(Linedef& line);
-    int getMoveFactor(Mobj* mo, int* frictionp);
+
     short getFloorLightLevel(Sector* sec);
     short getCeilingLightLevel(Sector* sec);
+
     const std::vector<Sector*>& getSectorsForTag(int64_t tag) { return m_sectorsForTag[tag]; }
     const std::vector<Linedef*>& getLinesForTag(int64_t tag) { return m_linesForTag[tag]; }
+
     Fixed aimLineAttack(Mobj* t1, Angle angle, Fixed distance, uint64_t mask);
+
     Sector* getSectorAtNullAddress();
 
 private:
@@ -154,6 +162,7 @@ public:
     LineOpening m_lineOpening;
     Divline m_trace;
     LineOfSight m_los;
+    Bomb m_bomb;
     std::vector<Linedef*> m_specHits;
     std::vector<Intercept> m_intercepts;
     std::unordered_map<int64_t, std::vector<Sector*>> m_sectorsForTag;

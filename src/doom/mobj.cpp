@@ -1019,7 +1019,7 @@ void Mobj::XYMovement() {
                             // }
                             return;
                         } else { // Struck a player/creature
-                            // P_ExplodeMissile(mo); TODO explode missile
+                            explodeMissile();
                         }
                     } else { // Struck a wall
                         map.bounceWall(this);
@@ -1088,8 +1088,7 @@ void Mobj::XYMovement() {
                         momz = -FRACUNIT;
                         return;
                     } else if (m_game->isHexen() && type == HEXEN_MT_HOLY_FX) {
-                        // TODO explode missile
-                        // P_ExplodeMissile(mo);
+                        explodeMissile();
                         return;
                     } else if (m_game->hasDemoCompatibility() || // killough
                                z > map.m_ceilingLine->backsector->ceilingheight) {
@@ -1108,8 +1107,7 @@ void Mobj::XYMovement() {
                     return;
                 }
 
-                // TODO explode missile
-                // P_ExplodeMissile(mo);
+                explodeMissile();
             } else { // whatever else it is, it is now standing still in (x,y)
                 momx = momy = 0;
             }
@@ -1448,8 +1446,8 @@ void Mobj::ZMovement() {
                 map.m_ceilingLine->backsector->ceilingpic.m_name == m_game->m_skyFlatName &&
                 z > map.m_ceilingLine->backsector->ceilingheight)
                 m_game->m_playManager.removeMobj(ref(this)); /* don't explode on skies */
-            // else
-            //     P_ExplodeMissile(mo); TODO explode missile
+            else
+                explodeMissile();
         }
 
         if (flags & MF_FLOAT && isSentient())
@@ -1515,7 +1513,7 @@ floater:
                     if (m_game->isHexen()) {
                         hitFloor();
                     }
-                    // P_ExplodeMissile(mo); TODO explode missile
+                    explodeMissile();
                     return;
                 }
             }
@@ -1699,13 +1697,13 @@ floater:
                     momx = momy = 0;
                     momz = -FRACUNIT;
                 } else if (type == HEXEN_MT_HOLY_FX) {
-                    // P_ExplodeMissile(mo); TODO explode missile
+                    explodeMissile();
                 } else {
                     m_game->m_playManager.removeMobj(ref(this));
                 }
                 return;
             }
-            // P_ExplodeMissile(mo); TODO explode missile
+            explodeMissile();
             return;
         }
     }
@@ -2872,6 +2870,179 @@ void Mobj::look(Mobj& actor) {
         }
     }
     actor.setState((Statenum)actor.info->m_seestate);
+}
+
+void Mobj::explodeMissile() {
+    if (m_game->isHeretic() && type == HERETIC_MT_WHIRLWIND) {
+        if (++special2.i < 60) {
+            return;
+        }
+    }
+
+    momx = momy = momz = 0;
+
+    setState((Statenum)m_game->m_mobjInfo[type].m_deathstate);
+
+    if (!m_game->isRaven()) {
+        tics -= m_game->m_rng.random(pr_explode) & 3;
+
+        if (tics < 1)
+            tics = 1;
+    }
+
+    flags &= ~MF_MISSILE;
+
+    // TODO sound
+    // if (!m_game->isHexen()) {
+    //     if (info->m_deathsound)
+    //         S_StartMobjSound(mo, info->deathsound);
+    // } else {
+    //     switch (type) {
+    //     case HEXEN_MT_SORCBALL1:
+    //     case HEXEN_MT_SORCBALL2:
+    //     case HEXEN_MT_SORCBALL3:
+    //         S_StartVoidSound(hexen_sfx_sorcerer_bigballexplode);
+    //         break;
+    //     case HEXEN_MT_SORCFX1:
+    //         S_StartVoidSound(hexen_sfx_sorcerer_headscream);
+    //         break;
+    //     default:
+    //         if (info->deathsound)
+    //             S_StartMobjSound(mo, info->deathsound);
+    //         break;
+    //     }
+    // }
+}
+
+bool Mobj::checkMissileSpawn() {
+    if (!m_game->isRaven()) {
+        tics -= m_game->m_rng.random(pr_missile) & 3;
+        if (tics < 1)
+            tics = 1;
+    }
+
+    // move a little forward so an angle can
+    // be computed if it immediately explodes
+
+    if (m_game->isHeretic() && type == HERETIC_MT_BLASTERFX1) {
+        // Ultra-fast ripper spawning missile
+        x += (momx >> 3);
+        y += (momy >> 3);
+        z += (momz >> 3);
+    } else {
+        x += (momx >> 1);
+        y += (momy >> 1);
+        z += (momz >> 1);
+    }
+
+    // killough 8/12/98: for non-missile objects (e.g. grenades)
+    if (!(flags & MF_MISSILE) && m_game->hasMBFFeatures())
+        return true;
+
+    // killough 3/15/98: no dropoff (really = don't care for missiles)
+
+    if (!m_game->m_map.tryMove(this, x, y, false)) {
+        explodeMissile();
+        return false;
+    }
+
+    return true;
+}
+
+bool Mobj::isSplashImmune(Mobj* spot) const {
+    return // not default behaviour and same group
+        m_game->m_mobjInfo[type].m_splash_group != SG_DEFAULT &&
+        m_game->m_mobjInfo[type].m_splash_group == m_game->m_mobjInfo[spot->type].m_splash_group;
+}
+
+void Mobj::explode(Mobj& thingy) {
+    Game* game = thingy.m_game;
+
+    int damage = 128;
+    int distance = 128;
+    int flags = BF_DAMAGESOURCE;
+
+    if (game->isRaven()) {
+        switch (thingy.type) {
+        case HERETIC_MT_FIREBOMB: // Time Bombs
+        case HEXEN_MT_FIREBOMB: // Time Bombs
+            thingy.z += 32 * FRACUNIT;
+            thingy.flags &= ~MF_SHADOW;
+            break;
+        case HERETIC_MT_MNTRFX2: // Minotaur floor fire
+            damage = 24;
+            distance = damage;
+            break;
+        case HERETIC_MT_SOR2FX1: // D'Sparil missile
+            damage = 80 + (game->m_rng.random(pr_heretic) & 31);
+            distance = damage;
+            break;
+        case HEXEN_MT_MNTRFX2: // Minotaur floor fire
+            damage = 24;
+            break;
+        case HEXEN_MT_BISHOP: // Bishop radius death
+            damage = 25 + (game->m_rng.random(pr_hexen) & 15);
+            break;
+        case HEXEN_MT_HAMMER_MISSILE: // Fighter Hammer
+            damage = 128;
+            flags &= ~BF_DAMAGESOURCE;
+            break;
+        case HEXEN_MT_FSWORD_MISSILE: // Fighter Runesword
+            damage = 64;
+            flags &= ~BF_DAMAGESOURCE;
+            break;
+        case HEXEN_MT_CIRCLEFLAME: // Cleric Flame secondary flames
+            damage = 20;
+            flags &= ~BF_DAMAGESOURCE;
+            break;
+        case HEXEN_MT_SORCBALL1: // Sorcerer balls
+        case HEXEN_MT_SORCBALL2:
+        case HEXEN_MT_SORCBALL3:
+            distance = 255;
+            damage = 255;
+            thingy.special_args[0] = 1; // don't play bounce
+            break;
+        case HEXEN_MT_SORCFX1: // Sorcerer spell 1
+            damage = 30;
+            break;
+        case HEXEN_MT_SORCFX4: // Sorcerer spell 4
+            damage = 20;
+            break;
+        case HEXEN_MT_TREEDESTRUCTIBLE:
+            damage = 10;
+            break;
+        case HEXEN_MT_DRAGON_FX2:
+            damage = 80;
+            flags &= ~BF_DAMAGESOURCE;
+            break;
+        case HEXEN_MT_MSTAFF_FX:
+            damage = 64;
+            distance = 192;
+            flags &= ~BF_DAMAGESOURCE;
+            break;
+        case HEXEN_MT_MSTAFF_FX2:
+            damage = 80;
+            distance = 192;
+            flags &= ~BF_DAMAGESOURCE;
+            break;
+        case HEXEN_MT_POISONCLOUD:
+            damage = 4;
+            distance = 40;
+            break;
+        case HEXEN_MT_ZXMAS_TREE:
+        case HEXEN_MT_ZSHRUB2:
+            damage = 30;
+            distance = 64;
+            break;
+        default:
+            break;
+        }
+    }
+
+    game->m_map.radiusAttack(&thingy, thingy.target.get(), damage, distance, flags);
+    if (game->isHeretic() ||
+        (game->isHexen() && thingy.z <= thingy.floorz + (distance << FRACBITS) && thingy.type != HEXEN_MT_POISONCLOUD))
+        thingy.hitFloor();
 }
 
 }

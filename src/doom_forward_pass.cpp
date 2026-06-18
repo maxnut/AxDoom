@@ -5,7 +5,6 @@
 #include "engine/core/app.hpp"
 #include "engine/core/device_manager.hpp"
 #include "engine/render/mesh.hpp"
-#include "glm/ext/matrix_float4x4.hpp"
 #include "instance_group.hpp"
 #include "nvrhi/nvrhi.h"
 #include "nvrhi/utils.h"
@@ -132,7 +131,6 @@ void DoomForwardPass::draw(const DoomRenderContext& ctx) {
         cmd->setGraphicsState(state);
 
         DoomPushConstants pc = {(uint32_t)mesh->getKind()};
-
         cmd->setPushConstants(&pc, sizeof(DoomPushConstants));
 
         nvrhi::DrawArguments args;

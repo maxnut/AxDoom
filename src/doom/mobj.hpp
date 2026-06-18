@@ -39,6 +39,7 @@ public:
     bool useTeleportDestinationHeight() const;
     bool isInfightingImmune(Mobj* source) const;
     bool isProjectileImmune(Mobj* source) const;
+    bool isSplashImmune(Mobj* spot) const;
     bool setState(Statenum state);
     bool isVisible(Mobj* mo, bool allAround);
     bool lookForPlayers(bool allAround);
@@ -53,6 +54,7 @@ public:
     bool hitFriend();
     bool checkMissileRange();
     bool helpFriend();
+    bool checkMissileSpawn();
 
     void linkFromPosition();
     void unlinkFromPosition();
@@ -63,6 +65,7 @@ public:
     void faceTarget();
     void doNewChaseDir(Fixed deltax, Fixed deltay);
     void newChaseDir();
+    void explodeMissile();
 
     static std::shared_ptr<Mobj> ref(Mobj* mobj) { return mobj ? cast<Mobj>(mobj->shared_from_this()) : nullptr; }
 
@@ -73,6 +76,7 @@ public:
     static void faceTarget(Mobj& mobj);
     static void look(Mobj& mobj);
     static void chase(Mobj& mobj);
+    static void explode(Mobj& mobj);
 
 public:
     Fixed x = 0, y = 0, z = 0;

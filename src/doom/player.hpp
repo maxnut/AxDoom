@@ -146,7 +146,8 @@ public:
     void onSpecialFlat(int floorType);
     void fireWeapon();
     void subtractAmmo(int vanillaAmount);
-    void aimBad(Angle angle, Aim& aim, uint64_t targetMask);
+    void doAim(Angle angle, Aim& aim, uint64_t targetMask);
+    void doAimBad(Angle angle, Aim& aim, uint64_t targetMask);
     void bulletSlope();
     void fireSomething(int adder);
     void gunShot(bool accurate);
@@ -167,16 +168,29 @@ public:
     bool giveAmmo(AmmoType type, int ammo);
     bool giveWeapon(WeaponType weapon, bool dropped);
 
+    std::shared_ptr<Mobj> spawnMissile(MobjType type);
+
     Angle getPitch() const;
 
-    static void weaponReady(Player& player, PspDef& psp);
-    static void raise(Player& player, PspDef& psp);
-    static void lower(Player& player, PspDef& psp);
-    static void doRefire(Player& player, PspDef& psp);
-    static void firePistol(Player& player, PspDef& psp);
-    static void fireShotgun(Player& player, PspDef& psp);
-    static void fireShotgun2(Player& player, PspDef& psp);
-    static void fireCGun(Player& player, PspDef& psp);
+#define PSP_FN(name) static void name(Player& player, PspDef& psp)
+
+    PSP_FN(weaponReady);
+    PSP_FN(raise);
+    PSP_FN(lower);
+    PSP_FN(doRefire);
+    PSP_FN(firePistol);
+    PSP_FN(fireShotgun);
+    PSP_FN(fireShotgun2);
+    PSP_FN(fireCGun);
+    PSP_FN(light0) { player.extralight = 0; }
+    PSP_FN(light1) { player.extralight = 1; }
+    PSP_FN(light2) { player.extralight = 2; }
+    PSP_FN(checkReload);
+    PSP_FN(gunFlash);
+    PSP_FN(fireMissile);
+    PSP_FN(fireBFG);
+
+#undef PSP_FN
 
 public:
 
