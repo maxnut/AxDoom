@@ -99,10 +99,11 @@ public:
     std::vector<Map>& getMaps() { return m_maps; }
     const std::vector<Playpal>& getPalettes() const { return m_palettes; }
     const std::vector<Colormap>& getColormaps() const { return m_colomaps; }
-    const std::unordered_map<std::string, Patch>& getPatches() const { return m_patches; }
-    const std::unordered_map<std::string, Flat>& getFlats() const { return m_flats; }
+    const ankerl::unordered_dense::map<std::string, Patch>& getPatches() const { return m_patches; }
+    const ankerl::unordered_dense::map<std::string, Flat>& getFlats() const { return m_flats; }
     const std::vector<std::pair<LumpEntry*, Patch*>>& getSprites() const { return m_sprites; }
     const std::vector<Switch>& getSwitches() const { return m_switches; }
+    const std::vector<AnimDef>& getAnimations() const { return m_animations; }
     const std::string& getPath() const { return m_path; }
 
     LumpEntry* getLump(const std::string& name) {
@@ -138,10 +139,11 @@ private:
     std::vector<Playpal> m_palettes;
     std::vector<Colormap> m_colomaps;
     std::vector<Switch> m_switches;
+    std::vector<AnimDef> m_animations;
     std::vector<std::pair<LumpEntry*, Patch*>> m_sprites;
-    std::unordered_map<std::string, Patch> m_patches;
-    std::unordered_map<std::string, Flat> m_flats;
-    std::unordered_map<std::string, size_t> m_foundCount;
+    ankerl::unordered_dense::map<std::string, Patch> m_patches;
+    ankerl::unordered_dense::map<std::string, Flat> m_flats;
+    ankerl::unordered_dense::map<std::string, size_t> m_foundCount;
 
     PatchNames m_patchNames;
     TextureX m_texture1;

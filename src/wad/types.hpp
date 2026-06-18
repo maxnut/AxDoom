@@ -1,5 +1,6 @@
 #pragma once
 
+#include "ankerl/unordered_dense.h"
 #include <array>
 #include <cstdint>
 #include <string>
@@ -217,7 +218,7 @@ namespace wad {
     };
 
     struct TextureX {
-        std::unordered_map<std::string, MapTexture> m_textures;
+        ankerl::unordered_dense::map<std::string, MapTexture> m_textures;
 
         TextureX() = default;
         TextureX(Reader& reader);
@@ -258,6 +259,17 @@ namespace wad {
         Switch() = default;
         Switch(const std::string& name1, const std::string& name2, short episode) : m_name1(name1), m_name2(name2), m_episode(episode) {}
         Switch(Reader& reader);
+        void read(Reader& reader);
+    };
+
+    struct AnimDef {
+        signed char m_isTexture;
+        std::string m_endName;
+        std::string m_startName;
+        int m_speed;
+
+        AnimDef() = default;
+        AnimDef(Reader& reader);
         void read(Reader& reader);
     };
 

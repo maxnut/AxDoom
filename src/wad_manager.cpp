@@ -415,9 +415,11 @@ nvrhi::DescriptorTableHandle WadManager::getTextureTable() {
     if(m_textureTable) return m_textureTable;
     auto device = App::get()->getDeviceManager()->getDevice();
 
-    size_t maxCapacity = !m_iwad ? 0 : m_iwad->getTexture1().m_textures.size() + m_iwad->getTexture2().m_textures.size();
+    size_t maxCapacity = m_iwad->getTexture1().m_textures.size() + m_iwad->getTexture2().m_textures.size();
+    maxCapacity += m_iwad->getFlats().size();
     for(auto& pwad : m_pwads) {
         maxCapacity += pwad.getTexture1().m_textures.size() + pwad.getTexture2().m_textures.size();
+        maxCapacity += pwad.getFlats().size();
     }
 
     nvrhi::BindlessLayoutDesc bindlessDesc;

@@ -442,9 +442,24 @@ void Blockmap::read(Reader& reader, size_t lumpSize) {
 }
 
 Switch::Switch(Reader& reader) {
+    read(reader);
+}
+
+void Switch::read(Reader& reader) {
     m_name1 = arrayToString(reader.readString<9>());
     m_name2 = arrayToString(reader.readString<9>());
     m_episode = reader.readShort();
+}
+
+AnimDef::AnimDef(Reader& reader) {
+    read(reader);
+}
+
+void AnimDef::read(Reader& reader) {
+    m_isTexture = reader.readByte();
+    m_endName = arrayToString(reader.readString<9>());
+    m_startName = arrayToString(reader.readString<9>());
+    m_speed = reader.readInt();
 }
 
 }

@@ -96,6 +96,8 @@ Wad::Wad(const std::string& path)
             m_texture2 = TextureX(m_reader);
         } else if (lumpEntry.m_name == "SWITCHES") {
             addLumpToArray<Switch>(20, m_switches, lumpEntry.m_size);
+        } else if (lumpEntry.m_name == "ANIMATED") {
+            addLumpToArray<AnimDef>(23, m_animations, lumpEntry.m_size);
         } else { //manually check types
             if (Patch::checkValid(lumpEntry, m_reader)) {
                 Patch patch(m_reader);

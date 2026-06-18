@@ -183,7 +183,7 @@ void Player::kill(Mobj* source) {
             break;
         }
     }
-    if (target->flags2 & MF2_ICEDAMAGE) {
+    if (flags2 & MF2_ICEDAMAGE) {
         // Player ice death
         flags &= ~(7 << MF_TRANSSHIFT); //no translation
         flags |= MF_ICECORPSE;
