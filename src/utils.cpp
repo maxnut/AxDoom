@@ -1,8 +1,8 @@
 #include "utils.hpp"
-#include "BS_thread_pool.hpp"
 #include "ankerl/unordered_dense.h"
 #include "doom/map.hpp"
 #include "doom/specials.hpp"
+#include "engine/core/app.hpp"
 
 static ankerl::unordered_dense::map<std::string, std::string> s_skyFlatToTexture{
     {"F_SKY1", "SKY1"},
@@ -41,4 +41,45 @@ LumpTexture utils::tryGetCeilingSkyLine(const doom::Map& map, const doom::Sector
 
 bool utils::isSky(const std::string& name) {
     return s_skyFlatToTexture.contains(name);
+}
+
+void utils::drawFullScreenQuad(nvrhi::ICommandList* cmd, nvrhi::GraphicsState& state) {
+    auto deviceManager = App::get()->getDeviceManager();
+    static nvrhi::BufferHandle vertexBuffer = nullptr, indexBuffer = nullptr;
+    if (!vertexBuffer) {
+        std::array<Vertex, 4> vertices{Vertex{{-1.0f, -1.0f, 0.0f}, {0.0f, 1.0f}},
+                                       {{1.0f, -1.0f, 0.0f}, {1.0f, 1.0f}},
+                                       {{1.0f, 1.0f, 0.0f}, {1.0f, 0.0f}},
+                                       {{-1.0f, 1.0f, 0.0f}, {0.0f, 0.0f}}};
+        std::array<uint32_t, 6> indices{2, 1, 0, 3, 2, 0};
+
+        nvrhi::BufferDesc vertexBufferDesc;
+        vertexBufferDesc.byteSize = vertices.size() * sizeof(Vertex);
+        vertexBufferDesc.isVertexBuffer = true;
+        vertexBufferDesc.debugName = "VertexBuffer";
+        vertexBufferDesc.initialState = nvrhi::ResourceStates::CopyDest;
+        vertexBuffer = deviceManager->getDevice()->createBuffer(vertexBufferDesc);
+
+        cmd->beginTrackingBufferState(vertexBuffer, nvrhi::ResourceStates::CopyDest);
+        cmd->writeBuffer(vertexBuffer, vertices.data(), vertices.size() * sizeof(Vertex));
+        cmd->setPermanentBufferState(vertexBuffer, nvrhi::ResourceStates::VertexBuffer);
+
+        nvrhi::BufferDesc indexBufferDesc;
+        indexBufferDesc.byteSize = indices.size() * sizeof(uint32_t);
+        indexBufferDesc.isIndexBuffer = true;
+        indexBufferDesc.debugName = "IndexBuffer";
+        indexBufferDesc.initialState = nvrhi::ResourceStates::CopyDest;
+        indexBuffer = deviceManager->getDevice()->createBuffer(indexBufferDesc);
+
+        cmd->beginTrackingBufferState(indexBuffer, nvrhi::ResourceStates::CopyDest);
+        cmd->writeBuffer(indexBuffer, indices.data(), indices.size() * sizeof(uint32_t));
+        cmd->setPermanentBufferState(indexBuffer, nvrhi::ResourceStates::IndexBuffer);
+    }
+
+    state.vertexBuffers = {{vertexBuffer, 0, 0}};
+    state.indexBuffer = {indexBuffer, nvrhi::Format::R32_UINT, 0};
+    cmd->setGraphicsState(state);
+    nvrhi::DrawArguments args;
+    args.setVertexCount(6);
+    cmd->drawIndexed(args);
 }

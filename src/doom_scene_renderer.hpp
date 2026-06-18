@@ -1,11 +1,7 @@
 #pragma once
 
-#include "ankerl/unordered_dense.h"
 #include "doom_forward_pass.hpp"
-#include "engine/render/render_graph.hpp"
-#include "engine/world/render_scene.hpp"
 #include "glm/vec2.hpp"
-#include "instance_group.hpp"
 #include "nvrhi/nvrhi.h"
 
 class Scene;
@@ -14,16 +10,16 @@ class DoomLayer;
 
 class DoomSceneRenderer {
 public:
-    DoomSceneRenderer(Scene& scene, DoomLayer& doomLayer);
+    DoomSceneRenderer(std::vector<std::shared_ptr<DoomMesh>> meshes, DoomLayer& doomLayer);
 
-    void draw();
+    void draw(Camera& camera);
     void resize(const glm::vec2& size);
 
     const nvrhi::TextureHandle getOutput() const { return m_out; }
     Buffer& getSceneConstants() { return m_sceneConstants; }
 
 public:
-    DoomForwardPass* m_pass;
+    std::unique_ptr<DoomForwardPass> m_pass = nullptr;
 
 private:
     nvrhi::TextureHandle m_out = nullptr;
@@ -32,11 +28,7 @@ private:
     nvrhi::BindingSetHandle m_set = nullptr;
     std::shared_ptr<Shader> m_vs = nullptr;
     std::shared_ptr<Shader> m_ps = nullptr;
-    RenderScene m_renderScene;
-    RenderGraph m_renderGraph;
+    DoomRenderContext m_renderContext;
     Buffer m_sceneConstants;
-    Scene& m_scene;
     DoomLayer& m_doomLayer;
-
-    ankerl::unordered_dense::set<MeshRenderer*> m_meshRenderers;
 };

@@ -8,8 +8,6 @@
 #include "shaders.hpp"
 #include "utils.hpp"
 #include "wad/wad.hpp"
-#include "engine/world/components/camera_component.hpp"
-#include "engine/world/components/mesh_renderer.hpp"
 #include "wad_manager.hpp"
 
 #include <algorithm>
@@ -70,11 +68,9 @@ void DoomLayer::onInit() {
 
     m_sidedefBuffer = deviceManager->getStructuredBuffer<SidedefData>(m_sidedefData.size(), m_sidedefData.data());
 
-    m_camera = m_scene.addGameObject();
-    auto cameraComponent = m_camera->addComponent<CameraComponent>();
-    cameraComponent->setFOV(90.f);
-    cameraComponent->setFOVAspectRatio(1.6f);
-    cameraComponent->resize(App::get()->getWindow()->getResolution());
+    m_doomCamera.setFOV(90.f);
+    m_doomCamera.setFOVAspectRatio(1.6f);
+    m_doomCamera.resize(App::get()->getWindow()->getResolution());
 
     std::vector<doom::Mobj*> mobjs;
     for (auto& mobj : m_game->m_mobjList) {
@@ -87,8 +83,12 @@ void DoomLayer::onInit() {
         mobjs.push_back(mobj.get());
     }
 
-    m_sceneRenderer = std::make_unique<DoomSceneRenderer>(m_scene, *this);
+    std::vector<std::shared_ptr<DoomMesh>> allMeshes;
+    allMeshes.reserve(ground.size() + walls.m_walls.size());
+    for (const auto& meshRes : ground) allMeshes.push_back(meshRes.m_mesh);
+    for (const auto& meshRes : walls.m_walls) allMeshes.push_back(meshRes.m_mesh);
 
+    m_sceneRenderer = std::make_unique<DoomSceneRenderer>(allMeshes, *this);
     m_sceneRenderer->m_pass->createInstanceGroups(mobjs, m_game.get());
 
     m_game->m_addMobjCallback = [&](doom::Mobj* mobj) {
@@ -111,18 +111,6 @@ void DoomLayer::onInit() {
             }
         }
     };
-
-    for (const auto& meshRes : ground) {
-        auto staticMesh = m_scene.addGameObject();
-        auto meshRenderer = staticMesh->addComponent<MeshRenderer>();
-        meshRenderer->setMesh(meshRes.m_mesh);
-    }
-
-    for (const auto& meshRes : walls.m_walls) {
-        auto staticMesh = m_scene.addGameObject();
-        auto meshRenderer = staticMesh->addComponent<MeshRenderer>();
-        meshRenderer->setMesh(meshRes.m_mesh);
-    }
 
     for (auto& splitPair : walls.m_splits) {
         m_game->m_map.m_sectors[splitPair.first].m_split = splitPair.second;
@@ -171,7 +159,7 @@ void DoomLayer::update() {
     m_game->m_dirtyOtherSectors.clear();
     m_game->m_dirtySidedefs.clear();
 
-    auto& tr = m_camera->getTransform();
+    auto& tr = m_doomCamera.getTransform();
     tr.setPosition({m_game->m_viewX.toFloat(), m_game->m_viewZ.toFloat(), m_game->m_viewY.toFloat()});
 
     float yAng = (90.f - (float)(m_game->m_viewAngle.m_value >> doom::ANGLETOFINESHIFT) * 360.f / doom::FINEANGLES);
@@ -186,20 +174,21 @@ void DoomLayer::update() {
     }
 
     if (input.isKeyPressed(Key::Escape)) {
-        App::get()->setCurrentLayer(std::make_unique<SelectLayer>());
+        App::get()->addLayer(std::make_unique<SelectLayer>());
+        App::get()->removeLayer(this);
     }
 
-    m_scene.update();
+    m_doomCamera.update();
 
     if (m_resizeRequested) {
-        m_camera->getComponent<CameraComponent>()->resize({m_viewportSize.x, m_viewportSize.y});
+        m_doomCamera.resize({m_viewportSize.x, m_viewportSize.y});
         m_sceneRenderer->resize({m_viewportSize.x, m_viewportSize.y});
         m_resizeRequested = false;
     }
 }
 
 void DoomLayer::draw() {
-    m_sceneRenderer->draw();
+    m_sceneRenderer->draw(m_doomCamera.getCamera());
 }
 
 void DoomLayer::gui() {
@@ -226,8 +215,6 @@ void DoomLayer::gui() {
             window->setFullscreen(!window->isFullscreen());
         ImGui::End();
     }
-
-    // m_mapCanvas.draw(m_game.get(), {m_camera->getTransform().getPosition().x, m_camera->getTransform().getPosition().z});
 
     ImGui::Begin("Viewport");
     ImVec2 viewportSize = ImGui::GetContentRegionAvail();

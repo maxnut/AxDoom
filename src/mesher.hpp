@@ -3,7 +3,7 @@
 #include "ankerl/unordered_dense.h"
 #include "doom/map.hpp"
 #include "doom_vertex.hpp"
-#include "engine/render/material.hpp"
+#include "engine/render/buffer.hpp"
 #include "engine/render/texture.hpp"
 #include "glm/ext/vector_float4.hpp"
 #include "shaders.hpp"
@@ -170,7 +170,6 @@ private:
 
 private:
     const doom::Map& m_map;
-    ankerl::unordered_dense::map<Texture*, std::shared_ptr<Material>> m_cachedMaterials;
     ankerl::unordered_dense::map<std::string, std::shared_ptr<Texture>> m_cachedSkyboxes;
     ankerl::unordered_dense::set<uint32_t> m_movingSectors;
     Buffer m_sectorBuffer;

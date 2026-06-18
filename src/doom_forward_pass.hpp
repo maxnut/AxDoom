@@ -1,6 +1,6 @@
 #pragma once
 
-#include "engine/render/render_pass.hpp"
+#include "engine/world/camera.hpp"
 #include "instance_group.hpp"
 #include "nvrhi/nvrhi.h"
 
@@ -12,16 +12,18 @@ struct PspInterpolate {
     int lump = 0;
 };
 
-class DoomForwardPass : public RenderPass {
-public:
-    DoomForwardPass(DeviceManager* deviceManager,
-                    Buffer sceneConstants,
-                    Buffer sectorBuffer,
-                    Buffer sidedefBuffer,
-                    doom::Player* player);
+struct DoomRenderContext {
+    nvrhi::ICommandList* m_cmd = nullptr;
+    std::vector<std::shared_ptr<DoomMesh>> m_meshes;
+    Camera m_camera;
+};
 
-    void draw(const RenderContext& ctx) override;
-    void compile(glm::vec2 resolution) override;
+class DoomForwardPass {
+public:
+    DoomForwardPass(Buffer sceneConstants, Buffer sectorBuffer, Buffer sidedefBuffer, doom::Player* player);
+
+    void draw(const DoomRenderContext& ctx);
+    void resize(glm::vec2 resolution);
     void createInstanceGroups(const std::vector<doom::Mobj*>& mobjs, doom::Game* game);
 
     nvrhi::FramebufferHandle getFramebuffer() { return m_framebuffer; }
@@ -32,7 +34,7 @@ public:
 private:
     void createBindingSets();
     void createPipelines();
-    void drawPsprites(const RenderContext& ctx);
+    void drawPsprites(nvrhi::ICommandList* cmd);
 
 private:
     nvrhi::TextureHandle m_out = nullptr;

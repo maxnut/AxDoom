@@ -10,6 +10,7 @@ LumpTexture tryGetSkyLine(const doom::Map& map, const doom::Sector* sec, const s
 LumpTexture tryGetFloorSkyLine(const doom::Map& map, const doom::Sector* sec, const std::string& fallback);
 LumpTexture tryGetCeilingSkyLine(const doom::Map& map, const doom::Sector* sec, const std::string& fallback);
 bool isSky(const std::string& name);
+void drawFullScreenQuad(nvrhi::ICommandList* cmd ,nvrhi::GraphicsState& state);
 
 inline BS::light_thread_pool& getThreadPool() {
     static BS::light_thread_pool pool;

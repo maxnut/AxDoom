@@ -74,7 +74,6 @@ cbuffer SceneConstants : register(b0) {
 };
 
 struct ObjectConstants {
-    float4x4 model;
     uint32_t kind;
 };
 
@@ -149,8 +148,7 @@ void VSMain(
     g_textures[NonUniformResourceIndex(textureIndex)].GetDimensions(texSize.x, texSize.y);
     uvs /= texSize;
 
-    float4 worldPos = mul(g_obj.model, float4(pos, 1));
-    o_pos = mul(proj, mul(view, worldPos));
+    o_pos = mul(proj, mul(view, float4(pos, 1)));
     o_uv = uvs;
     o_lightLevel = lightLevel / 256.f;
     o_textureIndex = textureIndex;
@@ -379,7 +377,6 @@ cbuffer SceneConstants : register(b0) {
 };
 
 struct ObjectConstants {
-    float4x4 model;
     uint32_t kind;
 };
 
@@ -439,7 +436,7 @@ void VSMain(
         o_textureIndex = secData.ceilingPic;
     }
 
-    float4x4 transform = mul(proj, mul(view, g_obj.model));
+    float4x4 transform = mul(proj, view);
     float4 forward = float4(
         transform[0][2],
         transform[1][2],

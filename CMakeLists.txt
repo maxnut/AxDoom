@@ -1,25 +1,73 @@
-cmake_minimum_required(VERSION 3.20)
-set(CMAKE_CXX_STANDARD 20)
+cmake_minimum_required(VERSION 3.28)
+set(CMAKE_CXX_STANDARD 23)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
+project(dsda++)
+
+option(NVRHI_WITH_VULKAN "Enable Vulkan backend" ON)
+option(NVRHI_WITH_UTILS "" ON)
+option(NVRHI_BUILD_SHARED OFF)
+option(NVRHI_WITH_NVAPI OFF)
+option(NVRHI_WITH_RTXMU OFF)
+option(NVRHI_WITH_SHADER_COMPILER ON)
 
 set(CMAKE_ARCHIVE_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/lib)
 set(CMAKE_LIBRARY_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/lib)
 set(CMAKE_RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+set(GLFW_BUILD_DOCS OFF CACHE BOOL "" FORCE)
+set(GLFW_BUILD_TESTS OFF CACHE BOOL "" FORCE)
+set(GLFW_BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
 
-project(dsda++)
+find_package(Vulkan REQUIRED)
 
-add_subdirectory(../Hatta hatta-build)
-
-file(GLOB_RECURSE SOURCES src/*.cpp)
-
-add_executable(dsda++
-${SOURCES}
+include(FetchContent)
+FetchContent_Declare(
+    fetch_vk_bootstrap
+    GIT_REPOSITORY https://github.com/charles-lunarg/vk-bootstrap
+    GIT_TAG 4ecaa0fbb0eacb8dda1a7b9850df576824b47388
 )
+FetchContent_MakeAvailable(fetch_vk_bootstrap)
 
-target_include_directories(dsda++ PRIVATE 
-src
-include
+FetchContent_Declare(
+    fetch_nvrhi
+    GIT_REPOSITORY https://github.com/NVIDIA-RTX/NVRHI
+    GIT_TAG main
 )
+FetchContent_MakeAvailable(fetch_nvrhi)
+
+FetchContent_Declare(
+    glfw
+    GIT_REPOSITORY https://github.com/glfw/glfw.git
+    GIT_TAG master
+)
+FetchContent_MakeAvailable(glfw)
+
+FetchContent_Declare(
+    spdlog
+    GIT_REPOSITORY https://github.com/gabime/spdlog
+    GIT_TAG 486b55554f11c9cccc913e11a87085b2a91f706f
+)
+FetchContent_MakeAvailable(spdlog)
+
+FetchContent_Declare(
+    glm
+    GIT_REPOSITORY https://github.com/g-truc/glm
+    GIT_TAG d34c19ecd03ec67811e655866b78145032cd52ae
+)
+FetchContent_MakeAvailable(glm)
+
+FetchContent_Declare(
+    imgui
+    GIT_REPOSITORY https://github.com/ocornut/imgui
+    GIT_TAG docking
+)
+FetchContent_MakeAvailable(imgui)
+
+FetchContent_Declare(
+    unordered_dense
+    GIT_REPOSITORY https://github.com/martinus/unordered_dense
+    GIT_TAG main
+)
+FetchContent_MakeAvailable(unordered_dense)
 
 FetchContent_Declare(
     zlib
@@ -28,9 +76,38 @@ FetchContent_Declare(
 )
 FetchContent_MakeAvailable(zlib)
 
-target_link_libraries(dsda++
-    hatta
-    ZLIB::ZLIB
+file(GLOB_RECURSE sources
+    src/*.cpp
+    include/spirv-reflect/spirv_reflect.c
+    ${imgui_SOURCE_DIR}/imgui_demo.cpp
+    ${imgui_SOURCE_DIR}/imgui_draw.cpp
+    ${imgui_SOURCE_DIR}/imgui_tables.cpp
+    ${imgui_SOURCE_DIR}/imgui_widgets.cpp
+    ${imgui_SOURCE_DIR}/imgui.cpp
+)
+
+add_executable(dsda++
+    ${sources}
+)
+
+target_compile_definitions(dsda++ PRIVATE NVRHI_WITH_VULKAN=1 UUID_SYSTEM_GENERATOR=1)
+target_compile_definitions(dsda++ PRIVATE USE_VK=1 VULKAN_HPP_DISPATCH_LOADER_DYNAMIC=1)
+target_compile_definitions(dsda++ PUBLIC GLM_ENABLE_EXPERIMENTAL=1)
+target_compile_definitions(nvrhi PRIVATE USE_VK=1 VULKAN_HPP_DISPATCH_LOADER_DYNAMIC=1)
+target_compile_definitions(nvrhi_vk PRIVATE USE_VK=1 VULKAN_HPP_DISPATCH_LOADER_DYNAMIC=1)
+
+if(APPLE OR UNIX)
+    set(DXC_LIB "$ENV{VULKAN_SDK}/lib/libdxcompiler.so")
+else()
+    set(DXC_LIB "$ENV{VULKAN_SDK}/Lib/dxcompiler.lib")
+endif()
+
+target_include_directories(dsda++ PRIVATE include src ${imgui_SOURCE_DIR} ${glm_SOURCE_DIR} ${Vulkan_INCLUDE_DIRS})
+
+target_link_libraries(dsda++ nvrhi_vk nvrhi spdlog::spdlog glfw unordered_dense::unordered_dense vk-bootstrap::vk-bootstrap Vulkan::Vulkan ${DXC_LIB} ZLIB::ZLIB)
+
+target_compile_definitions(dsda++
+    PRIVATE $<$<CONFIG:Debug>:DSDAPP_DEBUG>
 )
 
 install(TARGETS dsda++)

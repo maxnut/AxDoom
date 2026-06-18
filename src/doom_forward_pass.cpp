@@ -5,7 +5,6 @@
 #include "engine/core/app.hpp"
 #include "engine/core/device_manager.hpp"
 #include "engine/render/mesh.hpp"
-#include "engine/world/render_scene.hpp"
 #include "glm/ext/matrix_float4x4.hpp"
 #include "instance_group.hpp"
 #include "nvrhi/nvrhi.h"
@@ -14,7 +13,6 @@
 #include <algorithm>
 
 struct DoomPushConstants {
-    glm::mat4x4 model;
     uint32_t kind;
 };
 
@@ -24,13 +22,8 @@ struct PspritePushConstants {
     uint32_t sector;
 };
 
-DoomForwardPass::DoomForwardPass(DeviceManager* deviceManager,
-                                 Buffer sceneConstants,
-                                 Buffer sectorBuffer,
-                                 Buffer sidedefBuffer,
-                                 doom::Player* player)
-    : RenderPass(deviceManager)
-    , m_sceneConstants(sceneConstants)
+DoomForwardPass::DoomForwardPass(Buffer sceneConstants, Buffer sectorBuffer, Buffer sidedefBuffer, doom::Player* player)
+    : m_sceneConstants(sceneConstants)
     , m_sectorBuffer(sectorBuffer)
     , m_sidedefBuffer(sidedefBuffer)
     , m_player(player) {
@@ -55,8 +48,8 @@ static void reduceFraction(uint32_t& num1, uint32_t& num2) {
     num2 /= g;
 }
 
-void DoomForwardPass::compile(glm::vec2 res) {
-    auto device = m_deviceManager->getDevice();
+void DoomForwardPass::resize(glm::vec2 res) {
+    auto device = App::get()->getDeviceManager()->getDevice();
 
     nvrhi::TextureDesc texDesc;
     texDesc.setDimension(nvrhi::TextureDimension::Texture2D)
@@ -78,8 +71,6 @@ void DoomForwardPass::compile(glm::vec2 res) {
     fbDesc.addColorAttachment(m_out);
     fbDesc.setDepthAttachment(m_depth);
     m_framebuffer = device->createFramebuffer(fbDesc);
-
-    addWrite("Custom_Output", m_out);
 
     m_ratioMultiplier = res.x;
     m_ratioScale = res.y;
@@ -119,9 +110,8 @@ void DoomForwardPass::compile(glm::vec2 res) {
     m_wideHeight = std::max(1, m_wideHeight);
 }
 
-void DoomForwardPass::draw(const RenderContext& ctx) {
-    auto cmd = ctx.m_cmdList;
-    auto& scene = ctx.m_scene;
+void DoomForwardPass::draw(const DoomRenderContext& ctx) {
+    nvrhi::ICommandList* cmd = ctx.m_cmd;
     nvrhi::utils::ClearColorAttachment(cmd, m_framebuffer, 0, nvrhi::Color(0, 0, 0, 1));
     nvrhi::utils::ClearDepthStencilAttachment(cmd, m_framebuffer, 1.0f, 0);
 
@@ -129,32 +119,24 @@ void DoomForwardPass::draw(const RenderContext& ctx) {
     state.viewport.addViewportAndScissorRect(m_framebuffer->getFramebufferInfo().getViewport());
     state.framebuffer = m_framebuffer;
 
-    for (uint64_t index : scene.m_sortedIndices) {
-        const RenderSceneEntry& entry = scene.m_entries[index];
-        if (entry.m_skip || !entry.m_mesh)
-            continue;
-        if (!entry.m_bounds.testFrustum(scene.m_camera.m_frustumPlanes))
-            continue;
-
-        DoomMesh* doomMesh = (DoomMesh*)entry.m_mesh;
-
-        if (doomMesh->getKind() <= DoomMesh::Kind::Ceiling) {
+    for (auto& mesh : ctx.m_meshes) {
+        if (mesh->getKind() <= DoomMesh::Kind::Ceiling) {
             state.pipeline = m_pipeline;
         } else {
             state.pipeline = m_skyPipeline;
         }
 
-        state.vertexBuffers = {{entry.m_mesh->getVertexBuffer(), 0, 0}};
-        state.indexBuffer = {entry.m_mesh->getIndexBuffer(), nvrhi::Format::R32_UINT, 0};
+        state.vertexBuffers = {{mesh->getVertexBuffer(), 0, 0}};
+        state.indexBuffer = {mesh->getIndexBuffer(), nvrhi::Format::R32_UINT, 0};
         state.bindings = {m_sceneBindingSet, WadManager::get()->getTextureTable()};
         cmd->setGraphicsState(state);
 
-        DoomPushConstants pc = {entry.m_model, (uint32_t)doomMesh->getKind()};
+        DoomPushConstants pc = {(uint32_t)mesh->getKind()};
 
         cmd->setPushConstants(&pc, sizeof(DoomPushConstants));
 
         nvrhi::DrawArguments args;
-        args.setVertexCount(entry.m_mesh->getIndexBuffer()->getDesc().byteSize / sizeof(uint32_t));
+        args.setVertexCount(mesh->getIndexBuffer()->getDesc().byteSize / sizeof(uint32_t));
         cmd->drawIndexed(args);
     }
 
@@ -166,10 +148,10 @@ void DoomForwardPass::draw(const RenderContext& ctx) {
         group.draw(cmd, state);
     }
 
-    drawPsprites(ctx);
+    drawPsprites(ctx.m_cmd);
 }
 
-void DoomForwardPass::drawPsprites(const RenderContext& ctx) {
+void DoomForwardPass::drawPsprites(nvrhi::ICommandList* cmd) {
     using namespace doom;
 
     if (!m_player)
@@ -201,7 +183,6 @@ void DoomForwardPass::drawPsprites(const RenderContext& ctx) {
         s_mesh->build(true);
     }
 
-    nvrhi::ICommandList* cmd = ctx.m_cmdList;
     cmd->clearState();
 
     nvrhi::DrawArguments args;
