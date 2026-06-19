@@ -607,16 +607,16 @@ OptimizedWalls Mesher::optimizeWalls(std::vector<WallResult> meshes) {
 
 struct GroundKey {
     bool operator==(const GroundKey& other) const {
-        return m_kind == other.m_kind;
+        return m_sky == other.m_sky;
     }
 
-    DoomMesh::Kind m_kind = DoomMesh::Kind::Wall;
+    bool m_sky = false;
 };
 
 template <> struct std::hash<GroundKey> {
     std::size_t operator()(GroundKey const& s) const noexcept {
         size_t seed = 0;
-        nvrhi::hash_combine(seed, s.m_kind);
+        nvrhi::hash_combine(seed, s.m_sky);
         return seed;
     }
 };
@@ -628,7 +628,7 @@ std::vector<GroundResult> Mesher::optimizeGround(std::vector<GroundResult> resul
     ankerl::unordered_dense::map<GroundKey, std::vector<GroundResult>> groundMeshes;
 
     for (const auto& result : results) {
-        GroundKey key{result.m_mesh->getKind()};
+        GroundKey key{result.m_mesh->getKind() > DoomMesh::Kind::Ceiling};
         groundMeshes[key].push_back(result);
     }
 
