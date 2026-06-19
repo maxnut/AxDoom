@@ -332,13 +332,13 @@ void DoomForwardPass::createBindingSets() {
 
         layoutDesc.setVisibility(nvrhi::ShaderType::All)
             .addItem(nvrhi::BindingLayoutItem::ConstantBuffer(0))
-            .addItem(nvrhi::BindingLayoutItem::PushConstants(1, sizeof(DoomPushConstants)))
+            .addItem(nvrhi::BindingLayoutItem::PushConstants(1, sizeof(PspritePushConstants)))
             .addItem(nvrhi::BindingLayoutItem::StructuredBuffer_SRV(1))
             .addItem(nvrhi::BindingLayoutItem::Texture_SRV(2))
             .addItem(nvrhi::BindingLayoutItem::Texture_SRV(3));
 
         setDesc.addItem(nvrhi::BindingSetItem::ConstantBuffer(0, m_sceneConstants.getHandle()));
-        setDesc.addItem(nvrhi::BindingSetItem::PushConstants(1, sizeof(DoomPushConstants)));
+        setDesc.addItem(nvrhi::BindingSetItem::PushConstants(1, sizeof(PspritePushConstants)));
         setDesc.addItem(nvrhi::BindingSetItem::StructuredBuffer_SRV(1, m_sectorBuffer.getHandle()));
         setDesc.addItem(nvrhi::BindingSetItem::Texture_SRV(2, WadManager::get()->getPalettesTexture()->getHandle()));
         setDesc.addItem(nvrhi::BindingSetItem::Texture_SRV(3, WadManager::get()->getColormapTexture()->getHandle()));

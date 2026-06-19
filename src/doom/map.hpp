@@ -46,6 +46,8 @@ public:
     void radiusAttack(Mobj* spot, Mobj* source, int damage, int distance, int flags);
     void mapStart();
     void mapEnd() { m_tmThing = nullptr; }
+    void recursiveSound(Sector* sec, int soundblocks, Mobj* soundtarget);
+    void noiseAlert(Mobj* target, Mobj* emitter);
 
     bool blockLinesIterator(int x, int y, std::function<bool(Linedef&)> func);
     bool blockLinesIterator2(int x, int y, std::function<bool(Linedef&)> func);
@@ -57,6 +59,7 @@ public:
     bool ITChangeSector(Mobj* thing);
     bool ITFindTarget(Mobj* thing);
     bool ITRadiusAttack(Mobj* thing);
+    bool ITVileCheck(Mobj* thing);
     bool ITAvoidDropoff(Linedef& line);
     bool thingHeightClip(Mobj* thing);
     bool tryMove(Mobj* thing, Fixed x, Fixed y, int dropoff);
@@ -70,6 +73,7 @@ public:
     bool crossBSPNode(int bspnum);
     bool checkSight(Mobj* t1, Mobj* t2);
     bool checkSight12(Mobj* t1, Mobj* t2);
+    bool checkSides(Mobj* actor, int x, int y);
 
     short getFloorLightLevel(Sector* sec);
     short getCeilingLightLevel(Sector* sec);
@@ -89,6 +93,7 @@ private:
     bool ITCheckLine(Linedef& ld);
     bool ITAddLineIntercepts(Linedef& ld);
     bool ITApplyTorque(Linedef& ld);
+    bool ITCrossLine(Linedef& ld);
     bool ITAddThingIntercepts(Mobj* thing);
     bool PTRSlideTraverse(Intercept& intercept);
     bool PTRBounceTraverse(Intercept& intercept);
@@ -137,6 +142,11 @@ public:
     int m_tmFlags = 0, m_tmUnstuck = 0;
     int m_crushChange = 0;
     int m_laDamage = 0;
+    int m_vileTryRadius = 0;
+    int m_peX = 0;
+    int m_peY = 0;
+    int m_lsX = 0;
+    int m_lsY = 0;
     uint64_t m_aimFlagsMask = 0;
     LumpTexture m_tmFloorpic;
     Mobj* m_tmThing = nullptr;
@@ -146,6 +156,8 @@ public:
     Mobj* m_lineTarget = nullptr;
     Mobj* m_shootThing = nullptr;
     Mobj* m_currentActor = nullptr;
+    Mobj* m_corpseHit = nullptr;
+    Mobj* m_vileObj = nullptr;
     Linedef* m_bestSlideLine = nullptr;
     Linedef* m_floorLine = nullptr, *m_blockLine = nullptr, *m_ceilingLine = nullptr;
     Fixed m_bestSlideFrac = 0;
@@ -158,6 +170,7 @@ public:
     Fixed m_attackRange = 0;
     Fixed m_aimSlope = 0;
     Fixed m_dropoffDeltaX = 0, m_dropoffDeltaY = 0, m_floorZ = 0;
+    Fixed m_vileTryX = 0, m_vileTryY = 0;
     BoundingBox m_tmBbox;
     LineOpening m_lineOpening;
     Divline m_trace;

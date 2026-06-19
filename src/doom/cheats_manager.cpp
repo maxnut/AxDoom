@@ -18,8 +18,10 @@ void CheatsManager::massacre() {
     uint64_t mask = MF_FRIEND;
     // P_MapStart();
     m_game->m_map.mapStart();
+    auto& list = m_game->m_playManager.m_thinkers[th_all];
     do
-        for (auto& thinker : m_game->m_playManager.m_thinkers[th_all]) {
+        for (size_t i = 0; i < list.size(); i++) {
+            auto& thinker = list[i];
             Mobj* mobj = dyn_cast<Mobj>(thinker.get());
             if (mobj && !(mobj->flags & mask) && // killough 7/20/98
                 (mobj->flags & MF_COUNTKILL || mobj->type == MT_SKULL)) { // killough 3/6/98: kill even if PE is dead

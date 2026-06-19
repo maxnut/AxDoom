@@ -1,6 +1,7 @@
 #include "mobj.hpp"
 #include "cast.hpp"
 #include "doom/defs.hpp"
+#include "doom/fixed.hpp"
 #include "doom/game.hpp"
 #include "doom/info.hpp"
 #include "doom/linespecial.hpp"
@@ -1596,7 +1597,7 @@ floater:
                     } else if (m_game->isHexen()) {
                         if (momz < -23 * FRACUNIT) {
                             // P_FallingDamage(player); TODO falling damage
-                            // P_NoiseAlert(mo, mo); TODO noise alert
+                            m_game->m_map.noiseAlert(this, this);
                         } else if (momz < -gravity * 12 && !player->morphTics) {
                             // S_StartMobjSound(mo, hexen_sfx_player_land); TODO sound
                             //     switch (player->pclass) {
@@ -1644,7 +1645,7 @@ floater:
         }
 
         if (!m_game->isRaven() && (flags & MF_MISSILE) && !(flags & MF_NOCLIP)) {
-            // P_ExplodeMissile(mo); explode missile
+            explodeMissile();
             return;
         }
     } else if (flags2 & MF2_LOGRAV) {
@@ -2071,17 +2072,6 @@ bool Mobj::lookForMonsters(bool allAround) {
 bool Mobj::lookForTargets(bool allAround) {
     return flags & MF_FRIEND ? lookForMonsters(allAround) || lookForPlayers(allAround)
                              : lookForPlayers(allAround) || lookForMonsters(allAround);
-}
-
-void Mobj::faceTarget() {
-    if (!target)
-        return;
-    flags &= ~MF_AMBUSH;
-    angle = m_game->pointToAngle2(x, y, target->x, target->y);
-    if (target->flags & MF_SHADOW) { // killough 5/5/98: remove dependence on order of evaluation:
-        int t = m_game->m_rng.random(pr_facetarget);
-        angle.m_value += (t - m_game->m_rng.random(pr_facetarget)) << 21;
-    }
 }
 
 void Mobj::scream(Mobj& mobj) {
@@ -2601,7 +2591,8 @@ bool Mobj::helpFriend() {
     // Possibly help a friend under 50% health
     auto& list = m_game->m_playManager.m_thinkers[flags & MF_FRIEND ? th_friends : th_enemies];
 
-    for (auto& thinker : list) {
+    for (size_t i = 0; i < list.size(); i++) {
+        auto& thinker = list[i];
         Mobj* mo = (Mobj*)thinker.get();
         if (mo->health * 2 >= mo->getSpawnHealth()) {
             if (m_game->m_rng.random(pr_helpfriend) < 180)
@@ -2701,7 +2692,7 @@ void Mobj::chase(Mobj& actor) {
    */
 
     if (actor.strafecount)
-        actor.faceTarget();
+        faceTarget(actor);
     else if (actor.movedir < 8) {
         int delta = (actor.angle.m_value &= (7 << 29)) - (actor.movedir << 29);
         if (delta > 0)
@@ -3043,6 +3034,880 @@ void Mobj::explode(Mobj& thingy) {
     if (game->isHeretic() ||
         (game->isHexen() && thingy.z <= thingy.floorz + (distance << FRACBITS) && thingy.type != HEXEN_MT_POISONCLOUD))
         thingy.hitFloor();
+}
+
+int Mobj::faceMobj(Mobj* target, Angle* delta) {
+    Angle diff;
+
+    Angle angle1 = angle;
+    Angle angle2 = m_game->pointToAngle2(x, y, target->x, target->y);
+    if (angle2 > angle1) {
+        diff = angle2 - angle1;
+        if (diff > ANG180) {
+            *delta = ANGLE_MAX - diff;
+            return (0);
+        } else {
+            *delta = diff;
+            return (1);
+        }
+    } else {
+        diff = angle1 - angle2;
+        if (diff > ANG180) {
+            *delta = ANGLE_MAX - diff;
+            return (1);
+        } else {
+            *delta = diff;
+            return (0);
+        }
+    }
+}
+
+std::shared_ptr<Mobj> Mobj::spawnMissile(Mobj* dest, MobjType type) {
+    Fixed z;
+    Angle an;
+    int dist;
+
+    if (!m_game->isRaven()) {
+        z = this->z + 32 * FRACUNIT;
+    } else {
+        switch (type) {
+        case HERETIC_MT_MNTRFX1: // Minotaur swing attack missile
+        case HEXEN_MT_MNTRFX1: // Minotaur swing attack missile
+        case HEXEN_MT_ICEGUY_FX:
+        case HEXEN_MT_HOLY_MISSILE:
+            z = this->z + 40 * FRACUNIT;
+            break;
+        case HERETIC_MT_MNTRFX2: // Minotaur floor fire missile
+            z = ONFLOORZ;
+            break;
+        case HEXEN_MT_MNTRFX2: // Minotaur floor fire missile
+            z = ONFLOORZ + this->floorclip;
+            break;
+        case HERETIC_MT_SRCRFX1: // Sorcerer Demon fireball
+            z = this->z + 48 * FRACUNIT;
+            break;
+        case HERETIC_MT_KNIGHTAXE: // Knight normal axe
+        case HERETIC_MT_REDAXE: // Knight red power axe
+            z = this->z + 36 * FRACUNIT;
+            break;
+        case HEXEN_MT_CENTAUR_FX:
+            z = this->z + 45 * FRACUNIT;
+            break;
+        default:
+            z = this->z + 32 * FRACUNIT;
+            break;
+        }
+
+        if (m_game->isHexen())
+            z -= this->floorclip;
+        else if (this->flags2 & MF2_FEETARECLIPPED)
+            z -= FOOTCLIPSIZE;
+    }
+
+    auto th = m_game->m_playManager.spawnMobj(this->x, this->y, z, type);
+
+    // if (th->info->m_seesound)
+    //     S_StartMobjSound(th, th->info->seesound);
+
+    th->target = Mobj::ref(this); // where it came from
+    an = m_game->pointToAngle2(this->x, this->y, dest->x, dest->y);
+
+    // fuzzy player
+    if (dest->flags & MF_SHADOW) { // killough 5/5/98: remove dependence on order of evaluation:
+        int t = m_game->m_rng.random(pr_shadow);
+        an.m_value += (t - m_game->m_rng.random(pr_shadow)) << m_game->m_fuzzyAimShift;
+    }
+
+    th->angle = an;
+    an.m_value >>= ANGLETOFINESHIFT;
+    th->momx = Fixed::mul(th->info->m_speed, m_game->m_fineCosine[an]);
+    th->momy = Fixed::mul(th->info->m_speed, m_game->m_fineSine[an]);
+
+    dist = approxDistance(dest->x - this->x, dest->y - this->y);
+    dist = dist / th->info->m_speed;
+
+    if (dist < 1)
+        dist = 1;
+
+    th->momz = (dest->z - this->z) / dist;
+
+    if (!m_game->isRaven()) {
+        th->checkMissileSpawn();
+        return th;
+    }
+
+    return (th->checkMissileSpawn() ? th : nullptr);
+}
+
+void Mobj::posAttack(Mobj& actor) {
+    int angle, damage, slope, t;
+    Game* game = actor.m_game;
+    auto& map = actor.m_game->m_map;
+
+    if (!actor.target)
+        return;
+    faceTarget(actor);
+    angle = actor.angle;
+    slope = map.aimLineAttack(&actor, angle, MISSILERANGE, 0); /* killough 8/2/98 */
+    // S_StartMobjSound(actor, sfx_pistol); TODO sound
+
+    // killough 5/5/98: remove dependence on order of evaluation:
+    t = game->m_rng.random(pr_posattack);
+    angle += (t - game->m_rng.random(pr_posattack)) << 20;
+    damage = (game->m_rng.random(pr_posattack) % 5 + 1) * 3;
+    map.lineAttack(&actor, angle, MISSILERANGE, slope, damage);
+}
+
+void Mobj::sPosAttack(Mobj& actor) {
+    int i, bangle, slope;
+    Game* game = actor.m_game;
+    auto& map = actor.m_game->m_map;
+
+    if (!actor.target)
+        return;
+    // S_StartMobjSound(actor, sfx_shotgn);
+    faceTarget(actor);
+    bangle = actor.angle;
+    slope = map.aimLineAttack(&actor, bangle, MISSILERANGE, 0); /* killough 8/2/98 */
+    for (i = 0; i < 3; i++) { // killough 5/5/98: remove dependence on order of evaluation:
+        int t = game->m_rng.random(pr_sposattack);
+        int angle = bangle + ((t - game->m_rng.random(pr_sposattack)) << 20);
+        int damage = ((game->m_rng.random(pr_sposattack) % 5) + 1) * 3;
+        map.lineAttack(&actor, angle, MISSILERANGE, slope, damage);
+    }
+}
+
+void Mobj::cPosAttack(Mobj& actor) {
+    int angle, bangle, damage, slope, t;
+    Game* game = actor.m_game;
+    auto& map = actor.m_game->m_map;
+
+    if (!actor.target)
+        return;
+    // S_StartMobjSound(actor, sfx_shotgn);
+    faceTarget(actor);
+    bangle = actor.angle;
+    slope = map.aimLineAttack(&actor, bangle, MISSILERANGE, 0); /* killough 8/2/98 */
+
+    // killough 5/5/98: remove dependence on order of evaluation:
+    t = game->m_rng.random(pr_cposattack);
+    angle = bangle + ((t - game->m_rng.random(pr_cposattack)) << 20);
+    damage = ((game->m_rng.random(pr_cposattack) % 5) + 1) * 3;
+    map.lineAttack(&actor, angle, MISSILERANGE, slope, damage);
+}
+
+void Mobj::cPosRefire(Mobj& actor) {
+    Game* game = actor.m_game;
+    auto& map = actor.m_game->m_map;
+
+    // keep firing unless target got out of sight
+    faceTarget(actor);
+
+    /* killough 12/98: Stop firing if a friend has gotten in the way */
+    if (actor.hitFriend())
+        goto stop;
+
+    /* killough 11/98: prevent refiring on friends continuously */
+    if (game->m_rng.random(pr_cposrefire) < 40) {
+        if (actor.target && actor.flags & actor.target->flags & MF_FRIEND)
+            goto stop;
+        else
+            return;
+    }
+
+    if (!actor.target || actor.target->health <= 0 || !map.checkSight(&actor, actor.target.get()))
+    stop:
+        actor.setState((Statenum)actor.info->m_seestate);
+}
+
+void Mobj::spidRefire(Mobj& actor) {
+    Game* game = actor.m_game;
+    auto& map = actor.m_game->m_map;
+
+    // keep firing unless target got out of sight
+    faceTarget(actor);
+
+    /* killough 12/98: Stop firing if a friend has gotten in the way */
+    if (actor.hitFriend())
+        goto stop;
+
+    if (game->m_rng.random(pr_spidrefire) < 10)
+        return;
+
+    // killough 11/98: prevent refiring on friends continuously
+    if (!actor.target || actor.target->health <= 0 || actor.flags & actor.target->flags & MF_FRIEND ||
+        !map.checkSight(&actor, actor.target.get()))
+    stop:
+        actor.setState((Statenum)actor.info->m_seestate);
+}
+
+void Mobj::bspiAttack(Mobj& actor) {
+    if (!actor.target)
+        return;
+    Game* game = actor.m_game;
+    auto& map = actor.m_game->m_map;
+
+    faceTarget(actor);
+    actor.spawnMissile(actor.target.get(), MT_ARACHPLAZ); // launch a missile
+}
+
+void Mobj::troopAttack(Mobj& actor) {
+    if (!actor.target)
+        return;
+    Game* game = actor.m_game;
+    auto& map = actor.m_game->m_map;
+
+    faceTarget(actor);
+    if (actor.checkMeleeRange()) {
+        int damage;
+        // S_StartMobjSound(actor, sfx_claw);
+        damage = (game->m_rng.random(pr_troopattack) % 8 + 1) * 3;
+        actor.target->dealDamage(&actor, &actor, damage);
+        return;
+    }
+    actor.spawnMissile(actor.target.get(), MT_TROOPSHOT); // launch a missile
+}
+
+void Mobj::sargAttack(Mobj& actor) {
+    if (!actor.target)
+        return;
+    Game* game = actor.m_game;
+    auto& map = actor.m_game->m_map;
+
+    faceTarget(actor);
+    if (game->m_compLevel == doom_12_compatibility) {
+        int damage = ((game->m_rng.random(pr_sargattack) % 10) + 1) * 4;
+        map.lineAttack(&actor, actor.angle, MELEERANGE, 0, damage);
+    } else {
+        if (actor.checkMeleeRange()) {
+            int damage = ((game->m_rng.random(pr_sargattack) % 10) + 1) * 4;
+            actor.target->dealDamage(&actor, &actor, damage);
+        }
+    }
+}
+
+void Mobj::bfgSpray(Mobj& mo) {
+    int i;
+    Game* game = mo.m_game;
+    auto& map = game->m_map;
+
+    for (i = 0; i < 40; i++) // offset angles from its attack angle
+    {
+        int j, damage;
+        Angle an = mo.angle - ANG90 / 2 + ANG90 / 40 * i;
+
+        // mo.target is the originator (player) of the missile
+
+        // killough 8/2/98: make autoaiming prefer enemies
+        if (!game->hasMBFFeatures() ||
+            (map.aimLineAttack(mo.target.get(), an, 16 * 64 * FRACUNIT, MF_FRIEND), !map.m_lineTarget))
+            map.aimLineAttack(mo.target.get(), an, 16 * 64 * FRACUNIT, 0);
+
+        if (!map.m_lineTarget)
+            continue;
+
+        game->m_playManager.spawnMobj(map.m_lineTarget->x,
+                                      map.m_lineTarget->y,
+                                      map.m_lineTarget->z + (map.m_lineTarget->height >> 2),
+                                      MT_EXTRABFG);
+
+        for (damage = j = 0; j < 15; j++)
+            damage += (game->m_rng.random(pr_bfg) & 7) + 1;
+
+        map.m_lineTarget->dealDamage(mo.target.get(), mo.target.get(), damage);
+    }
+}
+
+bool Mobj::healCorpse(int radius, Statenum healstate, SfxEnum healsound) {
+    int xl, xh;
+    int yl, yh;
+    int bx, by;
+
+    auto& map = m_game->m_map;
+
+    if (this->movedir != DI_NODIR) {
+        // check for corpses to raise
+        map.m_vileTryX = this->x + this->info->m_speed * xspeed[this->movedir];
+        map.m_vileTryY = this->y + this->info->m_speed * yspeed[this->movedir];
+
+        xl = map.getSafeBlockX(map.m_vileTryX - map.m_blockmap.m_xOrigin - MAXRADIUS * 2);
+        xh = map.getSafeBlockX(map.m_vileTryX - map.m_blockmap.m_xOrigin + MAXRADIUS * 2);
+        yl = map.getSafeBlockY(map.m_vileTryY - map.m_blockmap.m_yOrigin - MAXRADIUS * 2);
+        yh = map.getSafeBlockY(map.m_vileTryY - map.m_blockmap.m_yOrigin + MAXRADIUS * 2);
+
+        map.m_vileObj = this;
+        map.m_vileTryRadius = radius;
+        for (bx = xl; bx <= xh; bx++) {
+            for (by = yl; by <= yh; by++) {
+                // Call PIT_VileCheck to check
+                // whether object is a corpse
+                // that canbe raised.
+                if (!map.blockThingsIterator(bx, by, [&](Mobj* mo) { return map.ITVileCheck(mo); })) {
+                    // got one!
+                    Mobj* temp = this->target.get();
+                    Mobj* corpsehit = map.m_corpseHit;
+                    this->target = Mobj::ref(corpsehit);
+                    faceTarget(*this);
+                    this->target = Mobj::ref(temp);
+
+                    setState(healstate);
+                    // S_StartMobjSound(corpsehit, healsound);
+                    MobjInfo* info = corpsehit->info;
+
+                    corpsehit->setState((Statenum)info->m_raisestate);
+
+                    if (m_game->m_comp[comp_vile]) // phares
+                        corpsehit->height.m_value <<= 2; //   |
+                    else //   V
+                    {
+                        corpsehit->height = info->m_height; // fix Ghost bug
+                        corpsehit->radius = info->m_radius; // fix Ghost bug
+                    } // phares
+
+                    /* killough 7/18/98:
+          * friendliness is transferred from AV to raised corpse
+          */
+                    corpsehit->flags = (info->m_flags & ~MF_FRIEND) | (this->flags & MF_FRIEND);
+                    corpsehit->flags = corpsehit->flags | MF_RESSURECTED; //e6y
+
+                    // dsda_WatchResurrection(corpsehit, actor);
+
+                    // Allow ghost monsters to be rendered translucent
+                    // if (corpsehit->height == 0 && corpsehit->radius == 0 &&
+                    //     dsda_IntConfig(dsda_config_translucent_ghosts))
+                    //     corpsehit->flags |= MF_TRANSLUCENT;
+
+                    if (!((corpsehit->flags ^ MF_COUNTKILL) & (MF_FRIEND | MF_COUNTKILL)))
+                        m_game->m_totalLive++;
+
+                    corpsehit->health = corpsehit->getSpawnHealth();
+                    corpsehit->color = 0;
+                    corpsehit->target = nullptr;
+
+                    if (m_game->hasMBFFeatures()) { /* kilough 9/9/98 */
+                        corpsehit->lastenemy = nullptr;
+                        corpsehit->flags &= ~MF_JUSTHIT;
+                    }
+
+                    /* killough 8/29/98: add to appropriate thread */
+                    m_game->m_playManager.updateThinkerClass(corpsehit->shared_from_this());
+
+                    return true;
+                }
+            }
+        }
+    }
+    return false;
+}
+
+void Mobj::vileChase(Mobj& actor) {
+    if (!actor.healCorpse(actor.m_game->m_mobjInfo[MT_VILE].m_radius, S_VILE_HEAL1, sfx_slop))
+        chase(actor); // Return to normal attack.
+}
+
+void Mobj::fire(Mobj& actor) {
+    unsigned an;
+    auto dest = actor.tracer;
+
+    if (!dest)
+        return;
+
+    Game* game = actor.m_game;
+
+    auto target = Mobj::substNullMobj(actor.target, game);
+
+    // don't move it if the vile lost sight
+    if (!game->m_map.checkSight(target.get(), dest.get()))
+        return;
+
+    an = dest->angle >> ANGLETOFINESHIFT;
+
+    actor.unlinkFromPosition();
+    actor.x = dest->x + Fixed::mul(24 * FRACUNIT, game->m_fineCosine[an]);
+    actor.y = dest->y + Fixed::mul(24 * FRACUNIT, game->m_fineSine[an]);
+    actor.z = dest->z;
+    actor.linkFromPosition();
+}
+
+void Mobj::vileTarget(Mobj& actor) {
+    if (!actor.target)
+        return;
+
+    faceTarget(actor);
+
+    // killough 12/98: fix Vile fog coordinates // CPhipps - compatibility optioned
+    auto fog = actor.m_game->m_playManager.spawnMobj(
+        actor.target->x,
+        (actor.m_game->m_compLevel < lxdoom_1_compatibility) ? actor.target->x : actor.target->y,
+        actor.target->z,
+        MT_FIRE);
+
+    actor.tracer = fog;
+    fog->target = Mobj::ref(&actor);
+    fog->tracer = actor.target;
+    fire(*fog);
+}
+
+void Mobj::startFire(Mobj& actor) {
+    // S_StartMobjSound(actor, sfx_flamst);
+    fire(actor);
+}
+
+void Mobj::fireCrackle(Mobj& actor) {
+    // S_StartMobjSound(actor, sfx_flame);
+    fire(actor);
+}
+
+void Mobj::doTracer(Mobj& actor) {
+    Game* game = actor.m_game;
+
+    /* killough 1/18/98: this is why some missiles do not have smoke
+   * and some do. Also, internal demos start at random gametics, thus
+   * the bug in which revenants cause internal demos to go out of sync.
+   *
+   * killough 3/6/98: fix revenant internal demo bug by subtracting
+   * levelstarttic from gametic.
+   *
+   * killough 9/29/98: use new "basetic" so that demos stay in sync
+   * during pauses and menu activations, while retaining old demo sync.
+   *
+   * leveltime would have been better to use to start with in Doom, but
+   * since old demos were recorded using gametic, we must stick with it,
+   * and improvise around it (using leveltime causes desync across levels).
+   */
+
+    if (game->boomLogicTic() & 3)
+        return;
+
+    // spawn a puff of smoke behind the rocket
+    game->m_playManager.spawnPuff(actor.x, actor.y, actor.z);
+
+    auto th = game->m_playManager.spawnMobj(actor.x - actor.momx, actor.y - actor.momy, actor.z, MT_SMOKE);
+
+    th->momz = FRACUNIT;
+    th->tics -= game->m_rng.random(pr_tracer) & 3;
+    if (th->tics < 1)
+        th->tics = 1;
+
+    // adjust direction
+    auto dest = actor.tracer;
+
+    if (!dest || dest->health <= 0)
+        return;
+
+    // change angle
+    Angle exact = game->pointToAngle2(actor.x, actor.y, dest->x, dest->y);
+    constexpr int TRACEANGLE = 0xc000000;
+
+    if (exact != actor.angle) {
+        if (exact - actor.angle > 0x80000000) {
+            actor.angle.m_value -= TRACEANGLE;
+            if (exact - actor.angle < 0x80000000)
+                actor.angle = exact;
+        } else {
+            actor.angle.m_value += TRACEANGLE;
+            if (exact - actor.angle > 0x80000000)
+                actor.angle = exact;
+        }
+    }
+
+    exact = actor.angle >> ANGLETOFINESHIFT;
+    actor.momx = Fixed::mul(actor.info->m_speed, game->m_fineCosine[exact]);
+    actor.momy = Fixed::mul(actor.info->m_speed, game->m_fineSine[exact]);
+
+    // change slope
+    Fixed dist = approxDistance(dest->x - actor.x, dest->y - actor.y);
+
+    dist = dist / actor.info->m_speed;
+
+    if (dist < 1)
+        dist = 1;
+
+    Fixed slope = (dest->z + 40 * FRACUNIT - actor.z) / dist;
+
+    if (slope < actor.momz)
+        actor.momz -= FRACUNIT / 8;
+    else
+        actor.momz += FRACUNIT / 8;
+}
+
+void Mobj::headAttack(Mobj& actor) {
+    static int atkResolve1[] = {50, 150};
+    static int atkResolve2[] = {150, 200};
+
+    Game* game = actor.m_game;
+    auto& map = actor.m_game->m_map;
+
+    // Ice ball     (close 20% : far 60%)
+    // Fire column  (close 40% : far 20%)
+    // Whirlwind    (close 40% : far 20%)
+    // Distance threshold = 8 cells
+
+    auto target = actor.target;
+    if (target == NULL)
+        return;
+
+    faceTarget(actor);
+
+    if (actor.checkMeleeRange()) {
+        int damage = game->isHeretic() ? game->m_rng.hitDice(6) : (game->m_rng.random(pr_headattack) % 6 + 1) * 10;
+        target->dealDamage(&actor, &actor, damage);
+        return;
+    }
+
+    if (!game->isHeretic()) {
+        actor.spawnMissile(target.get(), MT_HEADSHOT);
+        return;
+    }
+
+    int dist = approxDistance(actor.x - target->x, actor.y - target->y) > 8 * 64 * FRACUNIT;
+    int randAttack = game->m_rng.random(pr_heretic);
+    if (randAttack < atkResolve1[dist]) { // Ice ball
+        actor.spawnMissile(target.get(), HERETIC_MT_HEADFX1);
+        // S_StartMobjSound(actor, heretic_sfx_hedat2);
+    } else if (randAttack < atkResolve2[dist]) { // Fire column
+        auto baseFire = actor.spawnMissile(target.get(), HERETIC_MT_HEADFX3);
+        if (baseFire != nullptr) {
+            baseFire->setState(HERETIC_S_HEADFX3_4); // Don't grow
+            for (size_t i = 0; i < 5; i++) {
+                auto fire = game->m_playManager.spawnMobj(baseFire->x, baseFire->y, baseFire->z, HERETIC_MT_HEADFX3);
+                // if (i == 0) {
+                //     S_StartMobjSound(actor, heretic_sfx_hedat1);
+                // }
+                fire->target = baseFire->target;
+                fire->angle = baseFire->angle;
+                fire->momx = baseFire->momx;
+                fire->momy = baseFire->momy;
+                fire->momz = baseFire->momz;
+                fire->damage = 0;
+                fire->health = (i + 1) * 2;
+                fire->checkMissileSpawn();
+            }
+        }
+    } else { // Whirlwind
+        auto mo = actor.spawnMissile(target.get(), HERETIC_MT_WHIRLWIND);
+        if (mo != nullptr) {
+            mo->z -= 32 * FRACUNIT;
+            mo->special1.m = target;
+            mo->special2.i = 50; // Timer for active sound
+            mo->health = 20 * TICRATE; // Duration
+            // S_StartMobjSound(actor, heretic_sfx_hedat3);
+        }
+    }
+}
+
+void Mobj::cyberAttack(Mobj& actor) {
+    Game* game = actor.m_game;
+    auto& map = actor.m_game->m_map;
+    if (!actor.target)
+        return;
+    faceTarget(actor);
+    actor.spawnMissile(actor.target.get(), MT_ROCKET);
+}
+
+void Mobj::bruisAttack(Mobj& actor) {
+    if (!actor.target)
+        return;
+    Game* game = actor.m_game;
+    auto& map = actor.m_game->m_map;
+
+    if (actor.checkMeleeRange()) {
+        int damage;
+        // S_StartMobjSound(actor, sfx_claw);
+        damage = (game->m_rng.random(pr_bruisattack) % 8 + 1) * 10;
+        actor.target->dealDamage(&actor, &actor, damage);
+        return;
+    }
+    actor.spawnMissile(actor.target.get(), MT_BRUISERSHOT); // launch a missile
+}
+
+void Mobj::skelMissile(Mobj& actor) {
+    if (!actor.target)
+        return;
+    Game* game = actor.m_game;
+    auto& map = actor.m_game->m_map;
+
+    faceTarget(actor);
+    actor.z += 16 * FRACUNIT; // so missile spawns higher
+    auto mo = actor.spawnMissile(actor.target.get(), MT_TRACER);
+    actor.z -= 16 * FRACUNIT; // back to normal
+
+    mo->x += mo->momx;
+    mo->y += mo->momy;
+    mo->tracer = actor.target;
+}
+
+void Mobj::skelWhoosh(Mobj& actor) {
+    if (!actor.target)
+        return;
+    faceTarget(actor);
+    // S_StartMobjSound(actor, sfx_skeswg);
+}
+
+void Mobj::skelFist(Mobj& actor) {
+    if (!actor.target)
+        return;
+    Game* game = actor.m_game;
+    auto& map = actor.m_game->m_map;
+
+    faceTarget(actor);
+    if (actor.checkMeleeRange()) {
+        int damage = ((game->m_rng.random(pr_skelfist) % 10) + 1) * 6;
+        // S_StartMobjSound(actor, sfx_skepch);
+        actor.target->dealDamage(&actor, &actor, damage);
+    }
+}
+
+void Mobj::vileAttack(Mobj& actor) {
+    if (!actor.target)
+        return;
+    Game* game = actor.m_game;
+    auto& map = actor.m_game->m_map;
+
+    faceTarget(actor);
+
+    if (!map.checkSight(&actor, actor.target.get()))
+        return;
+
+    // S_StartMobjSound(actor, sfx_barexp);
+    actor.target->dealDamage(&actor, &actor, 20);
+    actor.target->momz = 1000 * FRACUNIT / actor.target->info->m_mass;
+
+    int an = actor.angle >> ANGLETOFINESHIFT;
+
+    auto fire = actor.tracer;
+
+    if (!fire)
+        return;
+
+    // move the fire between the vile and the player
+    fire->x = actor.target->x - Fixed::mul(24 * FRACUNIT, game->m_fineCosine[an]);
+    fire->y = actor.target->y - Fixed::mul(24 * FRACUNIT, game->m_fineSine[an]);
+    map.radiusAttack(fire.get(), &actor, 70, 70, BF_DAMAGESOURCE | BF_HORIZONTAL);
+}
+
+constexpr int FATSPREAD = ANG90 / 8;
+
+void Mobj::fatRaise(Mobj& actor) {
+    faceTarget(actor);
+    // S_StartMobjSound(actor, sfx_manatk);
+}
+
+void Mobj::fatAttack1(Mobj& actor) {
+    if (!actor.target)
+        return;
+
+    Game* game = actor.m_game;
+
+    faceTarget(actor);
+
+    // Change direction  to ...
+    actor.angle.m_value += FATSPREAD;
+    auto target = Mobj::substNullMobj(actor.target, game);
+    actor.spawnMissile(target.get(), MT_FATSHOT);
+
+    auto mo = actor.spawnMissile(target.get(), MT_FATSHOT);
+    mo->angle.m_value += FATSPREAD;
+    int an = mo->angle >> ANGLETOFINESHIFT;
+    mo->momx = Fixed::mul(mo->info->m_speed, game->m_fineCosine[an]);
+    mo->momy = Fixed::mul(mo->info->m_speed, game->m_fineSine[an]);
+}
+
+void Mobj::fatAttack2(Mobj& actor) {
+    if (!actor.target)
+        return;
+
+    Game* game = actor.m_game;
+
+    faceTarget(actor);
+
+    // Now here choose opposite deviation.
+    actor.angle.m_value -= FATSPREAD;
+    auto target = Mobj::substNullMobj(actor.target, game);
+    actor.spawnMissile(target.get(), MT_FATSHOT);
+
+    auto mo = actor.spawnMissile(target.get(), MT_FATSHOT);
+    mo->angle.m_value -= FATSPREAD * 2;
+    int an = mo->angle >> ANGLETOFINESHIFT;
+    mo->momx = Fixed::mul(mo->info->m_speed, game->m_fineCosine[an]);
+    mo->momy = Fixed::mul(mo->info->m_speed, game->m_fineSine[an]);
+}
+
+void Mobj::fatAttack3(Mobj& actor) {
+    if (!actor.target)
+        return;
+
+    Game* game = actor.m_game;
+
+    faceTarget(actor);
+    auto target = Mobj::substNullMobj(actor.target, game);
+
+    auto mo = actor.spawnMissile(target.get(), MT_FATSHOT);
+    mo->angle.m_value -= FATSPREAD / 2;
+    int an = mo->angle >> ANGLETOFINESHIFT;
+    mo->momx = Fixed::mul(mo->info->m_speed, game->m_fineCosine[an]);
+    mo->momy = Fixed::mul(mo->info->m_speed, game->m_fineSine[an]);
+
+    mo = actor.spawnMissile(target.get(), MT_FATSHOT);
+    mo->angle.m_value += FATSPREAD / 2;
+    an = mo->angle >> ANGLETOFINESHIFT;
+    mo->momx = Fixed::mul(mo->info->m_speed, game->m_fineCosine[an]);
+    mo->momy = Fixed::mul(mo->info->m_speed, game->m_fineSine[an]);
+}
+
+constexpr int SKULLSPEED = 20 * FRACUNIT;
+
+void Mobj::skullAttack(Mobj& actor) {
+    if (!actor.target)
+        return;
+    Game* game = actor.m_game;
+
+    auto dest = actor.target;
+    actor.flags |= MF_SKULLFLY;
+
+    // S_StartMobjSound(actor, actor.info->attacksound);
+    faceTarget(actor);
+    Angle an = actor.angle >> ANGLETOFINESHIFT;
+    actor.momx = Fixed::mul(SKULLSPEED, game->m_fineCosine[an]);
+    actor.momy = Fixed::mul(SKULLSPEED, game->m_fineSine[an]);
+    int dist = approxDistance(dest->x - actor.x, dest->y - actor.y);
+    dist = dist / SKULLSPEED;
+
+    if (dist < 1)
+        dist = 1;
+    actor.momz = (dest->z + (dest->height >> 1) - actor.z) / dist;
+}
+
+void Mobj::betaSkullAttack(Mobj& actor) {
+    Game* game = actor.m_game;
+
+    if (game->m_compLevel < mbf_compatibility)
+        return;
+
+    if (!actor.target || actor.target->type == MT_SKULL)
+        return;
+
+    // S_StartMobjSound(actor, actor.info->attacksound);
+    faceTarget(actor);
+    int damage = (game->m_rng.random(pr_skullfly) % 8 + 1) * actor.info->m_damage;
+    actor.target->dealDamage(&actor, &actor, damage);
+}
+
+void Mobj::stop(Mobj& actor) {
+    if (actor.m_game->m_compLevel < mbf_compatibility)
+        return;
+
+    actor.momx = actor.momy = actor.momz = 0;
+}
+
+void Mobj::painShootSkull(Angle angle) {
+    Fixed x, y, z;
+
+    auto& map = this->m_game->m_map;
+
+    // The original code checked for 20 skulls on the level,            // phares
+    // and wouldn't spit another one if there were. If not in           // phares
+    // compatibility mode, we remove the limit.                         // phares
+    // phares
+    if (m_game->m_comp[comp_pain]) /* killough 10/98: compatibility-optioned */
+    {
+        // count total number of skulls currently on the level
+        int count = 0;
+        for (auto& thinker : m_game->m_playManager.m_thinkers[th_all]) {
+            if (auto mobj = dyn_cast<Mobj>(thinker)) {
+                if (mobj->type == MT_SKULL) {
+                    count++;
+                }
+            }
+        }
+        if (count > 20) // phares
+            return; // phares
+    }
+
+    // okay, there's room for another one
+
+    Angle an = angle >> ANGLETOFINESHIFT;
+
+    int prestep = 4 * FRACUNIT + 3 * (this->info->m_radius + m_game->m_mobjInfo[MT_SKULL].m_radius) / 2;
+
+    x = this->x + Fixed::mul(prestep, m_game->m_fineCosine[an]);
+    y = this->y + Fixed::mul(prestep, m_game->m_fineSine[an]);
+    z = this->z + 8 * FRACUNIT;
+
+    std::shared_ptr<Mobj> newmobj;
+
+    if (m_game->m_comp[comp_skull]) /* killough 9/98: compatibility-optioned */
+        newmobj = m_game->m_playManager.spawnMobj(x, y, z, MT_SKULL); // phares
+    else //   V
+    {
+        // Check whether the Lost Soul is being fired through a 1-sided
+        // wall or an impassible line, or a "monsters can't cross" line.
+        // If it is, then we don't allow the spawn. This is a bug fix, but
+        // it should be considered an enhancement, since it may disturb
+        // existing demos, so don't do it in compatibility mode.
+
+        if (map.checkSides(this, x, y))
+            return;
+
+        newmobj = m_game->m_playManager.spawnMobj(x, y, z, MT_SKULL);
+
+        // Check to see if the new Lost Soul's z value is above the
+        // ceiling of its new sector, or below the floor. If so, kill it.
+
+        if ((newmobj->z > (newmobj->subsector->sector->ceilingheight - newmobj->height)) ||
+            (newmobj->z < newmobj->subsector->sector->floorheight)) {
+            // kill it immediately
+            newmobj->dealDamage(this, this, 10000);
+            return; //   ^
+        } //   |
+    } // phares
+
+    /* killough 7/20/98: PEs shoot lost souls with the same friendliness */
+    newmobj->flags = (newmobj->flags & ~MF_FRIEND) | (this->flags & MF_FRIEND);
+
+    /* killough 8/29/98: add to appropriate thread */
+    m_game->m_playManager.updateThinkerClass(newmobj);
+
+    // Check for movements.
+    // killough 3/15/98: don't jump over dropoffs:
+
+    if (!map.tryMove(newmobj.get(), newmobj->x, newmobj->y, false)) {
+        // kill it immediately
+        newmobj->dealDamage(this, this, 10000);
+        return;
+    }
+
+    newmobj->target = this->target;
+    skullAttack(*newmobj.get());
+}
+
+void Mobj::painAttack(Mobj& actor) {
+    if (!actor.target)
+        return;
+    faceTarget(actor);
+    actor.painShootSkull(actor.angle);
+}
+
+void Mobj::painDie(Mobj& actor) {
+    fall(actor);
+    actor.painShootSkull(actor.angle + ANG90);
+    actor.painShootSkull(actor.angle + ANG180);
+    actor.painShootSkull(actor.angle + ANG270);
+}
+
+void Mobj::hoof(Mobj& mo) {
+    // S_StartMobjSound(mo, sfx_hoof);
+    chase(mo);
+}
+
+void Mobj::metal(Mobj& mo) {
+    // S_StartMobjSound(mo, sfx_metal);
+    chase(mo);
+}
+
+void Mobj::babyMetal(Mobj& mo) {
+    // S_StartMobjSound(mo, sfx_bspwlk);
+    chase(mo);
 }
 
 }

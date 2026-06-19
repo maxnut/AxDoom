@@ -128,6 +128,7 @@ public:
     Player(Player* reborn) : Mobj(*reborn) {}
 
     void playerThink(); // separate function because it needs to run before any thinker
+    void deathThink();
     void kill(Mobj* source) override;
     void dealDamagePlayer(Mobj* inflictor, Mobj* source, int& damage);
     void setupPsprites();
@@ -168,7 +169,7 @@ public:
     bool giveAmmo(AmmoType type, int ammo);
     bool giveWeapon(WeaponType weapon, bool dropped);
 
-    std::shared_ptr<Mobj> spawnMissile(MobjType type);
+    std::shared_ptr<Mobj> spawnPlayerMissile(MobjType type);
 
     Angle getPitch() const;
 
@@ -189,6 +190,9 @@ public:
     PSP_FN(gunFlash);
     PSP_FN(fireMissile);
     PSP_FN(fireBFG);
+    PSP_FN(saw);
+    PSP_FN(firePlasma);
+    PSP_FN(bfgSpray);
 
 #undef PSP_FN
 

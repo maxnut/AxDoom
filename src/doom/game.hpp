@@ -199,6 +199,7 @@ public:
     int m_demoVer = 0;
     int m_helperThing = -1; // TODO dehacked
     int m_distFriend = 128;
+    int m_fuzzyAimShift = 0;
     int m_thrustFactor;
     int m_bloodSplatterShift;
     int m_bloodSplatterWeight;

@@ -17,6 +17,9 @@ public:
 
     Buffer& getSceneConstants() { return m_sceneConstants; }
 
+private:
+    uint32_t getPalette();
+
 public:
     std::unique_ptr<DoomForwardPass> m_pass = nullptr;
 

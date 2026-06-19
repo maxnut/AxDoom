@@ -73,6 +73,10 @@ void Game::loadMap(const wad::Map& map) {
 
     assert(m_playerInfo[m_consolePlayer].m_player);
     assert(m_playerInfo[m_displayPlayer].m_player);
+
+    if(!hasDemoCompatibility() && !hasMBFFeatures()) {
+        m_boomBaseTic = m_gameTic;
+    }
 }
 
 DoomGame::DoomGame() {
@@ -131,6 +135,7 @@ DoomGame::DoomGame() {
     m_mtBlood = MT_BLOOD;
     m_mtSkullPop = MT_NULL;
     m_jump = 8;
+    m_fuzzyAimShift = 20;
     m_doorNormal = DoorType::normal;
     m_doorOpen = DoorType::openDoor;
     m_doorRaiseIn5Mins = DoorType::waitRaiseDoor;

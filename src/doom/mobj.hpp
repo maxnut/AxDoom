@@ -4,6 +4,7 @@
 #include "doom/info.hpp"
 #include "doom/map_types.hpp"
 #include "doom/play/thinker.hpp"
+#include "sounds.hpp"
 #include <list>
 #include <memory>
 #include <vector>
@@ -31,6 +32,7 @@ public:
     int getFriction(int* frictionFactor);
     int hitFloor();
     int isUnderDamage() const;
+    int faceMobj(Mobj* target, Angle* delta);
 
     bool isAlive() const;
     bool isSentient() const;
@@ -55,6 +57,7 @@ public:
     bool checkMissileRange();
     bool helpFriend();
     bool checkMissileSpawn();
+    bool healCorpse(int radius, Statenum healstate, SfxEnum healsound);
 
     void linkFromPosition();
     void unlinkFromPosition();
@@ -62,21 +65,58 @@ public:
     void XYMovement();
     void ZMovement();
     void floorBounceMissile();
-    void faceTarget();
     void doNewChaseDir(Fixed deltax, Fixed deltay);
     void newChaseDir();
     void explodeMissile();
+    void painShootSkull(Angle angle);
+
+    std::shared_ptr<Mobj> spawnMissile(Mobj* dest, MobjType type);
 
     static std::shared_ptr<Mobj> ref(Mobj* mobj) { return mobj ? cast<Mobj>(mobj->shared_from_this()) : nullptr; }
 
     static std::shared_ptr<Mobj> substNullMobj(std::shared_ptr<Mobj> mobj, Game* game);
-    static void scream(Mobj& mobj);
-    static void pain(Mobj& mobj);
-    static void fall(Mobj& mobj);
-    static void faceTarget(Mobj& mobj);
-    static void look(Mobj& mobj);
-    static void chase(Mobj& mobj);
-    static void explode(Mobj& mobj);
+    static void noiseAlert(Mobj* target, Mobj* emitter);
+    static void scream(Mobj& actor);
+    static void pain(Mobj& actor);
+    static void fall(Mobj& actor);
+    static void faceTarget(Mobj& actor);
+    static void look(Mobj& actor);
+    static void chase(Mobj& actor);
+    static void explode(Mobj& actor);
+    static void posAttack(Mobj& actor);
+    static void sPosAttack(Mobj& actor);
+    static void cPosAttack(Mobj& actor);
+    static void cPosRefire(Mobj& actor);
+    static void spidRefire(Mobj& actor);
+    static void bspiAttack(Mobj& actor);
+    static void troopAttack(Mobj& actor);
+    static void sargAttack(Mobj& actor);
+    static void bfgSpray(Mobj& actor);
+    static void vileChase(Mobj& actor);
+    static void fire(Mobj& actor);
+    static void vileTarget(Mobj& actor);
+    static void startFire(Mobj& actor);
+    static void fireCrackle(Mobj& actor);
+    static void doTracer(Mobj& actor);
+    static void headAttack(Mobj& actor);
+    static void cyberAttack(Mobj& actor);
+    static void bruisAttack(Mobj& actor);
+    static void skelMissile(Mobj& actor);
+    static void skelWhoosh(Mobj& actor);
+    static void skelFist(Mobj& actor);
+    static void vileAttack(Mobj& actor);
+    static void fatRaise(Mobj& actor);
+    static void fatAttack1(Mobj& actor);
+    static void fatAttack2(Mobj& actor);
+    static void fatAttack3(Mobj& actor);
+    static void skullAttack(Mobj& actor);
+    static void betaSkullAttack(Mobj& actor);
+    static void stop(Mobj& actor);
+    static void painAttack(Mobj& actor);
+    static void painDie(Mobj& actor);
+    static void hoof(Mobj& actor);
+    static void babyMetal(Mobj& actor); // xd
+    static void metal(Mobj& actor);
 
 public:
     Fixed x = 0, y = 0, z = 0;

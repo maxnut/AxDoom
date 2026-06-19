@@ -72,9 +72,10 @@ DoomSceneRenderer::DoomSceneRenderer(std::vector<std::shared_ptr<DoomMesh>> mesh
     desc.addBindingLayout(deviceManager->getDevice()->createBindingLayout(layoutDesc));
     desc.setInputLayout(inputLayout).setVertexShader(m_vs->getHandle()).setPixelShader(m_ps->getHandle());
 
-    m_gPipeline = deviceManager->getDevice()->createGraphicsPipeline(desc, App::get()->getRenderer()->getFramebuffer()->getFramebufferInfo());
+    m_gPipeline = deviceManager->getDevice()->createGraphicsPipeline(
+        desc, App::get()->getRenderer()->getFramebuffer()->getFramebufferInfo());
 
-    std::sort(meshes.begin(), meshes.end(), [](auto& a, auto& b){return a->getKind() < b->getKind();});
+    std::sort(meshes.begin(), meshes.end(), [](auto& a, auto& b) { return a->getKind() < b->getKind(); });
     m_renderContext.m_meshes = std::move(meshes);
 
     resize({100, 100});
@@ -136,7 +137,7 @@ void DoomSceneRenderer::draw(Camera& camera) {
     con.m_projection = camera.m_proj;
     con.m_position = camera.m_cameraPosition;
     con.m_right = camera.m_cameraRight;
-    con.m_palette = 0;
+    con.m_palette = getPalette();
     con.m_extraLight = m_doomLayer.m_game->m_playerInfo[m_doomLayer.m_game->m_displayPlayer].m_player->extralight << 4;
     m_sceneConstants.write(cmd, &con);
 
@@ -152,4 +153,61 @@ void DoomSceneRenderer::draw(Camera& camera) {
     state.viewport.addViewportAndScissorRect(fb->getFramebufferInfo().getViewport());
     state.framebuffer = fb;
     utils::drawFullScreenQuad(cmd, state);
+}
+
+uint32_t DoomSceneRenderer::getPalette() {
+    using namespace doom;
+    // Palette indices.
+    // For damage/bonus red-/gold-shifts
+    constexpr int STARTREDPALS = 1;
+    constexpr int STARTBONUSPALS = 9;
+    constexpr int NUMREDPALS = 8;
+    constexpr int NUMBONUSPALS = 4;
+    // Radiation suit, green shift.
+    constexpr int RADIATIONPAL = 13;
+
+    Player* plyr = m_doomLayer.m_game->m_playerInfo[m_doomLayer.m_game->m_displayPlayer].m_player;
+    uint32_t palette = 0;
+    // int cnt = dsda_PainPalette() ? plyr->damagecount : 0;
+    int cnt = plyr->damagecount;
+
+    // if (dsda_PowerPalette() && plyr->powers[pw_strength]) {
+    if (plyr->powers[pw_strength]) {
+        // slowly fade the berzerk out
+        int bzc = 12 - (plyr->powers[pw_strength] >> 6);
+        if (bzc > cnt)
+            cnt = bzc;
+    }
+
+    if (cnt) {
+        // In Chex Quest, the player never sees red.  Instead, the
+        // radiation suit palette is used to tint the screen green,
+        // as though the player is being covered in goo by an
+        // attacking flemoid.
+        if (m_doomLayer.m_game->m_mission == Mission::tc_chex) {
+            palette = RADIATIONPAL;
+        } else {
+            palette = (cnt + 7) >> 3;
+            if (palette >= NUMREDPALS)
+                palette = NUMREDPALS - 1;
+
+            /* cph 2006/08/06 - if in the menu, reduce the red tint - navigating to
+         * load a game can be tricky if the screen is all red */
+            // if (menuactive) TODO menu
+            //     palette >>= 1;
+
+            palette += STARTREDPALS;
+        }
+        // } else if (dsda_BonusPalette() && plyr->bonuscount) {
+    } else if (plyr->bonuscount) {
+        palette = (plyr->bonuscount + 7) >> 3;
+        if (palette >= NUMBONUSPALS)
+            palette = NUMBONUSPALS - 1;
+        palette += STARTBONUSPALS;
+        // } else if (dsda_PowerPalette() && (plyr->powers[pw_ironfeet] > 4 * 32 || plyr->powers[pw_ironfeet] & 8))
+    } else if ((plyr->powers[pw_ironfeet] > 4 * 32 || plyr->powers[pw_ironfeet] & 8)) {
+        palette = RADIATIONPAL;
+    }
+
+    return palette;
 }

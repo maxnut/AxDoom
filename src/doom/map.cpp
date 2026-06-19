@@ -4267,11 +4267,149 @@ void Map::radiusAttack(Mobj* spot, Mobj* source, int damage, int distance, int f
 
     for (int y = yl; y <= yh; y++)
         for (int x = xl; x <= xh; x++)
-            blockThingsIterator(x, y, [&](Mobj* mobj){return ITRadiusAttack(mobj);});
+            blockThingsIterator(x, y, [&](Mobj* mobj) { return ITRadiusAttack(mobj); });
 
     if (m_game->m_mapFormat->zdoom) {
         // dsda_RadiusAttackDestructibles(xl, xh, yl, yh); TODO ?
     }
+}
+
+bool Map::ITVileCheck(Mobj* thing) {
+    int maxdist;
+    bool check;
+
+    if (!(thing->flags & MF_CORPSE))
+        return true; // not a monster
+
+    if (thing->tics != -1)
+        return true; // not lying still yet
+
+    if (thing->info->m_raisestate == m_game->m_nullState)
+        return true; // monster doesn't have a raise state
+
+    maxdist = thing->info->m_radius + m_vileTryRadius;
+
+    if (std::abs(thing->x - m_vileTryX) > maxdist || std::abs(thing->y - m_vileTryY) > maxdist)
+        return true; // not actually touching
+
+    // Check to see if the radius and height are zero. If they are      // phares
+    // then this is a crushed monster that has been turned into a       //   |
+    // gib. One of the options may be to ignore this guy.               //   V
+
+    // Option 1: the original, buggy method, -> ghost (compatibility)
+    // Option 2: ressurect the monster, but not as a ghost
+    // Option 3: ignore the gib
+
+    //    if (Option3)                                                  //   ^
+    //        if ((thing->height == 0) && (thing->radius == 0))         //   |
+    //            return true;                                          // phares
+
+    m_corpseHit = thing;
+    m_corpseHit->momx = m_corpseHit->momy = 0;
+    if (m_game->m_comp[comp_vile]) // phares
+    { //   |
+        m_corpseHit->height.m_value <<= 2; //   V
+        check = checkPosition(m_corpseHit, m_corpseHit->x, m_corpseHit->y);
+        m_corpseHit->height.m_value >>= 2;
+    } else {
+        int height, radius;
+
+        height = m_corpseHit->height; // save temporarily
+        radius = m_corpseHit->radius; // save temporarily
+        m_corpseHit->height = m_corpseHit->info->m_height;
+        m_corpseHit->radius = m_corpseHit->info->m_radius;
+        m_corpseHit->flags |= MF_SOLID;
+        check = checkPosition(m_corpseHit, m_corpseHit->x, m_corpseHit->y);
+        m_corpseHit->height = height; // restore
+        m_corpseHit->radius = radius; // restore                      //   ^
+        m_corpseHit->flags &= ~MF_SOLID;
+    } //   |
+    // phares
+    if (!check)
+        return true; // doesn't fit here
+    return false; // got one, so stop checking
+}
+
+bool Map::ITCrossLine(Linedef& ld) {
+    if (!(ld.flags & ML_TWOSIDED) || (ld.flags & (ML_BLOCKING | ML_BLOCKMONSTERS)))
+        if (!(m_tmBbox[BOXLEFT] > ld.m_bbox[BOXRIGHT] || m_tmBbox[BOXRIGHT] < ld.m_bbox[BOXLEFT] ||
+              m_tmBbox[BOXTOP] < ld.m_bbox[BOXBOTTOM] || m_tmBbox[BOXBOTTOM] > ld.m_bbox[BOXTOP]))
+            if (m_game->m_mapFormat->pointOnLineSide(m_peX, m_peY, ld) !=
+                m_game->m_mapFormat->pointOnLineSide(m_lsX, m_lsY, ld))
+                return (false); // line blocks trajectory                   //   ^
+    return (true); // line doesn't block trajectory                    //   |
+}
+
+bool Map::checkSides(Mobj* actor, int x, int y) {
+    int bx, by, xl, xh, yl, yh;
+
+    m_peX = actor->x;
+    m_peY = actor->y;
+    m_lsX = x;
+    m_lsY = y;
+
+    // Here is the bounding box of the trajectory
+
+    m_tmBbox[BOXLEFT] = m_peX < x ? m_peX : x;
+    m_tmBbox[BOXRIGHT] = m_peX > x ? m_peX : x;
+    m_tmBbox[BOXTOP] = m_peY > y ? m_peY : y;
+    m_tmBbox[BOXBOTTOM] = m_peY < y ? m_peY : y;
+
+    // Determine which blocks to look in for blocking lines
+
+    xl = getSafeBlockX(m_tmBbox[BOXLEFT] - m_blockmap.m_xOrigin);
+    xh = getSafeBlockX(m_tmBbox[BOXRIGHT] - m_blockmap.m_xOrigin);
+    yl = getSafeBlockY(m_tmBbox[BOXBOTTOM] - m_blockmap.m_yOrigin);
+    yh = getSafeBlockY(m_tmBbox[BOXTOP] - m_blockmap.m_yOrigin);
+
+    // xl->xh, yl->yh determine the mapblock set to search
+
+    m_validCount++; // prevents checking same line twice
+    for (bx = xl; bx <= xh; bx++)
+        for (by = yl; by <= yh; by++)
+            if (!blockLinesIterator(bx, by, [&](Linedef& ld) { return ITCrossLine(ld); }))
+                return true; //   ^
+    return (false); //   |
+}
+
+void Map::recursiveSound(Sector* sec, int soundblocks, Mobj* soundtarget) {
+    int i;
+
+    // wake up all monsters in this sector
+    if (sec->validcount == m_validCount && sec->soundtraversed <= soundblocks + 1)
+        return; // already flooded
+
+    sec->validcount = m_validCount;
+    sec->soundtraversed = soundblocks + 1;
+    sec->soundtarget = soundtarget;
+
+    for (i = 0; i < sec->m_lines.size(); i++) {
+        Linedef* check = sec->m_lines[i];
+
+        if (!(check->flags & ML_TWOSIDED))
+            continue;
+
+        lineOpening(*check, nullptr);
+
+        if (m_lineOpening.m_range <= 0)
+            continue; // closed door
+
+        Sector* other = m_sidedefs[check->sidenum[m_sidedefs[check->sidenum[0]].sector == sec]].sector;
+
+        if (!(check->flags & ML_SOUNDBLOCK))
+            recursiveSound(other, soundblocks, soundtarget);
+        else if (!soundblocks)
+            recursiveSound(other, 1, soundtarget);
+    }
+}
+
+void Map::noiseAlert(Mobj* target, Mobj* emitter) {
+    Player* targetPlayer = dyn_cast<Player>(target);
+    if (target != nullptr && targetPlayer && (targetPlayer->cheats & CF_NOTARGET))
+        return;
+
+    m_validCount++;
+    recursiveSound(emitter->subsector->sector, 0, target);
 }
 
 }

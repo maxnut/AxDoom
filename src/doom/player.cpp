@@ -226,65 +226,50 @@ void Player::dealDamagePlayer(Mobj* inflictor, Mobj* source, int& damage) {
         return;
     }
 
-    // if(m_game->isHexen()) {
-    //     int i;
-    //     int saved;
-    //     Fixed savedPercent = pclass[pclass].auto_armor_save
-    //                             + armorpoints[ARMOR_ARMOR]
-    //                             + armorpoints[ARMOR_SHIELD]
-    //                             + armorpoints[ARMOR_HELMET]
-    //                             + armorpoints[ARMOR_AMULET];
-    //     if (savedPercent)
-    //     {                       // armor absorbed some damage
-    //         if (savedPercent > 100 * FRACUNIT)
-    //         {
-    //         savedPercent = 100 * FRACUNIT;
-    //         }
-    //         for (i = 0; i < NUMARMOR; i++)
-    //         {
-    //         if (armorpoints[i])
-    //         {
-    //             armorpoints[i] -= FixedDiv(
-    //             Fixed::mul(damage << FRACBITS, pclass[pclass].armor_increment[i]),
-    //             300 * FRACUNIT
-    //             );
-    //             if (armorpoints[i] < 2 * FRACUNIT)
-    //             {
-    //             armorpoints[i] = 0;
-    //             }
-    //         }
-    //         }
-    //         saved = FixedDiv(
-    //         Fixed::mul(damage << FRACBITS, savedPercent),
-    //         100 * FRACUNIT
-    //         );
-    //         if (saved > savedPercent * 2)
-    //         {
-    //         saved = savedPercent * 2;
-    //         }
-    //         damage -= saved >> FRACBITS;
-    //     }
-    // }
-    // else
-    // {
-    if (armortype) {
+    if (m_game->isHexen()) {
+        int i;
         int saved;
-
-        if (m_game->isHeretic()) {
-            saved = armortype == 1 ? (damage >> 1) : (damage >> 1) + (damage >> 2);
-        } else {
-            saved = armortype == 1 ? damage / 3 : damage / 2;
+        Fixed savedPercent = m_game->m_playerClasses[pclass].m_autoArmorSave + armorpoints[ARMOR_ARMOR] +
+            armorpoints[ARMOR_SHIELD] + armorpoints[ARMOR_HELMET] + armorpoints[ARMOR_AMULET];
+        if (savedPercent) { // armor absorbed some damage
+            if (savedPercent > 100 * FRACUNIT) {
+                savedPercent = 100 * FRACUNIT;
+            }
+            for (i = 0; i < NUMARMOR; i++) {
+                if (armorpoints[i]) {
+                    armorpoints[i] -=
+                        Fixed::div(Fixed::mul(damage << FRACBITS, m_game->m_playerClasses[pclass].m_armorIncrement[i]),
+                                   300 * FRACUNIT);
+                    if (armorpoints[i] < 2 * FRACUNIT) {
+                        armorpoints[i] = 0;
+                    }
+                }
+            }
+            saved = Fixed::div(Fixed::mul(damage << FRACBITS, savedPercent), 100 * FRACUNIT);
+            if (saved > savedPercent * 2) {
+                saved = savedPercent * 2;
+            }
+            damage -= saved >> FRACBITS;
         }
+    } else {
+        if (armortype) {
+            int saved;
 
-        if (armorpoints[ARMOR_ARMOR] <= saved) {
-            // armor is used up
-            saved = armorpoints[ARMOR_ARMOR];
-            armortype = 0;
+            if (m_game->isHeretic()) {
+                saved = armortype == 1 ? (damage >> 1) : (damage >> 1) + (damage >> 2);
+            } else {
+                saved = armortype == 1 ? damage / 3 : damage / 2;
+            }
+
+            if (armorpoints[ARMOR_ARMOR] <= saved) {
+                // armor is used up
+                saved = armorpoints[ARMOR_ARMOR];
+                armortype = 0;
+            }
+            armorpoints[ARMOR_ARMOR] -= saved;
+            damage -= saved;
         }
-        armorpoints[ARMOR_ARMOR] -= saved;
-        damage -= saved;
     }
-    // }
 
     // if (
     //   raven &&
@@ -602,7 +587,7 @@ void Player::playerThink() {
         worldTimer++;
 
     if (playerstate == PST_DEAD) {
-        // P_DeathThink(player);
+        deathThink();
         return;
     }
 
@@ -952,6 +937,125 @@ void Player::playerThink() {
     }
 }
 
+void Player::deathThink() {
+    constexpr unsigned int ANG5 = ANG90 / 18;
+
+    Angle angle;
+    Angle delta;
+
+    movePsprites();
+
+    // fall to the ground
+
+    m_onGround = (this->z <= this->floorz);
+    if (this->type == m_game->m_mtSkullPop || (m_game->isHexen() && this->type == HEXEN_MT_ICECHUNK)) {
+        // Flying bloody skull
+        this->viewheight = 6 * FRACUNIT;
+        this->deltaviewheight = 0;
+        if (m_onGround) {
+            if (m_game->isRaven() && !m_game->m_freeAim) {
+                if (this->lookdir < 60) {
+                    int lookDelta;
+
+                    lookDelta = (60 - this->lookdir) / 8;
+                    if (lookDelta < 1 && (m_game->m_playManager.m_levelTime & 1)) {
+                        lookDelta = 1;
+                    } else if (lookDelta > 6) {
+                        lookDelta = 6;
+                    }
+                    this->lookdir += lookDelta;
+                }
+            } else if ((int)this->pitch > -(int)ANG1 * 19) {
+                this->pitch.m_value -= ((int)ANG1 * 19 - this->pitch) / 8;
+            }
+        }
+    } else if (!(this->flags2 & MF2_ICEDAMAGE)) {
+        if (this->viewheight > 6 * FRACUNIT)
+            this->viewheight -= FRACUNIT;
+
+        if (this->viewheight < 6 * FRACUNIT)
+            this->viewheight = 6 * FRACUNIT;
+
+        this->deltaviewheight = 0;
+
+        if (m_game->m_freeAim) {
+            const int delta = (Angle)-Fixed::div(-6 * ANG1, FIXED_PI);
+
+            if ((int)this->pitch > 0) {
+                this->pitch.m_value -= delta;
+            } else if ((int)this->pitch < 0) {
+                this->pitch.m_value += delta;
+            }
+
+            if (abs((int)this->pitch) < delta) {
+                this->pitch = 0;
+            }
+        } else {
+            if (this->lookdir > 0) {
+                this->lookdir -= 6;
+            } else if (this->lookdir < 0) {
+                this->lookdir += 6;
+            }
+            if (abs(this->lookdir) < 6) {
+                this->lookdir = 0;
+            }
+        }
+    }
+
+    calcHeight();
+
+    if (this->attacker && this->attacker.get() != this) {
+        if (m_game->isHexen()) {
+            int dir = faceMobj(this->attacker.get(), &delta);
+            if (delta < ANG1 * 10) { // Looking at killer, so fade damage and poison counters
+                if (this->damagecount) {
+                    this->damagecount--;
+                }
+                if (this->poisoncount) {
+                    this->poisoncount--;
+                }
+            }
+            delta = delta / 8;
+            if (delta > ANG1 * 5) {
+                delta = ANG1 * 5;
+            }
+            if (dir) { // Turn clockwise
+                this->angle.m_value += delta;
+            } else { // Turn counter clockwise
+                this->angle.m_value -= delta;
+            }
+        } else {
+            angle = m_game->pointToAngle2(this->x, this->y, this->attacker->x, this->attacker->y);
+
+            delta = angle - this->angle;
+
+            if (delta < ANG5 || delta > (unsigned)-ANG5) {
+                // Looking at killer,
+                //  so fade damage flash down.
+
+                this->angle = angle;
+
+                if (this->damagecount)
+                    this->damagecount--;
+            } else if (delta < ANG180)
+                this->angle.m_value += ANG5;
+            else
+                this->angle.m_value -= ANG5;
+        }
+    } else if (this->damagecount || this->poisoncount) {
+        if (this->damagecount)
+            this->damagecount--;
+        else
+            this->poisoncount--;
+    }
+
+    // if (this->cmd.buttons & BT_USE) {
+    //     dsda_DeathUse(player);
+    // }
+
+    // R_SmoothPlaying_Reset(player); // e6y TODO smooth playing
+}
+
 bool Player::checkAmmo() {
     AmmoType ammo;
     int count; // Regular
@@ -1039,8 +1143,8 @@ void Player::fireWeapon() {
     }
 
     setPsprite(ps_weapon, newstate);
-    // if (hexen || !(weaponinfo[player->readyweapon].flags & WPF_SILENT))
-    //     P_NoiseAlert(player->mo, player->mo); TODO noise
+    if (m_game->isHexen() || !(m_game->m_weaponInfo[readyweapon].flags & WPF_SILENT))
+        m_game->m_map.noiseAlert(this, this);
 
     // heretic_note: does the order matter? can we move it up?
     // if (heretic) { TODO sound
@@ -1976,7 +2080,7 @@ void Player::gunFlash(Player& player, PspDef& psp) {
     player.fireSomething(0);
 }
 
-std::shared_ptr<Mobj> Player::spawnMissile(MobjType type) {
+std::shared_ptr<Mobj> Player::spawnPlayerMissile(MobjType type) {
     Fixed x, y, z;
     Aim aim;
 
@@ -2054,12 +2158,69 @@ std::shared_ptr<Mobj> Player::spawnMissile(MobjType type) {
 
 void Player::fireMissile(Player& player, PspDef& psp) {
     player.subtractAmmo(1);
-    player.spawnMissile(MT_ROCKET);
+    player.spawnPlayerMissile(MT_ROCKET);
 }
 
 void Player::fireBFG(Player& player, PspDef& psp) {
     player.subtractAmmo(player.m_game->m_bfgCells);
-    player.spawnMissile(MT_BFG);
+    player.spawnPlayerMissile(MT_BFG);
 }
+
+void Player::saw(Player& player, PspDef& psp) {
+    int slope, damage, range;
+    int t;
+
+    Game* game = player.m_game;
+    auto& map = game->m_map;
+
+    // CHECK_WEAPON_CODEPOINTER("A_Saw", player);
+
+    damage = 2 * (game->m_rng.random(pr_saw) % 10 + 1);
+    Angle angle = player.angle;
+    // killough 5/5/98: remove dependence on order of evaluation:
+    t = game->m_rng.random(pr_saw);
+    angle.m_value += (t - game->m_rng.random(pr_saw)) << 18;
+
+    // Use meleerange + 1 so that the puff doesn't skip the flash
+    range = (game->isMBF21() ? player.info->m_meleerange : MELEERANGE) + 1;
+
+    /* killough 8/2/98: make autoaiming prefer enemies */
+    if (!game->hasMBFFeatures() || (slope = map.aimLineAttack(&player, angle, range, MF_FRIEND), !map.m_lineTarget))
+        slope = map.aimLineAttack(&player, angle, range, 0);
+
+    map.lineAttack(&player, angle, range, slope, damage);
+
+    if (!map.m_lineTarget) {
+        // S_StartMobjSound(player.mo, sfx_sawful);
+        return;
+    }
+
+    // S_StartMobjSound(player.mo, sfx_sawhit);
+
+    // turn to face target
+    angle = game->pointToAngle2(player.x, player.y, map.m_lineTarget->x, map.m_lineTarget->y);
+
+    if (angle - player.angle > ANG180) {
+        if (angle - player.angle < -ANG90 / 20)
+            player.angle = angle + ANG90 / 21;
+        else
+            player.angle.m_value -= ANG90 / 20;
+    } else {
+        if (angle - player.angle > ANG90 / 20)
+            player.angle = angle - ANG90 / 21;
+        else
+            player.angle.m_value += ANG90 / 20;
+    }
+
+    player.flags |= MF_JUSTATTACKED;
+    // R_SmoothPlaying_Reset(player); // e6y
+}
+
+void Player::firePlasma(Player& player, PspDef& psp) {
+    player.subtractAmmo(1);
+    player.fireSomething(player.m_game->m_rng.random(pr_plasma) & 1);
+    player.spawnPlayerMissile(MT_PLASMA);
+}
+
 
 }
