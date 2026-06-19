@@ -18,6 +18,8 @@ void WadManager::loadIWAD(const std::string& path) {
     m_cachedTextures.clear();
     m_cachedSprites.clear();
     m_switchList.clear();
+    m_wadList.clear();
+    m_cachedAnimations.clear();
     m_colormapTexture = nullptr;
     m_palettesTexture = nullptr;
     m_textureTable = nullptr;
@@ -32,6 +34,8 @@ void WadManager::loadPWAD(const std::string& path) {
     m_cachedTextures.clear();
     m_cachedSprites.clear();
     m_switchList.clear();
+    m_wadList.clear();
+    m_cachedAnimations.clear();
     m_colormapTexture = nullptr;
     m_palettesTexture = nullptr;
     m_textureTable = nullptr;
@@ -187,6 +191,8 @@ void WadManager::clear() {
     m_cachedTextures.clear();
     m_cachedSprites.clear();
     m_switchList.clear();
+    m_wadList.clear();
+    m_cachedAnimations.clear();
     m_colormapTexture = nullptr;
     m_palettesTexture = nullptr;
     m_textureTable = nullptr;
