@@ -117,6 +117,15 @@ void DoomLayer::onInit() {
     for (auto& splitPair : walls.m_splits) {
         m_game->m_map.m_sectors[splitPair.first].m_split = splitPair.second;
     }
+
+    Renderer* r = App::get()->getRenderer();
+    auto fbi = r->getFramebuffer()->getFramebufferInfo();
+    m_viewportSize = {fbi.width, fbi.height};
+    m_resizeRequested = true;
+    r->addResizeCallback([&](glm::vec2 size) {
+        m_viewportSize = size;
+        m_resizeRequested = true;
+    });
 }
 
 void DoomLayer::update() {
@@ -231,16 +240,6 @@ void DoomLayer::gui() {
             window->setFullscreen(!window->isFullscreen());
         ImGui::End();
     }
-
-    ImGui::Begin("Viewport");
-    ImVec2 viewportSize = ImGui::GetContentRegionAvail();
-    ImGui::Image(m_sceneRenderer->getOutput().Get(), viewportSize);
-    if ((viewportSize.x != m_viewportSize.x || viewportSize.y != m_viewportSize.y) &&
-        !ImGui::IsMouseDragging(ImGuiMouseButton_Left) && viewportSize.x > 0 && viewportSize.y > 0) {
-        m_viewportSize = {viewportSize.x, viewportSize.y};
-        m_resizeRequested = true;
-    }
-    ImGui::End();
 
     // ImGui::Begin("Shape Selector");
 

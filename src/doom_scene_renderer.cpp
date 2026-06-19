@@ -72,11 +72,7 @@ DoomSceneRenderer::DoomSceneRenderer(std::vector<std::shared_ptr<DoomMesh>> mesh
     desc.addBindingLayout(deviceManager->getDevice()->createBindingLayout(layoutDesc));
     desc.setInputLayout(inputLayout).setVertexShader(m_vs->getHandle()).setPixelShader(m_ps->getHandle());
 
-    nvrhi::FramebufferInfo fbInfo;
-    fbInfo.sampleCount = 1;
-    fbInfo.sampleQuality = 0;
-    fbInfo.addColorFormat(nvrhi::Format::RGBA8_UNORM);
-    m_gPipeline = deviceManager->getDevice()->createGraphicsPipeline(desc, fbInfo);
+    m_gPipeline = deviceManager->getDevice()->createGraphicsPipeline(desc, App::get()->getRenderer()->getFramebuffer()->getFramebufferInfo());
 
     std::sort(meshes.begin(), meshes.end(), [](auto& a, auto& b){return a->getKind() < b->getKind();});
     m_renderContext.m_meshes = std::move(meshes);
@@ -105,13 +101,6 @@ void DoomSceneRenderer::resize(const glm::vec2& size) {
         .setIsRenderTarget(true)
         .enableAutomaticStateTracking(nvrhi::ResourceStates::RenderTarget)
         .setKeepInitialState(true);
-
-    texDesc.setFormat(nvrhi::Format::RGBA8_UNORM);
-    m_out = device->createTexture(texDesc);
-
-    nvrhi::FramebufferDesc fbDesc;
-    fbDesc.addColorAttachment(m_out);
-    m_fb = device->createFramebuffer(fbDesc);
 }
 
 void DoomSceneRenderer::draw(Camera& camera) {
@@ -158,8 +147,9 @@ void DoomSceneRenderer::draw(Camera& camera) {
     state.pipeline = m_gPipeline;
     state.bindings = {m_set};
 
-    nvrhi::utils::ClearColorAttachment(cmd, m_fb, 0, nvrhi::Color(0, 0, 0, 1));
-    state.viewport.addViewportAndScissorRect(m_fb->getFramebufferInfo().getViewport());
-    state.framebuffer = m_fb;
+    auto fb = App::get()->getRenderer()->getFramebuffer();
+    nvrhi::utils::ClearColorAttachment(cmd, fb, 0, nvrhi::Color(0, 0, 0, 1));
+    state.viewport.addViewportAndScissorRect(fb->getFramebufferInfo().getViewport());
+    state.framebuffer = fb;
     utils::drawFullScreenQuad(cmd, state);
 }
