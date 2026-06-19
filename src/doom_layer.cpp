@@ -85,8 +85,10 @@ void DoomLayer::onInit() {
 
     std::vector<std::shared_ptr<DoomMesh>> allMeshes;
     allMeshes.reserve(ground.size() + walls.m_walls.size());
-    for (const auto& meshRes : ground) allMeshes.push_back(meshRes.m_mesh);
-    for (const auto& meshRes : walls.m_walls) allMeshes.push_back(meshRes.m_mesh);
+    for (const auto& meshRes : ground)
+        allMeshes.push_back(meshRes.m_mesh);
+    for (const auto& meshRes : walls.m_walls)
+        allMeshes.push_back(meshRes.m_mesh);
 
     m_sceneRenderer = std::make_unique<DoomSceneRenderer>(allMeshes, *this);
     m_sceneRenderer->m_pass->createInstanceGroups(mobjs, m_game.get());
@@ -126,6 +128,20 @@ void DoomLayer::update() {
     size_t ticks = 0;
     while (m_doomAccumulator >= DOOM_DT && ticks < 5) {
         m_game->tick(m_canMove);
+
+        // Animate flats and textures globally
+        for (auto& anim : WadManager::get()->getAnimationList()) {
+            for (size_t i = 0; i < anim.m_frames.size(); i++) {
+                int pic = ((m_game->m_playManager.m_levelTime / anim.m_speed + i) % anim.m_frames.size());
+                if(pic == anim.m_previousFrames[i]) continue;
+                anim.m_previousFrames[i] = pic;
+                const LumpTexture& tex = anim.m_frames[i];
+                const LumpTexture& newTex = anim.m_frames[pic];
+                nvrhi::BindingSetItem item = nvrhi::BindingSetItem::Texture_SRV(tex.m_textureTableIndex, newTex.m_texture->getHandle());
+                App::get()->getDeviceManager()->getDevice()->writeDescriptorTable(WadManager::get()->getTextureTable(), item);
+            }
+        }
+
         m_doomAccumulator -= DOOM_DT;
         ticks++;
     }

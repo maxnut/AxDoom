@@ -18,6 +18,14 @@ struct LumpTexture {
     uint16_t m_textureTableIndex = 0;
 };
 
+struct AnimationEntry {
+    std::vector<LumpTexture> m_frames;
+    std::vector<uint32_t> m_previousFrames;
+    int m_speed = 0;
+    bool m_isTexture = false;
+    ;
+};
+
 class WadManager {
 public:
     static WadManager* get() {
@@ -36,6 +44,7 @@ public:
     std::vector<wad::Map>& getMaps();
     const std::vector<SpriteEntry>& getSprites();
     const std::vector<wad::Switch>& getSwitchList();
+    std::vector<AnimationEntry>& getAnimationList();
 
     LumpTexture getTexture(const std::string& name);
 
@@ -47,8 +56,17 @@ public:
 private:
     WadManager() = default;
 
-    std::vector<uint16_t> getTextureAsIndices(const std::string& name, size_t* outWidth = nullptr, size_t* outHeight = nullptr, std::string* outName = nullptr);
+    std::vector<uint16_t> getTextureAsIndices(const std::string& name,
+                                              size_t* outWidth = nullptr,
+                                              size_t* outHeight = nullptr,
+                                              std::string* outName = nullptr);
     std::vector<uint16_t> getTextureAsIndices(wad::Wad& source, wad::MapTexture& texture);
+
+    std::optional<AnimationEntry>
+    getAnimation(const wad::AnimDef& anim,
+                 ankerl::unordered_dense::map<std::string, const wad::MapTexture*> allTextures,
+                 ankerl::unordered_dense::map<std::string, const wad::Flat*> allFlats);
+    std::vector<wad::Wad*>& getWadList();
 
 private:
     std::optional<wad::Wad> m_iwad{};
@@ -56,6 +74,8 @@ private:
     std::unordered_map<std::string, LumpTexture> m_cachedTextures;
     std::vector<SpriteEntry> m_cachedSprites;
     std::vector<wad::Switch> m_switchList;
+    std::vector<AnimationEntry> m_cachedAnimations;
+    std::vector<wad::Wad*> m_wadList;
     std::shared_ptr<Texture> m_palettesTexture = nullptr;
     std::shared_ptr<Texture> m_colormapTexture = nullptr;
     nvrhi::DescriptorTableHandle m_spriteTable = nullptr;
