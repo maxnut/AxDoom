@@ -2318,7 +2318,7 @@ Game::AudioParams Game::computeSpatialAudio(const Mobj* listener, const SoundOri
     approx_dist = adx + ady - ((adx < ady ? adx : ady) >> 1);
 
     if (/*m_map != 8 && */ approx_dist > CLIPPING_DIST) {
-        return {baseVolume, 0.5f, 1.f};
+        return {0, 0.5f, 1.f};
     }
 
     // angle of source to listener
@@ -2401,6 +2401,7 @@ void Game::startSoundAtVolume(SoundOrigin* origin, int sfxId, int volume) {
 
     if (origin) {
         AudioParams params = computeSpatialAudio(listener, origin, volume / 127.f);
+        if(params.volume == 0) return;
         SetSoundVolume(info.data.m_sound, params.volume);
         // SetSoundPitch(info.data.m_sound, params.pitch);
         SetSoundPan(info.data.m_sound, params.pan);
