@@ -12,6 +12,7 @@ struct MobjData {
     void updateTexture(InstanceData& instance);
 
     doom::Mobj* m_mobj = nullptr;
+    float m_cachedYOffset = 0.f;
 };
 
 class InstanceGroup {

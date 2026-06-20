@@ -219,6 +219,8 @@ struct SData {
     float3 position;
     uint index;
     uint sectorIndex;
+    uint leftOffset;
+    uint topOffset;
     bool flip;
 };
 StructuredBuffer<SData> g_buf : register(t1, space1);
@@ -252,11 +254,14 @@ void VSMain(
 
     uint2 texSize;
     g_textures[NonUniformResourceIndex(data.index)].GetDimensions(texSize.x, texSize.y);
+    
+    float x = i_pos.x * texSize.x - data.leftOffset;
+    float y = i_pos.y * texSize.y + data.topOffset;
 
     float3 worldPos =
         data.position +
-        right * (i_pos.x * texSize.x) +
-        float3(0, 1, 0) * (i_pos.y * texSize.y);
+        right * x +
+        float3(0,1,0) * y;
 
     o_pos = mul(proj, mul(view, float4(worldPos, 1)));
     o_uv = data.flip ? float2(1.f - i_uv.x, i_uv.y) : i_uv;

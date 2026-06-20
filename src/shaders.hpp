@@ -43,6 +43,8 @@ struct alignas(16) InstanceData {
     glm::vec3 m_position;
     uint32_t m_textureIndex = 0;
     uint32_t m_sectorIndex = 0;
+    uint32_t m_leftOffset = 0;
+    uint32_t m_topOffset = 0;
     bool m_flip = false;
 };
 

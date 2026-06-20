@@ -17,10 +17,10 @@ InstanceGroup::InstanceGroup(Buffer sectorBuffer, doom::Game* game, nvrhi::Bindi
 
     if (!s_mesh) {
         s_mesh = std::make_shared<Mesh>();
-        s_mesh->addVertex({{-0.5f, 0.0f, 0.0f}, {0.0f, 1.0f}});
-        s_mesh->addVertex({{0.5f, 0.0f, 0.0f}, {1.0f, 1.0f}});
-        s_mesh->addVertex({{0.5f, 1.0f, 0.0f}, {1.0f, 0.0f}});
-        s_mesh->addVertex({{-0.5f, 1.0f, 0.0f}, {0.0f, 0.0f}});
+        s_mesh->addVertex({{0.f, -1.f, 0.0f}, {0.0f, 1.0f}});
+        s_mesh->addVertex({{1.f, -1.f, 0.0f}, {1.0f, 1.0f}});
+        s_mesh->addVertex({{1.f, 0.f, 0.0f}, {1.0f, 0.0f}});
+        s_mesh->addVertex({{0.f, 0.f, 0.0f}, {0.0f, 0.0f}});
         s_mesh->addIndex(2);
         s_mesh->addIndex(1);
         s_mesh->addIndex(0);
@@ -83,30 +83,31 @@ void InstanceGroup::draw(nvrhi::ICommandList* cmd, nvrhi::GraphicsState& state) 
         for (size_t i = 0; i < m_mobjs.size(); i++) {
             MobjData& entry = m_mobjs[i];
             InstanceData& data = m_instances[i];
-            data.m_position = {entry.m_mobj->x.toFloat(), entry.m_mobj->z.toFloat(), entry.m_mobj->y.toFloat()};
+            data.m_position = {entry.m_mobj->x.toFloat(), entry.m_mobj->z.toFloat() + entry.m_cachedYOffset, entry.m_mobj->y.toFloat()};
             uint32_t sIdx = entry.m_mobj->subsector ? entry.m_mobj->subsector->sector->m_sectorIndex : 0;
             data.m_sectorIndex = sIdx;
             entry.updateTexture(data);
         }
-    }
-    else if(m_mobjs.size() > 5000) {
-        const BS::multi_future<void> loopFuture = utils::getThreadPool().submit_loop(0, m_mobjs.size(), [&](const size_t i) {
-            MobjData& entry = m_mobjs[i];
-            InstanceData& data = m_instances[i];
-            data.m_position = {entry.m_mobj->x.toFloat(), entry.m_mobj->z.toFloat(), entry.m_mobj->y.toFloat()};;
-            if(glm::length2(pos - data.m_position) > 5000 * 5000) return;
-            uint32_t sIdx = entry.m_mobj->subsector ? entry.m_mobj->subsector->sector->m_sectorIndex : 0;
-            data.m_sectorIndex = sIdx;
-            entry.updateTexture(data);
-        });
+    } else if (m_mobjs.size() > 5000) {
+        const BS::multi_future<void> loopFuture =
+            utils::getThreadPool().submit_loop(0, m_mobjs.size(), [&](const size_t i) {
+                MobjData& entry = m_mobjs[i];
+                InstanceData& data = m_instances[i];
+                data.m_position = {entry.m_mobj->x.toFloat(), entry.m_mobj->z.toFloat() + entry.m_cachedYOffset, entry.m_mobj->y.toFloat()};
+                if (glm::length2(pos - data.m_position) > 5000 * 5000)
+                    return;
+                uint32_t sIdx = entry.m_mobj->subsector ? entry.m_mobj->subsector->sector->m_sectorIndex : 0;
+                data.m_sectorIndex = sIdx;
+                entry.updateTexture(data);
+            });
         loopFuture.wait();
-    }
-    else {
-        for(size_t i = 0; i < m_mobjs.size(); i++) {
+    } else {
+        for (size_t i = 0; i < m_mobjs.size(); i++) {
             MobjData& entry = m_mobjs[i];
             InstanceData& data = m_instances[i];
-            data.m_position = {entry.m_mobj->x.toFloat(), entry.m_mobj->z.toFloat(), entry.m_mobj->y.toFloat()};
-            if(glm::length2(pos - data.m_position) > 5000 * 5000) continue;
+            data.m_position = {entry.m_mobj->x.toFloat(), entry.m_mobj->z.toFloat() + entry.m_cachedYOffset, entry.m_mobj->y.toFloat()};
+            if (glm::length2(pos - data.m_position) > 5000 * 5000)
+                continue;
             uint32_t sIdx = entry.m_mobj->subsector ? entry.m_mobj->subsector->sector->m_sectorIndex : 0;
             data.m_sectorIndex = sIdx;
             entry.updateTexture(data);
@@ -141,7 +142,8 @@ void MobjData::updateTexture(InstanceData& instance) {
         doom::Fixed fy = m_mobj->y;
         // choose a different rotation based on player view
         doom::Angle rot;
-        doom::Angle ang = m_mobj->getGame()->pointToAngle2(m_mobj->getGame()->m_viewX, m_mobj->getGame()->m_viewY, fx, fy);
+        doom::Angle ang =
+            m_mobj->getGame()->pointToAngle2(m_mobj->getGame()->m_viewX, m_mobj->getGame()->m_viewY, fx, fy);
         if (frame.m_idx[0] == frame.m_idx[1]) {
             rot = (ang - m_mobj->angle + (doom::Angle)(doom::ANG45 / 2) * 9) >> 28;
         } else {
@@ -154,5 +156,19 @@ void MobjData::updateTexture(InstanceData& instance) {
         instance.m_flip = (bool)(frame.m_flip & 1);
     }
 
-    instance.m_textureIndex = idx;
+    if (idx != instance.m_textureIndex) {
+        auto& entry = WadManager::get()->getSprites()[idx];
+        instance.m_textureIndex = idx;
+        instance.m_leftOffset = entry.m_patch->m_leftOffset;
+        instance.m_topOffset = entry.m_patch->m_topOffset;
+
+        float y1 = entry.m_patch->m_topOffset;
+        float y2 = y1 - entry.m_patch->m_height;
+        if (y2 < 0 && y2 >= -10.f * 128.f &&
+            !(m_mobj->flags & (doom::MF_SPAWNCEILING | doom::MF_FLOAT | doom::MF_MISSILE | doom::MF_NOGRAVITY)) &&
+            !(m_mobj->flags & doom::MF_CORPSE && m_mobj->tics == -1)) {
+            m_cachedYOffset = -y2;
+            instance.m_position.y += m_cachedYOffset;
+        }
+    }
 }
