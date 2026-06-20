@@ -28,6 +28,10 @@ void SelectLayer::gui() {
             WadManager::get()->loadPWAD(pwad);
     }
 
+    ImGui::SameLine();
+
+    ImGui::InputInt("complevel", &m_compLevel);
+
     if(ImGui::Button("Ti setuppo sunlust")) {
         WadManager::get()->loadIWAD("Doom2.wad");
         WadManager::get()->loadPWAD("sunlust.wad");
@@ -64,7 +68,7 @@ void SelectLayer::gui() {
         for(wad::Map& map : WadManager::get()->getMaps()) {
             if(ImGui::Button(map.getId().c_str())) {
                 if(!map.isLoaded()) WadManager::get()->loadMap(map);
-                App::get()->addLayer(std::make_unique<DoomLayer>(map));
+                App::get()->addLayer(std::make_unique<DoomLayer>(map, m_compLevel));
                 App::get()->removeLayer(this);
             }
         }

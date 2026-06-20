@@ -85,7 +85,7 @@ enum {
 
 class Game {
 public:
-    Game();
+    Game(CompLevel compLevel);
 
     void tick(bool canMove);
     void loadMap(const wad::Map& map);
@@ -332,7 +332,7 @@ private:
 
 class DoomGame : public Game {
 public:
-    DoomGame();
+    DoomGame(CompLevel compLevel);
 };
 
 }

@@ -86,7 +86,7 @@ void Game::loadMap(const wad::Map& map) {
     }
 }
 
-DoomGame::DoomGame() {
+DoomGame::DoomGame(CompLevel compLevel) : Game(compLevel) {
     m_mobjInfo.reserve(DOOM_NUMMOBJTYPES);
     m_mobjTypeZero = DOOM_MT_ZERO;
     m_mapFormat = std::make_unique<DoomMapFormat>(this);
@@ -178,8 +178,8 @@ DoomGame::DoomGame() {
     reloadDefaults();
 }
 
-Game::Game()
-    : m_rng(false, *this) {
+Game::Game(CompLevel compLevel)
+    : m_rng(false, *this), m_compLevel(compLevel) {
     m_input.init(App::get()->getWindow());
 
     m_playerClasses[PCLASS_NULL] = PlayerClass{
@@ -2053,8 +2053,6 @@ void Game::checkPitch(signed int* pitch) {
 }
 
 void Game::reloadDefaults() {
-    m_compLevel = boom_202_compatibility;
-
     const Options& options = Options::getDefault(this);
 
     m_weaponRecoil = options.weapon_recoil; // weapon recoil

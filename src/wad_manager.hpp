@@ -61,6 +61,7 @@ public:
     std::shared_ptr<Texture> getColormapTexture();
     nvrhi::DescriptorTableHandle getSpriteTable();
     nvrhi::DescriptorTableHandle getTextureTable();
+    std::vector<wad::Wad*>& getWadList();
 
 private:
     WadManager() = default;
@@ -75,7 +76,6 @@ private:
     getAnimation(const wad::AnimDef& anim,
                  ankerl::unordered_dense::map<std::string, const wad::MapTexture*> allTextures,
                  ankerl::unordered_dense::map<std::string, const wad::Flat*> allFlats);
-    std::vector<wad::Wad*>& getWadList();
 
     void clearInternal();
 

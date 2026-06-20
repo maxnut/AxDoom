@@ -15,14 +15,14 @@
 #include <ankerl/unordered_dense.h>
 #include <iterator>
 
-DoomLayer::DoomLayer(const wad::Map& map)
-    : m_map(map) {}
+DoomLayer::DoomLayer(const wad::Map& map, int compLevel)
+    : m_map(map), m_compLevel(std::clamp(compLevel, 0, doom::CompLevel::MAX_COMPATIBILITY_LEVEL - 1)) {}
 
 void DoomLayer::onInit() {
     WadManager::get()->getPalettesTexture();
     WadManager::get()->getColormapTexture();
 
-    m_game = std::make_unique<doom::DoomGame>();
+    m_game = std::make_unique<doom::DoomGame>((doom::CompLevel)m_compLevel);
     m_game->loadMap(m_map);
 
     auto deviceManager = App::get()->getDeviceManager();
@@ -172,6 +172,10 @@ void DoomLayer::update() {
     }
     if (input.isKeyPressed(Key::Backslash)) {
         m_game->m_freeAim = !m_game->m_freeAim;
+    }
+    if(input.isKeyPressed(Key::Home)) {
+        App::get()->addLayer(std::make_unique<DoomLayer>(m_map, m_compLevel));
+        App::get()->removeLayer(this);
     }
 
     doom::Player* pl = m_game->m_playerInfo[m_game->m_consolePlayer].m_player;

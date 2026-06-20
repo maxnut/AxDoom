@@ -669,7 +669,7 @@ std::vector<GroundResult> Mesher::optimizeGround(std::vector<GroundResult> resul
 Graph Mesher::buildGraph(uint32_t sectorIdx) {
     Graph graph;
 
-    auto linedefs = getSectorLinedefsExcludeInner(sectorIdx);
+    auto linedefs = m_usefulLinesForSector[sectorIdx];
 
     for (const doom::Linedef* line : linedefs) {
         graph.m_list.emplace_back();
@@ -717,6 +717,10 @@ Graph Mesher::buildGraph(uint32_t sectorIdx) {
 std::vector<Shape> Mesher::detectShapes(int sectorIdx) {
     Graph graph = buildGraph(sectorIdx);
 
+    if(graph.m_list.size() <= 2) {
+        return {};
+    }
+
     for (auto& he : graph.m_list) {
         uint16_t vertex = he.m_to;
         auto& outgoing = graph.m_mapping[vertex];
@@ -735,11 +739,20 @@ std::vector<Shape> Mesher::detectShapes(int sectorIdx) {
             continue;
         Shape shape;
         HalfEdge* current = &he;
+
+        bool invalid = false;
+
         do {
-            current->m_visited = true;
             shape.m_vertices.push_back(current->m_from);
+            current->m_visited = true;
             current = &graph.m_list[current->m_next];
+            if(current->m_next == current->m_twin) {
+                invalid = true;
+                break;
+            }
         } while (current != &he);
+
+        if(invalid) continue;
 
         shape.m_aabb = {std::numeric_limits<float>::max(),
                         std::numeric_limits<float>::max(),
@@ -819,6 +832,35 @@ std::vector<std::shared_ptr<ShapeTreeNode>> Mesher::buildTrees(std::vector<Shape
 
 std::vector<GroundResult> Mesher::generateGround() {
     std::vector<GroundResult> meshes;
+
+    m_usefulLinesForSector.resize(m_map.m_sectors.size());
+
+    for (uint32_t secIdx = 0; secIdx < m_map.m_sectors.size(); secIdx++) {
+        m_usefulLinesForSector[secIdx].reserve(m_map.m_sectors[secIdx].m_lines.size());
+    }
+
+    for(auto& line : m_map.m_linedefs) {
+        doom::Sector* front = nullptr;
+        doom::Sector* back = nullptr;
+
+        if (line.sidenum[0] != -1) {
+            const doom::Sidedef& f = m_map.m_sidedefs[line.sidenum[0]];
+            front = f.sector;
+        }
+        if (line.sidenum[1] != -1) {
+            const doom::Sidedef& b = m_map.m_sidedefs[line.sidenum[1]];
+            back = b.sector;
+        }
+
+        if(front == back) continue;
+
+        if(front) {
+            m_usefulLinesForSector[front->m_sectorIndex].push_back(&line);
+        }
+        if(back) {
+            m_usefulLinesForSector[back->m_sectorIndex].push_back(&line);
+        }
+    }
 
     for (uint32_t secIdx = 0; secIdx < m_map.m_sectors.size(); secIdx++) {
         std::vector<Shape> shapes = detectShapes(secIdx);
@@ -929,39 +971,6 @@ std::vector<DoomVertex> Shape::getVertices(const doom::Map& map) const {
         ret.emplace_back(DoomVertex{{vert.m_x.toFloat(), 0, vert.m_y.toFloat()}, {}, m_sectorIdx});
     }
     return ret;
-}
-
-std::vector<const doom::Linedef*> Mesher::getSectorLinedefsExcludeInner(uint32_t sectorIdx) {
-    std::vector<const doom::Linedef*> linedefs;
-
-    for (const doom::Linedef& linedef : m_map.m_linedefs) {
-        if (isLinedefInSectorExcludeInner(linedef, sectorIdx))
-            linedefs.push_back(&linedef);
-    }
-
-    return linedefs;
-}
-
-bool Mesher::isLinedefInSectorExcludeInner(const doom::Linedef& linedef, uint32_t sectorIdx) {
-    if (linedef.sidenum[0] != -1) {
-        const doom::Sidedef& front = m_map.m_sidedefs[linedef.sidenum[0]];
-        if (front.sector->m_sectorIndex == sectorIdx) {
-            if (linedef.sidenum[1] == -1)
-                return true;
-            const doom::Sidedef& back = m_map.m_sidedefs[linedef.sidenum[1]];
-            if (back.sector->m_sectorIndex == sectorIdx)
-                return false; // don't return lines that have both sides as the sector. basically they're useless linedefs
-            return true;
-        }
-    }
-    if (linedef.sidenum[1] == -1)
-        return false;
-
-    const doom::Sidedef& back = m_map.m_sidedefs[linedef.sidenum[1]];
-
-    if (back.sector->m_sectorIndex == sectorIdx)
-        return true;
-    return false;
 }
 
 std::shared_ptr<DoomMesh> Mesher::triangulateShape(const Shape* shape, const std::vector<const Shape*>& holes) {

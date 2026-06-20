@@ -10,6 +10,7 @@
 #include <optional>
 #include <stdexcept>
 #include <string>
+#include <vector>
 
 void WadManager::loadIWAD(const std::string& path) {
     if (!std::filesystem::exists(path))

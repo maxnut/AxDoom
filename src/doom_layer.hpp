@@ -12,7 +12,7 @@ namespace wad { class Map; }
 
 class DoomLayer : public Layer {
 public:
-	DoomLayer(const wad::Map& map);
+	DoomLayer(const wad::Map& map, int compLevel);
 
 	void onInit() override;
 	void update() override;
@@ -44,4 +44,7 @@ public:
 	std::unique_ptr<DoomSceneRenderer> m_sceneRenderer = nullptr;;
 
 	static constexpr double DOOM_DT = 1.0 / 35.0;
+
+private:
+	int m_compLevel = 9;
 };

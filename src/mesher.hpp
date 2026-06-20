@@ -165,13 +165,11 @@ private:
                               std::vector<std::pair<const Shape*, std::vector<const Shape*>>>& res);
     std::shared_ptr<DoomMesh> triangulateShape(const Shape* shape, const std::vector<const Shape*>& holes);
 
-    std::vector<const doom::Linedef*> getSectorLinedefsExcludeInner(uint32_t sectorIdx);
-    bool isLinedefInSectorExcludeInner(const doom::Linedef& linedef, uint32_t sectorIdx);
-
 private:
     const doom::Map& m_map;
     ankerl::unordered_dense::map<std::string, std::shared_ptr<Texture>> m_cachedSkyboxes;
     ankerl::unordered_dense::set<uint32_t> m_movingSectors;
+    std::vector<std::vector<const doom::Linedef*>> m_usefulLinesForSector;
     Buffer m_sectorBuffer;
 
     std::shared_ptr<Shader> m_vs = nullptr, m_ps = nullptr;
