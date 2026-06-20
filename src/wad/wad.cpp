@@ -29,7 +29,8 @@ void Wad::addLumpToArray(size_t lumpEntrySize, std::vector<T>& array, size_t siz
 }
 
 Wad::Wad(const std::string& path)
-    : m_reader(path), m_path(path) {
+    : m_reader(path)
+    , m_path(path) {
     m_header = Header(m_reader);
 
     m_reader.seek(m_header.m_directoryOffset);
@@ -209,9 +210,16 @@ std::vector<uint16_t> Wad::getPatchAsIndices(const Patch& patch) {
     pixels.resize(patch.m_width * patch.m_height, 0);
 
     for (int x = 0; x < patch.m_width; x++) {
-        for (const Post& p : patch.m_posts.at(x)) {
+        int top = -1;
+        for (auto& p : patch.m_posts.at(x)) {
+            if (p.m_topDelta <= top) {
+                top += p.m_topDelta;
+            } else {
+                top = p.m_topDelta;
+            }
+
             for (int y = 0; y < p.m_paletteIndices.size(); y++) {
-                int yOffsetted = p.m_topDelta + y;
+                int yOffsetted = top + y;
 
                 uint16_t index = p.m_paletteIndices.at(y);
                 int dataIndex = (yOffsetted * patch.m_width + x);
@@ -237,7 +245,6 @@ std::vector<uint16_t> Wad::getFlatAsIndices(const Flat& flat) {
     }
     return pixels;
 }
-
 
 void Wad::determineNodeVersion(Map& map) {
     map.m_nodeVersion = NodeVersion::DefaultBspNodes;
@@ -459,9 +466,10 @@ void Wad::loadMap(Map& map) {
         m_reader.seek(map.m_rejectLump->m_pos);
         auto rejectData = m_reader.readBytes(map.m_rejectLump->m_size);
         map.m_reject.resize(rejectData.size());
-        std::transform(rejectData.begin(), rejectData.end(), map.m_reject.begin(), [](char c){return (uint8_t)c;});
+        std::transform(rejectData.begin(), rejectData.end(), map.m_reject.begin(), [](char c) { return (uint8_t)c; });
     }
-    if (map.m_blockmapLump->m_size > 0 && !(map.m_blockmapLump->m_size < 8 || (map.m_blockmapLump->m_size / 2) >= 0x10000)) {
+    if (map.m_blockmapLump->m_size > 0 &&
+        !(map.m_blockmapLump->m_size < 8 || (map.m_blockmapLump->m_size / 2) >= 0x10000)) {
         m_reader.seek(map.m_blockmapLump->m_pos);
         map.m_blockmap.read(m_reader, map.m_blockmapLump->m_size);
     }

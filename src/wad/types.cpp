@@ -255,10 +255,6 @@ void Patch::read(Reader& reader) {
 
     m_posts.resize(m_width);
 
-    for (auto& p : m_posts) {
-        p.reserve(m_height);
-    }
-
     std::vector<uint32_t> offsets;
     offsets.reserve(m_width);
 

@@ -327,6 +327,8 @@ std::vector<uint16_t> WadManager::getTextureAsIndices(wad::Wad& source, wad::Map
                         pixels[textureIndex] = pixel;
                 }
             }
+
+            break;
         }
     }
 
