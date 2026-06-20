@@ -1172,26 +1172,26 @@ void DoomMapFormat::verticalDoor(Door* door) {
             case blazeRaise:
             case genBlazeRaise:
                 door->direction = -1; // time to go back down
-                // S_StartSectorSound(door->sector, sfx_bdcls); TODO sound
+                m_game->startSectorSound(door->sector, sfx_bdcls);
                 break;
 
             case normal:
             case genRaise:
             case vld_normal:
                 door->direction = -1; // time to go back down
-                // S_StartSectorSound(door->sector, g_sfx_dorcls);
+                m_game->startSectorSound(door->sector, m_game->m_sfxDorcls);
                 break;
 
             case close30ThenOpen:
             case genCdO:
             case vld_close30ThenOpen:
                 door->direction = 1; // time to go back up
-                // S_StartSectorSound(door->sector, g_sfx_doropn);
+                m_game->startSectorSound(door->sector, m_game->m_sfxDoropn);
                 break;
 
             case genBlazeCdO:
                 door->direction = 1; // time to go back up
-                // S_StartSectorSound(door->sector, sfx_bdopn);
+                m_game->startSectorSound(door->sector, sfx_bdopn);
                 break;
 
             default:
@@ -1208,13 +1208,13 @@ void DoomMapFormat::verticalDoor(Door* door) {
             case vld_raiseIn5Mins:
                 door->direction = 1; // time to raise then
                 door->type = m_game->m_doorNormal; // door acts just like normal 1 DR door now
-                // S_StartSectorSound(door->sector, g_sfx_doropn);
+                m_game->startSectorSound(door->sector, m_game->m_sfxDoropn);
                 break;
 
             case waitCloseDoor:
                 door->direction = -1;
                 door->type = closeDoor;
-                // S_StartSectorSound(door->sector, g_sfx_dorcls);
+                m_game->startSectorSound(door->sector, m_game->m_sfxDorcls);
 
             default:
                 break;
@@ -1246,8 +1246,8 @@ void DoomMapFormat::verticalDoor(Door* door) {
                 door->sector->m_ceilingdata = nullptr; //jff 2/22/98
                 m_game->m_playManager.removeThinker(door->shared_from_this());
                 // killough 4/15/98: remove double-closing sound of blazing doors
-                // if (m_game->m_comp[comp_blazing])
-                // S_StartSectorSound(door->sector, sfx_bdcls);
+                if (m_game->m_comp[comp_blazing])
+                    m_game->startSectorSound(door->sector, sfx_bdcls);
                 break;
 
             case normal:
@@ -1262,7 +1262,7 @@ void DoomMapFormat::verticalDoor(Door* door) {
             case vld_close:
                 door->sector->m_ceilingdata = nullptr;
                 m_game->m_playManager.removeThinker(door->shared_from_this());
-                // S_StartSectorSound(door->sector, g_sfx_dorlnd);
+                m_game->startSectorSound(door->sector, m_game->m_sfxDorlnd);
                 break;
 
             // close then open doors start waiting
@@ -1304,14 +1304,14 @@ void DoomMapFormat::verticalDoor(Door* door) {
             case genBlazeRaise:
                 door->direction = 1;
                 if (!m_game->m_comp[comp_blazing]) {
-                    // S_StartSectorSound(door->sector, sfx_bdopn);
+                    m_game->startSectorSound(door->sector, sfx_bdopn);
                     break;
                 }
                 // fallthrough
 
             default: // other types bounce off the obstruction
                 door->direction = 1;
-                // S_StartSectorSound(door->sector, g_sfx_doropn);
+                m_game->startSectorSound(door->sector, m_game->m_sfxDoropn);
                 break;
             }
         }
@@ -1401,7 +1401,7 @@ void DoomMapFormat::platRaise(Plat* plat) {
         if (res == crushed && plat->crush == NO_CRUSH) {
             plat->count = plat->wait;
             plat->status = down;
-            // S_StartSectorSound(plat->sector, g_sfx_pstart);
+            m_game->startSectorSound(plat->sector, m_game->m_sfxPstart);
 
             if (m_game->hasDemoCompatibility() &&
                 (plat->type == raiseToNearestAndChange || plat->type == raiseAndChange)) {
@@ -1424,7 +1424,7 @@ void DoomMapFormat::platRaise(Plat* plat) {
                 if (plat->type != toggleUpDn) {
                     plat->count = plat->wait;
                     plat->status = waiting;
-                    // S_StartSectorSound(plat->sector, g_sfx_pstop);
+                    m_game->startSectorSound(plat->sector, m_game->m_sfxPstop);
                 } else // else go into stasis awaiting next toggle activation
                 {
                     plat->oldstatus = plat->status; //jff 3/14/98 after action wait
@@ -1459,7 +1459,7 @@ void DoomMapFormat::platRaise(Plat* plat) {
             { // is silent, instant, no waiting
                 plat->count = plat->wait;
                 plat->status = waiting;
-                // S_StartSectorSound(plat->sector, g_sfx_pstop);
+                m_game->startSectorSound(plat->sector, m_game->m_sfxPstop);
             } else // instant toggles go into stasis awaiting next activation
             {
                 plat->oldstatus = plat->status; //jff 3/14/98 after action wait
@@ -1494,7 +1494,7 @@ void DoomMapFormat::platRaise(Plat* plat) {
                 plat->status = down; // if at top, start down
 
             // make plat start sound
-            // S_StartSectorSound(plat->sector, g_sfx_pstart);
+            m_game->startSectorSound(plat->sector, m_game->m_sfxPstart);
         }
         break; //jff 1/27/98 don't pickup code added later to in_stasis
 
@@ -1544,9 +1544,9 @@ void DoomMapFormat::moveFloor(Floor* floor) {
 
     if (res == pastdest) // if destination height is reached
     {
-        // if (heretic && floor->type == buildStair) {
-        //     S_StartSectorSound(floor->sector, heretic_sfx_pstop);
-        // }
+        if (m_game->isHeretic() && floor->type == buildStair) {
+            m_game->startSectorSound(floor->sector, heretic_sfx_pstop);
+        }
 
         if (floor->type == floorBuildStair)
             floor->type = floorWaitStair;
@@ -1617,8 +1617,8 @@ void DoomMapFormat::moveFloor(Floor* floor) {
 
             // Moving floors (but not plats) in versions <= v1.2 did not
             // make floor stop sound
-            // if (m_game->m_compLevel > doom_12_compatibility)
-            //     S_StartSectorSound(floor->sector, sfx_pstop);
+            if (m_game->m_compLevel > doom_12_compatibility)
+                m_game->startSectorSound(floor->sector, sfx_pstop);
         }
     }
 }
@@ -1663,7 +1663,7 @@ void DoomMapFormat::moveCeiling(Ceiling* ceiling) {
 
             // crushers reverse direction at the top
             case silentCrushAndRaise:
-                // S_StartSectorSound(ceiling->sector, sfx_pstop); TODO sound
+                m_game->startSectorSound(ceiling->sector, sfx_pstop);
                 // fallthrough
             case genSilentCrusher:
             case genCrusher:
@@ -1675,8 +1675,8 @@ void DoomMapFormat::moveCeiling(Ceiling* ceiling) {
             case ceilCrushAndRaise:
                 ceiling->direction = -1;
                 ceiling->speed = ceiling->oldspeed;
-                // if (ceiling->silent == 1)
-                //     S_StartSectorSound(ceiling->sector, sfx_pstop);
+                if (ceiling->silent == 1)
+                    m_game->startSectorSound(ceiling->sector, sfx_pstop);
                 break;
 
             default:
@@ -1715,7 +1715,7 @@ void DoomMapFormat::moveCeiling(Ceiling* ceiling) {
             // make platform stop at bottom of all crusher strokes
             // except generalized ones, reset speed, start back up
             case silentCrushAndRaise:
-                // S_StartSectorSound(ceiling->sector, sfx_pstop);
+                m_game->startSectorSound(ceiling->sector, sfx_pstop);
                 // fallthrough
             case crushAndRaise:
                 ceiling->speed = CEILSPEED;
@@ -1748,8 +1748,8 @@ void DoomMapFormat::moveCeiling(Ceiling* ceiling) {
             case ceilCrushRaiseAndStay:
                 ceiling->speed = ceiling->speed2;
                 ceiling->direction = 1;
-                // if (ceiling->silent == 1)
-                //     S_StartSectorSound(ceiling->sector, sfx_pstop);
+                if (ceiling->silent == 1)
+                    m_game->startSectorSound(ceiling->sector, sfx_pstop);
                 break;
 
             default:

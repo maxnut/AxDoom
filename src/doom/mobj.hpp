@@ -16,7 +16,7 @@ struct Specialval {
     std::shared_ptr<Mobj> m = nullptr;
 };
 
-class Mobj : public Thinker {
+class Mobj : public Thinker, public SoundOrigin {
 public:
     Mobj(Game* game) : Thinker(game) {}
 
@@ -26,6 +26,10 @@ public:
 
     Fixed getGravity() const;
     Fixed avoidDropoff();
+
+    Fixed getX() const override { return x; }
+    Fixed getY() const override { return y; }
+    Fixed getZ() const override { return z; }
 
     int getSpawnHealth() const;
     int getFloorType() const;
@@ -69,6 +73,7 @@ public:
     void newChaseDir();
     void explodeMissile();
     void painShootSkull(Angle angle);
+    void startSound(int sfxId);
 
     std::shared_ptr<Mobj> spawnMissile(Mobj* dest, MobjType type);
 
@@ -77,6 +82,7 @@ public:
     static std::shared_ptr<Mobj> substNullMobj(std::shared_ptr<Mobj> mobj, Game* game);
     static void noiseAlert(Mobj* target, Mobj* emitter);
     static void scream(Mobj& actor);
+    static void xScream(Mobj& actor);
     static void pain(Mobj& actor);
     static void fall(Mobj& actor);
     static void faceTarget(Mobj& actor);
@@ -117,6 +123,12 @@ public:
     static void hoof(Mobj& actor);
     static void babyMetal(Mobj& actor); // xd
     static void metal(Mobj& actor);
+    static void playerScream(Mobj& actor);
+    static void vileStart(Mobj& actor);
+    static void keenDie(Mobj& actor);
+    static void die(Mobj& actor);
+    static void detonate(Mobj& actor);
+    static void mushroom(Mobj& actor);
 
 public:
     Fixed x = 0, y = 0, z = 0;

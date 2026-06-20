@@ -4,9 +4,11 @@
 #include "doom/info.hpp"
 #include "doom/items.hpp"
 #include "doom/map_format.hpp"
+#include "doom/sounds.hpp"
 #include "doom/specials.hpp"
 #include "doom/type.hpp"
 #include "engine/core/app.hpp"
+#include "glm/geometric.hpp"
 #include "options.hpp"
 #include "wad_manager.hpp"
 #include <format>
@@ -65,7 +67,7 @@ void Game::loadMap(const wad::Map& map) {
     }
 
     m_playManager.buildMobjThingIDList();
-    
+
     m_map.mapEnd();
 
     m_dirtyHeightSectors.reserve(m_map.m_sectors.size() / 2);
@@ -74,7 +76,12 @@ void Game::loadMap(const wad::Map& map) {
     assert(m_playerInfo[m_consolePlayer].m_player);
     assert(m_playerInfo[m_displayPlayer].m_player);
 
-    if(!hasDemoCompatibility() && !hasMBFFeatures()) {
+    for(auto& p : m_playerInfo) {
+        if(!p.m_player) continue;
+        p.m_player->playerHealth = p.m_player->health;
+    }
+
+    if (!hasDemoCompatibility() && !hasMBFFeatures()) {
         m_boomBaseTic = m_gameTic;
     }
 }
@@ -88,6 +95,7 @@ DoomGame::DoomGame() {
     m_spritenames = std::span<const char*>(g_doomSpritenames);
     m_weaponInfo = std::span<WeaponInfo>(g_doomWeaponInfo);
     m_skillInfos = std::span<SkillInfo>(g_doomSkillInfos);
+    m_sfx = std::span<SfxInfo>(g_doomSfx, DOOM_NUMSFX);
     m_skillInfo = m_skillInfos[3];
 
     for (auto& doomInfo : g_doomMobjInfo) {
@@ -127,6 +135,24 @@ DoomGame::DoomGame() {
     m_wpFist = wp_fist;
     m_wpChainsaw = wp_chainsaw;
     m_nullState = S_NULL;
+    m_sfxSawup = sfx_sawup;
+    m_sfxTelept = sfx_telept;
+    m_sfxStnmov = sfx_stnmov;
+    m_sfxStnmovPlats = sfx_stnmov;
+    m_sfxSwtchn = sfx_swtchn;
+    m_sfxSwtchx = sfx_swtchx;
+    m_sfxDorcls = sfx_dorcls;
+    m_sfxDoropn = sfx_doropn;
+    m_sfxDorlnd = sfx_dorcls;
+    m_sfxPstart = sfx_pstart;
+    m_sfxPstop = sfx_pstop;
+    m_sfxItemup = sfx_itemup;
+    m_sfxPistol = sfx_pistol;
+    m_sfxOof = sfx_oof;
+    m_sfxMenu = sfx_pstop;
+    m_sfxSecret = sfx_secret;
+    m_sfxRevive = sfx_slop;
+    m_sfxConsole = sfx_radio;
     m_thrustFactor = 100;
     m_skyFlatName = "F_SKY1";
     m_mtPlayer = MT_PLAYER;
@@ -141,6 +167,7 @@ DoomGame::DoomGame() {
     m_doorRaiseIn5Mins = DoorType::waitRaiseDoor;
 
     initSpriteDefs();
+    initSounds();
 
     m_playerClasses[PCLASS_NULL].m_normalState = S_PLAY;
     m_playerClasses[PCLASS_NULL].m_runState = S_PLAY_RUN1;
@@ -1857,6 +1884,17 @@ void Game::initSpriteDefs() {
     }
 }
 
+void Game::initSounds() {
+    for (auto& info : m_sfx) {
+        if (!info.name)
+            continue;
+        auto opt = WadManager::get()->getSound(info.name);
+        if (!opt)
+            continue;
+        info.data = *opt;
+    }
+}
+
 int Game::getPlayerID(Player* player) {
     if (!player)
         return -1;
@@ -2257,6 +2295,121 @@ void Game::e6yCompatibility() {
             break;
         }
     }
+}
+
+Game::AudioParams Game::computeSpatialAudio(const Mobj* listener, const SoundOrigin* source, float baseVolume) {
+    AudioParams out;
+    Fixed approx_dist;
+    Fixed adx;
+    Fixed ady;
+    Angle angle;
+
+    constexpr int CLIPPING_DIST = 1200 * 0x10000;
+    constexpr int STEREO_SWING = 96 * 0x10000;
+    constexpr int CLOSE_DIST = 160 * 0x10000;
+    constexpr int ATTENUATOR = (CLIPPING_DIST - CLOSE_DIST) >> FRACBITS;
+
+    // calculate the distance to sound origin
+    //  and clip it if necessary
+    adx = abs(listener->x - source->getX());
+    ady = abs(listener->y - source->getY());
+
+    // From _GG1_ p.428. Appox. eucledian distance fast.
+    approx_dist = adx + ady - ((adx < ady ? adx : ady) >> 1);
+
+    if (/*m_map != 8 && */ approx_dist > CLIPPING_DIST) {
+        return {baseVolume, 0.5f, 1.f};
+    }
+
+    // angle of source to listener
+    angle = pointToAngle2(listener->x, listener->y, source->getX(), source->getY());
+
+    if (angle > listener->angle)
+        angle = angle - listener->angle;
+    else
+        angle = angle + (0xffffffff - listener->angle);
+
+    angle.m_value >>= ANGLETOFINESHIFT;
+
+    // stereo separation
+    int sep = 128 - (Fixed::mul(STEREO_SWING, m_fineSine[angle]) >> FRACBITS);
+    float pan = (sep - 32.0f) / (224.0f - 32.0f);
+    out.pan = 1.f - std::clamp(pan, 0.0f, 1.0f);
+
+    // volume calculation
+    if (approx_dist < CLOSE_DIST) {
+        out.volume = baseVolume;
+    } /*else if (gamemap == 8) {
+        if (approx_dist > S_CLIPPING_DIST)
+            approx_dist = S_CLIPPING_DIST;
+
+        *vol = 15 + ((snd_SfxVolume - 15) * ((S_CLIPPING_DIST - approx_dist) >> FRACBITS)) / S_ATTENUATOR;
+    } */
+    else {
+        // distance effect
+        float volume = (baseVolume * ((CLIPPING_DIST - approx_dist) >> FRACBITS)) / ATTENUATOR;
+        out.volume = volume;
+    }
+
+    if(source->getX() == m_playerInfo[m_displayPlayer].m_player->x && source->getY() == m_playerInfo[m_displayPlayer].m_player->y) {
+        out.pan = 0.5f;
+    }
+
+    return out;
+}
+
+Mobj* Game::getSoundListener() {
+    static std::shared_ptr<Mobj> dummy = std::make_shared<Mobj>(this);
+
+    if (m_playerInfo[m_displayPlayer].m_player) {
+        return m_playerInfo[m_displayPlayer].m_player;
+    }
+    return dummy.get();
+}
+
+void Game::startSound(SoundOrigin* origin, int sfxId) {
+    startSoundAtVolume(origin, sfxId, isRaven() ? 127 : 80);
+}
+
+void Game::startLineSound(Linedef* line, SoundOrigin* origin, int sfxId) {
+    if(line && line->frontsector && line->frontsector->flags & SECF_SILENT) {
+        return;
+    }
+    startSound(origin, sfxId);
+}
+
+void Game::startSectorSound(Sector* sector, int sfxId){
+    if(sector->flags & SECF_SILENT) {
+        return;
+    }
+
+    startSound(&sector->soundorg, sfxId);
+}
+
+void Game::startVoidSound(int sfxId) {
+    startSoundAtVolume(nullptr, sfxId, isRaven() ? 127 : 80);
+}
+
+void Game::startSoundAtVolume(SoundOrigin* origin, int sfxId, int volume) {
+    sfxId &= ~PICKUP_SOUND;
+
+    if (sfxId == sfx_None)
+        return;
+
+    Mobj* listener = getSoundListener();
+    SfxInfo& info = m_sfx[sfxId];
+
+    if (origin) {
+        AudioParams params = computeSpatialAudio(listener, origin, volume / 127.f);
+        SetSoundVolume(info.data.m_sound, params.volume);
+        // SetSoundPitch(info.data.m_sound, params.pitch);
+        SetSoundPan(info.data.m_sound, params.pan);
+    } else {
+        SetSoundVolume(info.data.m_sound, volume / 127.f);
+        // SetSoundPitch(info.data.m_sound, 1);
+        SetSoundPan(info.data.m_sound, 0.5f);
+    }
+    App::get()->getAudio().playSound(info.data.m_sound);
 }
 
 }

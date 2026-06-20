@@ -3,6 +3,7 @@
 #include "engine/render/texture.hpp"
 #include "nvrhi/nvrhi.h"
 #include "wad/wad.hpp"
+#include "raudio/raudio.h"
 
 #include <optional>
 
@@ -26,6 +27,13 @@ struct AnimationEntry {
     ;
 };
 
+struct SoundEntry {
+    SoundEntry() = default;
+    SoundEntry(const wad::Sound& sound);
+
+    Sound m_sound{};
+};
+
 class WadManager {
 public:
     static WadManager* get() {
@@ -47,6 +55,7 @@ public:
     std::vector<AnimationEntry>& getAnimationList();
 
     LumpTexture getTexture(const std::string& name);
+    std::optional<SoundEntry> getSound(const std::string& name);
 
     std::shared_ptr<Texture> getPalettesTexture();
     std::shared_ptr<Texture> getColormapTexture();
@@ -68,10 +77,13 @@ private:
                  ankerl::unordered_dense::map<std::string, const wad::Flat*> allFlats);
     std::vector<wad::Wad*>& getWadList();
 
+    void clearInternal();
+
 private:
     std::optional<wad::Wad> m_iwad{};
     std::vector<wad::Wad> m_pwads{};
     std::unordered_map<std::string, LumpTexture> m_cachedTextures;
+    std::unordered_map<std::string, SoundEntry> m_cachedSounds;
     std::vector<SpriteEntry> m_cachedSprites;
     std::vector<wad::Switch> m_switchList;
     std::vector<AnimationEntry> m_cachedAnimations;

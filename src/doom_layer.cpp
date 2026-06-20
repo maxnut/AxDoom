@@ -142,12 +142,15 @@ void DoomLayer::update() {
         for (auto& anim : WadManager::get()->getAnimationList()) {
             for (size_t i = 0; i < anim.m_frames.size(); i++) {
                 int pic = ((m_game->m_playManager.m_levelTime / anim.m_speed + i) % anim.m_frames.size());
-                if(pic == anim.m_previousFrames[i]) continue;
+                if (pic == anim.m_previousFrames[i])
+                    continue;
                 anim.m_previousFrames[i] = pic;
                 const LumpTexture& tex = anim.m_frames[i];
                 const LumpTexture& newTex = anim.m_frames[pic];
-                nvrhi::BindingSetItem item = nvrhi::BindingSetItem::Texture_SRV(tex.m_textureTableIndex, newTex.m_texture->getHandle());
-                App::get()->getDeviceManager()->getDevice()->writeDescriptorTable(WadManager::get()->getTextureTable(), item);
+                nvrhi::BindingSetItem item =
+                    nvrhi::BindingSetItem::Texture_SRV(tex.m_textureTableIndex, newTex.m_texture->getHandle());
+                App::get()->getDeviceManager()->getDevice()->writeDescriptorTable(WadManager::get()->getTextureTable(),
+                                                                                  item);
             }
         }
 
@@ -241,59 +244,52 @@ void DoomLayer::gui() {
         ImGui::End();
     }
 
-    // ImGui::Begin("Shape Selector");
+    const doom::Player* p = m_game->m_playerInfo[m_game->m_displayPlayer].m_player;
 
-    // if (ImGui::TreeNode("Shapes")) {
+    if (p && ImGui::Begin("HUD")) {
+        ImGui::TextColored(ImVec4(0.0f, 1.0f, 0.0f, 1.0f), "HP %d%%", p->health);
 
-    //     for (size_t i = 0; i < m_shapes.size(); ++i) {
-    //         auto& shapes = m_shapes[i];
+        ImGui::SameLine();
 
-    //         std::string groupLabel = std::format("Group {} ({} shapes)", i, shapes.size());
+        ImGui::TextColored(ImVec4(0.0f, 0.7f, 1.0f, 1.0f), "ARM %d%%", p->armorpoints[0]);
 
-    //         bool treeNodeOpen = ImGui::TreeNode(groupLabel.c_str());
-    //         if(ImGui::IsItemHovered() && shapes.size() < 100) {
-    //             for(auto& shape : shapes) m_mapCanvas.addShapeToDraw(&shape);
-    //         }
-    //         if(treeNodeOpen) {
+        if (ImGui::BeginTable("ammo", 2)) {
+            ImGui::TableNextRow();
+            ImGui::TableNextColumn();
+            ImGui::Text("Bullets");
+            ImGui::TableNextColumn();
+            ImGui::Text("%d", p->ammo[doom::am_clip]);
 
-    //             ImGuiListClipper clipper;
-    //             clipper.Begin(static_cast<int>(shapes.size()));
+            ImGui::TableNextRow();
+            ImGui::TableNextColumn();
+            ImGui::Text("Shells");
+            ImGui::TableNextColumn();
+            ImGui::Text("%d", p->ammo[doom::am_shell]);
 
-    //             while (clipper.Step()) {
-    //                 for (int j = clipper.DisplayStart; j < clipper.DisplayEnd; ++j) {
+            ImGui::TableNextRow();
+            ImGui::TableNextColumn();
+            ImGui::Text("Rockets");
+            ImGui::TableNextColumn();
+            ImGui::Text("%d", p->ammo[doom::am_misl]);
 
-    //                     auto* shape = &shapes[j];
+            ImGui::TableNextRow();
+            ImGui::TableNextColumn();
+            ImGui::Text("Cells");
+            ImGui::TableNextColumn();
+            ImGui::Text("%d", p->ammo[doom::am_cell]);
 
-    //                     bool selected = (m_selectedShape == shape);
+            ImGui::EndTable();
+        }
 
-    //                     std::string label =
-    //                         "Shape " + std::to_string(j);
-
-    //                     ImGuiTreeNodeFlags flags =
-    //                         ImGuiTreeNodeFlags_Leaf |
-    //                         ImGuiTreeNodeFlags_NoTreePushOnOpen;
-
-    //                     if (selected) {
-    //                         flags |= ImGuiTreeNodeFlags_Selected;
-    //                         m_mapCanvas.addShapeToDraw(shape);
-    //                     }
-
-    //                     ImGui::TreeNodeEx(label.c_str(), flags);
-
-    //                     if (ImGui::IsItemClicked()) {
-    //                         m_selectedShape = shape;
-    //                     }
-    //                 }
-    //             }
-
-    //             ImGui::TreePop();
-    //         }
-    //     }
-
-    //     ImGui::TreePop();
-    // }
-
-    // ImGui::End();
+        ImGui::Text("Keys:");
+        if (p->cards[doom::it_bluecard])
+            ImGui::SameLine(), ImGui::TextColored({0, 0, 1, 1}, "[B]");
+        if (p->cards[doom::it_yellowcard])
+            ImGui::SameLine(), ImGui::TextColored({1, 1, 0, 1}, "[Y]");
+        if (p->cards[doom::it_redcard])
+            ImGui::SameLine(), ImGui::TextColored({1, 0, 0, 1}, "[R]");
+    }
+    ImGui::End();
 }
 
 void DoomLayer::updateWallHeigts() {

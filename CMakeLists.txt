@@ -79,6 +79,7 @@ FetchContent_MakeAvailable(zlib)
 file(GLOB_RECURSE sources
     src/*.cpp
     include/spirv-reflect/spirv_reflect.c
+    include/raudio/raudio.c
     ${imgui_SOURCE_DIR}/imgui_demo.cpp
     ${imgui_SOURCE_DIR}/imgui_draw.cpp
     ${imgui_SOURCE_DIR}/imgui_tables.cpp
@@ -92,6 +93,7 @@ add_executable(dsda++
 
 target_compile_definitions(dsda++ PRIVATE NVRHI_WITH_VULKAN=1 UUID_SYSTEM_GENERATOR=1)
 target_compile_definitions(dsda++ PRIVATE USE_VK=1 VULKAN_HPP_DISPATCH_LOADER_DYNAMIC=1)
+target_compile_definitions(dsda++ PRIVATE RAUDIO_STANDALONE SUPPORT_MODULE_RAUDIO)
 target_compile_definitions(dsda++ PUBLIC GLM_ENABLE_EXPERIMENTAL=1)
 target_compile_definitions(nvrhi PRIVATE USE_VK=1 VULKAN_HPP_DISPATCH_LOADER_DYNAMIC=1)
 target_compile_definitions(nvrhi_vk PRIVATE USE_VK=1 VULKAN_HPP_DISPATCH_LOADER_DYNAMIC=1)

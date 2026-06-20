@@ -992,8 +992,8 @@ bool Map::ITCheckThing(Mobj* thing) {
                 damage = ((m_game->m_rng.random(pr_mbf21) & 3) + 2) * m_tmThing->info->m_damage;
                 if (!(thing->flags & MF_NOBLOOD))
                     m_game->m_playManager.spawnBlood(m_tmThing->x, m_tmThing->y, m_tmThing->z, damage, thing);
-                // if (m_tmthing->info->m_ripsound)
-                //     S_StartMobjSound(m_tmthing, m_tmthing->info->ripsound);
+                if (m_tmThing->info->m_ripsound)
+                    m_tmThing->startSound(m_tmThing->info->m_ripsound);
             }
 
             thing->dealDamage(m_tmThing, m_tmThing->target.get(), damage);
@@ -2072,7 +2072,7 @@ void Map::hitSlideLine(Linedef& ld) {
         if (icyFloor && (std::abs(m_tmYMove) > std::abs(m_tmXMove))) {
             m_tmXMove.m_value /= 2; // absorb half the momentum
             m_tmYMove = -m_tmYMove / 2;
-            // S_StartMobjSound(slidemo,sfx_oof); TODO start mobj sound // oooff!
+            m_slideMo->startSound(sfx_oof);
         } else {
             m_tmYMove = 0; // no more movement in the Y direction
         }
@@ -2083,9 +2083,8 @@ void Map::hitSlideLine(Linedef& ld) {
         if (icyFloor && (std::abs(m_tmXMove) > std::abs(m_tmYMove))) {
             m_tmXMove = -m_tmXMove / 2; // absorb half the momentum
             m_tmYMove.m_value /= 2;
-            // S_StartMobjSound(slidemo,sfx_oof); // oooff!  TODO start mobj sound                    //   ^
-        } //   |
-        else { // phares
+            m_slideMo->startSound(sfx_oof);
+        } else { // phares
             m_tmXMove = 0; // no more movement in the X direction
         }
         return;
@@ -2115,7 +2114,7 @@ void Map::hitSlideLine(Linedef& ld) {
     if (icyFloor && (deltaangle > ANG45) && (deltaangle < ANG90 + ANG45)) {
         moveangle = lineangle - deltaangle;
         movelen.m_value /= 2; // absorb
-        // S_StartMobjSound(slidemo,sfx_oof); // oooff! TODO start mobj sound
+        m_slideMo->startSound(sfx_oof);
         moveangle.m_value >>= ANGLETOFINESHIFT;
         m_tmXMove = Fixed::mul(movelen, m_game->m_fineCosine[moveangle]);
         m_tmYMove = Fixed::mul(movelen, m_game->m_fineSine[moveangle]);
@@ -2697,10 +2696,11 @@ void Map::useLines(Player* player) {
     //
     // This added test makes the "oof" sound work on 2s lines -- killough:
 
-    pathTraverse(x1, y1, x2, y2, PT_ADDLINES, [&](Intercept& i) { return PTRUseTraverse(i); });
-    // if (P_PathTraverse(x1, y1, x2, y2, PT_ADDLINES, PTR_UseTraverse)) TODO sounds
-    // if (!m_game->m_comp[comp_sound] && !P_PathTraverse(x1, y1, x2, y2, PT_ADDLINES, PTR_NoWayTraverse))
-    //     S_StartSound(usething, sfx_noway);
+    if (pathTraverse(x1, y1, x2, y2, PT_ADDLINES, [&](Intercept& i) { return PTRUseTraverse(i); })) {
+        if (!m_game->m_comp[comp_sound] &&
+            !pathTraverse(x1, y1, x2, y2, PT_ADDLINES, [&](Intercept& in) { return PTRNoWayTraverse(in); }))
+            m_game->startSound(m_useThing, sfx_noway);
+    }
 }
 
 bool Map::PTRUseTraverse(Intercept& in) {
@@ -4410,6 +4410,20 @@ void Map::noiseAlert(Mobj* target, Mobj* emitter) {
 
     m_validCount++;
     recursiveSound(emitter->subsector->sector, 0, target);
+}
+
+bool Map::PTRNoWayTraverse(Intercept& in) {
+    Linedef* ld = in.m_d.line;
+    // This linedef
+    return ld->special ||
+        !( // Ignore specials
+               ld->flags & ML_BLOCKING ||
+               ( // Always blocking
+                   lineOpening(*ld, nullptr), // Find openings
+                   m_lineOpening.m_range <= 0 || // No opening
+                       m_lineOpening.m_bottom > m_useThing->z + 24 * FRACUNIT || // Too high it blocks
+                       m_lineOpening.m_top < m_useThing->z + m_useThing->height // Too low it blocks
+                   ));
 }
 
 }

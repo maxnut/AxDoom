@@ -6,6 +6,8 @@
 #include "doom/game.hpp"
 #include "doom/math.hpp"
 #include "doom/play/map.hpp"
+#include "doom/sounds.hpp"
+#include "engine/core/app.hpp"
 #include "sounds.hpp"
 
 static const int g_recoilValues[] = {
@@ -47,8 +49,8 @@ void Player::bringUpWeapon() {
         pendingweapon = readyweapon;
     }
 
-    // if (pendingweapon == g_wp_chainsaw)
-    //     S_StartMobjSound(mo, g_sfx_sawup);
+    if (pendingweapon == m_game->m_wpChainsaw)
+        startSound(m_game->m_sfxSawup);
 
     // if (pendingweapon >= NUMWEAPONS)
     //     lprintf(LO_WARN, "P_BringUpWeapon: weaponinfo overrun has occurred.\n");
@@ -280,6 +282,10 @@ void Player::dealDamagePlayer(Mobj* inflictor, Mobj* source, int& damage) {
     // {                       // Try to use some inventory health
     //   P_AutoUseHealth(player, damage - health + 1);
     // }
+
+    playerHealth -= damage; // mirror mobj health here for Dave
+    if (playerHealth < 0)
+        playerHealth = 0;
 
     attacker = Mobj::ref(source);
     damagecount += damage; // add damage after armor / invuln
@@ -1380,7 +1386,7 @@ void Player::doRefire(Player& player, PspDef& psp) {
 void Player::firePistol(Player& player, PspDef& psp) {
     // CHECK_WEAPON_CODEPOINTER("A_FirePistol", player);
 
-    // S_StartMobjSound(player->mo, sfx_pistol); TODO sound
+    player.startSound(sfx_pistol);
 
     player.setState(S_PLAY_ATK2);
     player.subtractAmmo(1);
@@ -1393,7 +1399,7 @@ void Player::firePistol(Player& player, PspDef& psp) {
 void Player::fireShotgun(Player& player, PspDef& psp) {
     //   CHECK_WEAPON_CODEPOINTER("A_FireShotgun", player);
 
-    //   S_StartMobjSound(player->mo, sfx_shotgn); TODO sound
+    player.startSound(sfx_shotgn);
     player.setState(S_PLAY_ATK2);
 
     player.subtractAmmo(1);
@@ -1406,7 +1412,7 @@ void Player::fireShotgun(Player& player, PspDef& psp) {
 void Player::fireShotgun2(Player& player, PspDef& psp) {
     // CHECK_WEAPON_CODEPOINTER("A_FireShotgun2", player);
 
-    // S_StartMobjSound(player->mo, sfx_dshtgn); TODO sound
+    player.startSound(sfx_dshtgn);
     player.setState(S_PLAY_ATK2);
     player.subtractAmmo(2);
     player.fireSomething(0); // phares
@@ -1432,8 +1438,8 @@ void Player::fireCGun(Player& player, PspDef& psp) {
 
     has_ammo = player.ammo[player.m_game->m_weaponInfo[player.readyweapon].ammo] || player.cheats & CF_INFINITE_AMMO;
 
-    //   if (has_ammo || m_game->m_comp[comp_sound])
-    //     S_StartMobjSound(player.mo, sfx_pistol); TODO sound
+    if (has_ammo || player.m_game->m_comp[comp_sound])
+        player.startSound(sfx_pistol);
 
     if (!has_ammo)
         return;
@@ -1491,14 +1497,14 @@ bool Player::giveBody(int num) {
     if (morphTics) {
         max = MAXMORPHHEALTH;
     }
-    if (health >= max) {
+    if (playerHealth >= max) {
         return (false);
     }
     playerHealth += healthIncrease(num);
     if (health > max) {
-        health = max;
+        playerHealth = max;
     }
-    health = health;
+    health = playerHealth;
     return true;
 }
 
@@ -1688,10 +1694,10 @@ bool Player::giveWeapon(WeaponType weapon, bool dropped) {
         /* cph 20028/10 - for old-school DM addicts, allow old behavior
        * where only consoleplayer's pickup sounds are heard */
         // displayplayer, not consoleplayer, for viewing multiplayer demos
-        // if (!m_game->m_comp[comp_sound])
-        //     S_StartSound(mo, sfx_wpnup | PICKUP_SOUND); // killough 4/25/98 TODO sound
-        // else if (player == &players[displayplayer])
-        //     S_StartVoidSound(sfx_wpnup | PICKUP_SOUND);
+        if (!m_game->m_comp[comp_sound])
+            m_game->startSound(this, sfx_wpnup | PICKUP_SOUND); // killough 4/25/98 TODO sound
+        else if (this == m_game->m_playerInfo[m_game->m_displayPlayer].m_player)
+            m_game->startVoidSound(sfx_wpnup | PICKUP_SOUND);
         return false;
     }
 
@@ -2052,10 +2058,10 @@ void Player::touchSpecialThing(Mobj* special) {
     /* cph 20028/10 - for old-school DM addicts, allow old behavior
    * where only consoleplayer's pickup sounds are heard */
     // displayplayer, not consoleplayer, for viewing multiplayer demos
-    // if (!m_game->m_comp[comp_sound])
-    //     S_StartSound(mo, sound | PICKUP_SOUND); // killough 4/25/98
-    // else if (player == &players[displayplayer]) TODO sound
-    //     S_StartVoidSound(sound | PICKUP_SOUND);
+    if (!m_game->m_comp[comp_sound])
+        m_game->startSound(this, sound | PICKUP_SOUND); // killough 4/25/98
+    else if (this == m_game->m_playerInfo[m_game->m_displayPlayer].m_player)
+        m_game->startVoidSound(sound | PICKUP_SOUND);
 }
 
 void Player::resetAfterTeleport() {
@@ -2114,9 +2120,8 @@ std::shared_ptr<Mobj> Player::spawnPlayerMissile(MobjType type) {
     // heretic global MissileMobj
     m_game->m_missileMobj = th.get();
 
-    // TODO sound
-    // if (!m_game->isHexen() && th->info->m_seesound)
-    //     S_StartMobjSound(th, th->info->seesound);
+    if (!m_game->isHexen() && th->info->m_seesound)
+        th->startSound(th->info->m_seesound);
 
     th->target = Mobj::ref(this);
     th->angle = aim.m_angle;
@@ -2191,11 +2196,11 @@ void Player::saw(Player& player, PspDef& psp) {
     map.lineAttack(&player, angle, range, slope, damage);
 
     if (!map.m_lineTarget) {
-        // S_StartMobjSound(player.mo, sfx_sawful);
+        player.startSound(sfx_sawful);
         return;
     }
 
-    // S_StartMobjSound(player.mo, sfx_sawhit);
+    player.startSound(sfx_sawhit);
 
     // turn to face target
     angle = game->pointToAngle2(player.x, player.y, map.m_lineTarget->x, map.m_lineTarget->y);
@@ -2222,5 +2227,113 @@ void Player::firePlasma(Player& player, PspDef& psp) {
     player.spawnPlayerMissile(MT_PLASMA);
 }
 
+void Player::punch(Player& player, PspDef& psp) {
+    Angle angle;
+    int t, slope, damage, range;
+
+    Game* game = player.m_game;
+
+    // CHECK_WEAPON_CODEPOINTER("A_Punch", player);
+
+    damage = (game->m_rng.random(pr_punch) % 10 + 1) << 1;
+
+    if (player.powers[pw_strength])
+        damage *= 10;
+
+    angle = player.angle;
+
+    // killough 5/5/98: remove dependence on order of evaluation:
+    t = game->m_rng.random(pr_punchangle);
+    angle.m_value += (t - game->m_rng.random(pr_punchangle)) << 18;
+
+    range = (game->isMBF21() ? player.info->m_meleerange : MELEERANGE);
+
+    /* killough 8/2/98: make autoaiming prefer enemies */
+    if (!game->hasMBFFeatures() ||
+        (slope = game->m_map.aimLineAttack(&player, angle, range, MF_FRIEND), !game->m_map.m_lineTarget))
+        slope = game->m_map.aimLineAttack(&player, angle, range, 0);
+
+    game->m_map.lineAttack(&player, angle, range, slope, damage);
+
+    if (!game->m_map.m_lineTarget)
+        return;
+
+    player.startSound(sfx_punch);
+
+    // turn to face target
+
+    player.angle = game->pointToAngle2(player.x, player.y, game->m_map.m_lineTarget->x, game->m_map.m_lineTarget->y);
+    // R_SmoothPlaying_Reset(player); // e6y
+}
+
+void Player::openShotgun2(Player& player, PspDef& psp) {
+    player.startSound(sfx_dbopn);
+}
+
+void Player::loadShotgun2(Player& player, PspDef& psp) {
+    player.startSound(sfx_dbload);
+}
+
+void Player::closeShotgun2(Player& player, PspDef& psp) {
+    player.startSound(sfx_dbcls);
+    doRefire(player, psp);
+}
+
+void Player::bfgSound(Player& player, PspDef& psp) {
+    player.startSound(sfx_bfg);
+}
+
+void Player::fireOldBFG(Player& player, PspDef& psp) {
+    int type = MT_PLASMA1;
+
+    Game* game = player.m_game;
+    auto& map = game->m_map;
+
+    if (game->m_compLevel < mbf_compatibility)
+        return;
+
+    // CHECK_WEAPON_CODEPOINTER("A_FireOldBFG", player);
+
+    if (game->m_weaponRecoil && !(player.flags & MF_NOCLIP))
+        player.forwardThrust(ANG180 + player.angle, 512 * g_recoilValues[wp_plasma]);
+
+    player.subtractAmmo(1);
+
+    player.extralight = 2;
+
+    do {
+        Mobj* mo = &player;
+        Angle an = mo->angle;
+        Angle an1 = ((game->m_rng.random(pr_bfg) & 127) - 64) * (ANG90 / 768) + an;
+        Angle an2 = ((game->m_rng.random(pr_bfg) & 127) - 64) * (ANG90 / 640) + ANG90;
+        int autoaim = 0;
+
+        if (autoaim /* || !beta_emulation*/) {
+            // killough 8/2/98: make autoaiming prefer enemies
+            uint64_t mask = game->hasMBFFeatures() ? MF_FRIEND : 0;
+            Fixed slope;
+            do {
+                slope = map.aimLineAttack(mo, an, 16 * 64 * FRACUNIT, mask);
+                if (!map.m_lineTarget)
+                    slope = map.aimLineAttack(mo, an.m_value += 1 << 26, 16 * 64 * FRACUNIT, mask);
+                if (!map.m_lineTarget)
+                    slope = map.aimLineAttack(mo, an.m_value -= 2 << 26, 16 * 64 * FRACUNIT, mask);
+                if (!map.m_lineTarget)
+                    slope = 0, an = mo->angle;
+            } while (mask && (mask = 0, !map.m_lineTarget)); // killough 8/2/98
+            an1.m_value += an - mo->angle;
+            an2.m_value += game->m_tanToAngle[slope >> DBITS];
+        }
+
+        auto th = game->m_playManager.spawnMobj(
+            mo->x, mo->y, mo->z + 62 * FRACUNIT - player.psprites[ps_weapon].sy, (MobjType)type);
+        th->target = Mobj::ref(mo);
+        th->angle = an1;
+        th->momx = game->m_fineCosine[an1 >> ANGLETOFINESHIFT] * 25;
+        th->momy = game->m_fineSine[an1 >> ANGLETOFINESHIFT] * 25;
+        th->momz = game->m_fineTangent[an2 >> ANGLETOFINESHIFT] * 25;
+        th->checkMissileSpawn();
+    } while ((type != MT_PLASMA2) && (type = MT_PLASMA2)); //killough: obfuscated!
+}
 
 }

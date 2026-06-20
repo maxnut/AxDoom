@@ -102,6 +102,7 @@ public:
     const ankerl::unordered_dense::map<std::string, Patch>& getPatches() const { return m_patches; }
     const ankerl::unordered_dense::map<std::string, Flat>& getFlats() const { return m_flats; }
     const std::vector<std::pair<LumpEntry*, Patch*>>& getSprites() const { return m_sprites; }
+    const ankerl::unordered_dense::map<std::string, Sound>& getSounds() const { return m_sounds; }
     const std::vector<Switch>& getSwitches() const { return m_switches; }
     const std::vector<AnimDef>& getAnimations() const { return m_animations; }
     const std::string& getPath() const { return m_path; }
@@ -141,6 +142,7 @@ private:
     std::vector<Switch> m_switches;
     std::vector<AnimDef> m_animations;
     std::vector<std::pair<LumpEntry*, Patch*>> m_sprites;
+    ankerl::unordered_dense::map<std::string, Sound> m_sounds;
     ankerl::unordered_dense::map<std::string, Patch> m_patches;
     ankerl::unordered_dense::map<std::string, Flat> m_flats;
     ankerl::unordered_dense::map<std::string, size_t> m_foundCount;

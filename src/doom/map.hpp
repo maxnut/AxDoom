@@ -101,6 +101,7 @@ private:
     bool PTRAimTraverse(Intercept& intercept);
     bool PTRShootTraverse(Intercept& intercept);
     bool PTRSightTraverse(Intercept& intercept);
+    bool PTRNoWayTraverse(Intercept& intercept);
     bool ITCheckThing(Mobj* thing);
     bool ITStompThing(Mobj* thing);
     bool getMidTexturePosition(const Linedef& line, int sideno, Fixed& top, Fixed& bottom);

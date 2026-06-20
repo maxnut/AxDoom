@@ -193,6 +193,12 @@ public:
     PSP_FN(saw);
     PSP_FN(firePlasma);
     PSP_FN(bfgSpray);
+    PSP_FN(punch);
+    PSP_FN(openShotgun2);
+    PSP_FN(loadShotgun2);
+    PSP_FN(closeShotgun2);
+    PSP_FN(bfgSound);
+    PSP_FN(fireOldBFG);
 
 #undef PSP_FN
 

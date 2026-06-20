@@ -108,6 +108,8 @@ Wad::Wad(const std::string& path)
             } else if (Flat::checkValid(lumpEntry, m_reader)) {
                 Flat flat(m_reader);
                 m_flats.insert({lumpEntry.m_name, flat});
+            } else if (Sound::checkValid(lumpEntry, m_reader)) {
+                m_sounds.insert({lumpEntry.m_name, Sound(m_reader)});
             }
         }
     }

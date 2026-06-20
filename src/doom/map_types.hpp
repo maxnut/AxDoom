@@ -4,6 +4,7 @@
 #include "doom/defs.hpp"
 #include "doom/angle.hpp"
 #include "doom/play/thinker.hpp"
+#include "doom/sounds.hpp"
 #include "engine/render/mesh.hpp"
 #include "engine/render/texture.hpp"
 #include "split.hpp"
@@ -29,7 +30,11 @@ struct Vertex {
     uint32_t m_index = 0;
 };
 
-struct DegenMobj {
+struct DegenMobj : public SoundOrigin {
+    Fixed getX() const override { return m_x; }
+    Fixed getY() const override { return m_y; }
+    Fixed getZ() const override { return m_z; }
+
     Fixed m_x = 0, m_y = 0, m_z = 0;
 };
 
@@ -271,6 +276,7 @@ using LineFlags = unsigned int;
 using RFlags = byte;
 
 struct Linedef {
+    Linedef() = default;
     Linedef(const wad::Linedef& linedef, Map& map);
 
     Vertex *v1 = nullptr, *v2 = nullptr; // Vertices, from v1 to v2.

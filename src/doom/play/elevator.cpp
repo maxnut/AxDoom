@@ -35,7 +35,7 @@ void Elevator::think() {
         p.removeThinker(shared_from_this()); // remove elevator from actives
 
         // make floor stop sound
-        // S_StartSectorSound(sector, sfx_pstop);
+        m_game->startSectorSound(sector, sfx_pstop);
     }
 }
 

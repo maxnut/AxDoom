@@ -458,4 +458,36 @@ void AnimDef::read(Reader& reader) {
     m_speed = reader.readInt();
 }
 
+Sound::Sound(Reader& reader) {
+    read(reader);
+}
+
+void Sound::read(Reader& reader) {
+    m_format = reader.readUShort();
+    m_sampleRate = reader.readUShort();
+    m_sampleCount = reader.readUInt();
+    // reader.seek((size_t)reader.position() + 16);
+    m_samples.resize(m_sampleCount);
+    reader.readBytes(reinterpret_cast<char*>(m_samples.data()), m_sampleCount);
+    // reader.seek((size_t)reader.position() + 16);
+}
+
+bool Sound::checkValid(LumpEntry& lump, Reader& reader) {
+    auto initialPosition = reader.position();
+    if(lump.m_size <= 8) {
+        reader.seek(initialPosition);
+        return false;
+    }
+
+    uint16_t head, samplerate;
+    uint32_t samples;
+    head = reader.readUShort();
+    samplerate = reader.readUShort();
+    samples = reader.readUInt();
+
+    reader.seek(initialPosition);
+
+    return head == 3 && samples <= (lump.m_size - 8) && samples > 4 && samplerate >= 8000;
+}
+
 }

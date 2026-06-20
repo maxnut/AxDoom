@@ -1,5 +1,6 @@
 #pragma once
 
+#include "audio.hpp"
 #include "device_manager.hpp"
 #include "engine/render/renderer.hpp"
 #include "asset_manager.hpp"
@@ -29,6 +30,7 @@ public:
     DeviceManager* getDeviceManager() { return m_deviceManager.get(); }
     Renderer* getRenderer() { return m_renderer.get(); }
     AssetManager* getAssetManager() { return m_assetManager.get(); }
+    Audio& getAudio() { return m_audio; }
     double getDeltaTime() const { return m_deltaTime; }
     GraphicsAPI getGraphicsAPI() const { return m_api; }
     void setTargetFPS(int fps);
@@ -52,6 +54,7 @@ protected:
     std::vector<std::unique_ptr<Layer>> m_currentLayers;
     std::vector<std::unique_ptr<Layer>> m_pendingLayers;
     std::vector<Layer*> m_pendingRemoveLayers;
+    Audio m_audio;
 
     std::chrono::steady_clock::time_point m_lastFrameTime{};
     double m_deltaTime = 0.0f;

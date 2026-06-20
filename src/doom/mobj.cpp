@@ -270,15 +270,15 @@ void Mobj::kill(Mobj* source) {
             if (type == HEXEN_MT_FIGHTER_BOSS || type == HEXEN_MT_CLERIC_BOSS || type == HEXEN_MT_MAGE_BOSS) {
                 switch (type) {
                 case HEXEN_MT_FIGHTER_BOSS:
-                    // S_StartMobjSound(target, hexen_sfx_player_fighter_burn_death);
+                    target->startSound(hexen_sfx_player_fighter_burn_death);
                     setState(HEXEN_S_PLAY_F_FDTH1);
                     return;
                 case HEXEN_MT_CLERIC_BOSS:
-                    // S_StartMobjSound(target, hexen_sfx_player_cleric_burn_death);
+                    target->startSound(hexen_sfx_player_cleric_burn_death);
                     setState(HEXEN_S_PLAY_C_FDTH1);
                     return;
                 case HEXEN_MT_MAGE_BOSS:
-                    // S_StartMobjSound(target, hexen_sfx_player_mage_burn_death);
+                    target->startSound(hexen_sfx_player_mage_burn_death);
                     setState(HEXEN_S_PLAY_M_FDTH1);
                     return;
                 default:
@@ -287,7 +287,7 @@ void Mobj::kill(Mobj* source) {
             } else if (type == HEXEN_MT_TREEDESTRUCTIBLE) {
                 setState(HEXEN_S_ZTREEDES_X1);
                 height = 24 * FRACUNIT;
-                // S_StartMobjSound(target, hexen_sfx_tree_explode);
+                target->startSound(hexen_sfx_tree_explode);
                 return;
             }
         }
@@ -1014,10 +1014,9 @@ void Mobj::XYMovement() {
                             momx = Fixed::mul(speed, m_game->m_fineCosine[angle]);
                             momy = Fixed::mul(speed, m_game->m_fineSine[angle]);
                             // TODO start mobj sound
-                            // if (info->m_seesound)
-                            // {
-                            //     S_StartMobjSound(mo, info->m_seesound);
-                            // }
+                            if (info->m_seesound) {
+                                startSound(info->m_seesound);
+                            }
                             return;
                         } else { // Struck a player/creature
                             explodeMissile();
@@ -1031,10 +1030,9 @@ void Mobj::XYMovement() {
                         case HEXEN_MT_SORCFX1:
                             break;
                         default:
-                            // TODO start mobj sound
-                            // if (info->m_seesound) {
-                            // S_StartMobjSound(mo, info->seesound);
-                            // }
+                            if (info->m_seesound) {
+                                startSound(info->m_seesound);
+                            }
                             break;
                         }
                         return;
@@ -1287,14 +1285,14 @@ int Mobj::hitFloor() {
         mo->momx = m_game->m_rng.subRandom() << 8;
         mo->momy = m_game->m_rng.subRandom() << 8;
         mo->momz = 2 * FRACUNIT + (m_game->m_rng.random(pr_heretic) << 8);
-        // S_StartMobjSound(mo, heretic_sfx_gloop); TODO sound
+        mo->startSound(heretic_sfx_gloop);
         return (FLOOR_WATER);
     }
     case FLOOR_LAVA: {
         m_game->m_playManager.spawnMobj(x, y, ONFLOORZ, HERETIC_MT_LAVASPLASH);
         auto mo = m_game->m_playManager.spawnMobj(x, y, ONFLOORZ, HERETIC_MT_LAVASMOKE);
         mo->momz = FRACUNIT + (m_game->m_rng.random(pr_heretic) << 7);
-        // S_StartMobjSound(mo, heretic_sfx_burn); TODO sound
+        mo->startSound(heretic_sfx_burn);
         return (FLOOR_LAVA);
     }
     case FLOOR_SLUDGE: {
@@ -1619,8 +1617,9 @@ floater:
                         // P_AutoCorrectLookDir(player);
                     }
                     //e6y: compatibility optioned
-                    // else if (m_game->m_comp[comp_sound] || (health > 0)) /* cph - prevent "oof" when dead */
-                    //     S_StartSound(mo, sfx_oof);
+                    else if (m_game->m_comp[comp_sound] || (health > 0)) { /* cph - prevent "oof" when dead */
+                        startSound(sfx_oof);
+                    }
                 } else if (m_game->isHexen() && type >= HEXEN_MT_POTTERY1 && type <= HEXEN_MT_POTTERY3) {
                     dealDamage(nullptr, nullptr, 25);
                 }
@@ -2074,45 +2073,48 @@ bool Mobj::lookForTargets(bool allAround) {
                              : lookForPlayers(allAround) || lookForMonsters(allAround);
 }
 
-void Mobj::scream(Mobj& mobj) {
-    // TODO sound
-    // int sound;
+void Mobj::scream(Mobj& actor) {
+    int sound;
 
     // if (heretic)
     //     return Heretic_A_Scream(actor);
     // if (hexen)
     //     return Hexen_A_Scream(actor);
 
-    // switch (actor->info->deathsound) {
-    // case 0:
-    //     return;
+    switch (actor.info->m_deathsound) {
+    case 0:
+        return;
 
-    // case sfx_podth1:
-    // case sfx_podth2:
-    // case sfx_podth3:
-    //     sound = sfx_podth1 + P_Random(pr_scream) % 3;
-    //     break;
+    case sfx_podth1:
+    case sfx_podth2:
+    case sfx_podth3:
+        sound = sfx_podth1 + actor.m_game->m_rng.random(pr_scream) % 3;
+        break;
 
-    // case sfx_bgdth1:
-    // case sfx_bgdth2:
-    //     sound = sfx_bgdth1 + P_Random(pr_scream) % 2;
-    //     break;
+    case sfx_bgdth1:
+    case sfx_bgdth2:
+        sound = sfx_bgdth1 + actor.m_game->m_rng.random(pr_scream) % 2;
+        break;
 
-    // default:
-    //     sound = actor->info->deathsound;
-    //     break;
-    // }
+    default:
+        sound = actor.info->m_deathsound;
+        break;
+    }
 
-    // // Check for bosses.
-    // if (actor->flags2 & (MF2_BOSS | MF2_FULLVOLSOUNDS))
-    //     S_StartVoidSound(sound); // full volume
-    // else
-    //     S_StartMobjSound(actor, sound);
+    // Check for bosses.
+    if (actor.flags2 & (MF2_BOSS | MF2_FULLVOLSOUNDS))
+        actor.m_game->startVoidSound(sound); // full volume
+    else
+        actor.startSound(sound);
+}
+
+void Mobj::xScream(Mobj& actor) {
+    actor.startSound(sfx_slop);
 }
 
 void Mobj::pain(Mobj& mobj) {
-    //   if (mobj->info->painsound) TODO sound
-    //     S_StartMobjSound(mobj, mobj->info->painsound);
+    if (mobj.info->m_painsound)
+        mobj.startSound(mobj.info->m_painsound);
 }
 
 void Mobj::fall(Mobj& mobj) {
@@ -2717,8 +2719,8 @@ void Mobj::chase(Mobj& actor) {
 
     // check for melee attack
     if (actor.info->m_meleestate && actor.checkMeleeRange()) {
-        // if (actor.info->m_attacksound) TODO sounds
-        //     S_StartMobjSound(actor, actor.info->m_attacksound);
+        if (actor.info->m_attacksound)
+            actor.startSound(actor.info->m_attacksound);
         actor.setState((Statenum)actor.info->m_meleestate);
         /* killough 8/98: remember an attack
     * cph - DEMOSYNC? */
@@ -2799,7 +2801,7 @@ void Mobj::chase(Mobj& actor) {
         } else if (game->isHexen() && actor.flags2 & MF2_BOSS) {
             // S_StartVoidSound(actor.info->m_activesound);
         } else {
-            // S_StartMobjSound(actor, actor.info->m_activesound);
+            actor.startSound(actor.info->m_activesound);
         }
     }
 }
@@ -2832,7 +2834,7 @@ void Mobj::look(Mobj& actor) {
         int sound;
         sound = actor.info->m_seesound;
 
-        if (!game->isRaven())
+        if (!game->isRaven()) {
             switch (sound) {
             case sfx_posit1:
             case sfx_posit2:
@@ -2848,12 +2850,12 @@ void Mobj::look(Mobj& actor) {
             default:
                 break;
             }
+        }
 
-        // TODO sounds
-        // if (actor.flags2 & (MF2_BOSS | MF2_FULLVOLSOUNDS))
-        //     S_StartVoidSound(sound); // full volume
-        else {
-            // S_StartMobjSound(actor, sound);
+        if (actor.flags2 & (MF2_BOSS | MF2_FULLVOLSOUNDS)) {
+            actor.m_game->startVoidSound(sound); // full volume
+        } else {
+            actor.startSound(sound);
 
             // [FG] make seesounds uninterruptible
             // if (full_sounds)
@@ -2883,26 +2885,25 @@ void Mobj::explodeMissile() {
 
     flags &= ~MF_MISSILE;
 
-    // TODO sound
-    // if (!m_game->isHexen()) {
-    //     if (info->m_deathsound)
-    //         S_StartMobjSound(mo, info->deathsound);
-    // } else {
-    //     switch (type) {
-    //     case HEXEN_MT_SORCBALL1:
-    //     case HEXEN_MT_SORCBALL2:
-    //     case HEXEN_MT_SORCBALL3:
-    //         S_StartVoidSound(hexen_sfx_sorcerer_bigballexplode);
-    //         break;
-    //     case HEXEN_MT_SORCFX1:
-    //         S_StartVoidSound(hexen_sfx_sorcerer_headscream);
-    //         break;
-    //     default:
-    //         if (info->deathsound)
-    //             S_StartMobjSound(mo, info->deathsound);
-    //         break;
-    //     }
-    // }
+    if (!m_game->isHexen()) {
+        if (info->m_deathsound)
+            startSound(info->m_deathsound);
+    } else {
+        switch (type) {
+        case HEXEN_MT_SORCBALL1:
+        case HEXEN_MT_SORCBALL2:
+        case HEXEN_MT_SORCBALL3:
+            m_game->startVoidSound(hexen_sfx_sorcerer_bigballexplode);
+            break;
+        case HEXEN_MT_SORCFX1:
+            m_game->startVoidSound(hexen_sfx_sorcerer_headscream);
+            break;
+        default:
+            if (info->m_deathsound)
+                startSound(info->m_deathsound);
+            break;
+        }
+    }
 }
 
 bool Mobj::checkMissileSpawn() {
@@ -3106,8 +3107,8 @@ std::shared_ptr<Mobj> Mobj::spawnMissile(Mobj* dest, MobjType type) {
 
     auto th = m_game->m_playManager.spawnMobj(this->x, this->y, z, type);
 
-    // if (th->info->m_seesound)
-    //     S_StartMobjSound(th, th->info->seesound);
+    if (th->info->m_seesound)
+        th->startSound(th->info->m_seesound);
 
     th->target = Mobj::ref(this); // where it came from
     an = m_game->pointToAngle2(this->x, this->y, dest->x, dest->y);
@@ -3149,7 +3150,7 @@ void Mobj::posAttack(Mobj& actor) {
     faceTarget(actor);
     angle = actor.angle;
     slope = map.aimLineAttack(&actor, angle, MISSILERANGE, 0); /* killough 8/2/98 */
-    // S_StartMobjSound(actor, sfx_pistol); TODO sound
+    actor.startSound(sfx_pistol);
 
     // killough 5/5/98: remove dependence on order of evaluation:
     t = game->m_rng.random(pr_posattack);
@@ -3165,7 +3166,7 @@ void Mobj::sPosAttack(Mobj& actor) {
 
     if (!actor.target)
         return;
-    // S_StartMobjSound(actor, sfx_shotgn);
+    actor.startSound(sfx_shotgn);
     faceTarget(actor);
     bangle = actor.angle;
     slope = map.aimLineAttack(&actor, bangle, MISSILERANGE, 0); /* killough 8/2/98 */
@@ -3184,7 +3185,7 @@ void Mobj::cPosAttack(Mobj& actor) {
 
     if (!actor.target)
         return;
-    // S_StartMobjSound(actor, sfx_shotgn);
+    actor.startSound(sfx_shotgn);
     faceTarget(actor);
     bangle = actor.angle;
     slope = map.aimLineAttack(&actor, bangle, MISSILERANGE, 0); /* killough 8/2/98 */
@@ -3260,7 +3261,7 @@ void Mobj::troopAttack(Mobj& actor) {
     faceTarget(actor);
     if (actor.checkMeleeRange()) {
         int damage;
-        // S_StartMobjSound(actor, sfx_claw);
+        actor.startSound(sfx_claw);
         damage = (game->m_rng.random(pr_troopattack) % 8 + 1) * 3;
         actor.target->dealDamage(&actor, &actor, damage);
         return;
@@ -3351,7 +3352,7 @@ bool Mobj::healCorpse(int radius, Statenum healstate, SfxEnum healsound) {
                     this->target = Mobj::ref(temp);
 
                     setState(healstate);
-                    // S_StartMobjSound(corpsehit, healsound);
+                    corpsehit->startSound(healsound);
                     MobjInfo* info = corpsehit->info;
 
                     corpsehit->setState((Statenum)info->m_raisestate);
@@ -3449,12 +3450,12 @@ void Mobj::vileTarget(Mobj& actor) {
 }
 
 void Mobj::startFire(Mobj& actor) {
-    // S_StartMobjSound(actor, sfx_flamst);
+    actor.startSound(sfx_flamst);
     fire(actor);
 }
 
 void Mobj::fireCrackle(Mobj& actor) {
-    // S_StartMobjSound(actor, sfx_flame);
+    actor.startSound(sfx_flame);
     fire(actor);
 }
 
@@ -3564,16 +3565,16 @@ void Mobj::headAttack(Mobj& actor) {
     int randAttack = game->m_rng.random(pr_heretic);
     if (randAttack < atkResolve1[dist]) { // Ice ball
         actor.spawnMissile(target.get(), HERETIC_MT_HEADFX1);
-        // S_StartMobjSound(actor, heretic_sfx_hedat2);
+        actor.startSound(heretic_sfx_hedat2);
     } else if (randAttack < atkResolve2[dist]) { // Fire column
         auto baseFire = actor.spawnMissile(target.get(), HERETIC_MT_HEADFX3);
         if (baseFire != nullptr) {
             baseFire->setState(HERETIC_S_HEADFX3_4); // Don't grow
             for (size_t i = 0; i < 5; i++) {
                 auto fire = game->m_playManager.spawnMobj(baseFire->x, baseFire->y, baseFire->z, HERETIC_MT_HEADFX3);
-                // if (i == 0) {
-                //     S_StartMobjSound(actor, heretic_sfx_hedat1);
-                // }
+                if (i == 0) {
+                    actor.startSound(heretic_sfx_hedat1);
+                }
                 fire->target = baseFire->target;
                 fire->angle = baseFire->angle;
                 fire->momx = baseFire->momx;
@@ -3591,7 +3592,7 @@ void Mobj::headAttack(Mobj& actor) {
             mo->special1.m = target;
             mo->special2.i = 50; // Timer for active sound
             mo->health = 20 * TICRATE; // Duration
-            // S_StartMobjSound(actor, heretic_sfx_hedat3);
+            actor.startSound(heretic_sfx_hedat3);
         }
     }
 }
@@ -3613,7 +3614,7 @@ void Mobj::bruisAttack(Mobj& actor) {
 
     if (actor.checkMeleeRange()) {
         int damage;
-        // S_StartMobjSound(actor, sfx_claw);
+        actor.startSound(sfx_claw);
         damage = (game->m_rng.random(pr_bruisattack) % 8 + 1) * 10;
         actor.target->dealDamage(&actor, &actor, damage);
         return;
@@ -3641,7 +3642,7 @@ void Mobj::skelWhoosh(Mobj& actor) {
     if (!actor.target)
         return;
     faceTarget(actor);
-    // S_StartMobjSound(actor, sfx_skeswg);
+    actor.startSound(sfx_skeswg);
 }
 
 void Mobj::skelFist(Mobj& actor) {
@@ -3653,7 +3654,7 @@ void Mobj::skelFist(Mobj& actor) {
     faceTarget(actor);
     if (actor.checkMeleeRange()) {
         int damage = ((game->m_rng.random(pr_skelfist) % 10) + 1) * 6;
-        // S_StartMobjSound(actor, sfx_skepch);
+        actor.startSound(sfx_skepch);
         actor.target->dealDamage(&actor, &actor, damage);
     }
 }
@@ -3669,7 +3670,7 @@ void Mobj::vileAttack(Mobj& actor) {
     if (!map.checkSight(&actor, actor.target.get()))
         return;
 
-    // S_StartMobjSound(actor, sfx_barexp);
+    actor.startSound(sfx_barexp);
     actor.target->dealDamage(&actor, &actor, 20);
     actor.target->momz = 1000 * FRACUNIT / actor.target->info->m_mass;
 
@@ -3690,7 +3691,7 @@ constexpr int FATSPREAD = ANG90 / 8;
 
 void Mobj::fatRaise(Mobj& actor) {
     faceTarget(actor);
-    // S_StartMobjSound(actor, sfx_manatk);
+    actor.startSound(sfx_manatk);
 }
 
 void Mobj::fatAttack1(Mobj& actor) {
@@ -3765,7 +3766,7 @@ void Mobj::skullAttack(Mobj& actor) {
     auto dest = actor.target;
     actor.flags |= MF_SKULLFLY;
 
-    // S_StartMobjSound(actor, actor.info->attacksound);
+    actor.startSound(actor.info->m_attacksound);
     faceTarget(actor);
     Angle an = actor.angle >> ANGLETOFINESHIFT;
     actor.momx = Fixed::mul(SKULLSPEED, game->m_fineCosine[an]);
@@ -3787,7 +3788,7 @@ void Mobj::betaSkullAttack(Mobj& actor) {
     if (!actor.target || actor.target->type == MT_SKULL)
         return;
 
-    // S_StartMobjSound(actor, actor.info->attacksound);
+    actor.startSound(actor.info->m_attacksound);
     faceTarget(actor);
     int damage = (game->m_rng.random(pr_skullfly) % 8 + 1) * actor.info->m_damage;
     actor.target->dealDamage(&actor, &actor, damage);
@@ -3896,18 +3897,108 @@ void Mobj::painDie(Mobj& actor) {
 }
 
 void Mobj::hoof(Mobj& mo) {
-    // S_StartMobjSound(mo, sfx_hoof);
+    mo.startSound(sfx_hoof);
     chase(mo);
 }
 
 void Mobj::metal(Mobj& mo) {
-    // S_StartMobjSound(mo, sfx_metal);
+    mo.startSound(sfx_metal);
     chase(mo);
 }
 
 void Mobj::babyMetal(Mobj& mo) {
-    // S_StartMobjSound(mo, sfx_bspwlk);
+    mo.startSound(sfx_bspwlk);
     chase(mo);
+}
+
+void Mobj::startSound(int sfxId) {
+    if (subsector && subsector->sector->flags & SECF_SILENT) {
+        return;
+    }
+    m_game->startSound(this, sfxId);
+}
+
+void Mobj::playerScream(Mobj& actor) {
+    int sound = sfx_pldeth; // Default death sound.
+    if (actor.m_game->m_gameMode != shareware && actor.health < -50)
+        sound = sfx_pdiehi; // IF THE PLAYER DIES LESS THAN -50% WITHOUT GIBBING
+    actor.startSound(sound);
+}
+
+void Mobj::vileStart(Mobj& mo) {
+    mo.startSound(sfx_vilatk);
+}
+
+void Mobj::keenDie(Mobj& mo) {
+    fall(mo);
+
+    auto& list = mo.m_game->m_playManager.m_thinkers[th_all];
+
+    for (auto& thinker : list) {
+        if (auto mo2 = dyn_cast<Mobj>(thinker.get())) {
+            if (mo2 != &mo && mo2->type == mo.type && mo2->health > 0) {
+                return;
+            }
+        }
+    }
+
+    Linedef junk;
+    junk.special_args[0] = 666;
+    mo.m_game->m_playManager.doDoor(&junk, openDoor);
+}
+
+void Mobj::die(Mobj& mo) {
+    if (mo.m_game->m_compLevel < lxdoom_1_compatibility &&
+        !mo.m_game->m_prboomComp[PC_APPLY_MBF_CODEPOINTERS_TO_ANY_COMPLEVEL].state)
+        return;
+
+    mo.dealDamage(nullptr, nullptr, mo.health);
+}
+
+void Mobj::detonate(Mobj& mo) {
+    if (mo.m_game->m_compLevel < lxdoom_1_compatibility &&
+        !mo.m_game->m_prboomComp[PC_APPLY_MBF_CODEPOINTERS_TO_ANY_COMPLEVEL].state)
+        return;
+
+    mo.m_game->m_map.radiusAttack(&mo, mo.target.get(), mo.info->m_damage, mo.info->m_damage, BF_DAMAGESOURCE);
+}
+
+void Mobj::mushroom(Mobj& actor) {
+    int i, j, n;
+
+    Game* game = actor.m_game;
+    auto& map = game->m_map;
+
+    // Mushroom parameters are part of code pointer's state
+    bool use_misc;
+    Fixed misc1, misc2;
+
+    if (game->m_compLevel < lxdoom_1_compatibility &&
+        !game->m_prboomComp[PC_APPLY_MBF_CODEPOINTERS_TO_ANY_COMPLEVEL].state)
+        return;
+
+    use_misc = game->isMBF21() ||
+        (game->m_compLevel == mbf_compatibility &&
+         !game->m_prboomComp[PC_DO_NOT_USE_MISC12_FRAME_PARAMETERS_IN_A_MUSHROOM].state);
+    misc1 = ((use_misc && actor.state->m_misc1) ? actor.state->m_misc1 : FRACUNIT * 4);
+    misc2 = ((use_misc && actor.state->m_misc2) ? actor.state->m_misc2 : FRACUNIT / 2);
+    n = actor.info->m_damage;
+
+    explode(actor); // First make normal explosion
+
+    // Now launch mushroom cloud
+    for (i = -n; i <= n; i += 8)
+        for (j = -n; j <= n; j += 8) {
+            Mobj target = actor;
+            target.x += i << FRACBITS; // Aim in many directions from source
+            target.y += j << FRACBITS;
+            target.z += approxDistance(i, j) * misc1; // Aim up fairly high
+            auto mo = actor.spawnMissile(&target, MT_FATSHOT); // Launch fireball
+            mo->momx = Fixed::mul(mo->momx, misc2);
+            mo->momy = Fixed::mul(mo->momy, misc2); // Slow down a bit
+            mo->momz = Fixed::mul(mo->momz, misc2);
+            mo->flags &= ~MF_NOGRAVITY; // Make debris fall under gravity
+        }
 }
 
 }

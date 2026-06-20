@@ -1173,7 +1173,7 @@ int PlayManager::verticalDoor(Linedef* line, Mobj* thing) {
             return 0;
         if (!player->cards[it_bluecard] && !player->cards[it_blueskull]) {
             // dsda_AddPlayerMessage(s_PD_BLUEK, player); TODO message sound
-            // S_StartMobjSound(player->mo, sfx_oof); // killough 3/20/98
+            player->startSound(sfx_oof);
             return 0;
         }
         break;
@@ -1184,7 +1184,7 @@ int PlayManager::verticalDoor(Linedef* line, Mobj* thing) {
             return 0;
         if (!player->cards[it_yellowcard] && !player->cards[it_yellowskull]) {
             // dsda_AddPlayerMessage(s_PD_YELLOWK, player);
-            // S_StartMobjSound(player->mo, sfx_oof); // killough 3/20/98
+            player->startSound(sfx_oof);
             return 0;
         }
         break;
@@ -1195,7 +1195,7 @@ int PlayManager::verticalDoor(Linedef* line, Mobj* thing) {
             return 0;
         if (!player->cards[it_redcard] && !player->cards[it_redskull]) {
             // dsda_AddPlayerMessage(s_PD_REDK, player);
-            // S_StartMobjSound(player->mo, sfx_oof); // killough 3/20/98
+            player->startSound(sfx_oof);
             return 0;
         }
         break;
@@ -1207,7 +1207,7 @@ int PlayManager::verticalDoor(Linedef* line, Mobj* thing) {
     // if the wrong side of door is pushed, give oof sound
     if (line->sidenum[1] == NO_INDEX) // killough
     {
-        // S_StartMobjSound(player->mo, sfx_oof); // killough 3/20/98
+        player->startSound(sfx_oof);
         return 0;
     }
 
@@ -1274,16 +1274,16 @@ int PlayManager::verticalDoor(Linedef* line, Mobj* thing) {
     }
 
     // emit proper sound
-    // switch (line->special) { TODO sound
-    // case 117: // blazing door raise
-    // case 118: // blazing door open
-    //     S_StartSectorSound(sec, sfx_bdopn);
-    //     break;
+    switch (line->special) {
+    case 117: // blazing door raise
+    case 118: // blazing door open
+        m_game->startSectorSound(sec, sfx_bdopn);
+        break;
 
-    // default: // normal or locked door sound
-    //     S_StartSectorSound(sec, sfx_doropn);
-    //     break;
-    // }
+    default: // normal or locked door sound
+        m_game->startSectorSound(sec, sfx_doropn);
+        break;
+    }
 
     // new door thinker
     auto newDoor = std::make_shared<Door>(m_game);
@@ -1365,7 +1365,7 @@ int PlayManager::doDoor(Linedef* line, DoorType type) {
             door->topheight -= 4 * FRACUNIT;
             door->direction = -1;
             door->speed = VDOORSPEED * 4;
-            // S_StartSectorSound(door->sector, sfx_bdcls); TODO sound
+            m_game->startSectorSound(door->sector, sfx_bdcls);
             break;
 
         case closeDoor:
@@ -1373,14 +1373,14 @@ int PlayManager::doDoor(Linedef* line, DoorType type) {
             door->topheight = findLowestCeilingSurrounding(sec);
             door->topheight -= 4 * FRACUNIT;
             door->direction = -1;
-            // S_StartSectorSound(door->sector, g_sfx_dorcls);
+            m_game->startSectorSound(door->sector, m_game->m_sfxDorcls);
             break;
 
         case close30ThenOpen:
         case vld_close30ThenOpen:
             door->topheight = sec->ceilingheight;
             door->direction = -1;
-            // S_StartSectorSound(door->sector, g_sfx_dorcls);
+            m_game->startSectorSound(door->sector, m_game->m_sfxDorcls);
             break;
 
         case blazeRaise:
@@ -1389,8 +1389,8 @@ int PlayManager::doDoor(Linedef* line, DoorType type) {
             door->topheight = findLowestCeilingSurrounding(sec);
             door->topheight -= 4 * FRACUNIT;
             door->speed = VDOORSPEED * 4;
-            // if (door->topheight != sec->ceilingheight)
-            //     S_StartSectorSound(door->sector, sfx_bdopn);
+            if (door->topheight != sec->ceilingheight)
+                m_game->startSectorSound(door->sector, sfx_bdopn);
             break;
 
         case vld_normal_turbo:
@@ -1405,8 +1405,8 @@ int PlayManager::doDoor(Linedef* line, DoorType type) {
             door->direction = 1;
             door->topheight = findLowestCeilingSurrounding(sec);
             door->topheight -= 4 * FRACUNIT;
-            // if (door->topheight != sec->ceilingheight)
-            //     S_StartSectorSound(door->sector, g_sfx_doropn);
+            if (door->topheight != sec->ceilingheight)
+                m_game->startSectorSound(door->sector, m_game->m_sfxDoropn);
             break;
 
         default:
@@ -1809,29 +1809,28 @@ void PlayManager::changeSwitchTexture(Linedef* line, int useAgain) {
 
     m_game->m_dirtySidedefs.insert(&side);
 
-    // TODO sound
-    // DegenMobj* soundorg = nullptr;
+    DegenMobj* soundorg = nullptr;
 
-    // int sound = 0;
+    int sound = 0;
 
-    // auto& alphSwitchList = WadManager::get()->getSwitchList();
-    // if (m_game->isHexen()) {
-    //     // hexen has sound id in episode field
-    //     sound = alphSwitchList[i / 2].m_episode;
-    //     soundorg = &line->frontsector->soundorg;
-    // } else {
-    //     sound = g_sfx_swtchn;
-    //     /* use the sound origin of the linedef (its midpoint)
-    //  * unless in a compatibility mode */
-    //     soundorg = &line->soundorg;
-    //     if (m_game->m_comp[comp_sound] || compatibility_level < prboom_6_compatibility) {
-    //         /* usually NULL, unless there is another button already pressed in,
-    //    * in which case it's the sound origin of that button press... */
-    //         soundorg = buttonlist->soundorg;
-    //     }
-    // }
+    auto& alphSwitchList = WadManager::get()->getSwitchList();
+    if (m_game->isHexen()) {
+        // hexen has sound id in episode field
+        sound = alphSwitchList[i / 2].m_episode;
+        soundorg = &line->frontsector->soundorg;
+    } else {
+        sound = m_game->m_sfxSwtchn;
+        /* use the sound origin of the linedef (its midpoint)
+     * unless in a compatibility mode */
+        soundorg = &line->soundorg;
+        if (m_game->m_comp[comp_sound] || m_game->m_compLevel < prboom_6_compatibility) {
+            /* usually NULL, unless there is another button already pressed in,
+       * in which case it's the sound origin of that button press... */
+            soundorg = m_buttonList[0].m_soundOrg;
+        }
+    }
 
-    // S_StartLineSound(line, soundorg, sound);
+    m_game->startLineSound(line, soundorg, sound);
 
     if (useAgain)
         startButton(line, position, &m_game->m_switchList[i], BUTTONTIME);
@@ -2042,7 +2041,7 @@ bool PlayManager::useSpecialLine(Mobj* thing, Linedef* line, int side, bool boss
        * killough 10/98: prevent zombies from exiting levels
        */
         if (!bossaction && thingPlayer && thingPlayer->health <= 0 && !m_game->m_comp[comp_zombie]) {
-            // S_StartMobjSound(thing, sfx_noway);
+            thing->startSound(sfx_noway);
             return false;
         }
 
@@ -2121,7 +2120,7 @@ bool PlayManager::useSpecialLine(Mobj* thing, Linedef* line, int side, bool boss
        * killough 10/98: prevent zombies from exiting levels
        */
         if (!bossaction && thingPlayer && thingPlayer->health <= 0 && !m_game->m_comp[comp_zombie]) {
-            // S_StartMobjSound(thing, sfx_noway);
+            thing->startSound(sfx_noway);
             return false;
         }
 
@@ -2787,50 +2786,50 @@ bool PlayManager::canUnlockGenDoor(Linedef* line, Player* player) {
     case AnyKey:
         if (!player->cards[it_redcard] && !player->cards[it_redskull] && !player->cards[it_bluecard] &&
             !player->cards[it_blueskull] && !player->cards[it_yellowcard] && !player->cards[it_yellowskull]) {
-            // dsda_AddPlayerMessage(s_PD_ANY, player); TODO sound
-            // S_StartMobjSound(player->mo, sfx_oof); // killough 3/20/98
+            // dsda_AddPlayerMessage(s_PD_ANY, player);
+            player->startSound(sfx_oof);
             return false;
         }
         break;
     case RCard:
         if (!player->cards[it_redcard] && (!skulliscard || !player->cards[it_redskull])) {
             // dsda_AddPlayerMessage(skulliscard ? s_PD_REDK : s_PD_REDC, player);
-            // S_StartMobjSound(player->mo, sfx_oof); // killough 3/20/98
+            player->startSound(sfx_oof);
             return false;
         }
         break;
     case BCard:
         if (!player->cards[it_bluecard] && (!skulliscard || !player->cards[it_blueskull])) {
             // dsda_AddPlayerMessage(skulliscard ? s_PD_BLUEK : s_PD_BLUEC, player);
-            // S_StartMobjSound(player->mo, sfx_oof); // killough 3/20/98
+            player->startSound(sfx_oof);
             return false;
         }
         break;
     case YCard:
         if (!player->cards[it_yellowcard] && (!skulliscard || !player->cards[it_yellowskull])) {
             // dsda_AddPlayerMessage(skulliscard ? s_PD_YELLOWK : s_PD_YELLOWC, player);
-            // S_StartMobjSound(player->mo, sfx_oof); // killough 3/20/98
+            player->startSound(sfx_oof);
             return false;
         }
         break;
     case RSkull:
         if (!player->cards[it_redskull] && (!skulliscard || !player->cards[it_redcard])) {
             // dsda_AddPlayerMessage(skulliscard ? s_PD_REDK : s_PD_REDS, player);
-            // S_StartMobjSound(player->mo, sfx_oof); // killough 3/20/98
+            player->startSound(sfx_oof);
             return false;
         }
         break;
     case BSkull:
         if (!player->cards[it_blueskull] && (!skulliscard || !player->cards[it_bluecard])) {
             // dsda_AddPlayerMessage(skulliscard ? s_PD_BLUEK : s_PD_BLUES, player);
-            // S_StartMobjSound(player->mo, sfx_oof); // killough 3/20/98
+            player->startSound(sfx_oof);
             return false;
         }
         break;
     case YSkull:
         if (!player->cards[it_yellowskull] && (!skulliscard || !player->cards[it_yellowcard])) {
             // dsda_AddPlayerMessage(skulliscard ? s_PD_YELLOWK : s_PD_YELLOWS, player);
-            // S_StartMobjSound(player->mo, sfx_oof); // killough 3/20/98
+            player->startSound(sfx_oof);
             return false;
         }
         break;
@@ -2839,7 +2838,7 @@ bool PlayManager::canUnlockGenDoor(Linedef* line, Player* player) {
             (!player->cards[it_redcard] || !player->cards[it_redskull] || !player->cards[it_bluecard] ||
              !player->cards[it_blueskull] || !player->cards[it_yellowcard] || !player->cards[it_yellowskull])) {
             // dsda_AddPlayerMessage(s_PD_ALL6, player);
-            // S_StartMobjSound(player->mo, sfx_oof); // killough 3/20/98
+            player->startSound(sfx_oof);
             return false;
         }
         if (skulliscard &&
@@ -2855,7 +2854,7 @@ bool PlayManager::canUnlockGenDoor(Linedef* line, Player* player) {
                    ? player->cards[it_yellowskull]
                    : !player->cards[it_yellowskull])))) {
             // dsda_AddPlayerMessage(s_PD_ALL3, player);
-            // S_StartMobjSound(player->mo, sfx_oof); // killough 3/20/98
+            player->startSound(sfx_oof);
             return false;
         }
         break;
@@ -2981,7 +2980,7 @@ int PlayManager::doPlat(Linedef* line, PlatType type, int amount) {
             plat->status = up;
             sec->resetSpecial();
 
-            // S_StartSectorSound(sec, g_sfx_stnmov_plats);
+            m_game->startSectorSound(sec, m_game->m_sfxStnmovPlats);
             break;
 
         case raiseAndChange:
@@ -2991,7 +2990,7 @@ int PlayManager::doPlat(Linedef* line, PlatType type, int amount) {
             plat->wait = 0;
             plat->status = up;
 
-            // S_StartSectorSound(sec, g_sfx_stnmov_plats);
+            m_game->startSectorSound(sec, m_game->m_sfxStnmovPlats);
             break;
 
         case downWaitUpStay:
@@ -3004,7 +3003,7 @@ int PlayManager::doPlat(Linedef* line, PlatType type, int amount) {
             plat->high = sec->floorheight;
             plat->wait = 35 * PLATWAIT;
             plat->status = down;
-            // S_StartSectorSound(sec, g_sfx_pstart);
+            m_game->startSectorSound(sec, m_game->m_sfxPstart);
             break;
 
         case blazeDWUS:
@@ -3017,7 +3016,7 @@ int PlayManager::doPlat(Linedef* line, PlatType type, int amount) {
             plat->high = sec->floorheight;
             plat->wait = 35 * PLATWAIT;
             plat->status = down;
-            // S_StartSectorSound(sec, sfx_pstart);
+            m_game->startSectorSound(sec, sfx_pstart);
             break;
 
         case perpetualRaise:
@@ -3035,7 +3034,7 @@ int PlayManager::doPlat(Linedef* line, PlatType type, int amount) {
             plat->wait = 35 * PLATWAIT;
             plat->status = PlatStatus(m_game->m_rng.random(pr_plats) & 1);
 
-            // S_StartSectorSound(sec, g_sfx_pstart);
+            m_game->startSectorSound(sec, m_game->m_sfxPstart);
             break;
 
         case toggleUpDn: //jff 3/14/98 add new type to support instant toggle
@@ -3695,9 +3694,8 @@ int PlayManager::doGenDoor(Linedef* line) {
         door->line = line; // jff 1/31/98 remember line that triggered us
 
         /* killough 10/98: implement gradual lighting */
-        // TODO
         door->lighttag =
-            /*!m_game->m_comp[comp_doorlight] && */ (line->special & 6) == 6 && line->special > GenLockedBase
+            !m_game->m_comp[comp_doorlight] && (line->special & 6) == 6 && line->special > GenLockedBase
             ? line->special_args[0]
             : 0;
 
@@ -3708,29 +3706,31 @@ int PlayManager::doGenDoor(Linedef* line) {
             door->direction = 1;
             door->topheight = findLowestCeilingSurrounding(sec);
             door->topheight -= 4 * FRACUNIT;
-            // if (door->topheight != sec->ceilingheight) TODO sound
-            //     S_StartSectorSound(door->sector, Sped >= SpeedFast || m_game->m_comp[comp_sound] ? sfx_bdopn : sfx_doropn);
+            if (door->topheight != sec->ceilingheight)
+                m_game->startSectorSound(door->sector, Sped >= SpeedFast || m_game->m_comp[comp_sound] ? sfx_bdopn : sfx_doropn);
             door->type = Sped >= SpeedFast ? genBlazeRaise : genRaise;
             break;
         case ODoor:
             door->direction = 1;
             door->topheight = findLowestCeilingSurrounding(sec);
             door->topheight -= 4 * FRACUNIT;
-            // if (door->topheight != sec->ceilingheight)
-            //     S_StartSectorSound(door->sector, Sped >= SpeedFast || m_game->m_comp[comp_sound] ? sfx_bdopn : sfx_doropn);
+            if (door->topheight != sec->ceilingheight)
+                m_game->startSectorSound(door->sector, Sped >= SpeedFast || m_game->m_comp[comp_sound] ? sfx_bdopn : sfx_doropn);
             door->type = Sped >= SpeedFast ? genBlazeOpen : genOpen;
             break;
         case CdODoor:
             door->topheight = sec->ceilingheight;
             door->direction = -1;
-            // S_StartSectorSound(door->sector, Sped >= SpeedFast && !m_game->m_comp[comp_sound] ? sfx_bdcls : sfx_dorcls);
+            m_game->startSectorSound(door->sector,
+                                     Sped >= SpeedFast && !m_game->m_comp[comp_sound] ? sfx_bdcls : sfx_dorcls);
             door->type = Sped >= SpeedFast ? genBlazeCdO : genCdO;
             break;
         case CDoor:
             door->topheight = findLowestCeilingSurrounding(sec);
             door->topheight -= 4 * FRACUNIT;
             door->direction = -1;
-            // S_StartSectorSound(door->sector, Sped >= SpeedFast && !m_game->m_comp[comp_sound] ? sfx_bdcls : sfx_dorcls);
+            m_game->startSectorSound(door->sector,
+                                     Sped >= SpeedFast && !m_game->m_comp[comp_sound] ? sfx_bdcls : sfx_dorcls);
             door->type = Sped >= SpeedFast ? genBlazeClose : genClose;
             break;
         default:
@@ -3843,7 +3843,7 @@ int PlayManager::doGenLift(Linedef* line) {
             break;
         }
 
-        // S_StartSectorSound(sec, sfx_pstart); TODO sound
+        m_game->startSectorSound(sec, sfx_pstart);
         m_activePlats.push_back(plat.get()); // add this plat to the list of active plats
     }
     return rtn;
@@ -3861,7 +3861,7 @@ int PlayManager::doLockedDoor(Linedef* line, DoorType type, Mobj* thing) {
     case 133:
         if (!p->cards[it_bluecard] && !p->cards[it_blueskull]) {
             // dsda_AddPlayerMessage(s_PD_BLUEO, p);
-            // S_StartMobjSound(p->mo, sfx_oof); // killough 3/20/98
+            p->startSound(sfx_oof);
             return 0;
         }
         break;
@@ -3870,7 +3870,7 @@ int PlayManager::doLockedDoor(Linedef* line, DoorType type, Mobj* thing) {
     case 135:
         if (!p->cards[it_redcard] && !p->cards[it_redskull]) {
             // dsda_AddPlayerMessage(s_PD_REDO, p);
-            // S_StartMobjSound(p->mo, sfx_oof); // killough 3/20/98
+            p->startSound(sfx_oof);
             return 0;
         }
         break;
@@ -3878,8 +3878,8 @@ int PlayManager::doLockedDoor(Linedef* line, DoorType type, Mobj* thing) {
     case 136: // Yellow Lock
     case 137:
         if (!p->cards[it_yellowcard] && !p->cards[it_yellowskull]) {
-            // dsda_AddPlayerMessage(s_PD_YELLOWO, p); TODO sound
-            // S_StartMobjSound(p->mo, sfx_oof); // killough 3/20/98
+            // dsda_AddPlayerMessage(s_PD_YELLOWO, p);
+            p->startSound(sfx_oof);
             return 0;
         }
         break;
@@ -3951,7 +3951,7 @@ int PlayManager::doGenLockedDoor(Linedef* line) {
 
         // killough 4/15/98: fix generalized door opening sounds
         // (previously they always had the blazing door close sound)
-        // S_StartSectorSound(door->sector, door->speed >= VDOORSPEED * 4 ? sfx_bdopn : sfx_doropn);
+        m_game->startSectorSound(door->sector, door->speed >= VDOORSPEED * 4 ? sfx_bdopn : sfx_doropn);
     }
     return rtn;
 }
@@ -4697,18 +4697,16 @@ int PlayManager::teleportToDestination(Mobj* destination, Linedef* line, Mobj* t
 
     if (flags & TELF_SOURCEFOG) {
         // spawn teleport fog and emit sound at source
-        // S_StartMobjSound(spawnMobj(oldx, oldy, oldz, MT_TFOG), sfx_telept); TODO sound
+        spawnMobj(oldx, oldy, oldz, MT_TFOG)->startSound(sfx_telept);
     }
 
     if (flags & TELF_DESTFOG) {
         // spawn teleport fog and emit sound at destination
-        /*S_StartMobjSound(*/ spawnMobj(
-            destination->x + 20 * m_game->m_fineCosine[destination->angle >> ANGLETOFINESHIFT],
-            destination->y + 20 * m_game->m_fineSine[destination->angle >> ANGLETOFINESHIFT],
-            thing->z,
-            MT_TFOG) /*,
-                         sfx_telept)*/
-            ;
+        spawnMobj(destination->x + 20 * m_game->m_fineCosine[destination->angle >> ANGLETOFINESHIFT],
+                  destination->y + 20 * m_game->m_fineSine[destination->angle >> ANGLETOFINESHIFT],
+                  thing->z,
+                  MT_TFOG)
+            ->startSound(sfx_telept);
     }
 
     /* don't move for a bit
@@ -4828,13 +4826,16 @@ void PlayManager::updateSpecials() {
                     /* don't take the address of the switch's sound origin,
            * unless in a compatibility mode. */
                     DegenMobj* so = m_buttonList[i].m_soundOrg;
-                    if (m_game->m_comp[comp_sound] || m_game->m_compLevel < prboom_6_compatibility)
+                    if (m_game->m_comp[comp_sound] || m_game->m_compLevel < prboom_6_compatibility) {
+                        DegenMobj zero{};
                         /* since the m_buttonList array is usually zeroed out,
-             * button popouts generally appear to come from (0,0) */
-                        so = (DegenMobj*)&m_buttonList[i].m_soundOrg;
-                    // S_StartLineSound(m_buttonList[i].line, so, g_sfx_swtchn); TODO sounds
+                        * button popouts generally appear to come from (0,0) */
+                        so = &zero;
+                    }
+
+                    m_game->startLineSound(m_buttonList[i].m_line, so, m_game->m_sfxSwtchn);
                 }
-                m_buttonList.fill({});
+                m_buttonList.fill(Button{});
             }
         }
     }

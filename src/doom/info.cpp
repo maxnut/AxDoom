@@ -57,7 +57,7 @@ std::array<State, DOOM_NUMSTATES> g_doomStates = {
     {SPR_PUNG, 0, 1, StateFn{.pspFn = Player::lower}, S_PUNCHDOWN, 0, 0}, // S_PUNCHDOWN
     {SPR_PUNG, 0, 1, StateFn{.pspFn = Player::raise}, S_PUNCHUP, 0, 0}, // S_PUNCHUP
     {SPR_PUNG, 1, 4, NULL, S_PUNCH2, 0, 0}, // S_PUNCH1
-    {SPR_PUNG, 2, 4, /*A_Punch*/ nullptr, S_PUNCH3, 0, 0}, // S_PUNCH2
+    {SPR_PUNG, 2, 4, StateFn{.pspFn=Player::punch}, S_PUNCH3, 0, 0}, // S_PUNCH2
     {SPR_PUNG, 3, 5, NULL, S_PUNCH4, 0, 0}, // S_PUNCH3
     {SPR_PUNG, 2, 4, NULL, S_PUNCH5, 0, 0}, // S_PUNCH4
     {SPR_PUNG, 1, 5, StateFn{.pspFn = Player::doRefire}, S_PUNCH, 0, 0}, // S_PUNCH5
@@ -90,11 +90,11 @@ std::array<State, DOOM_NUMSTATES> g_doomStates = {
     {SPR_SHT2, 0, 7, StateFn{.pspFn = Player::fireShotgun2}, S_DSGUN3, 0, 0}, // S_DSGUN2
     {SPR_SHT2, 1, 7, NULL, S_DSGUN4, 0, 0}, // S_DSGUN3
     {SPR_SHT2, 2, 7, StateFn{.pspFn=Player::checkReload}, S_DSGUN5, 0, 0}, // S_DSGUN4
-    {SPR_SHT2, 3, 7, /*A_OpenShotgun2*/ nullptr, S_DSGUN6, 0, 0}, // S_DSGUN5
+    {SPR_SHT2, 3, 7, StateFn{.pspFn=Player::openShotgun2}, S_DSGUN6, 0, 0}, // S_DSGUN5
     {SPR_SHT2, 4, 7, NULL, S_DSGUN7, 0, 0}, // S_DSGUN6
-    {SPR_SHT2, 5, 7, /*A_LoadShotgun2*/ nullptr, S_DSGUN8, 0, 0}, // S_DSGUN7
+    {SPR_SHT2, 5, 7, StateFn{.pspFn=Player::loadShotgun2}, S_DSGUN8, 0, 0}, // S_DSGUN7
     {SPR_SHT2, 6, 6, NULL, S_DSGUN9, 0, 0}, // S_DSGUN8
-    {SPR_SHT2, 7, 6, /*A_CloseShotgun2*/ nullptr, S_DSGUN10, 0, 0}, // S_DSGUN9
+    {SPR_SHT2, 7, 6, StateFn{.pspFn=Player::closeShotgun2}, S_DSGUN10, 0, 0}, // S_DSGUN9
     {SPR_SHT2, 0, 5, StateFn{.pspFn = Player::doRefire}, S_DSGUN, 0, 0}, // S_DSGUN10
     {SPR_SHT2, 1, 7, NULL, S_DSNR2, 0, 0}, // S_DSNR1
     {SPR_SHT2, 0, 3, NULL, S_DSGUNDOWN, 0, 0}, // S_DSNR2
@@ -135,7 +135,7 @@ std::array<State, DOOM_NUMSTATES> g_doomStates = {
     {SPR_BFGG, 0, 1, StateFn{.pspFn = Player::weaponReady}, S_BFG, 0, 0}, // S_BFG
     {SPR_BFGG, 0, 1, StateFn{.pspFn = Player::lower}, S_BFGDOWN, 0, 0}, // S_BFGDOWN
     {SPR_BFGG, 0, 1, StateFn{.pspFn = Player::raise}, S_BFGUP, 0, 0}, // S_BFGUP
-    {SPR_BFGG, 0, 20, /*A_BFGsound*/ nullptr, S_BFG2, 0, 0}, // S_BFG1
+    {SPR_BFGG, 0, 20, StateFn{.pspFn=Player::bfgSound}, S_BFG2, 0, 0}, // S_BFG1
     {SPR_BFGG, 1, 10, StateFn{.pspFn=Player::gunFlash}, S_BFG3, 0, 0}, // S_BFG2
     {SPR_BFGG, 1, 10, StateFn{.pspFn=Player::fireBFG}, S_BFG4, 0, 0}, // S_BFG3
     {SPR_BFGG, 1, 20, StateFn{.pspFn = Player::doRefire}, S_BFG, 0, 0}, // S_BFG4
@@ -210,14 +210,14 @@ std::array<State, DOOM_NUMSTATES> g_doomStates = {
     {SPR_PLAY, 6, 4, NULL, S_PLAY_PAIN2, 0, 0}, // S_PLAY_PAIN
     {SPR_PLAY, 6, 4, StateFn{.mobjFn=Mobj::pain}, S_PLAY, 0, 0}, // S_PLAY_PAIN2
     {SPR_PLAY, 7, 10, NULL, S_PLAY_DIE2, 0, 0}, // S_PLAY_DIE1
-    {SPR_PLAY, 8, 10, /*A_PlayerScream*/ nullptr, S_PLAY_DIE3, 0, 0}, // S_PLAY_DIE2
+    {SPR_PLAY, 8, 10, StateFn{.mobjFn=Mobj::playerScream}, S_PLAY_DIE3, 0, 0}, // S_PLAY_DIE2
     {SPR_PLAY, 9, 10, StateFn{.mobjFn = Mobj::fall}, S_PLAY_DIE4, 0, 0}, // S_PLAY_DIE3
     {SPR_PLAY, 10, 10, NULL, S_PLAY_DIE5, 0, 0}, // S_PLAY_DIE4
     {SPR_PLAY, 11, 10, NULL, S_PLAY_DIE6, 0, 0}, // S_PLAY_DIE5
     {SPR_PLAY, 12, 10, NULL, S_PLAY_DIE7, 0, 0}, // S_PLAY_DIE6
     {SPR_PLAY, 13, -1, NULL, S_NULL, 0, 0}, // S_PLAY_DIE7
     {SPR_PLAY, 14, 5, NULL, S_PLAY_XDIE2, 0, 0}, // S_PLAY_XDIE1
-    {SPR_PLAY, 15, 5, /*A_XScream*/ nullptr, S_PLAY_XDIE3, 0, 0}, // S_PLAY_XDIE2
+    {SPR_PLAY, 15, 5, StateFn{.mobjFn=Mobj::xScream}, S_PLAY_XDIE3, 0, 0}, // S_PLAY_XDIE2
     {SPR_PLAY, 16, 5, StateFn{.mobjFn = Mobj::fall}, S_PLAY_XDIE4, 0, 0}, // S_PLAY_XDIE3
     {SPR_PLAY, 17, 5, NULL, S_PLAY_XDIE5, 0, 0}, // S_PLAY_XDIE4
     {SPR_PLAY, 18, 5, NULL, S_PLAY_XDIE6, 0, 0}, // S_PLAY_XDIE5
@@ -246,7 +246,7 @@ std::array<State, DOOM_NUMSTATES> g_doomStates = {
     {SPR_POSS, 10, 5, NULL, S_POSS_DIE5, 0, 0}, // S_POSS_DIE4
     {SPR_POSS, 11, -1, NULL, S_NULL, 0, 0}, // S_POSS_DIE5
     {SPR_POSS, 12, 5, NULL, S_POSS_XDIE2, 0, 0}, // S_POSS_XDIE1
-    {SPR_POSS, 13, 5, /*A_XScream*/ nullptr, S_POSS_XDIE3, 0, 0}, // S_POSS_XDIE2
+    {SPR_POSS, 13, 5, StateFn{.mobjFn=Mobj::xScream}, S_POSS_XDIE3, 0, 0}, // S_POSS_XDIE2
     {SPR_POSS, 14, 5, StateFn{.mobjFn = Mobj::fall}, S_POSS_XDIE4, 0, 0}, // S_POSS_XDIE3
     {SPR_POSS, 15, 5, NULL, S_POSS_XDIE5, 0, 0}, // S_POSS_XDIE4
     {SPR_POSS, 16, 5, NULL, S_POSS_XDIE6, 0, 0}, // S_POSS_XDIE5
@@ -279,7 +279,7 @@ std::array<State, DOOM_NUMSTATES> g_doomStates = {
     {SPR_SPOS, 10, 5, NULL, S_SPOS_DIE5, 0, 0}, // S_SPOS_DIE4
     {SPR_SPOS, 11, -1, NULL, S_NULL, 0, 0}, // S_SPOS_DIE5
     {SPR_SPOS, 12, 5, NULL, S_SPOS_XDIE2, 0, 0}, // S_SPOS_XDIE1
-    {SPR_SPOS, 13, 5, /*A_XScream*/ nullptr, S_SPOS_XDIE3, 0, 0}, // S_SPOS_XDIE2
+    {SPR_SPOS, 13, 5, StateFn{.mobjFn=Mobj::xScream}, S_SPOS_XDIE3, 0, 0}, // S_SPOS_XDIE2
     {SPR_SPOS, 14, 5, StateFn{.mobjFn = Mobj::fall}, S_SPOS_XDIE4, 0, 0}, // S_SPOS_XDIE3
     {SPR_SPOS, 15, 5, NULL, S_SPOS_XDIE5, 0, 0}, // S_SPOS_XDIE4
     {SPR_SPOS, 16, 5, NULL, S_SPOS_XDIE6, 0, 0}, // S_SPOS_XDIE5
@@ -306,8 +306,7 @@ std::array<State, DOOM_NUMSTATES> g_doomStates = {
     {SPR_VILE, 4, 2, StateFn{.mobjFn=Mobj::vileChase}, S_VILE_RUN11, 0, 0}, // S_VILE_RUN10
     {SPR_VILE, 5, 2, StateFn{.mobjFn=Mobj::vileChase}, S_VILE_RUN12, 0, 0}, // S_VILE_RUN11
     {SPR_VILE, 5, 2, StateFn{.mobjFn=Mobj::vileChase}, S_VILE_RUN1, 0, 0}, // S_VILE_RUN12
-    // {SPR_VILE, 32774, 0, StateFn{.mobjFn=Mobj::vileStart}, S_VILE_ATK2, 0, 0}, // S_VILE_ATK1
-    {SPR_VILE, 32774, 0, nullptr, S_VILE_ATK2, 0, 0}, // S_VILE_ATK1
+    {SPR_VILE, 32774, 0, StateFn{.mobjFn=Mobj::vileStart}, S_VILE_ATK2, 0, 0}, // S_VILE_ATK1
     {SPR_VILE, 32774, 10, StateFn{.mobjFn=Mobj::faceTarget}, S_VILE_ATK3, 0, 0}, // S_VILE_ATK2
     {SPR_VILE, 32775, 8, StateFn{.mobjFn=Mobj::vileTarget}, S_VILE_ATK4, 0, 0}, // S_VILE_ATK3
     {SPR_VILE, 32776, 8, StateFn{.mobjFn=Mobj::faceTarget}, S_VILE_ATK5, 0, 0}, // S_VILE_ATK4
@@ -482,7 +481,7 @@ std::array<State, DOOM_NUMSTATES> g_doomStates = {
     {SPR_CPOS, 12, 5, NULL, S_CPOS_DIE7, 0, 0}, // S_CPOS_DIE6
     {SPR_CPOS, 13, -1, NULL, S_NULL, 0, 0}, // S_CPOS_DIE7
     {SPR_CPOS, 14, 5, NULL, S_CPOS_XDIE2, 0, 0}, // S_CPOS_XDIE1
-    {SPR_CPOS, 15, 5, /*A_XScream*/ nullptr, S_CPOS_XDIE3, 0, 0}, // S_CPOS_XDIE2
+    {SPR_CPOS, 15, 5, StateFn{.mobjFn=Mobj::xScream}, S_CPOS_XDIE3, 0, 0}, // S_CPOS_XDIE2
     {SPR_CPOS, 16, 5, StateFn{.mobjFn = Mobj::fall}, S_CPOS_XDIE4, 0, 0}, // S_CPOS_XDIE3
     {SPR_CPOS, 17, 5, NULL, S_CPOS_XDIE5, 0, 0}, // S_CPOS_XDIE4
     {SPR_CPOS, 18, 5, NULL, S_CPOS_XDIE6, 0, 0}, // S_CPOS_XDIE5
@@ -515,7 +514,7 @@ std::array<State, DOOM_NUMSTATES> g_doomStates = {
     {SPR_TROO, 11, 6, StateFn{.mobjFn = Mobj::fall}, S_TROO_DIE5, 0, 0}, // S_TROO_DIE4
     {SPR_TROO, 12, -1, NULL, S_NULL, 0, 0}, // S_TROO_DIE5
     {SPR_TROO, 13, 5, NULL, S_TROO_XDIE2, 0, 0}, // S_TROO_XDIE1
-    {SPR_TROO, 14, 5, /*A_XScream*/ nullptr, S_TROO_XDIE3, 0, 0}, // S_TROO_XDIE2
+    {SPR_TROO, 14, 5, StateFn{.mobjFn=Mobj::xScream}, S_TROO_XDIE3, 0, 0}, // S_TROO_XDIE2
     {SPR_TROO, 15, 5, NULL, S_TROO_XDIE4, 0, 0}, // S_TROO_XDIE3
     {SPR_TROO, 16, 5, StateFn{.mobjFn = Mobj::fall}, S_TROO_XDIE5, 0, 0}, // S_TROO_XDIE4
     {SPR_TROO, 17, 5, NULL, S_TROO_XDIE6, 0, 0}, // S_TROO_XDIE5
@@ -802,7 +801,7 @@ std::array<State, DOOM_NUMSTATES> g_doomStates = {
     {SPR_SSWV, 11, 5, NULL, S_SSWV_DIE5, 0, 0}, // S_SSWV_DIE4
     {SPR_SSWV, 12, -1, NULL, S_NULL, 0, 0}, // S_SSWV_DIE5
     {SPR_SSWV, 13, 5, NULL, S_SSWV_XDIE2, 0, 0}, // S_SSWV_XDIE1
-    {SPR_SSWV, 14, 5, /*A_XScream*/ nullptr, S_SSWV_XDIE3, 0, 0}, // S_SSWV_XDIE2
+    {SPR_SSWV, 14, 5, StateFn{.mobjFn=Mobj::xScream}, S_SSWV_XDIE3, 0, 0}, // S_SSWV_XDIE2
     {SPR_SSWV, 15, 5, StateFn{.mobjFn = Mobj::fall}, S_SSWV_XDIE4, 0, 0}, // S_SSWV_XDIE3
     {SPR_SSWV, 16, 5, NULL, S_SSWV_XDIE5, 0, 0}, // S_SSWV_XDIE4
     {SPR_SSWV, 17, 5, NULL, S_SSWV_XDIE6, 0, 0}, // S_SSWV_XDIE5
@@ -826,7 +825,7 @@ std::array<State, DOOM_NUMSTATES> g_doomStates = {
     {SPR_KEEN, 7, 6, NULL, S_COMMKEEN9, 0, 0}, // S_COMMKEEN8
     {SPR_KEEN, 8, 6, NULL, S_COMMKEEN10, 0, 0}, // S_COMMKEEN9
     {SPR_KEEN, 9, 6, NULL, S_COMMKEEN11, 0, 0}, // S_COMMKEEN10
-    {SPR_KEEN, 10, 6, /*A_KeenDie*/ nullptr, S_COMMKEEN12, 0, 0}, // S_COMMKEEN11
+    {SPR_KEEN, 10, 6, StateFn{.mobjFn=Mobj::keenDie}, S_COMMKEEN12, 0, 0}, // S_COMMKEEN11
     {SPR_KEEN, 11, -1, NULL, S_NULL, 0, 0}, // S_COMMKEEN12
     {SPR_KEEN, 12, 4, NULL, S_KEENPAIN2, 0, 0}, // S_KEENPAIN
     {SPR_KEEN, 12, 8, StateFn{.mobjFn=Mobj::pain}, S_KEENSTND, 0, 0}, // S_KEENPAIN2
@@ -1022,11 +1021,11 @@ std::array<State, DOOM_NUMSTATES> g_doomStates = {
     {SPR_TNT1, 0, -1, NULL, S_TNT1, 0, 0}, // S_TNT1    // phares 3/8/98
 
     // killough 8/9/98: grenade
-    {SPR_MISL, 32768, 1000, /*A_Die*/ nullptr, S_GRENADE}, // S_GRENADE
+    {SPR_MISL, 32768, 1000, StateFn{.mobjFn=Mobj::die}, S_GRENADE}, // S_GRENADE
 
     // killough 8/10/98: variable damage explosion
     {SPR_MISL, 32769, 4, StateFn{.mobjFn = Mobj::scream}, S_DETONATE2}, // S_DETONATE
-    {SPR_MISL, 32770, 6, /*A_Detonate*/ nullptr, S_DETONATE3}, // S_DETONATE2
+    {SPR_MISL, 32770, 6, StateFn{.mobjFn=Mobj::detonate}, S_DETONATE3}, // S_DETONATE2
     {SPR_MISL, 32771, 10, NULL, S_NULL}, // S_DETONATE3
 
     // killough 7/19/98: Marine's best friend :)
@@ -1062,11 +1061,11 @@ std::array<State, DOOM_NUMSTATES> g_doomStates = {
 // fixes bug #1576151 (part 2)
 
 #define BFGDELAY 1
-#define OLDBFG_1FRAMES(x) {SPR_BFGG, 1, BFGDELAY, /*A_FireOldBFG*/ nullptr, (Statenum)(x + S_OLDBFG1 + 2)},
+#define OLDBFG_1FRAMES(x) {SPR_BFGG, 1, BFGDELAY, StateFn{.pspFn=Player::fireOldBFG}, (Statenum)(x + S_OLDBFG1 + 2)},
 #define OLDBFG_2FRAMES(x) OLDBFG_1FRAMES(x) OLDBFG_1FRAMES(x + 1)
 #define OLDBFG_4FRAMES(x) OLDBFG_2FRAMES(x) OLDBFG_2FRAMES(x + 2)
 #define OLDBFG_8FRAMES(x) OLDBFG_4FRAMES(x) OLDBFG_4FRAMES(x + 4)
-    {SPR_BFGG, 0, 10, /*A_BFGsound*/ nullptr, (Statenum)(S_OLDBFG1 + 1)}, // S_OLDBFG1
+    {SPR_BFGG, 0, 10, StateFn{.pspFn=Player::bfgSound}, (Statenum)(S_OLDBFG1 + 1)}, // S_OLDBFG1
 
     OLDBFG_8FRAMES(0) OLDBFG_8FRAMES(8) OLDBFG_8FRAMES(16) OLDBFG_8FRAMES(24) OLDBFG_8FRAMES(32)
 
@@ -1129,7 +1128,7 @@ std::array<State, DOOM_NUMSTATES> g_doomStates = {
     {SPR_SKUL, 16, 5, StateFn{.mobjFn=Mobj::stop}, S_BSKUL_DIE8}, // S_BSKUL_DIE8
 
     // killough 10/98: mushroom effect
-    {SPR_MISL, 32769, 8, /*A_Mushroom*/ nullptr, S_EXPLODE2}, // S_MUSHROOM
+    {SPR_MISL, 32769, 8, StateFn{.mobjFn=Mobj::mushroom}, S_EXPLODE2}, // S_MUSHROOM
 };
 
 // std::array<DoomMobjInfo, DOOM_NUMMOBJTYPES> g_doomMobjInfo;

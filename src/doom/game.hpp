@@ -91,6 +91,7 @@ public:
     void loadMap(const wad::Map& map);
     void playerReborn(int player);
     void initSpriteDefs();
+    void initSounds();
     void resetWalkcam();
     void interpolateView(Player* player, Fixed frac);
     void resetViewInterpolation();
@@ -98,6 +99,11 @@ public:
     void reloadDefaults();
     void compatibility();
     void e6yCompatibility();
+    void startSound(SoundOrigin* origin, int sfxId);
+    void startLineSound(Linedef* line, SoundOrigin* origin, int sfxId);
+    void startSectorSound(Sector* sector, int sfxId);
+    void startVoidSound(int sfxId);
+    void startSoundAtVolume(SoundOrigin* origin, int sfxId, int volume);
 
     Subsector* pointInSubsector(Fixed x, Fixed y);
     Sector* pointInSector(Fixed x, Fixed y) { return pointInSubsector(x, y)->sector; };
@@ -127,6 +133,15 @@ public:
 
 private:
     bool isDoomnumAllowed(short type);
+    Mobj* getSoundListener();
+
+    struct AudioParams {
+        float volume = 1;
+        float pitch = 1;
+        float pan = 0.5f;
+    };
+
+    AudioParams computeSpatialAudio(const Mobj* listener, const SoundOrigin* source, float baseVolume);
 
 public:
     PlayManager m_playManager{this};
@@ -143,6 +158,7 @@ public:
     std::span<const char*> m_spritenames;
     std::span<WeaponInfo> m_weaponInfo;
     std::span<SkillInfo> m_skillInfos;
+    std::span<SfxInfo> m_sfx;
     GameType m_gameType = GameType::Doom;
     std::array<PlayerInfo, MAX_MAXPLAYERS> m_playerInfo;
     std::array<std::array<Thing, MAX_PLAYER_STARTS>, MAX_MAXPLAYERS> m_playerStarts;
@@ -206,10 +222,28 @@ public:
     int m_jump;
     Fixed m_viewX = 0, m_viewY = 0, m_viewZ = 0;
     Angle m_viewAngle = 0, m_viewPitch = 0;
-    doom::WeaponType m_wpPistol;
-    doom::WeaponType m_wpFist;
-    doom::WeaponType m_wpChainsaw;
+    WeaponType m_wpPistol;
+    WeaponType m_wpFist;
+    WeaponType m_wpChainsaw;
     Statenum m_nullState;
+    SfxEnum m_sfxSawup;
+    SfxEnum m_sfxTelept;
+    SfxEnum m_sfxStnmov;
+    SfxEnum m_sfxStnmovPlats;
+    SfxEnum m_sfxSwtchn;
+    SfxEnum m_sfxSwtchx;
+    SfxEnum m_sfxDorcls;
+    SfxEnum m_sfxDoropn;
+    SfxEnum m_sfxDorlnd;
+    SfxEnum m_sfxPstart;
+    SfxEnum m_sfxPstop;
+    SfxEnum m_sfxItemup;
+    SfxEnum m_sfxPistol;
+    SfxEnum m_sfxOof;
+    SfxEnum m_sfxMenu;
+    SfxEnum m_sfxSecret;
+    SfxEnum m_sfxRevive;
+    SfxEnum m_sfxConsole;
     bool m_netGame = false;
     int m_deathmatch = 0;
     bool m_nomonsters = false;
