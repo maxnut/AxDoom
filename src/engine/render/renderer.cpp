@@ -10,6 +10,11 @@ Renderer::Renderer(DeviceManager* deviceManager, AssetManager* assetManager) : m
 	(void)io;
 	io.ConfigFlags |= ImGuiConfigFlags_DockingEnable;
 	ImGui::StyleColorsDark();
+    if(std::filesystem::exists("robotomono-regular.ttf")) {
+        ImFont* font = io.Fonts->AddFontFromFileTTF("robotomono-regular.ttf", 18.0f);
+        io.Fonts->Build();
+        io.FontDefault = font;
+    }
 
     // m_commandList = deviceManager->getDevice()->createCommandList();
 }

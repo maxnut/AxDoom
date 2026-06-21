@@ -53,7 +53,7 @@ public:
     std::unique_ptr<DoomSceneRenderer> m_sceneRenderer = nullptr;
     std::unique_ptr<doom::MusicManager> m_musicManager = nullptr;
 
-	int m_guiEpisode = 1, m_guiMap = 1;
+	int m_guiEpisode = 1, m_guiMap = 1, m_guiVsync = 3, m_guiFPSLimit = 0;
 	int m_prevEpisode = -1, m_prevMap = -1;
 
     Args m_args;

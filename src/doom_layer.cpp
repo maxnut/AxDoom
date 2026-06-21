@@ -5,6 +5,7 @@
 #include "doom/sounds.hpp"
 #include "engine/core/app.hpp"
 #include "engine/core/window.hpp"
+#include "engine/render/renderer.hpp"
 #include "mesher.hpp"
 #include "shaders.hpp"
 #include "utils.hpp"
@@ -44,7 +45,7 @@ void DoomLayer::onInit() {
     case shareware:
     case registered:
     case retail: {
-        if(m_args.warpEpisode && m_args.warpMap) {
+        if (m_args.warpEpisode && m_args.warpMap) {
             loadMap(m_args.warpEpisode.value(), m_args.warpMap.value());
             return;
         }
@@ -52,7 +53,7 @@ void DoomLayer::onInit() {
         break;
     }
     case commercial: {
-        if(m_args.warpMap) {
+        if (m_args.warpMap) {
             loadMap(1, m_args.warpMap.value());
             return;
         }
@@ -115,16 +116,15 @@ void DoomLayer::update() {
 
         if (input.isKeyPressed(Key::Backslash)) {
             m_game->m_freeAim = !m_game->m_freeAim;
-        }
-        else if (input.isKeyPressed(Key::Home)) {
+        } else if (input.isKeyPressed(Key::Home)) {
             loadMap(*m_map);
-        }
-        else if (input.isKeyPressed(Key::Escape)) {
+        } else if (input.isKeyPressed(Key::Escape)) {
             m_game->m_gameState = GS_DEFAULT;
             m_sceneRenderer = nullptr;
             App::get()->getWindow()->setCursorMode(CursorMode::Visible);
-        }
-        else if (input.isKeyPressed(Key::Tab)) {
+            m_musicManager->stopSong();
+            m_musicManager->unregisterSong();
+        } else if (input.isKeyPressed(Key::Tab)) {
             m_canMove = !m_canMove;
             App::get()->getWindow()->setCursorMode(m_canMove ? CursorMode::Disabled : CursorMode::Visible);
         }
@@ -152,6 +152,10 @@ void DoomLayer::update() {
         tr.setEulerAngles({xAng, yAng, 0});
     }
 
+    if (input.isKeyHeld(Key::Left_alt) && input.isKeyPressed(Key::Enter)) {
+        App::get()->getWindow()->setFullscreen(!App::get()->getWindow()->isFullscreen());
+    }
+
     m_doomCamera.update();
 
     if (m_resizeRequested) {
@@ -168,9 +172,17 @@ void DoomLayer::draw() {
 }
 
 void DoomLayer::gui() {
-    ImGui::Begin("Performance");
-    ImGui::Text("%.3f ms/frame (%.1f FPS)", 1000.0f / ImGui::GetIO().Framerate, ImGui::GetIO().Framerate);
-    ImGui::End();
+    ImGuiViewport* viewport = ImGui::GetMainViewport();
+
+    char buffer[64];
+    snprintf(buffer,
+             sizeof(buffer),
+             "%.3f ms/frame (%.1f FPS)",
+             1000.0f / ImGui::GetIO().Framerate,
+             ImGui::GetIO().Framerate);
+    ImVec2 ts = ImGui::CalcTextSize(buffer);
+    ImGui::GetForegroundDrawList()->AddText(
+        ImVec2(viewport->Pos.x + viewport->Size.x - ts.x - 10, viewport->Pos.y + 10), IM_COL32(0, 255, 0, 255), buffer);
 
     if (m_game->m_gameState == GS_LEVEL) {
         if (!m_canMove) {
@@ -196,58 +208,95 @@ void DoomLayer::gui() {
         const Player* p = m_game->m_playerInfo[m_game->m_displayPlayer].m_player;
 
         if (p) {
-            ImGui::Begin("HUD");
+            auto* draw = ImGui::GetForegroundDrawList();
 
-            ImGui::TextColored(ImVec4(0.0f, 1.0f, 0.0f, 1.0f), "HP %d%%", p->health);
+            const float padding = 20.0f;
+            const float lineHeight = ImGui::GetTextLineHeight();
 
-            ImGui::SameLine();
+            float x = viewport->Pos.x + padding;
+            float y = viewport->Pos.y + viewport->Size.y - padding - lineHeight * 7;
 
-            ImGui::TextColored(ImVec4(0.0f, 0.7f, 1.0f, 1.0f), "ARM %d%%", p->armorpoints[0]);
+            // Health
+            {
+                char buf[32];
+                snprintf(buf, sizeof(buf), "HP %d%%", p->health);
 
-            if (ImGui::BeginTable("ammo", 2)) {
-                ImGui::TableNextRow();
-                ImGui::TableNextColumn();
-                ImGui::Text("Bullets");
-                ImGui::TableNextColumn();
-                ImGui::Text("%d", p->ammo[am_clip]);
-
-                ImGui::TableNextRow();
-                ImGui::TableNextColumn();
-                ImGui::Text("Shells");
-                ImGui::TableNextColumn();
-                ImGui::Text("%d", p->ammo[am_shell]);
-
-                ImGui::TableNextRow();
-                ImGui::TableNextColumn();
-                ImGui::Text("Rockets");
-                ImGui::TableNextColumn();
-                ImGui::Text("%d", p->ammo[am_misl]);
-
-                ImGui::TableNextRow();
-                ImGui::TableNextColumn();
-                ImGui::Text("Cells");
-                ImGui::TableNextColumn();
-                ImGui::Text("%d", p->ammo[am_cell]);
-
-                ImGui::EndTable();
+                draw->AddText(ImVec2(x, y), IM_COL32(0, 255, 0, 255), buf);
             }
 
-            ImGui::Text("Keys:");
-            if (p->cards[it_bluecard])
-                ImGui::SameLine(), ImGui::TextColored({0, 0, 1, 1}, "[B]");
-            if (p->cards[it_yellowcard])
-                ImGui::SameLine(), ImGui::TextColored({1, 1, 0, 1}, "[Y]");
-            if (p->cards[it_redcard])
-                ImGui::SameLine(), ImGui::TextColored({1, 0, 0, 1}, "[R]");
-            ImGui::End();
+            // Armor
+            {
+                char buf[32];
+                snprintf(buf, sizeof(buf), "ARM %d%%", p->armorpoints[0]);
+
+                draw->AddText(ImVec2(x + 120, y), IM_COL32(0, 180, 255, 255), buf);
+            }
+
+            y += lineHeight * 2;
+
+            // Ammo
+            {
+                char buf[64];
+
+                snprintf(buf, sizeof(buf), "Bullets %d", p->ammo[am_clip]);
+                draw->AddText(ImVec2(x, y), IM_COL32_WHITE, buf);
+                y += lineHeight;
+
+                snprintf(buf, sizeof(buf), "Shells  %d", p->ammo[am_shell]);
+                draw->AddText(ImVec2(x, y), IM_COL32_WHITE, buf);
+                y += lineHeight;
+
+                snprintf(buf, sizeof(buf), "Rockets %d", p->ammo[am_misl]);
+                draw->AddText(ImVec2(x, y), IM_COL32_WHITE, buf);
+                y += lineHeight;
+
+                snprintf(buf, sizeof(buf), "Cells   %d", p->ammo[am_cell]);
+                draw->AddText(ImVec2(x, y), IM_COL32_WHITE, buf);
+            }
+
+            y += lineHeight * 1.5f;
+
+            // Keys
+            draw->AddText(ImVec2(x, y), IM_COL32_WHITE, "Keys:");
+
+            float keyX = x + ImGui::CalcTextSize("Keys:").x + 10.0f;
+
+            if (p->cards[it_bluecard]) {
+                draw->AddText(ImVec2(keyX, y), IM_COL32(0, 0, 255, 255), "[B]");
+                keyX += ImGui::CalcTextSize("[B]").x + 5.0f;
+            }
+
+            if (p->cards[it_yellowcard]) {
+                draw->AddText(ImVec2(keyX, y), IM_COL32(255, 255, 0, 255), "[Y]");
+                keyX += ImGui::CalcTextSize("[Y]").x + 5.0f;
+            }
+
+            if (p->cards[it_redcard]) {
+                draw->AddText(ImVec2(keyX, y), IM_COL32(255, 0, 0, 255), "[R]");
+            }
         }
     } else if (m_game->m_gameState == GS_DEFAULT) {
-        ImGui::Begin("Map selection");
+        ImGui::SetNextWindowPos(viewport->Pos);
+        ImGui::SetNextWindowSize(viewport->Size);
+        ImGui::SetNextWindowViewport(viewport->ID);
+
+        ImGuiWindowFlags flags = ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoCollapse;
+        ImGui::Begin("Map selection", nullptr, flags);
+
+        static const char* items[]{"Enabled", "Adaptive", "Mailbox", "Disabled"};
+        if(ImGui::Combo("VSync", &m_guiVsync, items, 4)) {
+            App::get()->setVsyncMode((VsyncMode)(m_guiVsync + 1));
+        }
+
+        if(ImGui::InputInt("FPS Limit", &m_guiFPSLimit)) {
+            App::get()->setTargetFPS(m_guiFPSLimit);
+        }
+
         if (m_game->m_gameMode != doom::commercial) {
             ImGui::InputInt("Episode", &m_guiEpisode);
         }
         ImGui::InputInt("Map", &m_guiMap);
-        if(ImGui::Button("Play!")) {
+        if (ImGui::Button("Play!")) {
             loadMap(m_guiEpisode, m_guiMap);
         }
         ImGui::End();
@@ -423,7 +472,7 @@ void DoomLayer::loadMap(wad::Map& map) {
         m_game->m_map.m_sectors[splitPair.first].m_split = splitPair.second;
     }
 
-    if(map.getEpisode() != m_prevEpisode || map.getMapNumber() != m_prevMap) {
+    if (map.getEpisode() != m_prevEpisode || map.getMapNumber() != m_prevMap) {
         m_prevEpisode = map.getEpisode();
         m_prevMap = map.getMapNumber();
         startMusic(mapMusic(map.getEpisode(), map.getMapNumber()));
@@ -432,7 +481,6 @@ void DoomLayer::loadMap(wad::Map& map) {
 }
 
 void DoomLayer::startMusic(MusicEnum music) {
-    return;
     m_musicManager->stopSong();
     m_musicManager->unregisterSong();
 
