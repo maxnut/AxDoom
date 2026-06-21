@@ -581,17 +581,14 @@ void TicCmdBuilder::convertAnalogMotion(int speed, int& forward, int& side) {
     }
 }
 
-enum DoubleCarry { carry_vertmouse, carry_mousex, carry_mousey, NUMDOUBLECARRY };
 
-static double doubleCarry[NUMDOUBLECARRY];
-
-static int carryDouble(DoubleCarry c, double value) {
+int TicCmdBuilder::carryDouble(DoubleCarry c, double value) {
     int truncated_result;
     double true_result;
 
-    true_result = doubleCarry[c] + value;
+    true_result = m_doubleCarry[c] + value;
     truncated_result = (int)true_result;
-    doubleCarry[c] = true_result - truncated_result;
+    m_doubleCarry[c] = true_result - truncated_result;
 
     return truncated_result;
 }

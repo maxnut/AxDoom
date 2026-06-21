@@ -134,6 +134,7 @@ Input::Input() {
 }
 
 Input::~Input() {
+    if(s_inputs.empty()) return;
     std::erase(s_inputs, this);
 }
 

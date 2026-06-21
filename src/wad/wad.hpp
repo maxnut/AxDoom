@@ -42,6 +42,8 @@ public:
     const Blockmap& getBlockmap() const { return m_blockmap; }
     NodeVersion getNodeVersion() const { return m_nodeVersion; }
     size_t getOriginalVerticesSize() const { return m_originalVerticesSize; }
+    int getEpisode() const { return m_episode; }
+    int getMapNumber() const { return m_mapNum; }
 
 private:
     std::string m_id;
@@ -58,10 +60,7 @@ private:
     Blockmap m_blockmap;
     NodeVersion m_nodeVersion = NodeVersion::Unknown;
     size_t m_originalVerticesSize = 0;
-
-private:
     bool m_loaded = false;
-
     LumpEntry* m_lump = nullptr;
     LumpEntry* m_thingsLump = nullptr;
     LumpEntry* m_linedefsLump = nullptr;
@@ -75,6 +74,8 @@ private:
     LumpEntry* m_blockmapLump = nullptr;
     LumpEntry* m_behaviorLump = nullptr;
     LumpEntry* m_zNodesLump = nullptr;
+    int m_episode = 0;
+    int m_mapNum = 0;
 
 friend class Wad;
 };
@@ -107,11 +108,13 @@ public:
     const std::vector<AnimDef>& getAnimations() const { return m_animations; }
     const std::string& getPath() const { return m_path; }
 
-    LumpEntry* getLump(const std::string& name) {
+    std::optional<LumpEntry> getLump(const std::string& name) {
         if (m_directory.find(name) == m_directory.end())
-            return nullptr;
-        return &m_directory.at(name);
+            return std::nullopt;
+        return m_directory.at(name);
     }
+    std::vector<char> getLumpData(const LumpEntry& entry);
+    const std::vector<LumpEntry>& getLumps() const { return m_directoryFastAccess; }
 
     static std::vector<uint8_t> getPatchAsPixels(const Patch& patch, const Playpal& palette);
     static std::vector<uint8_t> getFlatAsPixels(const Flat& flat, const Playpal& palette);

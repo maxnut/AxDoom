@@ -69,6 +69,7 @@ struct Damage {
 };
 
 class Linedef;
+class Player;
 
 struct SecNode {
     // Mobj* m_mobj = nullptr;
@@ -87,6 +88,9 @@ struct Sector {
     bool isSpecialSector() const { return special || flags & SECF_SECRET || damage.amount; }
     short getFloorLightLevel();
     short getCeilingLightLevel();
+    void collectSecretCommon(Player* player);
+    void collectSecretVanilla(Player* player);
+    void collectSecretBoom(Player* player);
 
     unsigned int flags = 0; //e6y: instead of .no_toptextures and .no_bottomtextures
     Fixed floorheight = 0;

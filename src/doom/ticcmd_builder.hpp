@@ -6,6 +6,7 @@
 
 namespace doom {
 
+enum DoubleCarry { carry_vertmouse, carry_mousex, carry_mousey, NUMDOUBLECARRY };
 class TicCmdBuilder {
 public:
     TicCmdBuilder(Game* game)
@@ -39,6 +40,7 @@ public:
     void queueExCmdNoClip() { m_exCmdQueue.actions |= XC_NOCLIP; }
 
     int getMaxPlayerMove() const { return m_forwardMove[1]; }
+    int carryDouble(DoubleCarry c, double value);
 
 public:
     std::array<std::array<TicCmd, BACKUPTICS>, MAX_MAXPLAYERS> m_localCmds;
@@ -66,6 +68,7 @@ public:
     double m_mouseStrafeDivisor = 16;
 
     ExCmd m_exCmdQueue;
+    std::array<double, NUMDOUBLECARRY> m_doubleCarry{};
 
     Game* m_game = nullptr;
 };

@@ -2033,4 +2033,80 @@ void DoomMapFormat::initSectorSpecial(Sector* sector, int i) {
     }
 }
 
+static void applyGeneralizedSectorDamage(Player* player, int bits) {
+    switch (bits & 3) {
+    case 0:
+        break;
+    case 1:
+        player->applySectorDamage(5, 0);
+        break;
+    case 2:
+        player->applySectorDamage(10, 0);
+        break;
+    case 3:
+        player->applySectorDamage(20, 5);
+        break;
+    }
+}
+
+void DoomMapFormat::playerInSpecialSector(Player* player, Sector* sector) {
+    //jff add if to handle old vs generalized types
+    if (sector->special < 32) // regular sector specials
+    {
+        switch (sector->special) {
+        case 5:
+            player->applySectorDamage(10, 0);
+            break;
+        case 7:
+            player->applySectorDamage(5, 0);
+            break;
+        case 16:
+        case 4:
+            player->applySectorDamage(20, 5);
+            break;
+        case 9:
+            sector->collectSecretVanilla(player);
+            break;
+        case 11:
+            player->applySectorDamageEndLevel();
+            break;
+        default:
+            break;
+        }
+    } else //jff 3/14/98 handle extended sector damage
+    {
+        if (m_game->isMBF21() && sector->special & DEATH_MASK) {
+            int i;
+
+            switch ((sector->special & DAMAGE_MASK) >> DAMAGE_SHIFT) {
+            case 0:
+                if (!player->powers[pw_invulnerability] && !player->powers[pw_ironfeet])
+                    player->dealDamage(nullptr, nullptr, 10000);
+                break;
+            case 1:
+                player->dealDamage(nullptr, nullptr, 10000);
+                break;
+            case 2:
+                for (auto& info : m_game->m_playerInfo)
+                    if (info.m_inGame)
+                        player->dealDamage(nullptr, nullptr, 10000);
+                // G_ExitLevel(0);
+                break;
+            case 3:
+                for (auto& info : m_game->m_playerInfo)
+                    if (info.m_inGame)
+                        player->dealDamage(nullptr, nullptr, 10000);
+                // G_SecretExitLevel(0);
+                break;
+            }
+        } else {
+            applyGeneralizedSectorDamage(player, (sector->special & DAMAGE_MASK) >> DAMAGE_SHIFT);
+        }
+    }
+
+    if (sector->flags & SECF_SECRET) {
+        sector->collectSecretBoom(player);
+    }
+}
+
 }

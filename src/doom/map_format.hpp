@@ -85,7 +85,7 @@ public:
     DoomMapFormat(Game* game);
 
     void initSectorSpecial(Sector*, int) override;
-    void playerInSpecialSector(Player*, Sector*) override {} // TODO
+    void playerInSpecialSector(Player*, Sector*) override;
     bool mobjInSpecialSector(Mobj*) override;
     void spawnScroller(Linedef*, int) override;
     void spawnFriction(Linedef*) override {};

@@ -41,7 +41,6 @@ struct SplitPrepare {
     ankerl::unordered_dense::map<std::shared_ptr<DoomMesh>, std::vector<Entry>> m_affected;
 };
 
-
 static std::unordered_set<int16_t> s_moving{
     133, 135, 137, 99,  134, 136, 195, 174, 210, 209, 7,   9,   14,  15,  18,  20,  21,  23,  29,  41,  71,
     49,  50,  55,  101, 102, 103, 111, 112, 113, 122, 127, 131, 133, 135, 137, 140, 158, 159, 160, 161, 162,
@@ -64,13 +63,36 @@ Mesher::Mesher(const doom::Map& map, Buffer sectorBuffer)
     m_skyVs = Shaders::getSkyVertexShader();
     m_skyPs = Shaders::getSkyPixelShader();
 
+    m_usefulLinesForSector.resize(m_map.m_sectors.size());
     ankerl::unordered_dense::map<int16_t, std::vector<uint32_t>> tags;
 
     for (uint32_t i = 0; i < map.m_sectors.size(); i++) {
         tags[map.m_sectors[i].tag].push_back(i);
+        m_usefulLinesForSector[i].reserve(m_map.m_sectors[i].m_lines.size());
     }
 
     for (auto& line : map.m_linedefs) {
+        doom::Sector* front = nullptr;
+        doom::Sector* back = nullptr;
+
+        if (line.sidenum[0] != -1) {
+            const doom::Sidedef& f = m_map.m_sidedefs[line.sidenum[0]];
+            front = f.sector;
+        }
+        if (line.sidenum[1] != -1) {
+            const doom::Sidedef& b = m_map.m_sidedefs[line.sidenum[1]];
+            back = b.sector;
+        }
+
+        if (front != back) {
+            if (front) {
+                m_usefulLinesForSector[front->m_sectorIndex].push_back(&line);
+            }
+            if (back) {
+                m_usefulLinesForSector[back->m_sectorIndex].push_back(&line);
+            }
+        }
+
         int type = line.special;
         if (type == 0)
             continue;
@@ -198,19 +220,21 @@ std::vector<WallResult> Mesher::wallsFromLinedef(const doom::Linedef& linedef, s
     const doom::Sidedef* backSide = nullptr;
     const doom::Sector* frontSector = nullptr;
     const doom::Sector* backSector = nullptr;
+    const doom::Sector* frontHeightSector = nullptr;
+    const doom::Sector* backHeightSector = nullptr;
 
     if (linedef.sidenum[0] != -1) {
         frontSide = &m_map.m_sidedefs.at(linedef.sidenum[0]);
-        frontSector = frontSide->sector;
+        frontSector = frontHeightSector = frontSide->sector;
         if (frontSector->heightsec != -1) {
-            frontSector = &m_map.m_sectors[frontSector->heightsec];
+            frontHeightSector = &m_map.m_sectors[frontSector->heightsec];
         }
     }
     if (linedef.sidenum[1] != -1) {
         backSide = &m_map.m_sidedefs.at(linedef.sidenum[1]);
-        backSector = backSide->sector;
+        backSector = backHeightSector = backSide->sector;
         if (backSector->heightsec != -1) {
-            backSector = &m_map.m_sectors[backSector->heightsec];
+            backHeightSector = &m_map.m_sectors[backSector->heightsec];
         }
     }
 
@@ -225,8 +249,8 @@ std::vector<WallResult> Mesher::wallsFromLinedef(const doom::Linedef& linedef, s
             std::shared_ptr<Texture> tex = frontSide->midtexture.m_texture;
             glm::vec2 texOffset = {frontSide->textureoffset.toFloat(), frontSide->rowoffset.toFloat()};
 
-            WallResult mesh = wallFromHeight(frontSector->floorheight.toFloat(),
-                                             frontSector->ceilingheight.toFloat(),
+            WallResult mesh = wallFromHeight(frontHeightSector->floorheight.toFloat(),
+                                             frontHeightSector->ceilingheight.toFloat(),
                                              start,
                                              end,
                                              {tex->getWidth(), tex->getHeight()},
@@ -236,10 +260,10 @@ std::vector<WallResult> Mesher::wallsFromLinedef(const doom::Linedef& linedef, s
                                              WallType::MIDDLE,
                                              frontSector->m_sectorIndex,
                                              frontSide->m_index);
-            mesh.m_floorHeight = &frontSector->floorheight;
-            mesh.m_ceilingHeight = &frontSector->ceilingheight;
-            mesh.m_floorSector = frontSector->m_sectorIndex;
-            mesh.m_ceilingSector = frontSector->m_sectorIndex;
+            mesh.m_floorHeight = &frontHeightSector->floorheight;
+            mesh.m_ceilingHeight = &frontHeightSector->ceilingheight;
+            mesh.m_floorSector = frontHeightSector->m_sectorIndex;
+            mesh.m_ceilingSector = frontHeightSector->m_sectorIndex;
 
             return {mesh};
         }
@@ -251,7 +275,7 @@ std::vector<WallResult> Mesher::wallsFromLinedef(const doom::Linedef& linedef, s
 
     std::shared_ptr<Texture> texture = frontSide->toptexture.m_texture;
     bool sky = false;
-    bool invert = frontSector->ceilingheight < backSector->ceilingheight;
+    bool invert = frontHeightSector->ceilingheight < backHeightSector->ceilingheight;
     if (!invert && backSector && utils::isSky(backSector->ceilingpic.m_name)) {
         auto l = utils::tryGetSkyLine(m_map, backSector, backSector->ceilingpic.m_name);
         texture = l.m_texture;
@@ -266,27 +290,27 @@ std::vector<WallResult> Mesher::wallsFromLinedef(const doom::Linedef& linedef, s
     if (texture) {
         glm::vec2 texOffset = {frontSide->textureoffset.toFloat(), frontSide->rowoffset.toFloat()};
 
-        WallResult mesh =
-            wallFromHeight(invert ? frontSector->ceilingheight.toFloat() : backSector->ceilingheight.toFloat(),
-                           invert ? backSector->ceilingheight.toFloat() : frontSector->ceilingheight.toFloat(),
-                           start,
-                           end,
-                           {texture->getWidth(), texture->getHeight()},
-                           texOffset,
-                           upperUnpegged,
-                           sky,
-                           WallType::UPPER,
-                           frontSector->m_sectorIndex,
-                           frontSide->m_index);
-        mesh.m_floorHeight = &backSector->ceilingheight;
-        mesh.m_ceilingHeight = &frontSector->ceilingheight;
+        WallResult mesh = wallFromHeight(
+            invert ? frontHeightSector->ceilingheight.toFloat() : backHeightSector->ceilingheight.toFloat(),
+            invert ? backHeightSector->ceilingheight.toFloat() : frontHeightSector->ceilingheight.toFloat(),
+            start,
+            end,
+            {texture->getWidth(), texture->getHeight()},
+            texOffset,
+            upperUnpegged,
+            sky,
+            WallType::UPPER,
+            frontSector->m_sectorIndex,
+            frontSide->m_index);
+        mesh.m_floorHeight = &backHeightSector->ceilingheight;
+        mesh.m_ceilingHeight = &frontHeightSector->ceilingheight;
 
         if (invert) {
-            mesh.m_floorSector = frontSector->m_sectorIndex;
-            mesh.m_ceilingSector = backSector->m_sectorIndex;
+            mesh.m_floorSector = frontHeightSector->m_sectorIndex;
+            mesh.m_ceilingSector = backHeightSector->m_sectorIndex;
         } else {
-            mesh.m_floorSector = backSector->m_sectorIndex;
-            mesh.m_ceilingSector = frontSector->m_sectorIndex;
+            mesh.m_floorSector = backHeightSector->m_sectorIndex;
+            mesh.m_ceilingSector = frontHeightSector->m_sectorIndex;
         }
 
         meshes.push_back(mesh);
@@ -294,7 +318,7 @@ std::vector<WallResult> Mesher::wallsFromLinedef(const doom::Linedef& linedef, s
 
     texture = backSide->toptexture.m_texture;
     sky = false;
-    invert = frontSector->ceilingheight > backSector->ceilingheight;
+    invert = frontHeightSector->ceilingheight > backHeightSector->ceilingheight;
     if (!invert && frontSector && utils::isSky(frontSector->ceilingpic.m_name)) {
         auto l = utils::tryGetSkyLine(m_map, frontSector, frontSector->ceilingpic.m_name);
         texture = l.m_texture;
@@ -309,27 +333,27 @@ std::vector<WallResult> Mesher::wallsFromLinedef(const doom::Linedef& linedef, s
     if (texture) {
         glm::vec2 texOffset = {backSide->textureoffset.toFloat(), backSide->rowoffset.toFloat()};
 
-        WallResult mesh =
-            wallFromHeight(invert ? backSector->ceilingheight.toFloat() : frontSector->ceilingheight.toFloat(),
-                           invert ? frontSector->ceilingheight.toFloat() : backSector->ceilingheight.toFloat(),
-                           end,
-                           start,
-                           {texture->getWidth(), texture->getHeight()},
-                           texOffset,
-                           upperUnpegged,
-                           sky,
-                           WallType::UPPER,
-                           backSector->m_sectorIndex,
-                           backSide->m_index);
-        mesh.m_floorHeight = &frontSector->ceilingheight;
-        mesh.m_ceilingHeight = &backSector->ceilingheight;
+        WallResult mesh = wallFromHeight(
+            invert ? backHeightSector->ceilingheight.toFloat() : frontHeightSector->ceilingheight.toFloat(),
+            invert ? frontHeightSector->ceilingheight.toFloat() : backHeightSector->ceilingheight.toFloat(),
+            end,
+            start,
+            {texture->getWidth(), texture->getHeight()},
+            texOffset,
+            upperUnpegged,
+            sky,
+            WallType::UPPER,
+            backSector->m_sectorIndex,
+            backSide->m_index);
+        mesh.m_floorHeight = &frontHeightSector->ceilingheight;
+        mesh.m_ceilingHeight = &backHeightSector->ceilingheight;
 
         if (invert) {
-            mesh.m_floorSector = backSector->m_sectorIndex;
-            mesh.m_ceilingSector = frontSector->m_sectorIndex;
+            mesh.m_floorSector = backHeightSector->m_sectorIndex;
+            mesh.m_ceilingSector = frontHeightSector->m_sectorIndex;
         } else {
-            mesh.m_floorSector = frontSector->m_sectorIndex;
-            mesh.m_ceilingSector = backSector->m_sectorIndex;
+            mesh.m_floorSector = frontHeightSector->m_sectorIndex;
+            mesh.m_ceilingSector = backHeightSector->m_sectorIndex;
         }
 
         meshes.push_back(mesh);
@@ -337,7 +361,7 @@ std::vector<WallResult> Mesher::wallsFromLinedef(const doom::Linedef& linedef, s
 
     texture = frontSide->bottomtexture.m_texture;
     sky = false;
-    invert = frontSector->floorheight > backSector->floorheight;
+    invert = frontHeightSector->floorheight > backHeightSector->floorheight;
     if (!invert && backSector && utils::isSky(backSector->floorpic.m_name)) {
         auto l = utils::tryGetSkyLine(m_map, backSector, backSector->floorpic.m_name);
         texture = l.m_texture;
@@ -353,8 +377,8 @@ std::vector<WallResult> Mesher::wallsFromLinedef(const doom::Linedef& linedef, s
         glm::vec2 texOffset = {frontSide->textureoffset.toFloat(), frontSide->rowoffset.toFloat()};
 
         WallResult mesh =
-            wallFromHeight(invert ? backSector->floorheight.toFloat() : frontSector->floorheight.toFloat(),
-                           invert ? frontSector->floorheight.toFloat() : backSector->floorheight.toFloat(),
+            wallFromHeight(invert ? backHeightSector->floorheight.toFloat() : frontHeightSector->floorheight.toFloat(),
+                           invert ? frontHeightSector->floorheight.toFloat() : backHeightSector->floorheight.toFloat(),
                            start,
                            end,
                            {texture->getWidth(), texture->getHeight()},
@@ -364,15 +388,15 @@ std::vector<WallResult> Mesher::wallsFromLinedef(const doom::Linedef& linedef, s
                            WallType::LOWER,
                            frontSector->m_sectorIndex,
                            frontSide->m_index);
-        mesh.m_floorHeight = &frontSector->floorheight;
-        mesh.m_ceilingHeight = &backSector->floorheight;
+        mesh.m_floorHeight = &frontHeightSector->floorheight;
+        mesh.m_ceilingHeight = &backHeightSector->floorheight;
 
         if (invert) {
-            mesh.m_floorSector = backSector->m_sectorIndex;
-            mesh.m_ceilingSector = frontSector->m_sectorIndex;
+            mesh.m_floorSector = backHeightSector->m_sectorIndex;
+            mesh.m_ceilingSector = frontHeightSector->m_sectorIndex;
         } else {
-            mesh.m_floorSector = frontSector->m_sectorIndex;
-            mesh.m_ceilingSector = backSector->m_sectorIndex;
+            mesh.m_floorSector = frontHeightSector->m_sectorIndex;
+            mesh.m_ceilingSector = backHeightSector->m_sectorIndex;
         }
 
         meshes.push_back(mesh);
@@ -380,7 +404,7 @@ std::vector<WallResult> Mesher::wallsFromLinedef(const doom::Linedef& linedef, s
 
     texture = backSide->bottomtexture.m_texture;
     sky = false;
-    invert = frontSector->floorheight < backSector->floorheight;
+    invert = frontHeightSector->floorheight < backHeightSector->floorheight;
     if (!invert && frontSector && utils::isSky(frontSector->floorpic.m_name)) {
         auto l = utils::tryGetSkyLine(m_map, frontSector, frontSector->floorpic.m_name);
         texture = l.m_texture;
@@ -396,8 +420,8 @@ std::vector<WallResult> Mesher::wallsFromLinedef(const doom::Linedef& linedef, s
         glm::vec2 texOffset = {backSide->textureoffset.toFloat(), backSide->rowoffset.toFloat()}; //check this for bugs
 
         WallResult mesh =
-            wallFromHeight(invert ? frontSector->floorheight.toFloat() : backSector->floorheight.toFloat(),
-                           invert ? backSector->floorheight.toFloat() : frontSector->floorheight.toFloat(),
+            wallFromHeight(invert ? frontHeightSector->floorheight.toFloat() : backHeightSector->floorheight.toFloat(),
+                           invert ? backHeightSector->floorheight.toFloat() : frontHeightSector->floorheight.toFloat(),
                            end,
                            start,
                            {texture->getWidth(), texture->getHeight()},
@@ -407,15 +431,15 @@ std::vector<WallResult> Mesher::wallsFromLinedef(const doom::Linedef& linedef, s
                            WallType::LOWER,
                            backSector->m_sectorIndex,
                            backSide->m_index);
-        mesh.m_floorHeight = &backSector->floorheight;
-        mesh.m_ceilingHeight = &frontSector->floorheight;
+        mesh.m_floorHeight = &backHeightSector->floorheight;
+        mesh.m_ceilingHeight = &frontHeightSector->floorheight;
 
         if (invert) {
-            mesh.m_floorSector = frontSector->m_sectorIndex;
-            mesh.m_ceilingSector = backSector->m_sectorIndex;
+            mesh.m_floorSector = frontHeightSector->m_sectorIndex;
+            mesh.m_ceilingSector = backHeightSector->m_sectorIndex;
         } else {
-            mesh.m_floorSector = backSector->m_sectorIndex;
-            mesh.m_ceilingSector = frontSector->m_sectorIndex;
+            mesh.m_floorSector = backHeightSector->m_sectorIndex;
+            mesh.m_ceilingSector = frontHeightSector->m_sectorIndex;
         }
 
         meshes.push_back(mesh);
@@ -425,8 +449,8 @@ std::vector<WallResult> Mesher::wallsFromLinedef(const doom::Linedef& linedef, s
         std::shared_ptr<Texture> tex = frontSide->midtexture.m_texture;
         glm::vec2 texOffset = {frontSide->textureoffset.toFloat(), frontSide->rowoffset.toFloat()};
 
-        float floor = std::max(frontSector->floorheight.toFloat(), backSector->floorheight.toFloat());
-        float ceiling = std::min(frontSector->ceilingheight.toFloat(), backSector->ceilingheight.toFloat());
+        float floor = std::max(frontHeightSector->floorheight.toFloat(), backHeightSector->floorheight.toFloat());
+        float ceiling = std::min(frontHeightSector->ceilingheight.toFloat(), backHeightSector->ceilingheight.toFloat());
 
         WallResult mesh = wallFromHeight(floor,
                                          ceiling,
@@ -439,10 +463,10 @@ std::vector<WallResult> Mesher::wallsFromLinedef(const doom::Linedef& linedef, s
                                          WallType::MIDDLE_FLOATING,
                                          frontSector->m_sectorIndex,
                                          frontSide->m_index);
-        mesh.m_floorSector = frontSector->m_sectorIndex;
-        mesh.m_ceilingSector = frontSector->m_sectorIndex;
-        mesh.m_floorHeight = &frontSector->floorheight;
-        mesh.m_ceilingHeight = &frontSector->ceilingheight;
+        mesh.m_floorSector = frontHeightSector->m_sectorIndex;
+        mesh.m_ceilingSector = frontHeightSector->m_sectorIndex;
+        mesh.m_floorHeight = &frontHeightSector->floorheight;
+        mesh.m_ceilingHeight = &frontHeightSector->ceilingheight;
 
         meshes.push_back(mesh);
     }
@@ -451,8 +475,8 @@ std::vector<WallResult> Mesher::wallsFromLinedef(const doom::Linedef& linedef, s
         std::shared_ptr<Texture> tex = backSide->midtexture.m_texture;
         glm::vec2 texOffset = {backSide->textureoffset.toFloat(), backSide->rowoffset.toFloat()};
 
-        float floor = std::max(frontSector->floorheight.toFloat(), backSector->floorheight.toFloat());
-        float ceiling = std::min(frontSector->ceilingheight.toFloat(), backSector->ceilingheight.toFloat());
+        float floor = std::max(frontHeightSector->floorheight.toFloat(), backHeightSector->floorheight.toFloat());
+        float ceiling = std::min(frontHeightSector->ceilingheight.toFloat(), backHeightSector->ceilingheight.toFloat());
 
         WallResult mesh = wallFromHeight(floor,
                                          ceiling,
@@ -465,10 +489,10 @@ std::vector<WallResult> Mesher::wallsFromLinedef(const doom::Linedef& linedef, s
                                          WallType::MIDDLE_FLOATING,
                                          backSector->m_sectorIndex,
                                          backSide->m_index);
-        mesh.m_floorSector = backSector->m_sectorIndex;
-        mesh.m_ceilingSector = backSector->m_sectorIndex;
-        mesh.m_floorHeight = &backSector->floorheight;
-        mesh.m_ceilingHeight = &backSector->ceilingheight;
+        mesh.m_floorSector = backHeightSector->m_sectorIndex;
+        mesh.m_ceilingSector = backHeightSector->m_sectorIndex;
+        mesh.m_floorHeight = &backHeightSector->floorheight;
+        mesh.m_ceilingHeight = &backHeightSector->ceilingheight;
 
         meshes.push_back(mesh);
     }
@@ -519,9 +543,7 @@ std::pair<GroundResult, GroundResult> Mesher::makeGroundResult(std::shared_ptr<D
 }
 
 struct WallKey {
-    bool operator==(const WallKey& other) const {
-        return m_kind == other.m_kind;
-    }
+    bool operator==(const WallKey& other) const { return m_kind == other.m_kind; }
 
     DoomMesh::Kind m_kind = DoomMesh::Kind::Wall;
 };
@@ -606,9 +628,7 @@ OptimizedWalls Mesher::optimizeWalls(std::vector<WallResult> meshes) {
 }
 
 struct GroundKey {
-    bool operator==(const GroundKey& other) const {
-        return m_kind == other.m_kind;
-    }
+    bool operator==(const GroundKey& other) const { return m_kind == other.m_kind; }
 
     DoomMesh::Kind m_kind;
 };
@@ -717,7 +737,7 @@ Graph Mesher::buildGraph(uint32_t sectorIdx) {
 std::vector<Shape> Mesher::detectShapes(int sectorIdx) {
     Graph graph = buildGraph(sectorIdx);
 
-    if(graph.m_list.size() <= 2) {
+    if (graph.m_list.size() <= 2) {
         return {};
     }
 
@@ -746,13 +766,14 @@ std::vector<Shape> Mesher::detectShapes(int sectorIdx) {
             shape.m_vertices.push_back(current->m_from);
             current->m_visited = true;
             current = &graph.m_list[current->m_next];
-            if(current->m_next == current->m_twin) {
+            if (current->m_next == current->m_twin) {
                 invalid = true;
                 break;
             }
         } while (current != &he);
 
-        if(invalid) continue;
+        if (invalid)
+            continue;
 
         shape.m_aabb = {std::numeric_limits<float>::max(),
                         std::numeric_limits<float>::max(),
@@ -832,35 +853,6 @@ std::vector<std::shared_ptr<ShapeTreeNode>> Mesher::buildTrees(std::vector<Shape
 
 std::vector<GroundResult> Mesher::generateGround() {
     std::vector<GroundResult> meshes;
-
-    m_usefulLinesForSector.resize(m_map.m_sectors.size());
-
-    for (uint32_t secIdx = 0; secIdx < m_map.m_sectors.size(); secIdx++) {
-        m_usefulLinesForSector[secIdx].reserve(m_map.m_sectors[secIdx].m_lines.size());
-    }
-
-    for(auto& line : m_map.m_linedefs) {
-        doom::Sector* front = nullptr;
-        doom::Sector* back = nullptr;
-
-        if (line.sidenum[0] != -1) {
-            const doom::Sidedef& f = m_map.m_sidedefs[line.sidenum[0]];
-            front = f.sector;
-        }
-        if (line.sidenum[1] != -1) {
-            const doom::Sidedef& b = m_map.m_sidedefs[line.sidenum[1]];
-            back = b.sector;
-        }
-
-        if(front == back) continue;
-
-        if(front) {
-            m_usefulLinesForSector[front->m_sectorIndex].push_back(&line);
-        }
-        if(back) {
-            m_usefulLinesForSector[back->m_sectorIndex].push_back(&line);
-        }
-    }
 
     for (uint32_t secIdx = 0; secIdx < m_map.m_sectors.size(); secIdx++) {
         std::vector<Shape> shapes = detectShapes(secIdx);

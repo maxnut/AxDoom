@@ -1,8 +1,10 @@
 #pragma once
 
+#include "doom/defs.hpp"
 #include "engine/render/texture.hpp"
 #include "nvrhi/nvrhi.h"
 #include "wad/wad.hpp"
+#undef PlaySound
 #include "raudio/raudio.h"
 
 #include <optional>
@@ -49,7 +51,7 @@ public:
     bool hasMaps();
 
     void loadMap(wad::Map& map);
-    std::vector<wad::Map>& getMaps();
+    std::vector<wad::Map*>& getMaps();
     const std::vector<SpriteEntry>& getSprites();
     const std::vector<wad::Switch>& getSwitchList();
     std::vector<AnimationEntry>& getAnimationList();
@@ -62,6 +64,11 @@ public:
     nvrhi::DescriptorTableHandle getSpriteTable();
     nvrhi::DescriptorTableHandle getTextureTable();
     std::vector<wad::Wad*>& getWadList();
+
+    std::vector<char> getLumpData(const std::string& name);
+
+    doom::GameMode determineGameMode();
+    wad::Map* getMap(int episode, int map);
 
 private:
     WadManager() = default;
@@ -88,8 +95,10 @@ private:
     std::vector<wad::Switch> m_switchList;
     std::vector<AnimationEntry> m_cachedAnimations;
     std::vector<wad::Wad*> m_wadList;
+    std::vector<wad::Map*> m_mapList;
     std::shared_ptr<Texture> m_palettesTexture = nullptr;
     std::shared_ptr<Texture> m_colormapTexture = nullptr;
     nvrhi::DescriptorTableHandle m_spriteTable = nullptr;
     nvrhi::DescriptorTableHandle m_textureTable = nullptr;
+    doom::GameMode m_gameMode = doom::indetermined;
 };

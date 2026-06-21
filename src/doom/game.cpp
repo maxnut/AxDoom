@@ -8,7 +8,6 @@
 #include "doom/specials.hpp"
 #include "doom/type.hpp"
 #include "engine/core/app.hpp"
-#include "glm/geometric.hpp"
 #include "options.hpp"
 #include "wad_manager.hpp"
 #include <format>
@@ -49,6 +48,11 @@ void Game::loadMap(const wad::Map& map) {
     m_totalKills = 0;
     m_totalItems = 0;
     m_playerStarts.fill({});
+    m_playerInfo.fill({});
+    m_mobjList.clear();
+    m_playManager = PlayManager(this);
+    m_playerInfo.front().m_inGame = true;
+    m_ticCmdBuilder.m_doubleCarry.fill(0);
 
     m_map = Map(this, map);
     m_map.spawnSpecials();
@@ -86,7 +90,7 @@ void Game::loadMap(const wad::Map& map) {
     }
 }
 
-DoomGame::DoomGame(CompLevel compLevel) : Game(compLevel) {
+DoomGame::DoomGame() : Game() {
     m_mobjInfo.reserve(DOOM_NUMMOBJTYPES);
     m_mobjTypeZero = DOOM_MT_ZERO;
     m_mapFormat = std::make_unique<DoomMapFormat>(this);
@@ -96,6 +100,7 @@ DoomGame::DoomGame(CompLevel compLevel) : Game(compLevel) {
     m_weaponInfo = std::span<WeaponInfo>(g_doomWeaponInfo);
     m_skillInfos = std::span<SkillInfo>(g_doomSkillInfos);
     m_sfx = std::span<SfxInfo>(g_doomSfx, DOOM_NUMSFX);
+    m_music = std::span<MusicInfo>(g_doomMusic, DOOM_NUMMUSIC);
     m_skillInfo = m_skillInfos[3];
 
     for (auto& doomInfo : g_doomMobjInfo) {
@@ -128,8 +133,6 @@ DoomGame::DoomGame(CompLevel compLevel) : Game(compLevel) {
     for (size_t i = S_SARG_RUN1; i <= S_SARG_PAIN2; ++i) {
         m_states[i].m_flags |= STATEF_SKILL5FAST;
     }
-
-    m_playerInfo.front().m_inGame = true;
 
     m_wpPistol = wp_pistol;
     m_wpFist = wp_fist;
@@ -178,9 +181,11 @@ DoomGame::DoomGame(CompLevel compLevel) : Game(compLevel) {
     reloadDefaults();
 }
 
-Game::Game(CompLevel compLevel)
-    : m_rng(false, *this), m_compLevel(compLevel) {
+Game::Game()
+    : m_rng(false, *this) {
     m_input.init(App::get()->getWindow());
+
+    m_gameMode = WadManager::get()->determineGameMode();
 
     m_playerClasses[PCLASS_NULL] = PlayerClass{
         .m_armorIncrement = {0},

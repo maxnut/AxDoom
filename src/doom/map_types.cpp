@@ -581,4 +581,21 @@ Divline::Divline(const Linedef& line) {
     m_dy = line.dy;
 }
 
+void Sector::collectSecretCommon(Player* player) {
+    flags &= ~SECF_SECRET;
+    player->collectSecret();
+}
+
+void Sector::collectSecretVanilla(Player* player) {
+    special = 0;
+    collectSecretCommon(player);
+}
+
+void Sector::collectSecretBoom(Player* player) {
+    special &= ~SECRET_MASK;
+    if (special < 32)
+        special = 0;
+    collectSecretCommon(player);
+}
+
 }

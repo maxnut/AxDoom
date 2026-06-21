@@ -2336,4 +2336,27 @@ void Player::fireOldBFG(Player& player, PspDef& psp) {
     } while ((type != MT_PLASMA2) && (type = MT_PLASMA2)); //killough: obfuscated!
 }
 
+void Player::applySectorDamage(int damage, int leak) {
+    if (!powers[pw_ironfeet] || (leak && m_game->m_rng.random(pr_slimehurt) < leak)) {
+        if (!(m_game->m_playManager.m_levelTime & 0x1f))
+            dealDamage(nullptr, nullptr, damage);
+    }
+}
+
+void Player::applySectorDamageEndLevel() {
+    if (m_game->m_comp[comp_god])
+        cheats &= ~CF_GODMODE;
+
+    if (!(m_game->m_playManager.m_levelTime & 0x1f))
+        dealDamage(nullptr, nullptr, 20);
+
+    // if (health <= 10)
+    //     G_ExitLevel(0);
+}
+
+void Player::collectSecret() {
+    secretcount++;
+    m_game->startVoidSound(m_game->m_sfxSecret);
+}
+
 }

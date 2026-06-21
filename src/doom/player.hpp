@@ -131,6 +131,8 @@ public:
     void deathThink();
     void kill(Mobj* source) override;
     void dealDamagePlayer(Mobj* inflictor, Mobj* source, int& damage);
+    void applySectorDamage(int damage, int leak);
+    void applySectorDamageEndLevel();
     void setupPsprites();
     void bringUpWeapon();
     void dropWeapon();
@@ -157,6 +159,7 @@ public:
     void autoSwitchWeapon(WeaponType weapon);
     void touchSpecialThing(Mobj* special);
     void resetAfterTeleport();
+    void collectSecret();
 
     int armorIncrease(int value);
     int healthIncrease(int value);

@@ -899,4 +899,11 @@ public:
     virtual Fixed getZ() const = 0;
 };
 
+struct MusicInfo {
+    const char* name;
+    std::vector<char> data;
+};
+
+extern MusicInfo g_doomMusic[];
+
 }

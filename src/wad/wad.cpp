@@ -58,6 +58,16 @@ Wad::Wad(const std::string& path)
 
                 currentMap = Map(lumpEntry.m_name);
                 currentMap->m_lump = &lumpEntry;
+
+                if(lumpEntry.m_name.starts_with("MAP")) {
+                    int u = (int(lumpEntry.m_name[4])-'0');
+                    int d = (int(lumpEntry.m_name[3])-'0') * 10;
+                    currentMap->m_mapNum = u+d;
+                }
+                else {
+                    currentMap->m_episode = int(lumpEntry.m_name[1])-'0';
+                    currentMap->m_mapNum = int(lumpEntry.m_name[3])-'0';
+                }
             } else if (lumpEntry.m_name == "S_START") {
                 isSprites = true;
             } else if (lumpEntry.m_name == "S_END") {
@@ -131,7 +141,7 @@ Wad::Wad(const std::string& path)
         if (m_patches.contains(patchName))
             continue;
 
-        LumpEntry* patchLump = getLump(patchName);
+        auto patchLump = getLump(patchName);
 
         if (patchLump && patchLump->m_pos > 0 && Patch::checkValid(*patchLump, m_reader)) {
             m_reader.seek(patchLump->m_pos);
@@ -535,6 +545,11 @@ void Wad::unloadMap(Map& map) {
     map.m_segs.clear();
     map.m_reject.clear();
     map.m_loaded = false;
+}
+
+std::vector<char> Wad::getLumpData(const LumpEntry& entry) {
+    m_reader.seek(entry.m_pos);
+    return m_reader.readBytes(entry.m_size);
 }
 
 }

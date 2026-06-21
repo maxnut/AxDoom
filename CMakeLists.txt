@@ -18,6 +18,7 @@ set(GLFW_BUILD_TESTS OFF CACHE BOOL "" FORCE)
 set(GLFW_BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
 
 find_package(Vulkan REQUIRED)
+find_package(FluidSynth CONFIG REQUIRED)
 
 include(FetchContent)
 FetchContent_Declare(
@@ -78,6 +79,7 @@ FetchContent_MakeAvailable(zlib)
 
 file(GLOB_RECURSE sources
     src/*.cpp
+    src/*.c
     include/spirv-reflect/spirv_reflect.c
     include/raudio/raudio.c
     ${imgui_SOURCE_DIR}/imgui_demo.cpp
@@ -106,7 +108,7 @@ endif()
 
 target_include_directories(dsda++ PRIVATE include src ${imgui_SOURCE_DIR} ${glm_SOURCE_DIR} ${Vulkan_INCLUDE_DIRS})
 
-target_link_libraries(dsda++ nvrhi_vk nvrhi spdlog::spdlog glfw unordered_dense::unordered_dense vk-bootstrap::vk-bootstrap Vulkan::Vulkan ${DXC_LIB} ZLIB::ZLIB)
+target_link_libraries(dsda++ nvrhi_vk nvrhi spdlog::spdlog glfw unordered_dense::unordered_dense vk-bootstrap::vk-bootstrap Vulkan::Vulkan ${DXC_LIB} ZLIB::ZLIB FluidSynth::libfluidsynth)
 
 target_compile_definitions(dsda++
     PRIVATE $<$<CONFIG:Debug>:DSDAPP_DEBUG>

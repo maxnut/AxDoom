@@ -1,5 +1,6 @@
 #include "wad_manager.hpp"
 #include "ankerl/unordered_dense.h"
+#include "doom/defs.hpp"
 #include "engine/core/app.hpp"
 #include "nvrhi/nvrhi.h"
 #include "wad/types.hpp"
@@ -17,6 +18,7 @@ void WadManager::loadIWAD(const std::string& path) {
         return;
     m_iwad.emplace(path);
 
+    m_gameMode = doom::indetermined;
     clearInternal();
 }
 
@@ -40,10 +42,16 @@ bool WadManager::hasMaps() {
     return false;
 }
 
-std::vector<wad::Map>& WadManager::getMaps() {
-    if (m_pwads.size() > 0)
-        return m_pwads.back().getMaps();
-    return m_iwad->getMaps();
+std::vector<wad::Map*>& WadManager::getMaps() {
+    if(!m_mapList.empty()) return m_mapList;
+
+    for(wad::Wad* wad : getWadList()) {
+        for(auto& map : wad->getMaps()) {
+            m_mapList.push_back(&map);
+        }
+    }
+
+    return m_mapList;
 }
 
 void WadManager::loadMap(wad::Map& map) {
@@ -186,6 +194,7 @@ void WadManager::clear() {
         m_iwad.reset();
     if (m_pwads.size() > 0)
         m_pwads.clear();
+    m_gameMode = doom::indetermined;
 }
 
 void WadManager::clearInternal() {
@@ -194,6 +203,7 @@ void WadManager::clearInternal() {
     m_switchList.clear();
     m_wadList.clear();
     m_cachedAnimations.clear();
+    m_mapList.clear();
     for (auto& sound : m_cachedSounds) {
         UnloadSound(sound.second.m_sound);
     }
@@ -505,7 +515,7 @@ WadManager::getAnimation(const wad::AnimDef& anim,
 }
 
 std::vector<wad::Wad*>& WadManager::getWadList() {
-    if (!m_wadList.empty()) {
+    if (!m_wadList.empty() || !m_iwad) {
         return m_wadList;
     }
 
@@ -562,4 +572,62 @@ SoundEntry::SoundEntry(const wad::Sound& sound) {
     wave.data = pcm16.data();
 
     m_sound = LoadSoundFromWave(wave);
+}
+
+std::vector<char> WadManager::getLumpData(const std::string& name) {
+    for (wad::Wad* wad : getWadList()) {
+        auto opt = wad->getLump(name);
+        if (!opt)
+            continue;
+        return wad->getLumpData(*opt);
+    }
+    return {};
+}
+
+doom::GameMode WadManager::determineGameMode() {
+    if(m_gameMode != doom::indetermined) return m_gameMode;
+
+    size_t ud = 0, rg = 0, sw = 0, cm = 0, sc = 0;
+
+    for (auto& lump : m_iwad->getLumps()) {
+        if (lump.m_name[0] == 'E' && lump.m_name[2] == 'M' && lump.m_name.size() == 4) {
+            if (lump.m_name[1] == '4')
+                ++ud;
+            else if (lump.m_name[1] == '3')
+                ++rg;
+            else if (lump.m_name[1] == '2')
+                ++rg;
+            else if (lump.m_name[1] == '1')
+                ++sw;
+        } else if (lump.m_name[0] == 'M' && lump.m_name[1] == 'A' && lump.m_name[2] == 'P' && lump.m_name.size() == 5) {
+            ++cm;
+            if (lump.m_name[3] == '3') {
+                if (lump.m_name[4] == '1' || lump.m_name[4] == '2') {
+                    ++sc;
+                }
+            }
+        }
+    }
+
+    if (cm >= 30) {
+        m_gameMode = doom::commercial;
+    } else if (ud >= 9) {
+        m_gameMode = doom::retail;
+    } else if (rg >= 18) {
+        m_gameMode = doom::registered;
+    } else if (sw >= 9) {
+        m_gameMode = doom::shareware;
+    }
+
+    return m_gameMode;
+}
+
+wad::Map* WadManager::getMap(int episode, int map) {
+    std::string mapName = determineGameMode() == doom::commercial ? std::format("MAP{:02d}", map) : std::format("E{}M{}", episode, map);
+
+    for(auto& map : getMaps()) {
+        if(map->getId() == mapName) return map;
+    }
+
+    return nullptr;
 }

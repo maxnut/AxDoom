@@ -85,7 +85,7 @@ enum {
 
 class Game {
 public:
-    Game(CompLevel compLevel);
+    Game();
 
     void tick(bool canMove);
     void loadMap(const wad::Map& map);
@@ -159,6 +159,7 @@ public:
     std::span<WeaponInfo> m_weaponInfo;
     std::span<SkillInfo> m_skillInfos;
     std::span<SfxInfo> m_sfx;
+    std::span<MusicInfo> m_music;
     GameType m_gameType = GameType::Doom;
     std::array<PlayerInfo, MAX_MAXPLAYERS> m_playerInfo;
     std::array<std::array<Thing, MAX_PLAYER_STARTS>, MAX_MAXPLAYERS> m_playerStarts;
@@ -170,6 +171,7 @@ public:
     Mission m_mission = Mission::doom;
     SkillInfo m_skillInfo;
     CompLevel m_compLevel = CompLevel::boom_202_compatibility;
+    GameState m_gameState = GameState::GS_DEFAULT;
     MobjType m_mtPlayer = MT_NULL;
     MobjType m_mtBloodSplatter = MT_NULL;
     MobjType m_mtTfog = MT_NULL;
@@ -216,6 +218,8 @@ public:
     int m_helperThing = -1; // TODO dehacked
     int m_distFriend = 128;
     int m_fuzzyAimShift = 0;
+    int m_episode = 1;
+    int m_mapNum = 1;
     int m_thrustFactor;
     int m_bloodSplatterShift;
     int m_bloodSplatterWeight;
@@ -332,7 +336,7 @@ private:
 
 class DoomGame : public Game {
 public:
-    DoomGame(CompLevel compLevel);
+    DoomGame();
 };
 
 }
