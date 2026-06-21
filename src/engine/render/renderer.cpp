@@ -12,7 +12,6 @@ Renderer::Renderer(DeviceManager* deviceManager, AssetManager* assetManager) : m
 	ImGui::StyleColorsDark();
     if(std::filesystem::exists("robotomono-regular.ttf")) {
         ImFont* font = io.Fonts->AddFontFromFileTTF("robotomono-regular.ttf", 18.0f);
-        io.Fonts->Build();
         io.FontDefault = font;
     }
 

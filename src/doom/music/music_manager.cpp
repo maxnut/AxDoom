@@ -118,7 +118,7 @@ bool MusicManager::registerSongEx(const void* data, size_t len, bool trymus2mid)
 
         for (j = 0; j < m_musicPlayers.size(); j++) {
             found = 0;
-            for (i = 0; m_musicPlayers[i]; i++) {
+            for (i = 0; i < m_musicPlayers.size(); i++) {
                 if (strcmp(m_musicPlayers[i]->getName(), music_player_order[j]) == 0) {
                     found = 1;
                     // if (music_player_was_init[i]) {

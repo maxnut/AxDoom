@@ -39,6 +39,10 @@ void DoomLayer::onInit() {
     m_doomCamera.setFOVAspectRatio(1.6f);
     m_doomCamera.resize(App::get()->getWindow()->getResolution());
 
+    auto& io = ImGui::GetIO();
+    m_bigFont = io.Fonts->AddFontFromFileTTF("robotomono-regular.ttf", 30.0f);
+    io.Fonts->Build();
+
     m_musicManager = std::make_unique<MusicManager>();
 
     switch (WadManager::get()->determineGameMode()) {
@@ -116,7 +120,7 @@ void DoomLayer::update() {
 
         if (input.isKeyPressed(Key::Backslash)) {
             m_game->m_freeAim = !m_game->m_freeAim;
-        } else if (input.isKeyPressed(Key::Home)) {
+        } else if (input.isKeyPressed(Key::Kp_add)) {
             loadMap(*m_map);
         } else if (input.isKeyPressed(Key::Escape)) {
             m_game->m_gameState = GS_DEFAULT;
@@ -124,6 +128,8 @@ void DoomLayer::update() {
             App::get()->getWindow()->setCursorMode(CursorMode::Visible);
             m_musicManager->stopSong();
             m_musicManager->unregisterSong();
+            m_prevEpisode = -1;
+            m_prevMap = -1;
         } else if (input.isKeyPressed(Key::Tab)) {
             m_canMove = !m_canMove;
             App::get()->getWindow()->setCursorMode(m_canMove ? CursorMode::Disabled : CursorMode::Visible);
@@ -208,6 +214,7 @@ void DoomLayer::gui() {
         const Player* p = m_game->m_playerInfo[m_game->m_displayPlayer].m_player;
 
         if (p) {
+            ImGui::PushFont(m_bigFont);
             auto* draw = ImGui::GetForegroundDrawList();
 
             const float padding = 20.0f;
@@ -274,6 +281,7 @@ void DoomLayer::gui() {
             if (p->cards[it_redcard]) {
                 draw->AddText(ImVec2(keyX, y), IM_COL32(255, 0, 0, 255), "[R]");
             }
+            ImGui::PopFont();
         }
     } else if (m_game->m_gameState == GS_DEFAULT) {
         ImGui::SetNextWindowPos(viewport->Pos);
@@ -369,6 +377,9 @@ void DoomLayer::loadMap(int episode, int map) {
 void DoomLayer::loadMap(wad::Map& map) {
     m_game->m_addMobjCallback = nullptr;
     m_game->m_removeMobjCallback = nullptr;
+    m_game->m_dirtyHeightSectors.clear();
+    m_game->m_dirtyOtherSectors.clear();
+    m_game->m_dirtySidedefs.clear();
 
     m_game->loadMap(map);
     m_game->m_gameState = GameState::GS_LEVEL;

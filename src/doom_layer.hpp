@@ -38,7 +38,7 @@ public:
     Buffer m_sidedefBuffer;
     DoomCamera m_doomCamera;
     wad::Map* m_map = nullptr;
-    const Shape* m_selectedShape = nullptr;
+    ImFont* m_bigFont = nullptr;
 
     double m_doomAccumulator = 0.0f;
     bool m_canMove = true;
