@@ -1,4 +1,5 @@
 #include "args.hpp"
+#include "demo/demo.hpp"
 #include "doom_layer.hpp"
 #include "engine/core/app.hpp"
 #include "cxxopts.hpp"
@@ -92,6 +93,8 @@ int main(int argc, char** argv) {
     for (const auto& pwad : args.pwads) {
         wm->loadPWAD(pwad);
     }
+
+    Demo demo("jmuc-00020.lmp");
 
     App::setup(GraphicsAPI::Vulkan);
     App* app = App::get();
