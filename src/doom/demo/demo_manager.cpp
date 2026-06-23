@@ -1,0 +1,567 @@
+#include "demo_manager.hpp"
+#include "doom/defs.hpp"
+#include "doom/game.hpp"
+#include "glm/ext/vector_int3.hpp"
+#include "spdlog/spdlog.h"
+
+#include <fstream>
+#include <stdexcept>
+
+namespace doom {
+
+constexpr int RDH_SAFE = 0x00000001;
+constexpr int RDH_SKIP_HEADER = 0x00000002;
+
+void DemoManager::loadDemo(const std::filesystem::path& path) {
+    {
+        std::ifstream file(path, std::ios::binary);
+        m_data = std::vector<uint8_t>(std::istreambuf_iterator<char>{file}, {});
+    }
+
+    m_playbackP = loadDemoHeader(m_data.data(), RDH_SAFE);
+}
+
+constexpr int MBF21_COMP_TOTAL = 25;
+constexpr int MBF_GAME_OPTION_SIZE = 64;
+constexpr int MBF21_GAME_OPTION_SIZE = (21 + MBF21_COMP_TOTAL);
+
+static int mbf21_comp_translation[MBF21_COMP_TOTAL] = {
+    comp_telefrag,         comp_dropoff,   comp_vile,     comp_pain,       comp_skull,         comp_blazing,
+    comp_doorlight,        comp_model,     comp_god,      comp_falloff,    comp_floors,        comp_skymap,
+    comp_pursuit,          comp_doorstuck, comp_staylift, comp_zombie,     comp_stairs,        comp_infcheat,
+    comp_zerotags,         comp_respawn,   comp_soul,     comp_ledgeblock, comp_friendlyspawn, comp_voodooscroller,
+    comp_reservedlineflag,
+};
+
+const uint8_t* DemoManager::readOptions(const uint8_t* demoP) {
+    const byte* target;
+
+    if (m_game->isMBF21()) {
+        return readOptions21(demoP);
+    }
+
+    target = demoP + (m_game->isMBF21() ? MBF21_GAME_OPTION_SIZE : MBF_GAME_OPTION_SIZE);
+
+    m_game->m_monstersRemember = *demoP++;
+
+    m_game->m_variableFriction = *demoP; // ice & mud
+    demoP++;
+
+    m_game->m_weaponRecoil = *demoP; // weapon recoil
+    demoP++;
+
+    m_game->m_allowPushers = *demoP; // MT_PUSH Things
+    demoP++;
+
+    demoP++;
+
+    m_game->m_playerBobbing = *demoP; // whether player bobs or not
+    demoP++;
+
+    // killough 3/6/98: add parameters to savegame, move from demo
+    /*m_game->respawnparm = **/ demoP++;
+    /*m_game->fastparm = **/ demoP++;
+    m_game->m_nomonsters = *demoP++;
+
+    m_game->m_demoInsurance = *demoP++; // killough 3/31/98
+
+    // killough 3/26/98: Added rngseed to demos; 3/31/98: moved here
+
+    m_game->m_rngSeed = *demoP++ & 0xff;
+    m_game->m_rngSeed <<= 8;
+    m_game->m_rngSeed += *demoP++ & 0xff;
+    m_game->m_rngSeed <<= 8;
+    m_game->m_rngSeed += *demoP++ & 0xff;
+    m_game->m_rngSeed <<= 8;
+    m_game->m_rngSeed += *demoP++ & 0xff;
+
+    // Options new to v2.03
+    if (m_game->hasMBFFeatures()) {
+        m_game->m_monsterInfighting = *demoP++; // killough 7/19/98
+
+        m_game->m_dogs = *demoP++; // killough 7/19/98
+
+        demoP += 2;
+
+        m_game->m_distFriend = *demoP++ << 8; // killough 8/8/98
+        m_game->m_distFriend += *demoP++;
+
+        m_game->m_monsterBacking = *demoP++; // killough 9/8/98
+
+        m_game->m_monsterAvoidHazards = *demoP++; // killough 9/9/98
+
+        m_game->m_monsterFriction = *demoP++; // killough 10/98
+
+        m_game->m_helpFriends = *demoP++; // killough 9/9/98
+
+        m_game->m_dogJumping = *demoP++; // killough 10/98
+
+        m_game->m_monkeys = *demoP++;
+
+        { // killough 10/98: a compatibility vector now
+            for (size_t i = 0; i < MBF_COMP_TOTAL; i++)
+                m_game->m_comp[i] = *demoP++;
+        }
+
+        // unused forceOldBsp
+        demoP++;
+    } else /* defaults for versions <= 2.02 */
+    {
+        /* G_Compatibility will set these */
+    }
+
+    m_game->compatibility();
+
+    return target;
+}
+
+const uint8_t* DemoManager::readOptions21(const uint8_t* demoP) {
+    // not configurable in mbf21
+    m_game->m_variableFriction = 1;
+    m_game->m_allowPushers = 1;
+    m_game->m_demoInsurance = 0;
+
+    m_game->m_monstersRemember = *demoP++;
+    m_game->m_weaponRecoil = *demoP++;
+    m_game->m_playerBobbing = *demoP++;
+
+    /*m_game->respawnparm = **/ demoP++;
+    /*m_game->fastparm = **/ demoP++;
+    m_game->m_nomonsters = *demoP++;
+
+    m_game->m_rngSeed = *demoP++ & 0xff;
+    m_game->m_rngSeed <<= 8;
+    m_game->m_rngSeed += *demoP++ & 0xff;
+    m_game->m_rngSeed <<= 8;
+    m_game->m_rngSeed += *demoP++ & 0xff;
+    m_game->m_rngSeed <<= 8;
+    m_game->m_rngSeed += *demoP++ & 0xff;
+
+    m_game->m_monsterInfighting = *demoP++;
+    m_game->m_dogs = *demoP++;
+
+    m_game->m_distFriend = *demoP++ << 8;
+    m_game->m_distFriend += *demoP++;
+
+    m_game->m_monsterBacking = *demoP++;
+    m_game->m_monsterAvoidHazards = *demoP++;
+    m_game->m_monsterFriction = *demoP++;
+    m_game->m_helpFriends = *demoP++;
+    m_game->m_dogJumping = *demoP++;
+    m_game->m_monkeys = *demoP++;
+
+    int count = *demoP++;
+
+    if (count > MBF21_COMP_TOTAL)
+        throw std::runtime_error("Encountered unknown mbf21 compatibility options!");
+
+    for (size_t i = 0; i < count; i++)
+        m_game->m_comp[mbf21_comp_translation[i]] = *demoP++;
+
+    // comp_voodooscroller
+    if (count < 24)
+        m_game->m_comp[mbf21_comp_translation[23]] = 1;
+
+    // comp_reservedlineflag
+    if (count < 25)
+        m_game->m_comp[mbf21_comp_translation[24]] = 0;
+
+    m_game->compatibility();
+
+    return demoP;
+}
+
+const uint8_t* DemoManager::loadDemoHeader(const uint8_t* demoP, unsigned int params) {
+    const uint8_t* headerP = demoP;
+
+    m_demoVersion = *demoP++;
+    m_game->m_longTics = false;
+
+    if (m_demoVersion == 255) {
+        throw std::runtime_error("TODO");
+    }
+
+    // e6y
+    // Handling of unrecognized demo formats
+    // Versions up to 1.2 use a 7-byte header - first byte is a skill level.
+    // Versions after 1.2 use a 13-byte header - first byte is a demoversion.
+    // BOOM's demoversion starts from 200
+    if (!((m_demoVersion >= 0 && m_demoVersion <= 4) || (m_demoVersion >= 104 && m_demoVersion <= 111) ||
+          (m_demoVersion >= 200 && m_demoVersion <= 214) || (m_demoVersion == 221))) {
+        throw std::runtime_error("Unknown demo format: " + std::to_string(m_demoVersion));
+    }
+
+    if (m_demoVersion < 200) // Autodetect old demos
+    {
+        if (m_demoVersion >= 111)
+            m_game->m_longTics = 1;
+
+        // killough 3/2/98: force these variables to be 0 in demo_compatibility
+
+        m_game->m_variableFriction = 0;
+
+        m_game->m_weaponRecoil = 0;
+
+        m_game->m_allowPushers = 0;
+
+        m_game->m_monsterInfighting = 1; // killough 7/19/98
+
+        m_game->m_dogs = 0; // killough 7/19/98
+        m_game->m_dogJumping = 0; // killough 10/98
+
+        m_game->m_monsterBacking = 0; // killough 9/8/98
+
+        m_game->m_monsterAvoidHazards = 0; // killough 9/9/98
+
+        m_game->m_monsterFriction = 0; // killough 10/98
+        m_game->m_helpFriends = 0; // killough 9/9/98
+        m_game->m_monkeys = 0;
+
+        // killough 3/6/98: rearrange to fix savegame bugs (moved fastparm,
+        // respawnparm, nomonsters flags to G_LoadOptions()/G_SaveOptions())
+
+        if ((m_skill = m_demoVersion) >= 100) // For demos from versions >= 1.4
+        {
+            //e6y: check for overrun
+            // if (CheckForOverrun(header_p, demoP, size, 8, failonerror))
+            //     return NULL;
+
+            m_game->m_compLevel = getOriginalDoomCompatLevel();
+            m_skill = *demoP++;
+            m_episode = *demoP++;
+            m_map = *demoP++;
+            m_game->m_deathmatch = *demoP++;
+            /*respawnparm = **/ demoP++;
+            /*fastparm = **/ demoP++;
+            m_game->m_nomonsters = *demoP++;
+            m_game->m_consolePlayer = *demoP++;
+        } else {
+            //e6y: check for overrun
+            // if (CheckForOverrun(header_p, demoP, size, 2, failonerror))
+            //     return NULL;
+
+            m_game->m_compLevel = doom_12_compatibility;
+            m_episode = *demoP++;
+            m_map = *demoP++;
+            // deathmatch = respawnparm = fastparm = nomonsters = consoleplayer = 0;
+            m_game->m_deathmatch = m_game->m_nomonsters = m_game->m_consolePlayer = 0;
+
+            // e6y
+            // Ability to force -nomonsters and -respawn for playback of 1.2 demos.
+            // Demos recorded with Doom.exe 1.2 did not contain any information
+            // about whether these parameters had been used. In order to play them
+            // back, you should add them to the command-line for playback.
+            // There is no more desynch on mesh.lmp @ mesh.wad
+            // prboom -iwad doom.wad -file mesh.wad -playdemo mesh.lmp -nomonsters
+            // http://www.doomworld.com/idgames/index.php?id=13976
+            // respawnparm = dsda_Flag(dsda_arg_respawn);
+            // fastparm = dsda_Flag(dsda_arg_fast);
+            // nomonsters = dsda_Flag(dsda_arg_nomonsters);
+
+            constexpr int DEMOHEADER_RESPAWN = 0x20;
+            constexpr int DEMOHEADER_LONGTICS = 0x10;
+            constexpr int DEMOHEADER_NOMONSTERS = 0x02;
+
+            // Read special parameter bits from player one byte.
+            // This aligns with vvHeretic demo usage:
+            //   0x20 = -respawn
+            //   0x10 = -longtics
+            //   0x02 = -nomonsters
+            if (m_game->isRaven()) {
+                // if (current & DEMOHEADER_RESPAWN)
+                //     respawnparm = true;
+                if (*demoP & DEMOHEADER_LONGTICS /* || dsda_Flag(dsda_arg_longtics)*/)
+                    m_game->m_longTics = true;
+                if (*demoP & DEMOHEADER_NOMONSTERS)
+                    m_game->m_nomonsters = true;
+            }
+        }
+        m_game->compatibility();
+    } else // new versions of demos
+    {
+        demoP += 6;
+        switch (m_demoVersion) {
+        case 200: /* BOOM */
+        case 201:
+            //e6y: check for overrun
+            // if (CheckForOverrun(header_p, demoP, size, 1, failonerror))
+            //     return NULL;
+
+            if (!*demoP++)
+                m_game->m_compLevel = boom_201_compatibility;
+            else
+                m_game->m_compLevel = boom_compatibility_compatibility;
+            break;
+        case 202:
+            //e6y: check for overrun
+            // if (CheckForOverrun(header_p, demoP, size, 1, failonerror))
+            // return NULL;
+
+            if (!*demoP++)
+                m_game->m_compLevel = boom_202_compatibility;
+            else
+                m_game->m_compLevel = boom_compatibility_compatibility;
+            break;
+        case 203:
+            /* LxDoom or MBF - determine from signature
+         * cph - load compatibility level */
+            switch (*(headerP + 2)) {
+            case 'B': /* LxDoom */
+                /* cph - DEMOSYNC - LxDoom demos recorded in compatibility modes support dropped */
+                m_game->m_compLevel = lxdoom_1_compatibility;
+                break;
+            case 'M':
+                m_game->m_compLevel = mbf_compatibility;
+                demoP++;
+                break;
+            }
+            break;
+        case 210:
+            m_game->m_compLevel = prboom_2_compatibility;
+            demoP++;
+            break;
+        case 211:
+            m_game->m_compLevel = prboom_3_compatibility;
+            demoP++;
+            break;
+        case 212:
+            m_game->m_compLevel = prboom_4_compatibility;
+            demoP++;
+            break;
+        case 213:
+            m_game->m_compLevel = prboom_5_compatibility;
+            demoP++;
+            break;
+        case 214:
+            m_game->m_compLevel = prboom_6_compatibility;
+            m_game->m_longTics = 1;
+            demoP++;
+            break;
+        case 221:
+            m_game->m_compLevel = mbf21_compatibility;
+            m_game->m_longTics = 1;
+            break;
+        }
+        //e6y: check for overrun
+        // if (CheckForOverrun(header_p, demoP, size, 5, failonerror))
+        //     return NULL;
+
+        m_skill = *demoP++;
+        m_episode = *demoP++;
+        m_map = *demoP++;
+        m_game->m_deathmatch = *demoP++;
+        m_game->m_consolePlayer = *demoP++;
+
+        //e6y: check for overrun
+        // if (CheckForOverrun(header_p, demoP, size, dsda_GameOptionSize(), failonerror))
+        //     return NULL;
+
+        demoP = readOptions(demoP); // killough 3/1/98: Read game options
+
+        if (m_demoVersion == 200) // killough 6/3/98: partially fix v2.00 demos
+            demoP += 256 - (m_game->isMBF21() ? MBF21_GAME_OPTION_SIZE : MBF_GAME_OPTION_SIZE);
+    }
+
+    // if (sizeof(comp_lev_str) / sizeof(comp_lev_str[0]) != MAX_COMPATIBILITY_LEVEL)
+    //     I_Error("G_ReadDemoHeader: compatibility level strings incomplete");
+
+    for (size_t i = 0; i < m_game->m_maxPlayers; i++)
+        m_game->m_playerInfo[i].m_inGame = false;
+
+    if (m_game->hasDemoCompatibility() || m_demoVersion < 200) //e6y  // only 4 players can exist in old demos
+    {
+        if (m_game->isHexen()) {
+            //e6y: check for overrun
+            // if (CheckForOverrun(header_p, demo_p, size, g_maxplayers, failonerror))
+            //     return NULL;
+
+            for (size_t i = 0; i < m_game->m_maxPlayers; i++) {
+                auto& info = m_game->m_playerInfo[i];
+                info.m_inGame = (*demoP++) != 0;
+                info.m_class = PlayerClassType(*demoP++ + 1);
+            }
+        } else {
+            //e6y: check for overrun
+            // if (CheckForOverrun(header_p, demoP, size, g_maxplayers, failonerror))
+            //     return NULL;
+
+            for (size_t i = 0; i < m_game->m_maxPlayers; i++)
+                m_game->m_playerInfo[i].m_inGame = *demoP++;
+        }
+    } else {
+        //e6y: check for overrun
+        // if (CheckForOverrun(header_p, demoP, size, g_maxplayers, failonerror))
+        //     return NULL;
+
+        for (size_t i = 0; i < m_game->m_maxPlayers; i++)
+            m_game->m_playerInfo[i].m_inGame = *demoP++;
+        demoP += FUTURE_MAXPLAYERS - m_game->m_maxPlayers;
+    }
+
+    // {
+    //     dsda_arg_t* arg;
+
+    //     arg = dsda_Arg(dsda_arg_consoleplayer);
+    //     if (arg->found) {
+    //         consoleplayer = arg->value.v_int;
+
+    //         if (consoleplayer >= g_maxplayers || !playeringame[consoleplayer])
+    //             consoleplayer = 0;
+    //     }
+    // }
+
+    m_game->m_displayPlayer = m_game->m_consolePlayer;
+
+    if (m_game->m_playerInfo[1].m_inGame) {
+        m_game->m_netGame = true;
+    }
+
+    if (!(params & RDH_SKIP_HEADER)) {
+        // G_InitNew(skill, episode, map, true);
+        // TODO
+        // demoP = dsda_EvaluateDemoStartPoint(demoP);
+    }
+
+    // for (size_t i = 0; i < m_game->m_maxPlayers; i++) // killough 4/24/98
+    //     m_game->m_playerInfo[i].m_player->cheats = 0;
+
+    // e6y
+    // additional params
+    // {
+    //     const byte* p = demoP;
+
+    //     dsda_EvaluateBytesPerTic();
+
+    //     demoPlayerscount = 0;
+    //     demo_tics_count = 0;
+    //     strcpy(demo_len_st, "-");
+
+    //     for (i = 0; i < g_maxplayers; i++) {
+    //         if (playeringame[i]) {
+    //             demoPlayerscount++;
+    //         }
+    //     }
+
+    //     if (demoPlayerscount > 0 && demolength > 0) {
+    //         demo_tics_count = dsda_DemoTicsCount(p, demobuffer, demolength);
+
+    //         snprintf(demo_len_st,
+    //                  sizeof(demo_len_st),
+    //                  "\x1b\x35/%d:%02d",
+    //                  demo_tics_count / TICRATE / 60,
+    //                  (demo_tics_count % (60 * TICRATE)) / TICRATE);
+    //     }
+    // }
+
+    return demoP;
+}
+
+CompLevel DemoManager::getOriginalDoomCompatLevel() {
+    int level;
+
+    // level = dsda_CompatibilityLevel();
+    // if (level >= 0)
+    //     return level;
+
+    if (m_demoVersion == 110)
+        return tasdoom_compatibility;
+    if (m_demoVersion < 107)
+        return doom_1666_compatibility;
+    if (m_game->m_gameMode == retail)
+        return ultdoom_compatibility;
+    if (m_game->m_mission == Mission::pack_tnt || m_game->m_mission == Mission::pack_plut)
+        return finaldoom_compatibility;
+    return doom2_19_compatibility;
+}
+
+void DemoManager::tryPlaybackOneTick(TicCmd& cmd) {
+    if (*m_playbackP == 0x80) {
+        return;
+    }
+    playbackOneTick(cmd, &m_playbackP);
+}
+
+void DemoManager::playbackOneTick(TicCmd& cmd, const uint8_t** dataP) {
+    unsigned char at = 0; // e6y: for tasdoom demo format
+
+    // static int ncall = 0;
+    // struct DemoData {
+    //     bool operator!=(const DemoData& o) const {
+    //         return x!=o.x||y!=o.y||z!=o.z||mx!=o.mx||my!=o.my||mz!=o.mz||a!=o.a;
+    //     }
+    //     int x,y,z,mx,my,mz,a;
+    // };
+
+    // static std::vector<DemoData> booms;
+    // if (booms.empty()) {
+    //     std::ifstream file("diocan.bin", std::ios::binary);
+    //     file.seekg(0, std::ios::end);
+    //     std::size_t size = file.tellg();
+    //     file.seekg(0, std::ios::beg);
+    //     booms.resize(size / sizeof(DemoData));
+    //     file.read(reinterpret_cast<char*>(booms.data()), size);
+    // }
+
+    // if (ncall++ < booms.size()) {
+    //     DemoData expected = booms[ncall - 1];
+    //     Player* p = m_game->m_playerInfo[m_game->m_consolePlayer].m_player;
+    //     DemoData got;
+    //     if(p) got = {p->x,p->y,p->z,p->momx,p->momy,p->momz,(int)p->angle.m_value};
+    //     else got = {INT_MIN,INT_MIN,INT_MIN,INT_MIN,INT_MIN,INT_MIN,INT_MIN};
+    //     if (got != expected) {
+    //         spdlog::error("rng desync {}", ncall);
+    //     }
+    // }
+    // else if(ncall >= booms.size()) {
+    //     spdlog::debug("done0");
+    // }
+
+    cmd.forwardmove = (signed char)(*(*dataP)++);
+    cmd.sidemove = (signed char)(*(*dataP)++);
+    if (!m_game->m_longTics) {
+        cmd.angleturn = ((unsigned char)(at = *(*dataP)++)) << 8;
+    } else {
+        unsigned int lowbyte = (unsigned char)(*(*dataP)++);
+        cmd.angleturn = (((signed int)(*(*dataP)++)) << 8) + lowbyte;
+    }
+    cmd.buttons = (unsigned char)(*(*dataP)++);
+
+    if (m_game->isRaven()) {
+        cmd.lookfly = (unsigned char)(*(*dataP)++);
+        cmd.arti = (unsigned char)(*(*dataP)++);
+    }
+
+    // e6y: ability to play tasdoom demos directly
+    if (m_game->m_compLevel == tasdoom_compatibility) {
+        signed char tmp = cmd.forwardmove;
+        cmd.forwardmove = cmd.sidemove;
+        cmd.sidemove = (signed char)at;
+        cmd.angleturn = ((unsigned char)cmd.buttons) << 8;
+        cmd.buttons = (byte)tmp;
+    }
+
+    readExCmd(cmd, dataP);
+}
+
+void DemoManager::readExCmd(TicCmd& cmd, const uint8_t** dataP) {
+    const byte* demo_p = *dataP;
+
+    // if (!dsda_AllowExCmd()) TODO ex cmd
+    return;
+
+    cmd.ex.actions = *demo_p++;
+    if (cmd.ex.actions & XC_SAVE)
+        cmd.ex.save_slot = *demo_p++;
+    if (cmd.ex.actions & XC_LOAD)
+        cmd.ex.load_slot = *demo_p++;
+
+    if (cmd.ex.actions & XC_LOOK) {
+        signed short lowbyte = *demo_p++;
+        cmd.ex.look = ((signed short)(*demo_p++) << 8) + lowbyte;
+    } else
+        cmd.ex.look = 0;
+
+    *dataP = demo_p;
+}
+
+}

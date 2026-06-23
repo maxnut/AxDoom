@@ -3,6 +3,7 @@
 #include "memio.h"
 #include "mus2mid.h"
 #include <array>
+#include <cstring>
 #include <memory>
 
 namespace doom {
@@ -109,7 +110,7 @@ bool MusicManager::registerSongEx(const void* data, size_t len, bool trymus2mid)
     // http://www.doomworld.com/idgames/index.php?id=8808
     // Ability to use mp3 and ogg as inwad lump
 
-    if (len > 4 && memcmp(data, "MUS", 3) != 0) {
+    if (len > 4 && std::memcmp(data, "MUS", 3) != 0) {
         // The header has no MUS signature
         // Let's try to load this song directly
 
@@ -119,7 +120,7 @@ bool MusicManager::registerSongEx(const void* data, size_t len, bool trymus2mid)
         for (j = 0; j < m_musicPlayers.size(); j++) {
             found = 0;
             for (i = 0; i < m_musicPlayers.size(); i++) {
-                if (strcmp(m_musicPlayers[i]->getName(), music_player_order[j]) == 0) {
+                if (std::strcmp(m_musicPlayers[i]->getName(), music_player_order[j]) == 0) {
                     found = 1;
                     // if (music_player_was_init[i]) {
                     const void* temp_handle = m_musicPlayers[i]->registerSong(data, len);

@@ -8,7 +8,7 @@ class Manager {
 public:
     Manager(Game* game) : m_game(game) {}
 
-    virtual void tick() = 0;
+    virtual void tick() {};
 
 protected:
     Game* m_game;

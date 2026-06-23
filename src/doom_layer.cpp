@@ -26,6 +26,10 @@ void DoomLayer::onInit() {
     m_game->m_compLevel = (CompLevel)m_args.complevel;
     m_game->m_skillInfo = m_game->m_skillInfos[m_args.skill];
 
+    if (!m_args.demos.empty()) {
+        m_game->m_demoManager.loadDemo(m_args.demos.back());
+    }
+
     Renderer* r = App::get()->getRenderer();
     auto fbi = r->getFramebuffer()->getFramebufferInfo();
     m_viewportSize = {fbi.width, fbi.height};
@@ -39,33 +43,43 @@ void DoomLayer::onInit() {
     m_doomCamera.setFOVAspectRatio(1.6f);
     m_doomCamera.resize(App::get()->getWindow()->getResolution());
 
-    auto& io = ImGui::GetIO();
-    m_bigFont = io.Fonts->AddFontFromFileTTF("robotomono-regular.ttf", 30.0f);
-    io.Fonts->Build();
+    if (std::filesystem::exists("robotomono-regular.ttf")) {
+        auto& io = ImGui::GetIO();
+        m_bigFont = io.Fonts->AddFontFromFileTTF("robotomono-regular.ttf", 30.0f);
+        io.Fonts->Build();
+    }
 
     m_musicManager = std::make_unique<MusicManager>();
 
-    switch (WadManager::get()->determineGameMode()) {
-    case shareware:
-    case registered:
-    case retail: {
-        if (m_args.warpEpisode && m_args.warpMap) {
-            loadMap(m_args.warpEpisode.value(), m_args.warpMap.value());
-            return;
+    if (!m_args.demos.empty()) {
+        m_game->m_rng.clear();
+        m_game->m_demoPlayback = true;
+        m_game->m_skillInfo = m_game->m_skillInfos[m_game->m_demoManager.m_skill];
+        loadMap(m_game->m_demoManager.m_episode, m_game->m_demoManager.m_map);
+        return;
+    } else {
+        switch (WadManager::get()->determineGameMode()) {
+        case shareware:
+        case registered:
+        case retail: {
+            if (m_args.warpEpisode && m_args.warpMap) {
+                loadMap(m_args.warpEpisode.value(), m_args.warpMap.value());
+                return;
+            }
+            startMusic(MusicEnum::mus_intro);
+            break;
         }
-        startMusic(MusicEnum::mus_intro);
-        break;
-    }
-    case commercial: {
-        if (m_args.warpMap) {
-            loadMap(1, m_args.warpMap.value());
-            return;
+        case commercial: {
+            if (m_args.warpMap) {
+                loadMap(1, m_args.warpMap.value());
+                return;
+            }
+            startMusic(MusicEnum::mus_dm2ttl);
+            break;
         }
-        startMusic(MusicEnum::mus_dm2ttl);
-        break;
-    }
-    case indetermined:
-        break;
+        case indetermined:
+            break;
+        }
     }
 }
 
@@ -214,7 +228,8 @@ void DoomLayer::gui() {
         const Player* p = m_game->m_playerInfo[m_game->m_displayPlayer].m_player;
 
         if (p) {
-            ImGui::PushFont(m_bigFont);
+            if (m_bigFont)
+                ImGui::PushFont(m_bigFont);
             auto* draw = ImGui::GetForegroundDrawList();
 
             const float padding = 20.0f;
@@ -281,7 +296,8 @@ void DoomLayer::gui() {
             if (p->cards[it_redcard]) {
                 draw->AddText(ImVec2(keyX, y), IM_COL32(255, 0, 0, 255), "[R]");
             }
-            ImGui::PopFont();
+            if (m_bigFont)
+                ImGui::PopFont();
         }
     } else if (m_game->m_gameState == GS_DEFAULT) {
         ImGui::SetNextWindowPos(viewport->Pos);
@@ -292,11 +308,11 @@ void DoomLayer::gui() {
         ImGui::Begin("Map selection", nullptr, flags);
 
         static const char* items[]{"Enabled", "Adaptive", "Mailbox", "Disabled"};
-        if(ImGui::Combo("VSync", &m_guiVsync, items, 4)) {
+        if (ImGui::Combo("VSync", &m_guiVsync, items, 4)) {
             App::get()->setVsyncMode((VsyncMode)(m_guiVsync + 1));
         }
 
-        if(ImGui::InputInt("FPS Limit", &m_guiFPSLimit)) {
+        if (ImGui::InputInt("FPS Limit", &m_guiFPSLimit)) {
             App::get()->setTargetFPS(m_guiFPSLimit);
         }
 

@@ -18,14 +18,19 @@
 namespace doom {
 
 void Game::tick(bool canMove) {
-    if (canMove)
+    if (canMove && !m_demoPlayback)
         m_ticCmdBuilder.responder();
 
     TicCmd& cmd = m_ticCmdBuilder.m_localCmds[m_consolePlayer][m_gameTic % BACKUPTICS];
-    if (canMove)
-        m_ticCmdBuilder.buildTicCmd(cmd);
-    else
-        cmd = TicCmd();
+    if(m_demoPlayback) {
+        m_demoManager.tryPlaybackOneTick(cmd);
+    }
+    else {
+        if (canMove)
+            m_ticCmdBuilder.buildTicCmd(cmd);
+        else
+            cmd = TicCmd();
+    }
 
     m_input.update();
     glfwPollEvents();
@@ -38,6 +43,7 @@ void Game::tick(bool canMove) {
     }
 
     m_playManager.tick();
+
     m_ticCmdBuilder.m_mouseLookY = 0;
 
     m_gameTic++;

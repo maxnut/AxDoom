@@ -26,6 +26,7 @@
 #ifndef MIDIFILE_H
 #define MIDIFILE_H
 
+#include <cstddef>
 #include <cstdint>
 
 using byte = uint8_t;

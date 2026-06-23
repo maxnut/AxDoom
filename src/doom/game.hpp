@@ -4,6 +4,7 @@
 #include "defs.hpp"
 #include "doom/camera.hpp"
 #include "doom/cheats_manager.hpp"
+#include "doom/demo/demo_manager.hpp"
 #include "doom/ticcmd_builder.hpp"
 #include "doom/type.hpp"
 #include "doom/info.hpp"
@@ -147,6 +148,7 @@ public:
     PlayManager m_playManager{this};
     TicCmdBuilder m_ticCmdBuilder{this};
     CheatsManager m_cheatsManager{this};
+    DemoManager m_demoManager{this};
     std::unique_ptr<MapFormat> m_mapFormat = nullptr;
     std::vector<std::shared_ptr<Mobj>> m_mobjList;
 

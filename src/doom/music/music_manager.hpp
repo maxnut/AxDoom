@@ -2,6 +2,8 @@
 
 #include "music_player.hpp"
 #include "raudio/external/miniaudio.h"
+
+#include <memory>
 #include <mutex>
 #include <vector>
 

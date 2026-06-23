@@ -1,5 +1,4 @@
 #include "args.hpp"
-#include "demo/demo.hpp"
 #include "doom_layer.hpp"
 #include "engine/core/app.hpp"
 #include "cxxopts.hpp"
@@ -42,9 +41,9 @@ static Args parseDoomArgs(int argc, char** argv) {
             "episode", "Episode warp (Doom1)", cxxopts::value<int>())
 
             ("complevel", "Compatibility level (Boom, MBF, etc.)", cxxopts::value<int>())("h,help", "Print help");
-    options.add_options("positional")("pwads", "PWAD list", cxxopts::value<std::vector<std::string>>());
+    options.add_options("positional")("files", "file list", cxxopts::value<std::vector<std::string>>());
 
-    options.parse_positional({"pwads"});
+    options.parse_positional({"files"});
     auto result = options.parse(argc, argv);
 
     if (result.count("help")) {
@@ -57,8 +56,13 @@ static Args parseDoomArgs(int argc, char** argv) {
     if (result.count("iwad"))
         args.iwad = result["iwad"].as<std::string>();
 
-    if (result.count("pwads"))
-        args.pwads = result["pwads"].as<std::vector<std::string>>();
+    if (result.count("files")) {
+        auto list = result["files"].as<std::vector<std::string>>();
+        for(auto& file : list) {
+            if(file.ends_with(".wad")) args.pwads.push_back(file);
+            else if(file.ends_with(".lmp")) args.demos.push_back(file);
+        }
+    }
 
     if (result.count("skill"))
         args.skill = result["skill"].as<int>();
@@ -93,8 +97,6 @@ int main(int argc, char** argv) {
     for (const auto& pwad : args.pwads) {
         wm->loadPWAD(pwad);
     }
-
-    Demo demo("jmuc-00020.lmp");
 
     App::setup(GraphicsAPI::Vulkan);
     App* app = App::get();

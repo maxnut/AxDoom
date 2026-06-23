@@ -404,6 +404,10 @@ void Mobj::dealDamage(Mobj* inflictor, Mobj* source, int damage) {
     if (!(flags & (MF_SHOOTABLE | MF_BOUNCES)))
         return; // shouldn't happen...
 
+    if(auto pl = dyn_cast<Player>(this)) {
+        int i = 1+1;
+    }
+
     if (health <= 0) {
         // hexen
         if (inflictor && inflictor->flags2 & MF2_ICEDAMAGE) {
@@ -775,19 +779,18 @@ void Mobj::dealDamage(Mobj* inflictor, Mobj* source, int damage) {
                 flags |= MF_JUSTHIT; // fight back!
 
             setState((Statenum)info->m_painstate);
-            m_game->m_rng.random(pr_hexen);
-            // if (m_game->isHexen() && inflictor && inflictor->type == HEXEN_MT_POISONCLOUD) {
-            //     if (flags & MF_COUNTKILL && P_Random(pr_hexen) < 128
-            //         && !S_GetSoundPlayingInfo(target, hexen_sfx_puppybeat))
-            //     {
-            //         if ((type == HEXEN_MT_CENTAUR) ||
-            //             (type == HEXEN_MT_CENTAURLEADER) ||
-            //             (type == HEXEN_MT_ETTIN))
-            //         {
-            //             S_StartMobjSound(target, hexen_sfx_puppybeat);
-            //         }
-            //     }
-            // }
+            if (m_game->isHexen() && inflictor && inflictor->type == HEXEN_MT_POISONCLOUD) {
+                if (flags & MF_COUNTKILL && m_game->m_rng.random(pr_hexen) < 128
+                    /*&& !S_GetSoundPlayingInfo(target, hexen_sfx_puppybeat)*/)
+                {
+                    if ((type == HEXEN_MT_CENTAUR) ||
+                        (type == HEXEN_MT_CENTAURLEADER) ||
+                        (type == HEXEN_MT_ETTIN))
+                    {
+                        target->startSound(hexen_sfx_puppybeat);
+                    }
+                }
+            }
         }
     }
 

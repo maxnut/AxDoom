@@ -168,7 +168,7 @@ void MobjData::updateTexture(InstanceData& instance) {
             !(m_mobj->flags & (doom::MF_SPAWNCEILING | doom::MF_FLOAT | doom::MF_MISSILE | doom::MF_NOGRAVITY)) &&
             !(m_mobj->flags & doom::MF_CORPSE && m_mobj->tics == -1)) {
             m_cachedYOffset = -y2;
-            instance.m_position.y += m_cachedYOffset;
+            instance.m_position.y = m_mobj->z.toFloat() + m_cachedYOffset;
         }
     }
 }
