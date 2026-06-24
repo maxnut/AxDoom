@@ -97,7 +97,7 @@ void DoomMapFormat::crossSpecialLine(Linedef* line, int side, Mobj* thing, bool 
 
     // dsda_WatchLineActivation(line, thing);
 
-    Player* thingPlayer = dyn_cast<Player>(thing);
+    Player* thingPlayer = thing->player;
 
     //  Things that should never trigger lines
     //
@@ -977,7 +977,7 @@ void DoomMapFormat::crossSpecialLine(Linedef* line, int side, Mobj* thing, bool 
 }
 
 void DoomMapFormat::shootSpecialLine(Mobj* thing, Linedef* line) {
-    Player* thingPlayer = dyn_cast<Player>(thing);
+    Player* thingPlayer = thing->player;
     auto& p = m_game->m_playManager;
 
     //jff 02/04/98 add check here for generalized linedef
@@ -1138,7 +1138,7 @@ int DoomMapFormat::pointOnDivlineSide(Fixed x, Fixed y, const Divline& line) {
 
 bool DoomMapFormat::mobjInSpecialSector(Mobj* mobj) {
     if (m_game->isMBF21()) {
-        Player* player = dyn_cast<Player>(mobj);
+        Player* player = mobj->player;
         Sector* sector = mobj->subsector->sector;
 
         if (sector->special & KILL_MONSTERS_MASK && mobj->z == mobj->floorz && !player && mobj->flags & MF_SHOOTABLE &&

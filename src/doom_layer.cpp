@@ -450,8 +450,8 @@ void DoomLayer::loadMap(wad::Map& map) {
     for (auto& mobj : m_game->m_mobjList) {
         if (mobj->isTeleportDestination())
             continue;
-        else if (auto player = dyn_cast<Player>(mobj)) {
-            if (m_game->getPlayerID(player.get()) != -1)
+        else if (mobj->player) {
+            if (m_game->getPlayerID(mobj->player) != -1)
                 continue;
         }
         mobjs.push_back(mobj.get());

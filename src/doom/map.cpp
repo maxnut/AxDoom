@@ -748,7 +748,7 @@ bool Map::ITCheckThing(Mobj* thing) {
         }
     }
 
-    Player* thingPlayer = dyn_cast<Player>(thing);
+    Player* thingPlayer = thing->player;
 
     // check for skulls slamming into things
 
@@ -1034,7 +1034,7 @@ bool Map::ITCheckThing(Mobj* thing) {
     if (thing->flags & MF_SPECIAL) {
         uint64_t solid = thing->flags & MF_SOLID;
         if (m_tmThing->flags & MF_PICKUP) { // hexen_note: can probably use tmflags here?
-            auto tmplayer = dyn_cast<Player>(m_tmThing);
+            auto tmplayer = m_tmThing->player;
             assert(tmplayer);
             tmplayer->touchSpecialThing(thing); // can remove thing
         }
@@ -1124,7 +1124,7 @@ bool Map::ITCheckLine(Linedef& ld) {
             // or blocking player
             // or blocking projectile
             if (ld.flags & ML_BLOCKING ||
-                (m_game->isMBF21() && dyn_cast<Player>(m_tmThing) && ld.flags & ML_BLOCKPLAYERS) ||
+                (m_game->isMBF21() && m_tmThing->player && ld.flags & ML_BLOCKPLAYERS) ||
                 m_tmThing->flags & (MF_MISSILE | MF_BOUNCES)) {
                 if (m_game->m_mapFormat->hexen) {
                     if (m_tmThing->flags2 & MF2_BLASTED) {
@@ -1138,7 +1138,7 @@ bool Map::ITCheckLine(Linedef& ld) {
             }
 
             // killough 8/9/98: monster-blockers don't affect friends
-            if (!(m_tmThing->flags & MF_FRIEND || dyn_cast<Player>(m_tmThing)) &&
+            if (!(m_tmThing->flags & MF_FRIEND || m_tmThing->player) &&
                 (ld.flags & ML_BLOCKMONSTERS ||
                  (m_game->isMBF21() && ld.flags & ML_BLOCKLANDMONSTERS && !(m_tmThing->flags & MF_FLOAT)) ||
                  (ld.flags & ML_BLOCKFLOATERS && m_tmThing->flags & MF_FLOAT)) &&
@@ -1388,7 +1388,7 @@ void Map::initSubsectorLines() {
 }
 
 bool Map::checkPosition(Mobj* thing, Fixed x, Fixed y) {
-    Player* thingPlayer = dyn_cast<Player>(thing);
+    Player* thingPlayer = thing->player;
 
     m_tmThing = thing;
     m_tmFlags = thing->flags;
@@ -1487,7 +1487,7 @@ int Map::untouched(Linedef& line) {
 }
 
 bool Map::tryMove(Mobj* thing, Fixed x, Fixed y, int dropoff) {
-    Player* thingPlayer = dyn_cast<Player>(thing);
+    Player* thingPlayer = thing->player;
 
     // TODO player trail
     // if (map_trail_mode == map_trail_mode_include_collisions &&
@@ -1502,7 +1502,7 @@ bool Map::tryMove(Mobj* thing, Fixed x, Fixed y, int dropoff) {
     m_fellDown = m_floatOk = false; // killough 11/98
 
     if (!checkPosition(thing, x, y)) { // Solid wall or thing
-        if (m_game->isHeretic() || !m_blockingMobj || dyn_cast<Player>(m_blockingMobj) || !thingPlayer) {
+        if (m_game->isHeretic() || !m_blockingMobj || m_blockingMobj->player || !thingPlayer) {
             m_game->m_mapFormat->checkImpact(thing);
         }
         return false;
@@ -2063,7 +2063,7 @@ void Map::hitSlideLine(Linedef& ld) {
             m_game->m_variableFriction && // killough 8/28/98: calc friction on demand
             m_slideMo->z <= m_slideMo->floorz && m_slideMo->getFriction(nullptr) > ORIG_FRICTION;
     } else {
-        Player* slidePlayer = dyn_cast<Player>(m_slideMo);
+        Player* slidePlayer = m_slideMo->player;
         icyFloor = !m_game->hasCompatibility() && m_game->m_variableFriction && slidePlayer &&
             slidePlayer->m_onGround && m_slideMo->friction > ORIG_FRICTION;
     }
@@ -2233,7 +2233,7 @@ void Map::slideMove(Mobj* mo) {
         mo->momx = m_tmXMove;
         mo->momy = m_tmYMove;
 
-        Player* moPlayer = dyn_cast<Player>(mo);
+        Player* moPlayer = mo->player;
 
         /* killough 10/98: affect the bobbing the same way (but not voodoo dolls)
         * cph - DEMOSYNC? */
@@ -2888,7 +2888,7 @@ bool Map::PTRAimTraverse(Intercept& in) {
     if (m_game->isHeretic() && th->type == HERETIC_MT_POD)
         return true; // Can't auto-aim at pods
 
-    Player* thPlayer = dyn_cast<Player>(th);
+    Player* thPlayer = th->player;
     if (m_game->isHexen() && thPlayer && m_game->m_netGame &&
         !m_game->m_deathmatch) { // don't aim at fellow co-op players
         return true;
@@ -3088,7 +3088,7 @@ bool Map::PTRShootTraverse(Intercept& in) {
     if (!(th->flags & MF_SHOOTABLE))
         return true; // corpse or something
 
-    Player* shootthingPlayer = dyn_cast<Player>(m_shootThing);
+    Player* shootthingPlayer = m_shootThing->player;
 
     if (m_game->isHeretic() && th->flags & MF_SHADOW && shootthingPlayer->readyweapon == wp_staff)
         return true;
@@ -3963,7 +3963,7 @@ bool Map::teleportMove(Mobj* thing, Fixed x, Fixed y, bool boss) {
     int bx;
     int by;
 
-    Player* thingPlayer = dyn_cast<Player>(thing);
+    Player* thingPlayer = thing->player;
 
     /* killough 8/9/98: make telefragging more consistent, preserve compatibility */
     m_telefrag = !m_game->isRaven() &&
@@ -4223,7 +4223,7 @@ bool Map::ITRadiusAttack(Mobj* thing) {
 
         damage = splashDamage(dist);
 
-        if (m_game->isHexen() && dyn_cast<Player>(thing)) {
+        if (m_game->isHexen() && thing->player) {
             damage >>= 2;
         }
 
@@ -4404,7 +4404,7 @@ void Map::recursiveSound(Sector* sec, int soundblocks, Mobj* soundtarget) {
 }
 
 void Map::noiseAlert(Mobj* target, Mobj* emitter) {
-    Player* targetPlayer = dyn_cast<Player>(target);
+    Player* targetPlayer = target->player;
     if (target != nullptr && targetPlayer && (targetPlayer->cheats & CF_NOTARGET))
         return;
 

@@ -473,7 +473,7 @@ void PlayManager::spawnPlayer(const Thing& mthing, int player) {
     // else
     pptr->angle = ANG45 * (mthing.angle / 45);
 
-    // pptr->player     = p;
+    pptr->player     = pptr.get();
     // pptr->health     = p->health;
     pptr->prev_viewangle = pptr->angle;
 
@@ -1187,7 +1187,7 @@ int PlayManager::verticalDoor(Linedef* line, Mobj* thing) {
     }
 
     //  Check for locks
-    Player* player = dyn_cast<Player>(thing);
+    Player* player = thing->player;
 
     switch (line->special) {
     case 26: // Blue Lock
@@ -1883,7 +1883,7 @@ bool PlayManager::useSpecialLine(Mobj* thing, Linedef* line, int side, bool boss
     // if (m_game->isHeretic())
     //     return Heretic_P_UseSpecialLine(thing, line, side, bossaction); TODO heretic
 
-    Player* thingPlayer = dyn_cast<Player>(thing);
+    Player* thingPlayer = thing->player;
 
     //jff 02/04/98 add check here for generalized floor/ceil mover
     if (!m_game->hasDemoCompatibility()) {
@@ -3874,7 +3874,7 @@ int PlayManager::doGenLift(Linedef* line) {
 
 int PlayManager::doLockedDoor(Linedef* line, DoorType type, Mobj* thing) {
     // only players can open locked doors
-    Player* p = dyn_cast<Player>(thing);
+    Player* p = thing->player;
     if (!p)
         return 0;
 
@@ -4672,7 +4672,7 @@ int PlayManager::teleportToDestination(Mobj* destination, Linedef* line, Mobj* t
     Fixed momx = thing->momx;
     Fixed momy = thing->momy;
     Fixed z = thing->z - thing->floorz;
-    Player* player = dyn_cast<Player>(thing);
+    Player* player = thing->player;
     Angle angle = 0;
     Fixed c = 0, s = 0;
 
@@ -4734,7 +4734,7 @@ int PlayManager::teleportToDestination(Mobj* destination, Linedef* line, Mobj* t
 
     /* don't move for a bit
     * cph - DEMOSYNC - BOOM had (player) here? */
-    if (auto thingPlayer = dyn_cast<Player>(thing)) {
+    if (auto thingPlayer = thing->player) {
         if (((flags & TELF_DESTFOG) || !(flags & TELF_KEEPORIENTATION)) && !(flags & TELF_KEEPVELOCITY))
             thing->reactiontime = 18;
     }
@@ -4850,7 +4850,7 @@ void PlayManager::updateSpecials() {
            * unless in a compatibility mode. */
                     DegenMobj* so = m_buttonList[i].m_soundOrg;
                     if (m_game->m_comp[comp_sound] || m_game->m_compLevel < prboom_6_compatibility) {
-                        DegenMobj zero{};
+                        static DegenMobj zero{};
                         /* since the m_buttonList array is usually zeroed out,
                         * button popouts generally appear to come from (0,0) */
                         so = &zero;
@@ -5111,7 +5111,7 @@ int PlayManager::silentLineTeleport(Linedef* line, int side, Mobj* thing, int ta
             // Whether this is a player, and if so, a pointer to its player_t.
             // Voodoo dolls are excluded by making sure thing->player->mo==thing.
             Player* player = nullptr;
-            if (auto p = dyn_cast<Player>(thing)) {
+            if (auto p = thing->player) {
                 player = m_game->getPlayerID(p) != -1 ? p : nullptr;
             }
 

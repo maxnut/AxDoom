@@ -198,14 +198,14 @@ void Mobj::kill(Mobj* source) {
     //     }
     // }
 
-    Player* sourcePlayer = source ? dyn_cast<Player>(source) : nullptr;
+    Player* sourcePlayer = source ? source->player : nullptr;
     if (sourcePlayer) {
         // count for intermission
         // if (flags & MF_COUNTKILL) {
         //     dsda_WatchKill(source->player, this);
         // }
-        if (auto player = dyn_cast<Player>(this)) {
-            sourcePlayer->frags[m_game->getPlayerID(player)]++;
+        if (this->player) {
+            sourcePlayer->frags[m_game->getPlayerID(this->player)]++;
 
             // if (m_game->isHeretic() && this != source)
             // {
@@ -408,10 +408,6 @@ void Mobj::dealDamage(Mobj* inflictor, Mobj* source, int damage) {
     if (!(flags & (MF_SHOOTABLE | MF_BOUNCES)))
         return; // shouldn't happen...
 
-    if(auto pl = dyn_cast<Player>(this)) {
-        int i = 1+1;
-    }
-
     if (health <= 0) {
         // hexen
         if (inflictor && inflictor->flags2 & MF2_ICEDAMAGE) {
@@ -423,8 +419,8 @@ void Mobj::dealDamage(Mobj* inflictor, Mobj* source, int damage) {
         return;
     }
 
-    Player* player = dyn_cast<Player>(this);
-    Player* sourcePlayer = source ? dyn_cast<Player>(source) : nullptr;
+    Player* player = this->player;
+    Player* sourcePlayer = source ? source->player : nullptr;
 
     // hexen has a different order of checks
     if (m_game->isHexen()) {
@@ -718,7 +714,7 @@ void Mobj::dealDamage(Mobj* inflictor, Mobj* source, int damage) {
             if (source && (source->type == HEXEN_MT_MINOTAUR)) {
                 // Minotaur's kills go to his master
                 auto& master = source->special1.m;
-                if (auto masterPlayer = dyn_cast<Player>(master)) {
+                if (master->player) {
                     source = master.get();
                 }
             }
@@ -785,12 +781,8 @@ void Mobj::dealDamage(Mobj* inflictor, Mobj* source, int damage) {
             setState((Statenum)info->m_painstate);
             if (m_game->isHexen() && inflictor && inflictor->type == HEXEN_MT_POISONCLOUD) {
                 if (flags & MF_COUNTKILL && m_game->m_rng.random(pr_hexen) < 128
-                    /*&& !S_GetSoundPlayingInfo(target, hexen_sfx_puppybeat)*/)
-                {
-                    if ((type == HEXEN_MT_CENTAUR) ||
-                        (type == HEXEN_MT_CENTAURLEADER) ||
-                        (type == HEXEN_MT_ETTIN))
-                    {
+                    /*&& !S_GetSoundPlayingInfo(target, hexen_sfx_puppybeat)*/) {
+                    if ((type == HEXEN_MT_CENTAUR) || (type == HEXEN_MT_CENTAURLEADER) || (type == HEXEN_MT_ETTIN)) {
                         target->startSound(hexen_sfx_puppybeat);
                     }
                 }
@@ -818,7 +810,7 @@ void Mobj::dealDamage(Mobj* inflictor, Mobj* source, int damage) {
         * killough 9/9/98: cleaned up, made more consistent:
         */
 
-        Player* lastEnemyPlayer = dyn_cast<Player>(lastenemy.get());
+        Player* lastEnemyPlayer = lastenemy->player;
 
         if (!lastenemy || lastenemy->health <= 0 ||
             (!m_game->hasMBFFeatures() ? !lastEnemyPlayer
@@ -855,7 +847,7 @@ int Mobj::getFriction(int* frictionFactor) {
     * friction value (muddy has precedence over icy).
     */
 
-    Player* player = dyn_cast<Player>(this);
+    Player* player = this->player;
 
     if (flags & MF_FLY) {
         friction = FRICTION_FLY;
@@ -915,7 +907,7 @@ void Mobj::XYMovement() {
     // TODO apply sector movement special
     m_game->m_mapFormat->applySectorMovementSpecial(this, special);
 
-    player = dyn_cast<Player>(this);
+    player = this->player;
     int playerId = player ? m_game->getPlayerID(player) : -1;
 
     if (momx > MAXMOVE)
@@ -1006,7 +998,7 @@ void Mobj::XYMovement() {
                 }
             } else if (flags & MF_MISSILE) {
                 if (m_game->isHexen() && flags2 & MF2_FLOORBOUNCE) {
-                    Player* blockingPlayer = dyn_cast<Player>(map.m_blockingMobj);
+                    Player* blockingPlayer = map.m_blockingMobj->player;
                     if (map.m_blockingMobj) {
                         if ((map.m_blockingMobj->flags2 & MF2_REFLECTIVE) ||
                             ((!blockingPlayer) && (!(map.m_blockingMobj->flags & MF_COUNTKILL)))) {
@@ -1382,7 +1374,7 @@ Fixed Mobj::getGravity() const {
 void Mobj::ZMovement() {
     Fixed gravity = getGravity();
     auto& map = m_game->m_map;
-    Player* player = dyn_cast<Player>(this);
+    Player* player = this->player;
     int playerID = m_game->getPlayerID(player);
 
     /* killough 7/11/98:
@@ -1732,7 +1724,7 @@ void Mobj::think() {
     PrevZ = z;
 
     auto& map = m_game->m_map;
-    Player* player = dyn_cast<Player>(this);
+    Player* player = this->player;
     int playerID = m_game->getPlayerID(player);
 
     // momentum movement
@@ -2030,7 +2022,7 @@ bool Mobj::lookForMonsters(bool allAround) {
         // The search algorithm is expensive and massively so on maps with many monsters.
         // We still need to match rng calls for demo sync, but PIT_FindTarget is a no op.
         // if (((mobj_t*)cap->cnext)->player && cap->cnext == cap->cprev) {
-        if (dyn_cast<Player>(list.front()) && list.front() == list.back()) {
+        if (cast<Mobj>(list.front())->player && list.front() == list.back()) {
             m_game->m_rng.random(pr_friends);
             return false;
         }
@@ -2538,9 +2530,8 @@ bool Mobj::checkMissileRange() {
         return !(flags & MF_FRIEND) ||
             (target->health > 0 &&
              (!(target->flags & MF_FRIEND) ||
-              (dyn_cast<Player>(target.get())
-                   ? m_game->m_monsterInfighting || m_game->m_rng.random(pr_defect) > 128
-                   : !(target->flags & MF_JUSTHIT) && m_game->m_rng.random(pr_defect) > 128)));
+              (target->player ? m_game->m_monsterInfighting || m_game->m_rng.random(pr_defect) > 128
+                              : !(target->flags & MF_JUSTHIT) && m_game->m_rng.random(pr_defect) > 128)));
     }
 
     /* killough 7/18/98: friendly monsters don't attack other friendly
@@ -2619,7 +2610,7 @@ bool Mobj::helpFriend() {
 
 void Mobj::newChaseDir() {
     Mobj* target = this->target.get();
-    Player* targetPlayer = dyn_cast<Player>(target);
+    Player* targetPlayer = target->player;
     Fixed deltax = target->x - x;
     Fixed deltay = target->y - y;
 
@@ -2816,10 +2807,9 @@ void Mobj::chase(Mobj& actor) {
 void Mobj::look(Mobj& actor) {
     Mobj* targ = actor.subsector->sector->soundtarget;
     actor.threshold = 0; // any shot will wake up
-    Player* targPlayer = dyn_cast_n<Player>(targ);
     Game* game = actor.m_game;
 
-    if (targ && targPlayer && (targPlayer->cheats & CF_NOTARGET))
+    if (targ && targ->player && (targ->player->cheats & CF_NOTARGET))
         return;
 
     /* killough 7/18/98:
@@ -2881,8 +2871,8 @@ void Mobj::explodeMissile() {
 
     momx = momy = momz = 0;
 
-    if(m_game->m_playManager.m_levelTime == 5574) {
-        int i = 1+1;
+    if (m_game->m_playManager.m_levelTime == 5574) {
+        int i = 1 + 1;
     }
 
     setState((Statenum)m_game->m_mobjInfo[type].m_deathstate);

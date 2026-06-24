@@ -187,7 +187,7 @@ public:
 
     // Additional info record for player avatars only.
     // Only valid if type == MT_PLAYER
-    // struct player_s*    player;
+    Player* player = nullptr;
 
     // Player number last looked for.
     short               lastlook = 0;
