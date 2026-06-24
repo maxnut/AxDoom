@@ -48,6 +48,9 @@ int RNG::random(RandomClass rclass) {
     //
     // All of this RNG stuff is tricky as far as demo sync goes --
     // it's like playing with explosives :) Lee
+    if(rclass != pr_misc) {
+        m_callsThisFrame++;
+    }
 
     int compat = rclass == pr_misc ? (m_prndIndex = (m_prndIndex + 1) & 255) : (m_rndIndex = (m_rndIndex + 1) & 255);
 

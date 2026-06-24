@@ -91,6 +91,9 @@ public:
     int subRandom();
     void clear();
 
+public:
+    size_t m_callsThisFrame = 0;
+
 private:
     std::array<unsigned int, NUMPRCLASS> m_seed;
     std::array<unsigned char, 256> m_rndTable;

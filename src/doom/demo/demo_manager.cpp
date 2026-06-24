@@ -18,7 +18,11 @@ void DemoManager::loadDemo(const std::filesystem::path& path) {
         m_data = std::vector<uint8_t>(std::istreambuf_iterator<char>{file}, {});
     }
 
-    m_playbackP = loadDemoHeader(m_data.data(), RDH_SAFE);
+    m_playbackP = m_beginPlaybackP = loadDemoHeader(m_data.data(), RDH_SAFE);
+}
+
+void DemoManager::restartPlayback() {
+    m_playbackP = m_beginPlaybackP;
 }
 
 constexpr int MBF21_COMP_TOTAL = 25;

@@ -89,8 +89,7 @@ void DoomLayer::update() {
     double dt = std::min(App::get()->getDeltaTime(), 0.25);
     m_doomAccumulator += dt;
 
-    size_t ticks = 0;
-    while (m_doomAccumulator >= DOOM_DT && ticks < 5) {
+    while (m_doomAccumulator >= DOOM_DT) {
         switch (m_game->m_gameState) {
         case GameState::GS_LEVEL:
             m_game->tick(m_canMove);
@@ -117,15 +116,9 @@ void DoomLayer::update() {
         }
 
         m_doomAccumulator -= DOOM_DT;
-        ticks++;
     }
 
     double frac = m_doomAccumulator / DOOM_DT;
-    frac = std::clamp(frac, 0.0, 1.0);
-
-    if (m_doomAccumulator >= DOOM_DT) {
-        m_doomAccumulator = std::fmod(m_doomAccumulator, DOOM_DT);
-    }
 
     if (m_game->m_gameState == GS_LEVEL) {
         if (input.isMousePressed(MouseButton::Four)) {
@@ -136,6 +129,7 @@ void DoomLayer::update() {
             m_game->m_freeAim = !m_game->m_freeAim;
         } else if (input.isKeyPressed(Key::Kp_add)) {
             loadMap(*m_map);
+            m_game->m_demoManager.restartPlayback();
         } else if (input.isKeyPressed(Key::Escape)) {
             m_game->m_gameState = GS_DEFAULT;
             m_sceneRenderer = nullptr;
@@ -476,6 +470,7 @@ void DoomLayer::loadMap(wad::Map& map) {
 
     m_game->m_addMobjCallback = [&](Mobj* mobj) {
         m_sceneRenderer->m_pass->getGroups().back().m_mobjs.push_back({mobj});
+        m_sceneRenderer->m_pass->getGroups().back().m_instances.emplace_back();
     };
 
     m_game->m_removeMobjCallback = [&](Mobj* mobj) {

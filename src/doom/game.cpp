@@ -118,16 +118,16 @@ DoomGame::DoomGame() : Game() {
     m_mobjInfo[MT_SHOTGUY].m_droppeditem = MT_SHOTGUN;
     m_mobjInfo[MT_CHAINGUY].m_droppeditem = MT_CHAINGUN;
 
-    // m_mobjInfo[MT_VILE].m_flags2    = MF2_SHORTMRANGE | MF2_DMGIGNORED | MF2_NOTHRESHOLD;
-    // m_mobjInfo[MT_CYBORG].m_flags2  = MF2_NORADIUSDMG | MF2_HIGHERMPROB | MF2_RANGEHALF |
-    //                                 MF2_FULLVOLSOUNDS | MF2_E2M8BOSS | MF2_E4M6BOSS;
-    // m_mobjInfo[MT_SPIDER].m_flags2  = MF2_NORADIUSDMG | MF2_RANGEHALF | MF2_FULLVOLSOUNDS |
-    //                                 MF2_E3M8BOSS | MF2_E4M8BOSS;
-    // m_mobjInfo[MT_SKULL].m_flags2   = MF2_RANGEHALF;
-    // m_mobjInfo[MT_FATSO].m_flags2   = MF2_MAP07BOSS1;
-    // m_mobjInfo[MT_BABY].m_flags2    = MF2_MAP07BOSS2;
-    // m_mobjInfo[MT_BRUISER].m_flags2 = MF2_E1M8BOSS;
-    // m_mobjInfo[MT_UNDEAD].m_flags2  = MF2_LONGMELEE | MF2_RANGEHALF;
+    m_mobjInfo[MT_VILE].m_flags2    = MF2_SHORTMRANGE | MF2_DMGIGNORED | MF2_NOTHRESHOLD;
+    m_mobjInfo[MT_CYBORG].m_flags2  = MF2_NORADIUSDMG | MF2_HIGHERMPROB | MF2_RANGEHALF |
+                                    MF2_FULLVOLSOUNDS | MF2_E2M8BOSS | MF2_E4M6BOSS;
+    m_mobjInfo[MT_SPIDER].m_flags2  = MF2_NORADIUSDMG | MF2_RANGEHALF | MF2_FULLVOLSOUNDS |
+                                    MF2_E3M8BOSS | MF2_E4M8BOSS;
+    m_mobjInfo[MT_SKULL].m_flags2   = MF2_RANGEHALF;
+    m_mobjInfo[MT_FATSO].m_flags2   = MF2_MAP07BOSS1;
+    m_mobjInfo[MT_BABY].m_flags2    = MF2_MAP07BOSS2;
+    m_mobjInfo[MT_BRUISER].m_flags2 = MF2_E1M8BOSS;
+    m_mobjInfo[MT_UNDEAD].m_flags2  = MF2_LONGMELEE | MF2_RANGEHALF;
 
     m_mobjInfo[MT_BRUISER].m_projectile_group = PG_BARON;
     m_mobjInfo[MT_KNIGHT].m_projectile_group = PG_BARON;

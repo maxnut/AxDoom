@@ -88,7 +88,7 @@ void InstanceGroup::draw(nvrhi::ICommandList* cmd, nvrhi::GraphicsState& state) 
             data.m_sectorIndex = sIdx;
             entry.updateTexture(data);
         }
-    } else if (m_mobjs.size() > 5000) {
+    } else if (m_mobjs.size() > 15000) {
         const BS::multi_future<void> loopFuture =
             utils::getThreadPool().submit_loop(0, m_mobjs.size(), [&](const size_t i) {
                 MobjData& entry = m_mobjs[i];

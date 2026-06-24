@@ -111,7 +111,11 @@ void Mobj::linkFromPosition() {
         int blocky = m_game->m_map.getSafeBlockY(y - bmap.m_yOrigin);
         if (blockx >= 0 && blockx < bmap.m_columns && blocky >= 0 && blocky < bmap.m_rows) {
             m_bmapList = &bmap.m_mobjs[blocky * bmap.m_columns + blockx];
-            m_bmapList->push_back(this);
+            // IMPORTANT!!!!! doom linked list traverses from head,
+            // so for an insertion like a -> b -> c,
+            // the traversal will be c -> b -> a.
+            // replicate this by pushing at the front.
+            m_bmapList->push_front(this);
         }
     }
 }
@@ -2876,6 +2880,10 @@ void Mobj::explodeMissile() {
     }
 
     momx = momy = momz = 0;
+
+    if(m_game->m_playManager.m_levelTime == 5574) {
+        int i = 1+1;
+    }
 
     setState((Statenum)m_game->m_mobjInfo[type].m_deathstate);
 

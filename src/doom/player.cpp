@@ -1501,7 +1501,7 @@ bool Player::giveBody(int num) {
         return (false);
     }
     playerHealth += healthIncrease(num);
-    if (health > max) {
+    if (playerHealth > max) {
         playerHealth = max;
     }
     health = playerHealth;

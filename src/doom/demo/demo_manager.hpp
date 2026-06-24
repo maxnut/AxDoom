@@ -15,6 +15,7 @@ public:
 
     void loadDemo(const std::filesystem::path& path);
     void tryPlaybackOneTick(TicCmd& cmd);
+    void restartPlayback();
 
 private:
     const uint8_t* loadDemoHeader(const uint8_t* demoP, unsigned int params);
@@ -30,6 +31,7 @@ public:
 
 private:
     std::vector<uint8_t> m_data;
+    const uint8_t* m_beginPlaybackP = nullptr;
     const uint8_t* m_playbackP = nullptr;
 };
 

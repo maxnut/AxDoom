@@ -14,6 +14,7 @@
 #include "doom/play/thinker.hpp"
 #include "doom/specials.hpp"
 #include "doom/type.hpp"
+#include "spdlog/spdlog.h"
 #include "wad_manager.hpp"
 
 #include <array>
@@ -33,6 +34,25 @@ void PlayManager::tick() {
     runThinkers();
     updateSpecials();
     m_game->m_map.mapEnd();
+
+    // static std::vector<size_t> rngCallsPerFrame;
+    // if(rngCallsPerFrame.empty()) {
+    //     std::ifstream file("rng.bin", std::ios::binary);
+    //     file.seekg(0, std::ios::end);
+    //     size_t size = file.tellg();
+    //     file.seekg(0, std::ios::beg);
+    //     rngCallsPerFrame.resize(size / sizeof(size_t));
+    //     file.read((char*)rngCallsPerFrame.data(), size);
+    // }
+
+    // if(m_levelTime < rngCallsPerFrame.size()) {
+    //     size_t ctf = rngCallsPerFrame[m_levelTime];
+    //     if(ctf != m_game->m_rng.m_callsThisFrame) {
+    //         spdlog::error("AAA");
+    //     }
+    // }
+
+    m_game->m_rng.m_callsThisFrame = 0;
 
     m_levelTime++;
 }
@@ -95,6 +115,9 @@ void PlayManager::spawnMobj(std::shared_ptr<Mobj> mobj, Fixed x, Fixed y, Fixed 
     mobj->height = info->m_height; // phares
     mobj->flags = info->m_flags;
     mobj->flags2 = info->m_flags2;
+    if(info->m_flags2 != 0) {
+        int a = 1+1;
+    }
     if (m_game->isRaven())
         mobj->damage = info->m_damage;
 
