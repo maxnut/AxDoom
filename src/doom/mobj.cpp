@@ -810,10 +810,8 @@ void Mobj::dealDamage(Mobj* inflictor, Mobj* source, int damage) {
         * killough 9/9/98: cleaned up, made more consistent:
         */
 
-        Player* lastEnemyPlayer = lastenemy->player;
-
         if (!lastenemy || lastenemy->health <= 0 ||
-            (!m_game->hasMBFFeatures() ? !lastEnemyPlayer
+            (!m_game->hasMBFFeatures() ? !lastenemy->player
                                        : !((flags ^ lastenemy->flags) & MF_FRIEND) &&
                      target.get() != source)) { // remember last enemy - killough
             lastenemy = target;

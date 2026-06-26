@@ -77,6 +77,10 @@ void MapSession::loadMap() {
                             side.rowoffset.toFloat()};
     }
 
+    Mesher mesher(m_game->m_map);
+    OptimizedWalls walls = mesher.generateWalls(m_sidedefData);
+    std::vector<GroundResult> ground = mesher.generateGround();
+
     m_sidedefBuffer = deviceManager->getStructuredBuffer<SidedefData>(m_sidedefData.size(), m_sidedefData.data());
 
     std::vector<Mobj*> mobjs;
@@ -90,9 +94,6 @@ void MapSession::loadMap() {
         mobjs.push_back(mobj.get());
     }
 
-    Mesher mesher(m_game->m_map, m_sectorBuffer);
-    OptimizedWalls walls = mesher.generateWalls(m_sidedefData);
-    std::vector<GroundResult> ground = mesher.generateGround();
     std::vector<std::shared_ptr<DoomMesh>> allMeshes;
     allMeshes.reserve(ground.size() + walls.m_walls.size());
     for (const auto& meshRes : ground)
@@ -102,7 +103,6 @@ void MapSession::loadMap() {
 
     m_sceneRenderer = std::make_unique<DoomSceneRenderer>(mobjs, allMeshes, m_game, m_sectorBuffer, m_sidedefBuffer);
     m_sceneRenderer->resize({m_viewportSize.x, m_viewportSize.y});
-
 
     for (auto& splitPair : walls.m_splits) {
         m_game->m_map.m_sectors[splitPair.first].m_split = splitPair.second;

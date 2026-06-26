@@ -17,7 +17,7 @@ glm::vec2 Window::getResolution() {
     return glm::vec2(width, height);
 }
 
-void Window::setCursorMode(CursorMode mode) { glfwSetInputMode(m_handle, GLFW_CURSOR, mode); }
+void Window::setCursorMode(CursorMode mode) { if(mode != getCursorMode()) glfwSetInputMode(m_handle, GLFW_CURSOR, mode); }
 CursorMode Window::getCursorMode() const { return (CursorMode)glfwGetInputMode(m_handle, GLFW_CURSOR); }
 
 bool Window::isFullscreen() const { return glfwGetWindowMonitor(m_handle) != nullptr; }

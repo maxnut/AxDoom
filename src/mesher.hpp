@@ -134,7 +134,7 @@ struct OptimizedWalls {
 
 class Mesher {
 public:
-    Mesher(const doom::Map& map, Buffer sectorBuffer);
+    Mesher(const doom::Map& map);
     OptimizedWalls generateWalls(std::vector<SidedefData>& sidedefData);
     std::vector<GroundResult> generateGround();
     std::vector<Shape> detectShapes(int sectorIdx);
@@ -170,7 +170,6 @@ private:
     ankerl::unordered_dense::map<std::string, std::shared_ptr<Texture>> m_cachedSkyboxes;
     ankerl::unordered_dense::set<uint32_t> m_movingSectors;
     std::vector<std::vector<const doom::Linedef*>> m_usefulLinesForSector;
-    Buffer m_sectorBuffer;
 
     std::shared_ptr<Shader> m_vs = nullptr, m_ps = nullptr;
     std::shared_ptr<Shader> m_skyVs = nullptr, m_skyPs = nullptr;

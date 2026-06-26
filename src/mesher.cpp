@@ -54,9 +54,8 @@ static std::unordered_set<int16_t> s_moving{
 
 static std::unordered_set<int16_t> s_manualDoors{1, 26, 27, 28, 31, 32, 33, 34, 117, 118};
 
-Mesher::Mesher(const doom::Map& map, Buffer sectorBuffer)
-    : m_map(map)
-    , m_sectorBuffer(sectorBuffer) {
+Mesher::Mesher(const doom::Map& map)
+    : m_map(map) {
     auto assetManager = App::get()->getAssetManager();
     m_vs = Shaders::getBaseVertexShader();
     m_ps = Shaders::getBasePixelShader();

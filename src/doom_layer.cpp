@@ -79,6 +79,7 @@ void DoomLayer::update() {
 
     if (m_mapSession) {
         m_mapSession->update(frac);
+        App::get()->getWindow()->setCursorMode(CursorMode::Disabled);
     }
 
     auto& input = App::get()->getInput();
