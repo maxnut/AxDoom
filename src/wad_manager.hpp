@@ -67,7 +67,7 @@ public:
 
     std::vector<char> getLumpData(const std::string& name);
 
-    doom::GameMode determineGameMode();
+    doom::GameMode getGameMode();
     wad::Map* getMap(int episode, int map);
 
 private:

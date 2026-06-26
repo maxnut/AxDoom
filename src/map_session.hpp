@@ -1,0 +1,39 @@
+#pragma once
+
+#include "imgui.h"
+#include "music/music_manager.hpp"
+#include "doom_camera.hpp"
+#include "doom_scene_renderer.hpp"
+
+#include <memory>
+
+class MapSession {
+public:
+    MapSession(int episode, int map, MusicManager* musicManager, doom::Game* m_game);
+    ~MapSession();
+
+    void update(double frac);
+    void draw();
+    void gui();
+
+private:
+    void loadMap();
+    void updateWallHeigts();
+    void updateSectorData();
+    void updateSidedefData();
+
+private:
+    wad::Map* m_map = nullptr;
+    ImFont* m_bigFont = nullptr;
+    MusicManager* m_musicManager = nullptr;
+    std::unique_ptr<DoomSceneRenderer> m_sceneRenderer = nullptr;
+    doom::Game* m_game = nullptr;
+    DoomCamera m_doomCamera;
+    Buffer m_sectorBuffer;
+    Buffer m_sidedefBuffer;
+    std::vector<SectorData> m_sectorData;
+    std::vector<SidedefData> m_sidedefData;
+    bool m_canMove = true;
+    bool m_resizeRequested = false;
+    glm::vec2 m_viewportSize = {0, 0};
+};

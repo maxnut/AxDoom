@@ -584,7 +584,7 @@ std::vector<char> WadManager::getLumpData(const std::string& name) {
     return {};
 }
 
-doom::GameMode WadManager::determineGameMode() {
+doom::GameMode WadManager::getGameMode() {
     if(m_gameMode != doom::indetermined) return m_gameMode;
 
     size_t ud = 0, rg = 0, sw = 0, cm = 0, sc = 0;
@@ -623,7 +623,7 @@ doom::GameMode WadManager::determineGameMode() {
 }
 
 wad::Map* WadManager::getMap(int episode, int map) {
-    std::string mapName = determineGameMode() == doom::commercial ? std::format("MAP{:02d}", map) : std::format("E{}M{}", episode, map);
+    std::string mapName = getGameMode() == doom::commercial ? std::format("MAP{:02d}", map) : std::format("E{}M{}", episode, map);
 
     for(auto& map : getMaps()) {
         if(map->getId() == mapName) return map;

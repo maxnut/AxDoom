@@ -20,11 +20,11 @@ struct DoomRenderContext {
 
 class DoomForwardPass {
 public:
-    DoomForwardPass(Buffer sceneConstants, Buffer sectorBuffer, Buffer sidedefBuffer, doom::Player* player);
+    DoomForwardPass(const std::vector<doom::Mobj*>& mobjs, doom::Game* game, Buffer sceneConstants, Buffer sectorBuffer, Buffer sidedefBuffer);
+    ~DoomForwardPass();
 
     void draw(const DoomRenderContext& ctx);
     void resize(glm::vec2 resolution);
-    void createInstanceGroups(const std::vector<doom::Mobj*>& mobjs, doom::Game* game);
 
     nvrhi::FramebufferHandle getFramebuffer() { return m_framebuffer; }
     nvrhi::TextureHandle getOutput() { return m_out; }
@@ -34,6 +34,7 @@ public:
 private:
     void createBindingSets();
     void createPipelines();
+    void createInstanceGroups(const std::vector<doom::Mobj*>& mobjs, doom::Game* game);
     void drawPsprites(nvrhi::ICommandList* cmd);
 
 private:
@@ -46,7 +47,7 @@ private:
     nvrhi::GraphicsPipelineHandle m_pipeline = nullptr;
     nvrhi::GraphicsPipelineHandle m_skyPipeline = nullptr;
     nvrhi::GraphicsPipelineHandle m_pspritePipeline = nullptr;
-    doom::Player* m_player = nullptr;
+    doom::Game* m_game = nullptr;
     Buffer m_sceneConstants;
     Buffer m_sectorBuffer;
     Buffer m_sidedefBuffer;

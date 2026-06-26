@@ -11,6 +11,8 @@
 #include "shaders.hpp"
 #include <algorithm>
 
+using namespace doom;
+
 struct DoomPushConstants {
     uint32_t kind;
 };
@@ -21,13 +23,40 @@ struct PspritePushConstants {
     uint32_t sector;
 };
 
-DoomForwardPass::DoomForwardPass(Buffer sceneConstants, Buffer sectorBuffer, Buffer sidedefBuffer, doom::Player* player)
+DoomForwardPass::DoomForwardPass(
+    const std::vector<Mobj*>& mobjs, Game* game, Buffer sceneConstants, Buffer sectorBuffer, Buffer sidedefBuffer)
     : m_sceneConstants(sceneConstants)
     , m_sectorBuffer(sectorBuffer)
     , m_sidedefBuffer(sidedefBuffer)
-    , m_player(player) {
+    , m_game(game) {
     createBindingSets();
     createPipelines();
+    createInstanceGroups(mobjs, game);
+
+    game->m_addMobjCallback = [&](Mobj* mobj) {
+        m_groups.back().m_mobjs.push_back({mobj});
+        m_groups.back().m_instances.emplace_back();
+    };
+
+    game->m_removeMobjCallback = [&](Mobj* mobj) {
+        for (auto rit = m_groups.rbegin(); rit != m_groups.rend(); rit++) {
+            auto& group = *rit;
+
+            auto it = std::find_if(
+                group.m_mobjs.begin(), group.m_mobjs.end(), [mobj](MobjData& data) { return data.m_mobj == mobj; });
+            if (it != group.m_mobjs.end()) {
+                int64_t index = std::distance(group.m_mobjs.begin(), it);
+                group.m_mobjs.erase(group.m_mobjs.begin() + index);
+                group.m_instances.erase(group.m_instances.begin() + index);
+                break;
+            }
+        }
+    };
+}
+
+DoomForwardPass::~DoomForwardPass() {
+    m_game->m_addMobjCallback = nullptr;
+    m_game->m_removeMobjCallback = nullptr;
 }
 
 // DWF 2012-05-10
@@ -150,12 +179,12 @@ void DoomForwardPass::draw(const DoomRenderContext& ctx) {
 }
 
 void DoomForwardPass::drawPsprites(nvrhi::ICommandList* cmd) {
-    using namespace doom;
+    Player* player = m_game->m_playerInfo[m_game->m_displayPlayer].m_player;
 
-    if (!m_player)
+    if (!player)
         return;
 
-    Game* game = m_player->getGame();
+    Game* game = player->getGame();
 
     m_realFrame = (!game->m_movementSmooth) || (game->m_gameTic > m_savedGametic);
     if (m_realFrame) {
@@ -206,7 +235,7 @@ void DoomForwardPass::drawPsprites(nvrhi::ICommandList* cmd) {
     float pspriteXScaleF = (float)wideCenterX / 160.0f;
     float pspriteYScaleF = (float)cHeight / 200.0f;
 
-    for (auto& psp : m_player->psprites) {
+    for (auto& psp : player->psprites) {
         if (!psp.state)
             continue;
         Spritenum num = psp.state->m_sprite;
@@ -267,7 +296,7 @@ void DoomForwardPass::drawPsprites(nvrhi::ICommandList* cmd) {
         cmd->setGraphicsState(state);
 
         PspritePushConstants pc{
-            {toNdcX(vx1), toNdcX(vx2), toNdcY(vy1), toNdcY(vy2)}, idx, m_player->subsector->sector->m_sectorIndex};
+            {toNdcX(vx1), toNdcX(vx2), toNdcY(vy1), toNdcY(vy2)}, idx, player->subsector->sector->m_sectorIndex};
         cmd->setPushConstants(&pc, sizeof(PspritePushConstants));
         cmd->drawIndexed(args);
     }
@@ -395,8 +424,8 @@ void DoomForwardPass::createPipelines() {
 
     {
         nvrhi::InputLayoutHandle inputLayout =
-            device->createInputLayout(Vertex::attributes.data(),
-                                      uint32_t(Vertex::attributes.size()),
+            device->createInputLayout(::Vertex::attributes.data(),
+                                      uint32_t(::Vertex::attributes.size()),
                                       Shaders::getPspriteVertexShader()->getHandle());
 
         nvrhi::GraphicsPipelineDesc pDesc = base;

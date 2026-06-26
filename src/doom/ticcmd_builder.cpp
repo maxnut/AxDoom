@@ -275,6 +275,7 @@ void TicCmdBuilder::buildTicCmd(TicCmd& cmd) {
 
     WeaponType newweapon = WeaponType::NUMWEAPONS;
     {
+        GameMode gameMode = WadManager::get()->getGameMode();
         // extern dboolean boom_weapon_state_injection;
         // static dboolean done_autoswitch = false;
 
@@ -318,10 +319,10 @@ void TicCmdBuilder::buildTicCmd(TicCmd& cmd) {
                     : input.isKeyPressed(Key::Three)                          ? wp_shotgun
                     : input.isKeyPressed(Key::Four)                          ? wp_chaingun
                     : input.isKeyPressed(Key::Five)                          ? wp_missile
-                    : input.isKeyPressed(Key::G) && m_game->m_gameMode != shareware ? wp_plasma
-                    : input.isKeyPressed(Key::X) && m_game->m_gameMode != shareware ? wp_bfg
+                    : input.isKeyPressed(Key::G) && gameMode != shareware ? wp_plasma
+                    : input.isKeyPressed(Key::X) && gameMode != shareware ? wp_bfg
                     : input.isKeyPressed(Key::Eight)                          ? wp_chainsaw
-                    : (!m_game->hasDemoCompatibility() && input.isKeyPressed(Key::Nine) && m_game->m_gameMode == commercial)
+                    : (!m_game->hasDemoCompatibility() && input.isKeyPressed(Key::Nine) && gameMode == commercial)
                     ? wp_supershotgun
                     : wp_nochange;
             // }
@@ -353,7 +354,7 @@ void TicCmdBuilder::buildTicCmd(TicCmd& cmd) {
                 // in use, or if the SSG is not already in use and the
                 // player prefers it.
 
-                if (newweapon == wp_shotgun && m_game->m_gameMode == commercial && consolePlayer.m_player->weaponowned[wp_supershotgun] &&
+                if (newweapon == wp_shotgun && gameMode == commercial && consolePlayer.m_player->weaponowned[wp_supershotgun] &&
                     (!consolePlayer.m_player->weaponowned[wp_shotgun] || consolePlayer.m_player->readyweapon == wp_shotgun ||
                      (consolePlayer.m_player->readyweapon != wp_supershotgun /*&& P_WeaponPreferred(wp_supershotgun, wp_shotgun)*/)))
                     newweapon = wp_supershotgun;

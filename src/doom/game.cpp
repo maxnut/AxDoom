@@ -17,19 +17,15 @@
 
 namespace doom {
 
-void Game::tick(bool canMove) {
-    if (canMove && !m_demoPlayback)
+void Game::tick() {
+    if (!m_demoPlayback)
         m_ticCmdBuilder.responder();
 
     TicCmd& cmd = m_ticCmdBuilder.m_localCmds[m_consolePlayer][m_gameTic % BACKUPTICS];
-    if(m_demoPlayback) {
+    if (m_demoPlayback) {
         m_demoManager.tryPlaybackOneTick(cmd);
-    }
-    else {
-        if (canMove)
-            m_ticCmdBuilder.buildTicCmd(cmd);
-        else
-            cmd = TicCmd();
+    } else {
+        m_ticCmdBuilder.buildTicCmd(cmd);
     }
 
     m_input.update();
@@ -43,6 +39,7 @@ void Game::tick(bool canMove) {
     }
 
     m_playManager.tick();
+    updateAnimations();
 
     m_ticCmdBuilder.m_mouseLookY = 0;
 
@@ -59,6 +56,10 @@ void Game::loadMap(const wad::Map& map) {
     m_playManager = PlayManager(this);
     m_playerInfo.front().m_inGame = true;
     m_ticCmdBuilder.m_doubleCarry.fill(0);
+    m_dirtyHeightSectors.clear();
+    m_dirtyOtherSectors.clear();
+    m_dirtySidedefs.clear();
+    m_gameState = GameState::GS_LEVEL;
 
     m_map = Map(this, map);
     m_map.spawnSpecials();
@@ -86,8 +87,9 @@ void Game::loadMap(const wad::Map& map) {
     assert(m_playerInfo[m_consolePlayer].m_player);
     assert(m_playerInfo[m_displayPlayer].m_player);
 
-    for(auto& p : m_playerInfo) {
-        if(!p.m_player) continue;
+    for (auto& p : m_playerInfo) {
+        if (!p.m_player)
+            continue;
         p.m_player->playerHealth = p.m_player->health;
     }
 
@@ -96,7 +98,8 @@ void Game::loadMap(const wad::Map& map) {
     }
 }
 
-DoomGame::DoomGame() : Game() {
+DoomGame::DoomGame()
+    : Game() {
     m_mobjInfo.reserve(DOOM_NUMMOBJTYPES);
     m_mobjTypeZero = DOOM_MT_ZERO;
     m_mapFormat = std::make_unique<DoomMapFormat>(this);
@@ -106,7 +109,6 @@ DoomGame::DoomGame() : Game() {
     m_weaponInfo = std::span<WeaponInfo>(g_doomWeaponInfo);
     m_skillInfos = std::span<SkillInfo>(g_doomSkillInfos);
     m_sfx = std::span<SfxInfo>(g_doomSfx, DOOM_NUMSFX);
-    m_music = std::span<MusicInfo>(g_doomMusic, DOOM_NUMMUSIC);
     m_skillInfo = m_skillInfos[3];
 
     for (auto& doomInfo : g_doomMobjInfo) {
@@ -118,16 +120,15 @@ DoomGame::DoomGame() : Game() {
     m_mobjInfo[MT_SHOTGUY].m_droppeditem = MT_SHOTGUN;
     m_mobjInfo[MT_CHAINGUY].m_droppeditem = MT_CHAINGUN;
 
-    m_mobjInfo[MT_VILE].m_flags2    = MF2_SHORTMRANGE | MF2_DMGIGNORED | MF2_NOTHRESHOLD;
-    m_mobjInfo[MT_CYBORG].m_flags2  = MF2_NORADIUSDMG | MF2_HIGHERMPROB | MF2_RANGEHALF |
-                                    MF2_FULLVOLSOUNDS | MF2_E2M8BOSS | MF2_E4M6BOSS;
-    m_mobjInfo[MT_SPIDER].m_flags2  = MF2_NORADIUSDMG | MF2_RANGEHALF | MF2_FULLVOLSOUNDS |
-                                    MF2_E3M8BOSS | MF2_E4M8BOSS;
-    m_mobjInfo[MT_SKULL].m_flags2   = MF2_RANGEHALF;
-    m_mobjInfo[MT_FATSO].m_flags2   = MF2_MAP07BOSS1;
-    m_mobjInfo[MT_BABY].m_flags2    = MF2_MAP07BOSS2;
+    m_mobjInfo[MT_VILE].m_flags2 = MF2_SHORTMRANGE | MF2_DMGIGNORED | MF2_NOTHRESHOLD;
+    m_mobjInfo[MT_CYBORG].m_flags2 =
+        MF2_NORADIUSDMG | MF2_HIGHERMPROB | MF2_RANGEHALF | MF2_FULLVOLSOUNDS | MF2_E2M8BOSS | MF2_E4M6BOSS;
+    m_mobjInfo[MT_SPIDER].m_flags2 = MF2_NORADIUSDMG | MF2_RANGEHALF | MF2_FULLVOLSOUNDS | MF2_E3M8BOSS | MF2_E4M8BOSS;
+    m_mobjInfo[MT_SKULL].m_flags2 = MF2_RANGEHALF;
+    m_mobjInfo[MT_FATSO].m_flags2 = MF2_MAP07BOSS1;
+    m_mobjInfo[MT_BABY].m_flags2 = MF2_MAP07BOSS2;
     m_mobjInfo[MT_BRUISER].m_flags2 = MF2_E1M8BOSS;
-    m_mobjInfo[MT_UNDEAD].m_flags2  = MF2_LONGMELEE | MF2_RANGEHALF;
+    m_mobjInfo[MT_UNDEAD].m_flags2 = MF2_LONGMELEE | MF2_RANGEHALF;
 
     m_mobjInfo[MT_BRUISER].m_projectile_group = PG_BARON;
     m_mobjInfo[MT_KNIGHT].m_projectile_group = PG_BARON;
@@ -190,8 +191,6 @@ DoomGame::DoomGame() : Game() {
 Game::Game()
     : m_rng(false, *this) {
     m_input.init(App::get()->getWindow());
-
-    m_gameMode = WadManager::get()->determineGameMode();
 
     m_playerClasses[PCLASS_NULL] = PlayerClass{
         .m_armorIncrement = {0},
@@ -272,7 +271,9 @@ Game::Game()
         .m_attackEndState = HEXEN_S_PIGPLAY_ATK1,
     };
 
-    int episode = (m_gameMode == registered || m_gameMode == retail) ? 2 : m_gameMode == commercial ? 3 : 1;
+    int episode = (WadManager::get()->getGameMode() == registered || WadManager::get()->getGameMode() == retail) ? 2
+        : WadManager::get()->getGameMode() == commercial                                                         ? 3
+                                                                                                                 : 1;
 
     for (const wad::Switch& sw : WadManager::get()->getSwitchList()) {
         if (!(isHexen() || sw.m_episode <= episode))
@@ -1669,7 +1670,7 @@ Subsector* Game::pointInSubsector(Fixed x, Fixed y) {
 
 bool Game::isDoomnumAllowed(short type) {
     // Do not spawn cool, new monsters if !commercial
-    if (!isRaven() && m_gameMode != commercial) {
+    if (!isRaven() && WadManager::get()->getGameMode() != commercial) {
         switch (type) {
         case 64: // Archvile
         case 65: // Former Human Commando
@@ -2360,7 +2361,8 @@ Game::AudioParams Game::computeSpatialAudio(const Mobj* listener, const SoundOri
         out.volume = volume;
     }
 
-    if(source->getX() == m_playerInfo[m_displayPlayer].m_player->x && source->getY() == m_playerInfo[m_displayPlayer].m_player->y) {
+    if (source->getX() == m_playerInfo[m_displayPlayer].m_player->x &&
+        source->getY() == m_playerInfo[m_displayPlayer].m_player->y) {
         out.pan = 0.5f;
     }
 
@@ -2381,14 +2383,14 @@ void Game::startSound(SoundOrigin* origin, int sfxId) {
 }
 
 void Game::startLineSound(Linedef* line, SoundOrigin* origin, int sfxId) {
-    if(line && line->frontsector && line->frontsector->flags & SECF_SILENT) {
+    if (line && line->frontsector && line->frontsector->flags & SECF_SILENT) {
         return;
     }
     startSound(origin, sfxId);
 }
 
-void Game::startSectorSound(Sector* sector, int sfxId){
-    if(sector->flags & SECF_SILENT) {
+void Game::startSectorSound(Sector* sector, int sfxId) {
+    if (sector->flags & SECF_SILENT) {
         return;
     }
 
@@ -2410,7 +2412,8 @@ void Game::startSoundAtVolume(SoundOrigin* origin, int sfxId, int volume) {
 
     if (origin) {
         AudioParams params = computeSpatialAudio(listener, origin, volume / 127.f);
-        if(params.volume == 0) return;
+        if (params.volume == 0)
+            return;
         SetSoundVolume(info.data.m_sound, params.volume);
         // SetSoundPitch(info.data.m_sound, params.pitch);
         SetSoundPan(info.data.m_sound, params.pan);
@@ -2420,6 +2423,23 @@ void Game::startSoundAtVolume(SoundOrigin* origin, int sfxId, int volume) {
         SetSoundPan(info.data.m_sound, 0.5f);
     }
     App::get()->getAudio().playSound(info.data.m_sound);
+}
+
+void Game::updateAnimations() {
+    for (auto& anim : WadManager::get()->getAnimationList()) {
+        for (size_t i = 0; i < anim.m_frames.size(); i++) {
+            int pic = ((m_playManager.m_levelTime / anim.m_speed + i) % anim.m_frames.size());
+            if (pic == anim.m_previousFrames[i])
+                continue;
+            anim.m_previousFrames[i] = pic;
+            const LumpTexture& tex = anim.m_frames[i];
+            const LumpTexture& newTex = anim.m_frames[pic];
+            nvrhi::BindingSetItem item =
+                nvrhi::BindingSetItem::Texture_SRV(tex.m_textureTableIndex, newTex.m_texture->getHandle());
+            App::get()->getDeviceManager()->getDevice()->writeDescriptorTable(WadManager::get()->getTextureTable(),
+                                                                              item);
+        }
+    }
 }
 
 }

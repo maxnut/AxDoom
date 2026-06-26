@@ -6,14 +6,15 @@
 #include <cstring>
 #include <memory>
 
-namespace doom {
+using namespace doom;
 
 void MusicManager::dataCallback(ma_device* pDevice, void* pOutput, const void* pInput, ma_uint32 frameCount) {
     MusicManager* manager = (MusicManager*)pDevice->pUserData;
     manager->render(pOutput, frameCount);
 }
 
-MusicManager::MusicManager() {
+MusicManager::MusicManager(std::span<MusicInfo> musicInfo)
+    : m_musicInfo(musicInfo) {
     m_musicPlayers.push_back(std::make_unique<FluidSynthPlayer>());
     m_currentPlayer = m_musicPlayers[0].get();
     m_currentPlayer->init(44100);
@@ -34,52 +35,101 @@ MusicManager::MusicManager() {
 MusicManager::~MusicManager() {
     ma_device_uninit(&m_maDevice);
 
-    if(m_currentSong && m_currentPlayer) {
+    if (m_currentPlayer) {
         m_currentPlayer->stop();
-        m_currentPlayer->unregisterSong(m_currentSong);
+        m_currentPlayer->unregisterSong();
     }
 }
 
-void MusicManager::playSong(int looping) {
-    if (!m_currentSong)
+static inline int wrap(int i, int w) {
+    while (i < 0)
+        i += w;
+
+    return i % w;
+}
+
+MusicEnum MusicManager::mapMusic(int episode, int map, bool heretic) {
+    MusicEnum ret = mus_None;
+
+    if (WadManager::get()->getGameMode() == commercial)
+        ret = (MusicEnum)(mus_runnin + wrap(map - 1, DOOM_MUSINFO - mus_runnin));
+    else {
+        static const int spmus[] = {
+            mus_e3m4, mus_e3m2, mus_e3m3, mus_e1m5, mus_e2m7, mus_e2m4, mus_e2m6, mus_e2m5, mus_e1m9};
+
+        if (heretic)
+            ret =
+                (MusicEnum)(heretic_mus_e1m1 + wrap((episode - 1) * 9 + map - 1, HERETIC_NUMMUSIC - heretic_mus_e1m1));
+        else if (episode < 4)
+            ret = (MusicEnum)(mus_e1m1 + wrap((episode - 1) * 9 + map - 1, mus_runnin - mus_e1m1));
+        else
+            ret = (MusicEnum)(spmus[wrap(map - 1, 9)]);
+    }
+    return ret;
+}
+
+void MusicManager::playSong(int episode, int map, bool looping, bool heretic) {
+    playSong(mapMusic(episode, map, heretic), looping);
+}
+
+void MusicManager::playSong(MusicEnum song, bool looping) {
+    stopSong();
+
+    if (song == mus_None || song == m_playing)
         return;
 
+    m_playing = song;
+
+    auto& info = m_musicInfo[song];
+    std::string name = "D_" + std::string(info.name);
+    std::string nameUpper = name;
+    std::transform(name.begin(), name.end(), nameUpper.begin(), ::toupper);
+    info.data = WadManager::get()->getLumpData(nameUpper);
+    if (info.data.empty())
+        return;
+
+    registerSong(info.data.data(), info.data.size());
+    playSong(true);
+}
+
+void MusicManager::playSong(bool looping) {
     m_mutex.lock();
-    m_currentPlayer->play(m_currentSong, looping);
+    m_currentPlayer->play(looping);
     m_currentPlayer->setVolume(8);
     m_mutex.unlock();
 }
 
 void MusicManager::pauseSong() {
-    if (!m_currentSong)
-        return;
     m_mutex.lock();
     m_currentPlayer->pause();
     m_mutex.unlock();
 }
 
 void MusicManager::resumeSong() {
-    if (!m_currentSong)
-        return;
     m_mutex.lock();
     m_currentPlayer->resume();
     m_mutex.unlock();
 }
 
 void MusicManager::stopSong() {
-    if (!m_currentSong)
-        return;
     m_mutex.lock();
     m_currentPlayer->stop();
     m_mutex.unlock();
 }
 
+void MusicManager::stopSongIfPlaying(int episode, int map, bool heretic) {
+    stopSongIfPlaying(mapMusic(episode, map, heretic));
+}
+
+void MusicManager::stopSongIfPlaying(MusicEnum music) {
+    if (m_playing == music) {
+        stopSong();
+    }
+}
+
 void MusicManager::unregisterSong() {
-    if (!m_currentSong)
-        return;
     m_mutex.lock();
-    m_currentPlayer->unregisterSong(m_currentSong);
-    m_currentSong = nullptr;
+    m_currentPlayer->unregisterSong();
     if (m_mus2midData) {
         std::free(m_mus2midData);
         m_mus2midData = nullptr;
@@ -87,11 +137,11 @@ void MusicManager::unregisterSong() {
     m_mutex.unlock();
 }
 
-bool MusicManager::registerSong(const void* data, size_t len) {
-    return registerSongEx(data, len, true);
+void MusicManager::registerSong(const void* data, size_t len) {
+    registerSongEx(data, len, true);
 }
 
-bool MusicManager::registerSongEx(const void* data, size_t len, bool trymus2mid) {
+void MusicManager::registerSongEx(const void* data, size_t len, bool trymus2mid) {
     int i, j;
 
     MEMFILE* instream;
@@ -99,9 +149,6 @@ bool MusicManager::registerSongEx(const void* data, size_t len, bool trymus2mid)
     void* outbuf;
     size_t outbuf_len;
     int result;
-
-    if (m_currentSong)
-        unregisterSong();
 
     std::array<const char*, 1> music_player_order{"fluidsynth midi player"};
 
@@ -123,14 +170,12 @@ bool MusicManager::registerSongEx(const void* data, size_t len, bool trymus2mid)
                 if (std::strcmp(m_musicPlayers[i]->getName(), music_player_order[j]) == 0) {
                     found = 1;
                     // if (music_player_was_init[i]) {
-                    const void* temp_handle = m_musicPlayers[i]->registerSong(data, len);
-                    if (temp_handle) {
+                    if (m_musicPlayers[i]->registerSong(data, len)) {
                         m_mutex.lock();
                         m_currentPlayer = m_musicPlayers[i].get();
-                        m_currentSong = (SongHandle)temp_handle;
                         m_mutex.unlock();
                         // lprintf(LO_DEBUG, "RegisterSongEx: Using player %s\n", music_players[i]->name());
-                        return true;
+                        return;
                     }
                     // } else
                     //     lprintf(LO_DEBUG,
@@ -189,13 +234,13 @@ bool MusicManager::registerSongEx(const void* data, size_t len, bool trymus2mid)
             mem_fclose(outstream);
 
             if (m_mus2midData) {
-                return registerSongEx(m_mus2midData, outbuf_len, 0);
+                registerSongEx(m_mus2midData, outbuf_len, 0);
+                return;
             }
         }
     }
 
     // lprintf(LO_ERROR, "RegisterSongEx: Failed\n");
-    return 0;
 }
 
 void MusicManager::render(void* data, size_t len) {
@@ -204,6 +249,4 @@ void MusicManager::render(void* data, size_t len) {
     m_currentPlayer->render(data, len);
 
     m_mutex.unlock();
-}
-
 }

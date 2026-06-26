@@ -1,6 +1,5 @@
 #include "doom_scene_renderer.hpp"
 #include "doom_forward_pass.hpp"
-#include "doom_layer.hpp"
 #include "engine/core/app.hpp"
 #include "engine/render/vertex.hpp"
 #include "utils.hpp"
@@ -42,17 +41,17 @@ void PSMain(
 }
 )";
 
-DoomSceneRenderer::DoomSceneRenderer(std::vector<std::shared_ptr<DoomMesh>> meshes, DoomLayer& doomLayer)
-    : m_doomLayer(doomLayer) {
+DoomSceneRenderer::DoomSceneRenderer(const std::vector<doom::Mobj*>& mobjs,
+                                     std::vector<std::shared_ptr<DoomMesh>> meshes,
+                                     doom::Game* game,
+                                     Buffer sectorBuffer,
+                                     Buffer sidedefBuffer)
+    : m_game(game) {
     DeviceManager* deviceManager = App::get()->getDeviceManager();
     AssetManager* assetManager = App::get()->getAssetManager();
 
     m_sceneConstants = deviceManager->getConstantBuffer(sizeof(SceneConstants));
-    m_pass =
-        std::make_unique<DoomForwardPass>(m_sceneConstants,
-                                          doomLayer.m_sectorBuffer,
-                                          doomLayer.m_sidedefBuffer,
-                                          doomLayer.m_game->m_playerInfo[doomLayer.m_game->m_displayPlayer].m_player);
+    m_pass = std::make_unique<DoomForwardPass>(mobjs, game, m_sceneConstants, sectorBuffer, sidedefBuffer);
     m_vs = assetManager->getShaderFromCode(s_shader, "VSMain", ShaderType::Vertex, ShaderLanguage::HLSL);
     m_ps = assetManager->getShaderFromCode(s_shader, "PSMain", ShaderType::Pixel, ShaderLanguage::HLSL);
 
@@ -110,35 +109,13 @@ void DoomSceneRenderer::draw(Camera& camera) {
     m_renderContext.m_camera = camera;
     m_renderContext.m_cmd = cmd;
 
-    // for (auto& mesh : m_renderContext.m_meshes) {
-    //     float maxDelta = 0;
-    //     float minDelta = 0;
-
-    //     for (uint32_t sectorIdx : mesh->getSectors()) {
-    //         auto& sector = m_doomLayer.m_sectorData[sectorIdx];
-    //         float delta = 0;
-    //         if (mesh->getKind() == DoomMesh::Kind::Floor) {
-    //             delta = sector.m_floorHeight - sector.m_baseFloorHeight;
-    //         } else if (mesh->getKind() == DoomMesh::Kind::Ceiling) {
-    //             delta = sector.m_ceilingHeight - sector.m_baseCeilingHeight;
-    //         }
-    //         maxDelta = std::max(maxDelta, delta);
-    //         minDelta = std::min(minDelta, delta);
-    //     }
-
-    //     if (maxDelta != 0 || minDelta != 0) {
-    //         entry.m_bounds.m_transformedMax.y += maxDelta;
-    //         entry.m_bounds.m_transformedMin.y += minDelta;
-    //     }
-    // }
-
     SceneConstants con;
     con.m_view = camera.m_view;
     con.m_projection = camera.m_proj;
     con.m_position = camera.m_cameraPosition;
     con.m_right = camera.m_cameraRight;
     con.m_palette = getPalette();
-    con.m_extraLight = m_doomLayer.m_game->m_playerInfo[m_doomLayer.m_game->m_displayPlayer].m_player->extralight << 4;
+    con.m_extraLight = m_game->m_playerInfo[m_game->m_displayPlayer].m_player->extralight << 4;
     m_sceneConstants.write(cmd, &con);
 
     m_pass->draw(m_renderContext);
@@ -166,7 +143,7 @@ uint32_t DoomSceneRenderer::getPalette() {
     // Radiation suit, green shift.
     constexpr int RADIATIONPAL = 13;
 
-    Player* plyr = m_doomLayer.m_game->m_playerInfo[m_doomLayer.m_game->m_displayPlayer].m_player;
+    Player* plyr = m_game->m_playerInfo[m_game->m_displayPlayer].m_player;
     uint32_t palette = 0;
     // int cnt = dsda_PainPalette() ? plyr->damagecount : 0;
     int cnt = plyr->damagecount;
@@ -184,7 +161,7 @@ uint32_t DoomSceneRenderer::getPalette() {
         // radiation suit palette is used to tint the screen green,
         // as though the player is being covered in goo by an
         // attacking flemoid.
-        if (m_doomLayer.m_game->m_mission == Mission::tc_chex) {
+        if (m_game->m_mission == Mission::tc_chex) {
             palette = RADIATIONPAL;
         } else {
             palette = (cnt + 7) >> 3;

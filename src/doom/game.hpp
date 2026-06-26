@@ -88,7 +88,7 @@ class Game {
 public:
     Game();
 
-    void tick(bool canMove);
+    void tick();
     void loadMap(const wad::Map& map);
     void playerReborn(int player);
     void initSpriteDefs();
@@ -143,6 +143,7 @@ private:
     };
 
     AudioParams computeSpatialAudio(const Mobj* listener, const SoundOrigin* source, float baseVolume);
+    void updateAnimations();
 
 public:
     PlayManager m_playManager{this};
@@ -169,7 +170,6 @@ public:
 
     RNG m_rng;
     Map m_map;
-    GameMode m_gameMode = commercial;
     Mission m_mission = Mission::doom;
     SkillInfo m_skillInfo;
     CompLevel m_compLevel = CompLevel::boom_202_compatibility;

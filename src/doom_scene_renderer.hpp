@@ -6,11 +6,10 @@
 
 class Scene;
 class MeshRenderer;
-class DoomLayer;
 
 class DoomSceneRenderer {
 public:
-    DoomSceneRenderer(std::vector<std::shared_ptr<DoomMesh>> meshes, DoomLayer& doomLayer);
+    DoomSceneRenderer(const std::vector<doom::Mobj*>& mobjs, std::vector<std::shared_ptr<DoomMesh>> meshes, doom::Game* game, Buffer sectorBuffer, Buffer sidedefBuffer);
 
     void draw(Camera& camera);
     void resize(const glm::vec2& size);
@@ -28,7 +27,7 @@ private:
     nvrhi::BindingSetHandle m_set = nullptr;
     std::shared_ptr<Shader> m_vs = nullptr;
     std::shared_ptr<Shader> m_ps = nullptr;
+    doom::Game* m_game = nullptr;
     DoomRenderContext m_renderContext;
     Buffer m_sceneConstants;
-    DoomLayer& m_doomLayer;
 };

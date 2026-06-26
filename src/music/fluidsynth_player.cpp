@@ -240,7 +240,7 @@ int FluidSynthPlayer::init(int samplerate) {
     return 1;
 }
 
-void FluidSynthPlayer::shutdown(void) {
+void FluidSynthPlayer::shutdown() {
     if (f_syn) {
         delete_fluid_synth(f_syn);
         f_syn = NULL;
@@ -253,7 +253,7 @@ void FluidSynthPlayer::shutdown(void) {
     }
 }
 
-const SongHandle FluidSynthPlayer::registerSong(const void* data, unsigned len) {
+bool FluidSynthPlayer::registerSong(const void* data, unsigned len) {
     midimem_t mf;
 
     mf.len = len;
@@ -263,25 +263,23 @@ const SongHandle FluidSynthPlayer::registerSong(const void* data, unsigned len) 
     midifile = MIDI_LoadFile(&mf);
 
     if (!midifile) {
-        return NULL;
+        return false;
     }
 
     events = MIDI_GenerateFlatList(midifile);
     if (!events) {
         MIDI_FreeFile(midifile);
-        return NULL;
+        return false;
     }
     eventpos = 0;
 
     // implicit 120BPM (this is correct to spec)
     //spmc = compute_spmc (MIDI_GetFileTimeDivision (midifile), 500000, f_soundrate);
     spmc = MIDI_spmc(midifile, NULL, f_soundrate);
-
-    // handle not used
-    return (const SongHandle)data;
+    return true;
 }
 
-void FluidSynthPlayer::unregisterSong(const SongHandle handle) {
+void FluidSynthPlayer::unregisterSong() {
     if (events) {
         MIDI_DestroyFlatList(events);
         events = NULL;
@@ -292,29 +290,29 @@ void FluidSynthPlayer::unregisterSong(const SongHandle handle) {
     }
 }
 
-void FluidSynthPlayer::pause(void) {
+void FluidSynthPlayer::pause() {
     //int i;
-    f_paused = 1;
+    f_paused = true;
     // instead of cutting notes, pause the synth so they can resume seamlessly
     //for (i = 0; i < 16; i++)
     //  fluid_synth_cc (f_syn, i, 123, 0); // ALL NOTES OFF
 }
-void FluidSynthPlayer::resume(void) {
-    f_paused = 0;
+void FluidSynthPlayer::resume() {
+    f_paused = false;
 }
-void FluidSynthPlayer::play(SongHandle handle, int looping) {
+void FluidSynthPlayer::play(bool looping) {
     eventpos = 0;
     f_looping = looping;
-    f_playing = 1;
+    f_playing = true;
     //f_paused = 0;
     f_delta = 0.0;
     fluid_synth_program_reset(f_syn);
     fluid_synth_system_reset(f_syn);
 }
 
-void FluidSynthPlayer::stop(void) {
+void FluidSynthPlayer::stop() {
     int i;
-    f_playing = 0;
+    f_playing = false;
 
     for (i = 0; i < 16; i++) {
         fluid_synth_cc(f_syn, i, 123, 0); // ALL NOTES OFF

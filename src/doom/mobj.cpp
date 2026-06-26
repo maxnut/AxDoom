@@ -3921,7 +3921,7 @@ void Mobj::startSound(int sfxId) {
 
 void Mobj::playerScream(Mobj& actor) {
     int sound = sfx_pldeth; // Default death sound.
-    if (actor.m_game->m_gameMode != shareware && actor.health < -50)
+    if (WadManager::get()->getGameMode() != shareware && actor.health < -50)
         sound = sfx_pdiehi; // IF THE PLAYER DIES LESS THAN -50% WITHOUT GIBBING
     actor.startSound(sound);
 }

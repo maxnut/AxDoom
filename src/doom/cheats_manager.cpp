@@ -58,6 +58,7 @@ void CheatsManager::keys() {
 
 void CheatsManager::fullAmmo() {
     Player* plyr = m_game->m_playerInfo[m_game->m_consolePlayer].m_player;
+    GameMode gameMode = WadManager::get()->getGameMode();
     int i;
 
     if (m_game->isHexen()) {
@@ -82,12 +83,12 @@ void CheatsManager::fullAmmo() {
 
         // You can't own weapons that aren't in the game // phares 02/27/98
         for (i = 0; i < NUMWEAPONS; i++)
-            if (!(((i == wp_plasma || i == wp_bfg) && m_game->m_gameMode == shareware) ||
-                  (i == wp_supershotgun && m_game->m_gameMode != commercial)))
+            if (!(((i == wp_plasma || i == wp_bfg) && gameMode == shareware) ||
+                  (i == wp_supershotgun && gameMode != commercial)))
                 plyr->weaponowned[i] = true;
 
         for (i = 0; i < NUMAMMO; i++)
-            if (i != am_cell || m_game->m_gameMode != shareware)
+            if (i != am_cell || gameMode != shareware)
                 plyr->ammo[i] = plyr->maxammo[i];
 
         // dsda_AddMessage(s_STSTR_FAADDED);

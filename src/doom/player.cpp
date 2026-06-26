@@ -756,7 +756,7 @@ void Player::playerThink() {
                     (readyweapon != m_game->m_wpChainsaw || (!m_game->isHeretic() && !powers[pw_strength])))
                     newweapon = m_game->m_wpChainsaw;
 
-                if (!m_game->isHeretic() && m_game->m_gameMode == commercial && newweapon == wp_shotgun &&
+                if (!m_game->isHeretic() && WadManager::get()->getGameMode() == commercial && newweapon == wp_shotgun &&
                     weaponowned[wp_supershotgun] && readyweapon != wp_supershotgun)
                     newweapon = wp_supershotgun;
             }
@@ -770,7 +770,7 @@ void Player::playerThink() {
             //  even if cheated.
 
             // heretic_note: ignoring this...not sure it's worth worrying about
-            if ((newweapon != wp_plasma && newweapon != wp_bfg) || (m_game->m_gameMode != shareware))
+            if ((newweapon != wp_plasma && newweapon != wp_bfg) || (WadManager::get()->getGameMode() != shareware))
                 pendingweapon = newweapon;
     }
 
@@ -1794,7 +1794,7 @@ void Player::touchSpecialThing(Mobj* special) {
         break;
 
     case SPR_MEGA:
-        if (m_game->m_gameMode != commercial)
+        if (WadManager::get()->getGameMode() != commercial)
             return;
         playerHealth = m_game->m_megaHealth;
         health = playerHealth;
