@@ -98,8 +98,8 @@ void Game::loadMap(const wad::Map& map) {
     }
 }
 
-DoomGame::DoomGame()
-    : Game() {
+DoomGame::DoomGame(SettingsManager& settings)
+    : Game(settings) {
     m_mobjInfo.reserve(DOOM_NUMMOBJTYPES);
     m_mobjTypeZero = DOOM_MT_ZERO;
     m_mapFormat = std::make_unique<DoomMapFormat>(this);
@@ -188,8 +188,8 @@ DoomGame::DoomGame()
     reloadDefaults();
 }
 
-Game::Game()
-    : m_rng(false, *this) {
+Game::Game(SettingsManager& settings)
+    : m_rng(false, *this), m_ticCmdBuilder(this), m_settings(settings) {
     m_input.init(App::get()->getWindow());
 
     m_playerClasses[PCLASS_NULL] = PlayerClass{
@@ -2379,7 +2379,7 @@ Mobj* Game::getSoundListener() {
 }
 
 void Game::startSound(SoundOrigin* origin, int sfxId) {
-    startSoundAtVolume(origin, sfxId, isRaven() ? 127 : 80);
+    startSoundAtVolume(origin, sfxId, isRaven() ? 127 : m_settings.get<int>("sfx.volume", 80));
 }
 
 void Game::startLineSound(Linedef* line, SoundOrigin* origin, int sfxId) {
@@ -2398,7 +2398,7 @@ void Game::startSectorSound(Sector* sector, int sfxId) {
 }
 
 void Game::startVoidSound(int sfxId) {
-    startSoundAtVolume(nullptr, sfxId, isRaven() ? 127 : 80);
+    startSoundAtVolume(nullptr, sfxId, isRaven() ? 127 : m_settings.get<int>("sfx.volume", 80));
 }
 
 void Game::startSoundAtVolume(SoundOrigin* origin, int sfxId, int volume) {

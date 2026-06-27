@@ -1,5 +1,6 @@
 #pragma once
 
+#include "imgui.h"
 #include <glm/vec2.hpp>
 #include <array>
 #include <vector>
@@ -19,6 +20,7 @@ enum class Key : int {
     Unknown = -1,
 
     Space              = 32,
+    First = Space,
     Apostrophe         = 39,  /* ' */
     Comma              = 44,  /* , */
     Minus              = 45,  /* - */
@@ -140,7 +142,8 @@ enum class Key : int {
     Right_super        = 347,
     Menu               = 348,
 
-    Last               = Menu
+    Last               = Menu,
+    Count = Last+1
 };
 
 enum class MouseButton {
@@ -157,6 +160,7 @@ enum class MouseButton {
     Middle =    Three,
 
     Last =      Eight,
+    Count = Last+1
 };
 
 class Input {
@@ -180,6 +184,9 @@ public:
     glm::vec2 getMouseDelta() const { glm::vec2 ret = m_mousePosition - m_lastMousePosition; ret.y = -ret.y; return ret; }
     glm::vec2 getScrollDelta() const { return m_scrollPosition - m_lastScrollPosition; }
 
+    static ImGuiKey keyToImGuiKey(Key key);
+    static Key imGuiKeyToKey(ImGuiKey key);
+
 private:
     static void scrollCallback(GLFWwindow* window, double xoffset, double yoffset);
     static void keyCallback(GLFWwindow* window, int key, int scancode, int action, int mods);
@@ -193,8 +200,8 @@ private:
     glm::vec2 m_lastScrollPosition = {9, 0};
     glm::vec2 m_scrollPosition;
 
-    std::array<ButtonState, (size_t)MouseButton::Last> m_mouseButtons;
-    std::array<ButtonState, (size_t)Key::Last> m_keys;
+    std::array<ButtonState, (size_t)MouseButton::Count> m_mouseButtons;
+    std::array<ButtonState, (size_t)Key::Count> m_keys;
 
     uint64_t m_inputFrame = 0;
 

@@ -24,6 +24,7 @@ public:
     void pollEvents();
 
     glm::vec2 getResolution();
+    void setResolution(glm::vec2 resolution);
 
     void setCursorMode(CursorMode mode);
     CursorMode getCursorMode() const;

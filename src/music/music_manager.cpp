@@ -13,8 +13,8 @@ void MusicManager::dataCallback(ma_device* pDevice, void* pOutput, const void* p
     manager->render(pOutput, frameCount);
 }
 
-MusicManager::MusicManager(std::span<MusicInfo> musicInfo)
-    : m_musicInfo(musicInfo) {
+MusicManager::MusicManager(std::span<MusicInfo> musicInfo, SettingsManager& settings)
+    : m_musicInfo(musicInfo), m_settings(settings) {
     m_musicPlayers.push_back(std::make_unique<FluidSynthPlayer>());
     m_currentPlayer = m_musicPlayers[0].get();
     m_currentPlayer->init(44100);
@@ -30,6 +30,12 @@ MusicManager::MusicManager(std::span<MusicInfo> musicInfo)
         return;
 
     ma_device_start(&m_maDevice);
+
+    settings.addCallback("music.volume", [&]() {
+        m_mutex.lock();
+        m_currentPlayer->setVolume(m_settings.get<int>("music.volume", 8));
+        m_mutex.unlock();
+    });
 }
 
 MusicManager::~MusicManager() {
@@ -95,7 +101,7 @@ void MusicManager::playSong(MusicEnum song, bool looping) {
 void MusicManager::playSong(bool looping) {
     m_mutex.lock();
     m_currentPlayer->play(looping);
-    m_currentPlayer->setVolume(8);
+    m_currentPlayer->setVolume(m_settings.get<int>("music.volume", 8));
     m_mutex.unlock();
 }
 

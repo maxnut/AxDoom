@@ -16,6 +16,7 @@
 #include "doom/skill_info.hpp"
 #include "engine/core/input.hpp"
 #include "player.hpp"
+#include "settings.hpp"
 #include "stat.hpp"
 #include "wad/wad.hpp"
 
@@ -86,7 +87,7 @@ enum {
 
 class Game {
 public:
-    Game();
+    Game(SettingsManager& settings);
 
     void tick();
     void loadMap(const wad::Map& map);
@@ -147,7 +148,7 @@ private:
 
 public:
     PlayManager m_playManager{this};
-    TicCmdBuilder m_ticCmdBuilder{this};
+    TicCmdBuilder m_ticCmdBuilder;
     CheatsManager m_cheatsManager{this};
     DemoManager m_demoManager{this};
     std::unique_ptr<MapFormat> m_mapFormat = nullptr;
@@ -295,6 +296,7 @@ public:
     Camera m_walkCamera;
     TicVars m_ticVars;
     Input m_input;
+    SettingsManager& m_settings;
     ankerl::unordered_dense::set<Sector*> m_dirtyHeightSectors;
     ankerl::unordered_dense::set<Sector*> m_dirtyOtherSectors;
     ankerl::unordered_dense::set<Sidedef*> m_dirtySidedefs;
@@ -329,7 +331,6 @@ public:
         {0x00000000, 0x02050104, 0, dsda_arg_reset_monsterspawner_params_after_loading},
     };
 
-    // moved globals
     Mobj* m_missileMobj = nullptr;
 
 private:
@@ -338,7 +339,7 @@ private:
 
 class DoomGame : public Game {
 public:
-    DoomGame();
+    DoomGame(SettingsManager& settings);
 };
 
 }

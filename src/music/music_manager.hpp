@@ -4,6 +4,7 @@
 #include "doom/sounds.hpp"
 #include "music_player.hpp"
 #include "raudio/external/miniaudio.h"
+#include "settings.hpp"
 
 #include <memory>
 #include <mutex>
@@ -12,7 +13,7 @@
 
 class MusicManager {
 public:
-    MusicManager(std::span<doom::MusicInfo> musicInfo);
+    MusicManager(std::span<doom::MusicInfo> musicInfo, SettingsManager& settings);
     ~MusicManager();
 
     void playSong(int episode, int map, bool looping = true, bool heretic = false);
@@ -41,4 +42,5 @@ private:
     std::vector<std::unique_ptr<MusicPlayer>> m_musicPlayers;
     std::span<doom::MusicInfo> m_musicInfo;
     doom::MusicEnum m_playing = doom::mus_None;
+    SettingsManager& m_settings;
 };

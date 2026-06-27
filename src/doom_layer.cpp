@@ -3,13 +3,19 @@
 #include "doom/defs.hpp"
 #include "doom/sounds.hpp"
 #include "engine/core/app.hpp"
+#include "engine/core/input.hpp"
 #include "engine/core/window.hpp"
 #include "engine/render/renderer.hpp"
+#include "settings.hpp"
 #include "wad_manager.hpp"
 
 #include <ankerl/unordered_dense.h>
 #include <imgui.h>
+#include <imgui_internal.h>
+#include <misc/cpp/imgui_stdlib.h>
 #include <algorithm>
+#include <string.h>
+#include <variant>
 
 using namespace doom;
 
@@ -17,9 +23,16 @@ void DoomLayer::onInit() {
     WadManager::get()->getPalettesTexture();
     WadManager::get()->getColormapTexture();
 
-    m_musicManager.emplace(std::span<MusicInfo>(g_doomMusic, DOOM_NUMMUSIC));
+    m_settingsManager.loadSettings("settings.json");
+    m_settingsManager.addCallback("display.fullscreen", [&]() {
+        App::get()->getWindow()->setFullscreen(m_settingsManager.get<bool>("display.fullscreen"));
+    });
+    App::get()->getWindow()->setFullscreen(m_settingsManager.get<bool>("display.fullscreen", false));
+    App::get()->getWindow()->setResolution({100,100});
 
-    m_game = std::make_unique<DoomGame>();
+    m_musicManager.emplace(std::span<MusicInfo>(g_doomMusic, DOOM_NUMMUSIC), m_settingsManager);
+
+    m_game = std::make_unique<DoomGame>(m_settingsManager);
     m_game->m_compLevel = (CompLevel)m_args.complevel;
     m_game->m_skillInfo = m_game->m_skillInfos[m_args.skill];
 
@@ -58,6 +71,10 @@ void DoomLayer::onInit() {
     }
 }
 
+void DoomLayer::onDestroy() {
+    m_settingsManager.saveSettings("settings.json");
+}
+
 void DoomLayer::update() {
     double dt = std::min(App::get()->getDeltaTime(), 0.25);
     m_doomAccumulator += dt;
@@ -65,7 +82,10 @@ void DoomLayer::update() {
     while (m_doomAccumulator >= DOOM_DT) {
         switch (m_game->m_gameState) {
         case GameState::GS_LEVEL:
-            m_game->tick();
+            if (m_settings)
+                m_game->m_input.update();
+            else
+                m_game->tick();
             break;
         default:
             m_game->m_input.update();
@@ -78,8 +98,12 @@ void DoomLayer::update() {
     double frac = m_doomAccumulator / DOOM_DT;
 
     if (m_mapSession) {
-        m_mapSession->update(frac);
-        App::get()->getWindow()->setCursorMode(CursorMode::Disabled);
+        if (!m_settings) {
+            m_mapSession->update(frac);
+            App::get()->getWindow()->setCursorMode(CursorMode::Disabled);
+        } else {
+            App::get()->getWindow()->setCursorMode(CursorMode::Visible);
+        }
     }
 
     auto& input = App::get()->getInput();
@@ -89,8 +113,15 @@ void DoomLayer::update() {
         App::get()->getWindow()->setCursorMode(CursorMode::Visible);
     }
 
+    if (input.isKeyPressed(Key::P)) {
+        m_settings = !m_settings;
+        if (m_settings)
+            m_settingsManager.saveSettings("settings.json");
+    }
+
     if (input.isKeyHeld(Key::Left_alt) && input.isKeyPressed(Key::Enter)) {
-        App::get()->getWindow()->setFullscreen(!App::get()->getWindow()->isFullscreen());
+        bool fullscreen = m_settingsManager.get<bool>("display.fullscreen", false);
+        m_settingsManager.set("display.fullscreen", !fullscreen);
     }
 }
 
@@ -117,6 +148,10 @@ void DoomLayer::gui() {
         m_mapSession->gui();
     } else if (m_game->m_gameState == GS_DEFAULT) {
         menuGui();
+    }
+
+    if (m_settings) {
+        settingsGui();
     }
 }
 
@@ -148,4 +183,178 @@ void DoomLayer::menuGui() {
     ImGui::End();
 }
 
-void DoomLayer::settingsGui() {}
+inline ImVec2 operator+(const ImVec2& a, const ImVec2& b) {
+    return {a.x + b.x, a.y + b.y};
+}
+inline ImVec2 operator-(const ImVec2& a, const ImVec2& b) {
+    return {a.x - b.x, a.y - b.y};
+}
+
+bool hotkey(const std::string& name, std::variant<std::monostate, Key, MouseButton>& key, const ImVec2& size_arg) {
+    ImGuiWindow* window = ImGui::GetCurrentWindow();
+    if (window->SkipItems)
+        return false;
+
+    ImGuiContext& g = *GImGui;
+    ImGuiIO& io = g.IO;
+    const ImGuiStyle& style = g.Style;
+
+    const ImGuiID id = window->GetID(name.c_str());
+    const ImVec2 label_size = ImGui::CalcTextSize(name.c_str(), nullptr, true);
+    ImVec2 size = ImGui::CalcItemSize(size_arg, ImGui::CalcItemWidth(), label_size.y + style.FramePadding.y * 2.0f);
+
+    const ImRect frame_bb(window->DC.CursorPos + ImVec2(label_size.x + style.ItemInnerSpacing.x, 0.0f),
+                          window->DC.CursorPos + size);
+
+    const ImRect total_bb(window->DC.CursorPos, frame_bb.Max);
+
+    ImGui::ItemSize(total_bb, style.FramePadding.y);
+    if (!ImGui::ItemAdd(total_bb, id, &frame_bb, ImGuiItemFlags_Inputable))
+        return false;
+
+    const bool hovered = ImGui::ItemHoverable(frame_bb, id, 0);
+
+    if (hovered) {
+        ImGui::SetHoveredID(id);
+        g.MouseCursor = ImGuiMouseCursor_TextInput;
+    }
+
+    const bool focus_requested = (g.NavActivateId == id) && (g.NavActivateFlags & ImGuiActivateFlags_PreferInput);
+    const bool user_clicked = hovered && io.MouseClicked[0];
+    const bool first_click = user_clicked && g.ActiveId != id;
+
+    if (focus_requested || user_clicked) {
+        if (g.ActiveId != id)
+            key = std::monostate();
+
+        ImGui::SetActiveID(id, window);
+        ImGui::FocusWindow(window);
+    }
+
+    bool value_changed = false;
+    auto& input = App::get()->getInput();
+
+    std::variant<std::monostate, Key, MouseButton> new_value = std::monostate();
+
+    if (g.ActiveId == id) {
+        for (int i = (int)ImGuiKey_Tab; i <= (int)ImGuiKey_KeypadEqual; i++) {
+            Key ik = Input::imGuiKeyToKey((ImGuiKey)i);
+            if (input.isKeyPressed(ik)) {
+                new_value = ik;
+                value_changed = true;
+                break;
+            }
+        }
+
+        if (!value_changed) {
+            for (int i = (int)MouseButton::One; i <= (int)MouseButton::Last; i++) {
+                if (i == (int)MouseButton::One && first_click)
+                    continue;
+                if (input.isMousePressed((MouseButton)i)) {
+                    new_value = (MouseButton)i;
+                    value_changed = true;
+                    break;
+                }
+            }
+        }
+
+        if (value_changed) {
+            key = new_value;
+            ImGui::ClearActiveID();
+        }
+
+        if (input.isKeyPressed(Key::Delete)) {
+            key = std::monostate();
+            value_changed = true;
+            ImGui::ClearActiveID();
+        }
+
+        if (g.ActiveId == id)
+            ImGui::KeepAliveID(id);
+    }
+
+    if (g.ActiveId == id && io.MouseClicked[0] && !hovered) {
+        io.MouseClicked[0] = false;
+    }
+
+    ImGui::RenderFrame(
+        frame_bb.Min, frame_bb.Max, ImGui::GetColorU32(style.Colors[ImGuiCol_FrameBg]), true, style.FrameRounding);
+
+    std::string buf_display = "None";
+
+    if (std::holds_alternative<Key>(key) && g.ActiveId != id) {
+        int displayKeyIndex = Input::keyToImGuiKey(std::get<Key>(key));
+        if (displayKeyIndex < 0)
+            displayKeyIndex = 0;
+        buf_display = ImGui::GetKeyName((ImGuiKey)displayKeyIndex);
+    } else if (std::holds_alternative<MouseButton>(key) && g.ActiveId != id) {
+        buf_display = "Mouse" + std::to_string((int)std::get<MouseButton>(key));
+    } else if (g.ActiveId == id) {
+        buf_display = "<Press a key>";
+    }
+
+    const ImRect clip_rect(frame_bb.Min.x, frame_bb.Min.y, frame_bb.Min.x + size.x, frame_bb.Min.y + size.y);
+    ImGui::RenderTextClipped(frame_bb.Min + style.FramePadding,
+                             frame_bb.Max - style.FramePadding,
+                             buf_display.c_str(),
+                             NULL,
+                             NULL,
+                             style.ButtonTextAlign,
+                             &clip_rect);
+
+    if (label_size.x > 0)
+        ImGui::RenderText(ImVec2(total_bb.Min.x, frame_bb.Min.y + style.FramePadding.y), name.c_str());
+
+    return value_changed;
+}
+
+void DoomLayer::settingsGui() {
+    ImGui::Begin("Settings");
+
+    static int tab = 0;
+
+    if (ImGui::BeginTabBar("settings_tabs")) {
+        if (ImGui::BeginTabItem("Audio")) {
+            int music = m_settingsManager.get<int>("music.volume", 8);
+            if (ImGui::SliderInt("Music Volume", &music, 0, 8)) {
+                m_settingsManager.set("music.volume", music);
+            }
+
+            int sfx = m_settingsManager.get<int>("sfx.volume", 80);
+            if (ImGui::SliderInt("SFX Volume", &sfx, 0, 127)) {
+                m_settingsManager.set("sfx.volume", sfx);
+            }
+
+            ImGui::EndTabItem();
+        }
+
+        if (ImGui::BeginTabItem("Keybinds")) {
+            auto& binds = m_settingsManager.getKeybinds();
+
+            ImGui::BeginChild("keybind_scroll", ImVec2(0, 0), true);
+
+            for (size_t i = 0; i < binds.size(); i++) {
+                auto bind = binds[i];
+                if (hotkey(SettingsManager::getKeybindName((Keybind)i), bind, {0, 0})) {
+                    m_settingsManager.setKeyFor((Keybind)i, bind);
+                }
+            }
+
+            ImGui::EndChild();
+
+            ImGui::EndTabItem();
+        }
+
+        if (ImGui::BeginTabItem("Display")) {
+            bool fullscreen = m_settingsManager.get<bool>("display.fullscreen", false);
+            if(ImGui::Checkbox("Fullscreen", &fullscreen)) {
+                m_settingsManager.set("display.fullscreen", fullscreen);
+            }
+            ImGui::EndTabItem();
+        }
+
+        ImGui::EndTabBar();
+    }
+
+    ImGui::End();
+}

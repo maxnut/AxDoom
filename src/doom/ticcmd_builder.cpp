@@ -1,7 +1,9 @@
 #include "ticcmd_builder.hpp"
 #include "doom/event.hpp"
 #include "doom/ticcmd.hpp"
+#include "engine/core/input.hpp"
 #include "game.hpp"
+#include <variant>
 
 namespace doom {
 
@@ -45,12 +47,12 @@ void TicCmdBuilder::buildTicCmd(TicCmd& cmd) {
     auto& input = m_game->m_input;
 
     bool autoRun = true;
-    bool strafe = input.isMouseHeld(MouseButton::Right);
-    bool speed = input.isKeyHeld(WALK) ? !autoRun : autoRun;
+    bool strafe = isKeybindHeld(Keybind::Strafe);
+    bool speed = isKeybindHeld(Keybind::Walk) ? !autoRun : autoRun;
 
     int forward = 0, side = 0;
 
-    if (input.isKeyHeld(TURN_LEFT) || input.isKeyHeld(TURN_RIGHT)) {
+    if (isKeybindHeld(Keybind::TurnLeft) || isKeybindHeld(Keybind::TurnRight)) {
         m_turnHeld++;
     } else {
         m_turnHeld = 0;
@@ -64,7 +66,7 @@ void TicCmdBuilder::buildTicCmd(TicCmd& cmd) {
         tspeed = speed;
 
     // turn 180 degrees in one keystroke?
-    if (input.isKeyPressed(Key::R)) {
+    if (isKeybindPressed(Keybind::Turn180)) {
         if (!strafe && !strictInput) {
             // if (strictInput)
             //     doom_printf("180 key disabled by strict mode");
@@ -76,24 +78,24 @@ void TicCmdBuilder::buildTicCmd(TicCmd& cmd) {
     // let movement keys cancel each other out
 
     if (strafe) {
-        if (input.isKeyHeld(TURN_RIGHT))
+        if (isKeybindHeld(Keybind::TurnRight))
             side += m_sideMove[speed];
-        if (input.isKeyHeld(TURN_LEFT))
+        if (isKeybindHeld(Keybind::TurnLeft))
             side -= m_sideMove[speed];
     } else {
-        if (input.isKeyHeld(TURN_RIGHT))
+        if (isKeybindHeld(Keybind::TurnRight))
             cmd.angleturn -= m_angleTurn[tspeed];
-        if (input.isKeyHeld(TURN_LEFT))
+        if (isKeybindHeld(Keybind::TurnLeft))
             cmd.angleturn += m_angleTurn[tspeed];
     }
 
-    if (input.isKeyHeld(Key::W))
+    if (isKeybindHeld(Keybind::MoveForwards))
         forward += m_forwardMove[speed];
-    if (input.isKeyHeld(Key::S))
+    if (isKeybindHeld(Keybind::MoveBackwards))
         forward -= m_forwardMove[speed];
-    if (input.isKeyHeld(Key::D))
+    if (isKeybindHeld(Keybind::MoveRight))
         side += m_sideMove[speed];
-    if (input.isKeyHeld(Key::A))
+    if (isKeybindHeld(Keybind::MoveLeft))
         side -= m_sideMove[speed];
 
     // if (raven) {
@@ -261,12 +263,12 @@ void TicCmdBuilder::buildTicCmd(TicCmd& cmd) {
         }
     }
 
-    if (input.isMouseHeld(MouseButton::Left)) {
+    if (isKeybindHeld(Keybind::Shoot)) {
         cmd.buttons |= BT_ATTACK;
     }
 
     // if (dsda_InputActive(dsda_input_use) || dsda_InputTickActivated(dsda_input_use)) { TODO what?
-    if (input.isKeyPressed(USE)) {
+    if (isKeybindPressed(Keybind::Use)) {
         // if (!dsda_DeathUseNothingInDemo())
         cmd.buttons |= BT_USE;
         // clear double clicks if hit use button
@@ -304,61 +306,64 @@ void TicCmdBuilder::buildTicCmd(TicCmd& cmd) {
         //     boom_weapon_state_injection = false;
         //     newweapon = P_SwitchWeapon(&players[consoleplayer]); // phares
         // } else { // phares 02/26/98: Added gamemode checks
-            // if (next_weapon && players[consoleplayer].morphTics == 0) {
-            //     newweapon = G_NextWeapon(next_weapon);
-            // } else if (hexen) {
-            //     newweapon = dsda_InputActive(dsda_input_weapon1) ? wp_first : // killough 5/2/98: reformatted
-            //         dsda_InputActive(dsda_input_weapon2)   ? wp_second
-            //         : dsda_InputActive(dsda_input_weapon3) ? wp_third
-            //         : dsda_InputActive(dsda_input_weapon4) ? wp_fourth
-            //                                                : wp_nochange;
-            // } else {
-                // HERETIC_TODO: fix this
-                newweapon = input.isKeyPressed(Key::One) ? wp_fist : // killough 5/2/98: reformatted
-                    input.isKeyPressed(Key::Two)                            ? wp_pistol
-                    : input.isKeyPressed(Key::Three)                          ? wp_shotgun
-                    : input.isKeyPressed(Key::Four)                          ? wp_chaingun
-                    : input.isKeyPressed(Key::Five)                          ? wp_missile
-                    : input.isKeyPressed(Key::G) && gameMode != shareware ? wp_plasma
-                    : input.isKeyPressed(Key::X) && gameMode != shareware ? wp_bfg
-                    : input.isKeyPressed(Key::Eight)                          ? wp_chainsaw
-                    : (!m_game->hasDemoCompatibility() && input.isKeyPressed(Key::Nine) && gameMode == commercial)
-                    ? wp_supershotgun
-                    : wp_nochange;
-            // }
+        // if (next_weapon && players[consoleplayer].morphTics == 0) {
+        //     newweapon = G_NextWeapon(next_weapon);
+        // } else if (hexen) {
+        //     newweapon = dsda_InputActive(dsda_input_weapon1) ? wp_first : // killough 5/2/98: reformatted
+        //         dsda_InputActive(dsda_input_weapon2)   ? wp_second
+        //         : dsda_InputActive(dsda_input_weapon3) ? wp_third
+        //         : dsda_InputActive(dsda_input_weapon4) ? wp_fourth
+        //                                                : wp_nochange;
+        // } else {
+        // HERETIC_TODO: fix this
+        newweapon = isKeybindPressed(Keybind::Fist) ? wp_fist : // killough 5/2/98: reformatted
+            isKeybindPressed(Keybind::Pistol)                            ? wp_pistol
+            : isKeybindPressed(Keybind::Shotgun)                         ? wp_shotgun
+            : isKeybindPressed(Keybind::Chaingun)                        ? wp_chaingun
+            : isKeybindPressed(Keybind::RocketLauncher)                  ? wp_missile
+            : isKeybindPressed(Keybind::Plasma) && gameMode != shareware ? wp_plasma
+            : isKeybindPressed(Keybind::BFG) && gameMode != shareware    ? wp_bfg
+            : isKeybindPressed(Keybind::Chainsaw)                        ? wp_chainsaw
+            : (!m_game->hasDemoCompatibility() && isKeybindPressed(Keybind::SSG) && gameMode == commercial)
+            ? wp_supershotgun
+            : wp_nochange;
+        // }
 
-            // killough 3/22/98: For network and demo consistency with the
-            // new weapons preferences, we must do the weapons switches here
-            // instead of in p_user.c. But for old demos we must do it in
-            // p_user.c according to the old rules. Therefore demo_compatibility
-            // determines where the weapons switch is made.
+        // killough 3/22/98: For network and demo consistency with the
+        // new weapons preferences, we must do the weapons switches here
+        // instead of in p_user.c. But for old demos we must do it in
+        // p_user.c according to the old rules. Therefore demo_compatibility
+        // determines where the weapons switch is made.
 
-            // killough 2/8/98:
-            // Allow user to switch to fist even if they have chainsaw.
-            // Switch to fist or chainsaw based on preferences.
-            // Switch to shotgun or SSG based on preferences.
+        // killough 2/8/98:
+        // Allow user to switch to fist even if they have chainsaw.
+        // Switch to fist or chainsaw based on preferences.
+        // Switch to shotgun or SSG based on preferences.
 
-            if (!m_game->hasDemoCompatibility()) {
-                // only select chainsaw from '1' if it's owned, it's
-                // not already in use, and the player prefers it or
-                // the fist is already in use, or the player does not
-                // have the berserker strength.
+        if (!m_game->hasDemoCompatibility()) {
+            // only select chainsaw from '1' if it's owned, it's
+            // not already in use, and the player prefers it or
+            // the fist is already in use, or the player does not
+            // have the berserker strength.
 
-                if (newweapon == wp_fist && consolePlayer.m_player->weaponowned[wp_chainsaw] && consolePlayer.m_player->readyweapon != wp_chainsaw &&
+            if (newweapon == wp_fist && consolePlayer.m_player->weaponowned[wp_chainsaw] && consolePlayer.m_player->readyweapon != wp_chainsaw &&
                     (consolePlayer.m_player->readyweapon == wp_fist || !consolePlayer.m_player->powers[pw_strength]/* ||
                      P_WeaponPreferred(wp_chainsaw, wp_fist)*/))
-                    newweapon = wp_chainsaw;
+                newweapon = wp_chainsaw;
 
-                // Select SSG from '3' only if it's owned and the player
-                // does not have a shotgun, or if the shotgun is already
-                // in use, or if the SSG is not already in use and the
-                // player prefers it.
+            // Select SSG from '3' only if it's owned and the player
+            // does not have a shotgun, or if the shotgun is already
+            // in use, or if the SSG is not already in use and the
+            // player prefers it.
 
-                if (newweapon == wp_shotgun && gameMode == commercial && consolePlayer.m_player->weaponowned[wp_supershotgun] &&
-                    (!consolePlayer.m_player->weaponowned[wp_shotgun] || consolePlayer.m_player->readyweapon == wp_shotgun ||
-                     (consolePlayer.m_player->readyweapon != wp_supershotgun /*&& P_WeaponPreferred(wp_supershotgun, wp_shotgun)*/)))
-                    newweapon = wp_supershotgun;
-            }
+            if (newweapon == wp_shotgun && gameMode == commercial &&
+                consolePlayer.m_player->weaponowned[wp_supershotgun] &&
+                (!consolePlayer.m_player->weaponowned[wp_shotgun] ||
+                 consolePlayer.m_player->readyweapon == wp_shotgun ||
+                 (consolePlayer.m_player->readyweapon !=
+                  wp_supershotgun /*&& P_WeaponPreferred(wp_supershotgun, wp_shotgun)*/)))
+                newweapon = wp_supershotgun;
+        }
         // }
     }
 
@@ -589,7 +594,6 @@ void TicCmdBuilder::convertAnalogMotion(int speed, int& forward, int& side) {
     }
 }
 
-
 int TicCmdBuilder::carryDouble(DoubleCarry c, double value) {
     int truncated_result;
     double true_result;
@@ -616,6 +620,42 @@ void TicCmdBuilder::responder() {
         value = mouseSensV * input.getMouseDelta().y / 8;
         m_mousey += carryDouble(carry_vertmouse, value);
     }
+}
+
+bool TicCmdBuilder::isKeybindPressed(Keybind key) {
+    auto& input = m_game->m_input;
+    auto variant = m_game->m_settings.getKeyFor(key);
+    if (std::holds_alternative<Key>(variant)) {
+        return input.isKeyPressed(std::get<Key>(variant));
+    }
+    if (std::holds_alternative<MouseButton>(variant)) {
+        return input.isMousePressed(std::get<MouseButton>(variant));
+    }
+    return false;
+}
+
+bool TicCmdBuilder::isKeybindReleased(Keybind key) {
+    auto& input = m_game->m_input;
+    auto variant = m_game->m_settings.getKeyFor(key);
+    if (std::holds_alternative<Key>(variant)) {
+        return input.isKeyReleased(std::get<Key>(variant));
+    }
+    if (std::holds_alternative<MouseButton>(variant)) {
+        return input.isMouseReleased(std::get<MouseButton>(variant));
+    }
+    return false;
+}
+
+bool TicCmdBuilder::isKeybindHeld(Keybind key) {
+    auto& input = m_game->m_input;
+    auto variant = m_game->m_settings.getKeyFor(key);
+    if (std::holds_alternative<Key>(variant)) {
+        return input.isKeyHeld(std::get<Key>(variant));
+    }
+    if (std::holds_alternative<MouseButton>(variant)) {
+        return input.isMouseHeld(std::get<MouseButton>(variant));
+    }
+    return false;
 }
 
 }

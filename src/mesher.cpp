@@ -528,13 +528,6 @@ std::pair<GroundResult, GroundResult> Mesher::makeGroundResult(std::shared_ptr<D
         std::string textureName = sector.ceilingpic.m_name;
         if (utils::isSky(sector.ceilingpic.m_name)) {
             meshCeiling->m_kind = DoomMesh::Kind::SkyCeiling;
-            // if (sector.ceilingsky & doom::PL_SKYFLAT_LINE) {
-            //     int index = sector.ceilingsky & ~doom::PL_SKYFLAT_LINE;
-            //     const doom::Sidedef& s = m_map.m_sidedefs[m_map.m_linedefs[index].sidenum[0]];
-            //     assignMaterial(resultCeiling, s.toptexture.m_texture, true);
-            // } else {
-            //     assignMaterial(resultCeiling, WadManager::get()->getTexture(it->second).m_texture, true);
-            // }
         }
     }
 

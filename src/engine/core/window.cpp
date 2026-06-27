@@ -17,6 +17,10 @@ glm::vec2 Window::getResolution() {
     return glm::vec2(width, height);
 }
 
+void Window::setResolution(glm::vec2 resolution) {
+    glfwSetWindowSize(m_handle, resolution.x, resolution.y);
+}
+
 void Window::setCursorMode(CursorMode mode) { if(mode != getCursorMode()) glfwSetInputMode(m_handle, GLFW_CURSOR, mode); }
 CursorMode Window::getCursorMode() const { return (CursorMode)glfwGetInputMode(m_handle, GLFW_CURSOR); }
 

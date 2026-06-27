@@ -3,6 +3,7 @@
 #include "doom/defs.hpp"
 #include "doom/stat.hpp"
 #include "doom/ticcmd.hpp"
+#include "settings.hpp"
 
 namespace doom {
 
@@ -14,15 +15,6 @@ public:
 
     void responder();
     void buildTicCmd(TicCmd& cmd);
-    void setSpeed(bool reset);
-    void resetMotion();
-    void convertAnalogMotion(int speed, int& forward, int& side);
-
-    void resetExCmdQueue() { m_exCmdQueue = ExCmd(); }
-    void popExCmdQueue(TicCmd& cmd) {
-        cmd.ex = m_exCmdQueue;
-        resetExCmdQueue();
-    }
     void queueExCmdJump() { m_exCmdQueue.actions |= XC_JUMP; }
     void queueExCmdLook(short look) {
         m_exCmdQueue.actions |= XC_LOOK;
@@ -39,8 +31,23 @@ public:
     void queueExCmdGod() { m_exCmdQueue.actions |= XC_GOD; }
     void queueExCmdNoClip() { m_exCmdQueue.actions |= XC_NOCLIP; }
 
+private:
+    void setSpeed(bool reset);
+    void resetMotion();
+    void convertAnalogMotion(int speed, int& forward, int& side);
+
+    void resetExCmdQueue() { m_exCmdQueue = ExCmd(); }
+    void popExCmdQueue(TicCmd& cmd) {
+        cmd.ex = m_exCmdQueue;
+        resetExCmdQueue();
+    }
+
     int getMaxPlayerMove() const { return m_forwardMove[1]; }
     int carryDouble(DoubleCarry c, double value);
+
+    bool isKeybindPressed(Keybind key);
+    bool isKeybindReleased(Keybind key);
+    bool isKeybindHeld(Keybind key);
 
 public:
     std::array<std::array<TicCmd, BACKUPTICS>, MAX_MAXPLAYERS> m_localCmds;
