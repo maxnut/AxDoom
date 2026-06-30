@@ -67,25 +67,24 @@ const std::vector<SpriteEntry>& WadManager::getSprites() {
     if (!m_cachedSprites.empty())
         return m_cachedSprites;
 
-    const wad::Playpal* palette;
-
-    for (wad::Wad* wad : getWadList()) {
-        if (wad->getPalettes().size() > 0) {
-            palette = &wad->getPalettes().at(0);
-            break;
-        }
-    }
-
     ankerl::unordered_dense::map<std::string, SpriteEntry> sprites;
-    for (wad::Wad* wad : getWadList()) {
+    for (auto it = getWadList().rbegin(); it != getWadList().rend(); it++) {
+        wad::Wad* wad = *it;
         for (auto& sprite : wad->getSprites()) {
-            // std::vector<unsigned char> pixels = wad->getPatchAsPixels(*sprite.second, *palette);
             std::vector<uint16_t> indices = wad->getPatchAsIndices(*sprite.second);
             auto texture = App::get()->getAssetManager()->getTexture(
                 (uint8_t*)indices.data(), sprite.second->m_width, sprite.second->m_height, nvrhi::Format::R16_UINT, 2);
             sprites[sprite.first->m_name] = SpriteEntry{sprite.first, sprite.second, texture};
         }
     }
+
+    static wad::LumpEntry s_tntEntry;
+    static wad::Patch s_tntPatch;
+    s_tntEntry.m_name = "TNT1A0";
+    std::vector<uint16_t> indices = {0x00};
+    auto texture = App::get()->getAssetManager()->getTexture(
+        (uint8_t*)indices.data(), 1, 1, nvrhi::Format::R16_UINT, 2);
+    sprites["TNT1"] = {&s_tntEntry, &s_tntPatch, texture};
 
     m_cachedSprites.resize(sprites.size());
     std::transform(sprites.values().begin(), sprites.values().end(), m_cachedSprites.begin(), [&](auto& pair) {

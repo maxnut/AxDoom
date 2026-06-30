@@ -515,6 +515,7 @@ static const ankerl::unordered_dense::map<std::string_view, DehBexptr> deh_bexpt
     {"A_ConsumeAmmo", DehBexptr{{.pspFn = Player::consumeAmmo}, 1}},
     {"A_CheckAmmo", DehBexptr{{.pspFn = Player::checkAmmo}, 2}},
     {"A_RefireTo", DehBexptr{{.pspFn = Player::refireTo}, 2}},
+    {"A_NULL", DehBexptr{}},
     {"A_GunFlashTo", DehBexptr{{.pspFn = Player::gunFlashTo}, 2}}};
 
 void DehManager::procThing(std::istream& stream, std::string_view line) {
@@ -599,7 +600,7 @@ DehState DehManager::getDehState(int index) {
         size_t old = m_game->m_states.size();
         m_game->m_states.resize(index + 1);
         for (size_t i = old; i < m_game->m_states.size(); i++) {
-            m_game->m_states[i].m_sprite = SPR_TNT1;
+            m_game->m_states[i].m_sprite = SPR_TROO;
             m_game->m_states[i].m_tics = -1;
             m_game->m_states[i].m_nextState = (Statenum)i;
         }
@@ -1497,9 +1498,6 @@ void DehManager::procBexCodePointers(std::istream& stream, std::string_view line
         DehState state = getDehState(indexnum);
 
         if (auto it = deh_bexptrs.find(key); it != deh_bexptrs.end()) {
-            if (!it->second.cptr.mobjFn || !it->second.cptr.pspFn) {
-                throw std::runtime_error("Not implemented");
-            }
             state.m_state.m_action = it->second.cptr;
         }
     }

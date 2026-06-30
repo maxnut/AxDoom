@@ -84,7 +84,7 @@ private:
     ankerl::unordered_dense::map<int, int> m_mobjIndexMap;
     bool m_noText = false;
     bool m_bfgCellsModified = false;
-    bool m_isDehMaxSoul = false, m_isDehMegaHealth = false, m_isDehMaxHealth;
+    bool m_isDehMaxSoul = false, m_isDehMegaHealth = false, m_isDehMaxHealth = false;
     int m_dehMaxSoul = 0, m_dehMegaHealth = 0, m_dehMaxHealth = 0;
     Game* m_game = nullptr;
 };

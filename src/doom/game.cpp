@@ -11,6 +11,7 @@
 #include "options.hpp"
 #include "wad_manager.hpp"
 #include <format>
+#include <fstream>
 #include <iostream>
 #include <sstream>
 #include <stdexcept>
@@ -193,6 +194,8 @@ DoomGame::DoomGame(SettingsManager& settings)
     reloadDefaults();
 
     for (auto& deh : WadManager::get()->getDehackedLumps()) {
+        std::ofstream orcodio("orcodio.deh");
+        orcodio << deh;
         std::stringstream ss(deh);
         m_dehManager.processDehacked(ss, true);
     }
