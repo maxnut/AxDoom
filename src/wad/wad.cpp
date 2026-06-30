@@ -59,14 +59,13 @@ Wad::Wad(const std::string& path)
                 currentMap = Map(lumpEntry.m_name);
                 currentMap->m_lump = &lumpEntry;
 
-                if(lumpEntry.m_name.starts_with("MAP")) {
-                    int u = (int(lumpEntry.m_name[4])-'0');
-                    int d = (int(lumpEntry.m_name[3])-'0') * 10;
-                    currentMap->m_mapNum = u+d;
-                }
-                else {
-                    currentMap->m_episode = int(lumpEntry.m_name[1])-'0';
-                    currentMap->m_mapNum = int(lumpEntry.m_name[3])-'0';
+                if (lumpEntry.m_name.starts_with("MAP")) {
+                    int u = (int(lumpEntry.m_name[4]) - '0');
+                    int d = (int(lumpEntry.m_name[3]) - '0') * 10;
+                    currentMap->m_mapNum = u + d;
+                } else {
+                    currentMap->m_episode = int(lumpEntry.m_name[1]) - '0';
+                    currentMap->m_mapNum = int(lumpEntry.m_name[3]) - '0';
                 }
             } else if (lumpEntry.m_name == "S_START") {
                 isSprites = true;
@@ -109,7 +108,11 @@ Wad::Wad(const std::string& path)
             addLumpToArray<Switch>(20, m_switches, lumpEntry.m_size);
         } else if (lumpEntry.m_name == "ANIMATED") {
             addLumpToArray<AnimDef>(23, m_animations, lumpEntry.m_size);
-        } else { //manually check types
+        } else if (lumpEntry.m_name == "DEHACKED") {
+            m_reader.seek(lumpEntry.m_pos);
+            auto bytes = m_reader.readBytes(lumpEntry.m_size);
+            m_dehacked.emplace_back(bytes.begin(), bytes.end());
+        } else {
             if (Patch::checkValid(lumpEntry, m_reader)) {
                 Patch patch(m_reader);
                 m_patches.insert({lumpEntry.m_name, patch});

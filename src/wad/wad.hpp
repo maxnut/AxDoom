@@ -106,6 +106,7 @@ public:
     const ankerl::unordered_dense::map<std::string, Sound>& getSounds() const { return m_sounds; }
     const std::vector<Switch>& getSwitches() const { return m_switches; }
     const std::vector<AnimDef>& getAnimations() const { return m_animations; }
+    const std::vector<std::string>& getDehackedLumps() const { return m_dehacked; }
     const std::string& getPath() const { return m_path; }
 
     std::optional<LumpEntry> getLump(const std::string& name) {
@@ -145,6 +146,7 @@ private:
     std::vector<Switch> m_switches;
     std::vector<AnimDef> m_animations;
     std::vector<std::pair<LumpEntry*, Patch*>> m_sprites;
+    std::vector<std::string> m_dehacked;
     ankerl::unordered_dense::map<std::string, Sound> m_sounds;
     ankerl::unordered_dense::map<std::string, Patch> m_patches;
     ankerl::unordered_dense::map<std::string, Flat> m_flats;

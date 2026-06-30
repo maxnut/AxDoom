@@ -1,6 +1,7 @@
 #include "wad_manager.hpp"
 #include "ankerl/unordered_dense.h"
 #include "doom/defs.hpp"
+#include "doom/type.hpp"
 #include "engine/core/app.hpp"
 #include "nvrhi/nvrhi.h"
 #include "wad/types.hpp"
@@ -43,10 +44,11 @@ bool WadManager::hasMaps() {
 }
 
 std::vector<wad::Map*>& WadManager::getMaps() {
-    if(!m_mapList.empty()) return m_mapList;
+    if (!m_mapList.empty())
+        return m_mapList;
 
-    for(wad::Wad* wad : getWadList()) {
-        for(auto& map : wad->getMaps()) {
+    for (wad::Wad* wad : getWadList()) {
+        for (auto& map : wad->getMaps()) {
             m_mapList.push_back(&map);
         }
     }
@@ -585,7 +587,8 @@ std::vector<char> WadManager::getLumpData(const std::string& name) {
 }
 
 doom::GameMode WadManager::getGameMode() {
-    if(m_gameMode != doom::indetermined) return m_gameMode;
+    if (m_gameMode != doom::indetermined)
+        return m_gameMode;
 
     size_t ud = 0, rg = 0, sw = 0, cm = 0, sc = 0;
 
@@ -622,12 +625,47 @@ doom::GameMode WadManager::getGameMode() {
     return m_gameMode;
 }
 
-wad::Map* WadManager::getMap(int episode, int map) {
-    std::string mapName = getGameMode() == doom::commercial ? std::format("MAP{:02d}", map) : std::format("E{}M{}", episode, map);
+std::optional<doom::CompLevel> WadManager::getWadCompLevel() {
+    auto data = getLumpData("COMPLVL");
+    if (data.empty())
+        return std::nullopt;
 
-    for(auto& map : getMaps()) {
-        if(map->getId() == mapName) return map;
+    std::string_view sv(data.data(), data.size());
+
+    if (sv == "vanilla") {
+        if (getGameMode() == doom::commercial)
+            return doom::doom2_19_compatibility;
+        else
+            return doom::ultdoom_compatibility;
+    } else if (sv == "boom") {
+        return doom::boom_202_compatibility;
+    } else if (sv == "mbf") {
+        return doom::mbf_compatibility;
+    } else if (sv == "mbf21") {
+        return doom::mbf21_compatibility;
+    }
+
+    return std::nullopt;
+}
+
+wad::Map* WadManager::getMap(int episode, int map) {
+    std::string mapName =
+        getGameMode() == doom::commercial ? std::format("MAP{:02d}", map) : std::format("E{}M{}", episode, map);
+
+    for (auto& map : getMaps()) {
+        if (map->getId() == mapName)
+            return map;
     }
 
     return nullptr;
+}
+
+std::vector<std::string> WadManager::getDehackedLumps() {
+    std::vector<std::string> ret;
+    for (auto& wad : getWadList()) {
+        for (auto& deh : wad->getDehackedLumps()) {
+            ret.push_back(deh);
+        }
+    }
+    return ret;
 }

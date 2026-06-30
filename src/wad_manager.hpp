@@ -1,6 +1,7 @@
 #pragma once
 
 #include "doom/defs.hpp"
+#include "doom/type.hpp"
 #include "engine/render/texture.hpp"
 #include "nvrhi/nvrhi.h"
 #include "wad/wad.hpp"
@@ -55,6 +56,7 @@ public:
     const std::vector<SpriteEntry>& getSprites();
     const std::vector<wad::Switch>& getSwitchList();
     std::vector<AnimationEntry>& getAnimationList();
+    std::vector<std::string> getDehackedLumps();
 
     LumpTexture getTexture(const std::string& name);
     std::optional<SoundEntry> getSound(const std::string& name);
@@ -68,6 +70,7 @@ public:
     std::vector<char> getLumpData(const std::string& name);
 
     doom::GameMode getGameMode();
+    std::optional<doom::CompLevel> getWadCompLevel();
     wad::Map* getMap(int episode, int map);
 
 private:

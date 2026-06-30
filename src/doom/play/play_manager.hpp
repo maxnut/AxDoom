@@ -2,7 +2,6 @@
 
 #include "ankerl/unordered_dense.h"
 #include "cast.hpp"
-#include "doom/manager.hpp"
 #include "doom/mobj.hpp"
 #include "doom/specials.hpp"
 #include "thinker.hpp"
@@ -16,13 +15,13 @@ namespace doom {
 class Plat;
 class Ceiling;
 
-class PlayManager : Manager {
+class PlayManager {
 public:
     PlayManager(Game* game)
-        : Manager(game) {}
+        : m_game(game) {}
 
     // P_Ticker
-    void tick() override;
+    void tick();
 
     template <typename MobjT = Mobj> std::shared_ptr<MobjT> spawnMobj(Fixed x, Fixed y, Fixed z, MobjType type) {
         auto mobj = std::make_shared<MobjT>(m_game);
@@ -148,6 +147,7 @@ public:
     ankerl::unordered_dense::map<short, std::vector<Mobj*>> m_thingIdMobjs;
     size_t m_levelTime = 0;
     size_t m_totalSecrets = 0;
+    Game* m_game = nullptr;
 };
 
 }

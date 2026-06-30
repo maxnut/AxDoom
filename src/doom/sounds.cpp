@@ -331,7 +331,7 @@ SfxInfo g_doomSfx[] = {
     [699] = {"dsfre199", 127, 0, -1, {}, 0, 0, ""},
 };
 
-MusicInfo g_doomMusic[] = {MusicInfo{0},
+MusicInfo g_doomMusic[] = {MusicInfo{""},
                            {"e1m1"},
                            {"e1m2"},
                            {"e1m3"},

@@ -25,8 +25,6 @@ static const int g_recoilValues[] = {
 
 namespace doom {
 
-Fixed Player::s_bulletSlope = 0;
-
 constexpr int LOWERSPEED = (FRACUNIT * 6);
 constexpr int RAISESPEED = (FRACUNIT * 6);
 constexpr int WEAPONBOTTOM = (FRACUNIT * 128);
@@ -1231,7 +1229,7 @@ void Player::fireSomething(int adder) {
 void Player::bulletSlope() {
     Aim aim;
     doAimBad(angle, aim, m_game->hasMBFFeatures() ? MF_FRIEND : 0);
-    s_bulletSlope = aim.m_slope;
+    m_game->m_bulletSlope = aim.m_slope;
 }
 
 void Player::gunShot(bool accurate) {
@@ -1243,7 +1241,7 @@ void Player::gunShot(bool accurate) {
         angle.m_value += (t - m_game->m_rng.random(pr_misfire)) << 18;
     }
 
-    m_game->m_map.lineAttack(this, angle, MISSILERANGE, s_bulletSlope, damage);
+    m_game->m_map.lineAttack(this, angle, MISSILERANGE, m_game->m_bulletSlope, damage);
 }
 
 void Player::weaponReady(Player& player, PspDef& psp) {
@@ -1427,7 +1425,7 @@ void Player::fireShotgun2(Player& player, PspDef& psp) {
         angle.m_value += (t - rng.random(pr_shotgun)) << 19;
         t = rng.random(pr_shotgun);
         player.m_game->m_map.lineAttack(
-            &player, angle, MISSILERANGE, s_bulletSlope + ((t - rng.random(pr_shotgun)) << 5), damage);
+            &player, angle, MISSILERANGE, player.m_game->m_bulletSlope + ((t - rng.random(pr_shotgun)) << 5), damage);
     }
 }
 
@@ -2357,6 +2355,236 @@ void Player::applySectorDamageEndLevel() {
 void Player::collectSecret() {
     secretcount++;
     m_game->startVoidSound(m_game->m_sfxSecret);
+}
+
+void Player::weaponProjectile(Player& player, PspDef& psp) {
+    Game* game = player.m_game;
+    auto& map = game->m_map;
+
+    // CHECK_WEAPON_CODEPOINTER("A_WeaponProjectile", player); TODO
+
+    if (!game->isMBF21() || !psp.state || !psp.state->m_args[0])
+        return;
+
+    int type = psp.state->m_args[0] - 1;
+    int angle = psp.state->m_args[1];
+    int pitch = psp.state->m_args[2];
+    int spawnofs_xy = psp.state->m_args[3];
+    int spawnofs_z = psp.state->m_args[4];
+
+    auto mo = player.spawnPlayerMissile((MobjType)type);
+    if (!mo)
+        return;
+
+    // adjust angle
+    mo->angle.m_value += (unsigned int)(((int64_t)angle << 16) / 360);
+    int an = mo->angle >> ANGLETOFINESHIFT;
+    mo->momx = Fixed::mul(mo->info->m_speed, game->m_fineCosine[an]);
+    mo->momy = Fixed::mul(mo->info->m_speed, game->m_fineSine[an]);
+
+    // adjust pitch (approximated, using Doom's ye olde
+    // finetangent table; same method as autoaim)
+    mo->momz += Fixed::mul(mo->info->m_speed, game->degToSlope(pitch));
+
+    // adjust position
+    an = (player.angle - ANG90) >> ANGLETOFINESHIFT;
+    mo->x += Fixed::mul(spawnofs_xy, game->m_fineCosine[an]);
+    mo->y += Fixed::mul(spawnofs_xy, game->m_fineSine[an]);
+    mo->z += spawnofs_z;
+
+    // set tracer to the player's autoaim target,
+    // so player seeker missiles prioritizing the
+    // baddie the player is actually aiming at. ;)
+    mo->tracer = Mobj::ref(map.m_lineTarget);
+}
+
+void Player::weaponBulletAttack(Player& player, PspDef& psp) {
+    Game* game = player.m_game;
+    auto& map = game->m_map;
+
+    // CHECK_WEAPON_CODEPOINTER("A_WeaponBulletAttack", player); TODO
+
+    if (!game->isMBF21() || !psp.state)
+        return;
+
+    int hspread = psp.state->m_args[0];
+    int vspread = psp.state->m_args[1];
+    int numbullets = psp.state->m_args[2];
+    int damagebase = psp.state->m_args[3];
+    int damagemod = psp.state->m_args[4];
+
+    player.bulletSlope();
+
+    for (int i = 0; i < numbullets; i++) {
+        int damage = (game->m_rng.random(pr_mbf21) % damagemod + 1) * damagebase;
+        int angle = (int)player.angle + game->m_rng.randomHitscanAngle(pr_mbf21, hspread);
+        int slope = game->m_bulletSlope + game->m_rng.randomHitscanSlope(pr_mbf21, vspread);
+
+        map.lineAttack(&player, angle, MISSILERANGE, slope, damage);
+    }
+}
+
+void Player::weaponMeleeAttack(Player& player, PspDef& psp) {
+    Game* game = player.m_game;
+    auto& map = game->m_map;
+
+    // CHECK_WEAPON_CODEPOINTER("A_WeaponMeleeAttack", player); TODO
+
+    if (!game->isMBF21() || !psp.state)
+        return;
+
+    int damagebase = psp.state->m_args[0];
+    int damagemod = psp.state->m_args[1];
+    int zerkfactor = psp.state->m_args[2];
+    int hitsound = psp.state->m_args[3];
+    int range = psp.state->m_args[4];
+
+    if (range == 0)
+        range = player.info->m_meleerange;
+
+    int damage = (game->m_rng.random(pr_mbf21) % damagemod + 1) * damagebase;
+
+    if (player.powers[pw_strength])
+        damage = (damage * zerkfactor) >> FRACBITS;
+
+    // slight randomization; weird vanillaism here. :P
+    Angle angle = player.angle;
+
+    int t = game->m_rng.random(pr_mbf21);
+    angle.m_value += (t - game->m_rng.random(pr_mbf21)) << 18;
+
+    // make autoaim prefer enemies
+    int slope = map.aimLineAttack(&player, angle, range, MF_FRIEND);
+    if (!map.m_lineTarget)
+        slope = map.aimLineAttack(&player, angle, range, 0);
+
+    // attack
+    map.lineAttack(&player, angle, range, slope, damage);
+
+    // missed? ah, welp.
+    if (!map.m_lineTarget)
+        return;
+
+    // un-missed!
+    player.startSound(hitsound);
+
+    // turn to face target
+    player.angle = game->pointToAngle2(player.x, player.y, map.m_lineTarget->x, map.m_lineTarget->y);
+
+    // R_SmoothPlaying_Reset(player); TODO
+}
+
+void Player::weaponSound(Player& player, PspDef& psp) {
+    Game* game = player.m_game;
+
+    // CHECK_WEAPON_CODEPOINTER("A_WeaponSound", player); TODO
+
+    if (!game->isMBF21() || !psp.state)
+        return;
+
+    if (psp.state->m_args[1]) {
+        game->startSound(nullptr, psp.state->m_args[0]);
+    }
+    player.startSound(psp.state->m_args[0]);
+}
+
+void Player::weaponAlert(Player& player, PspDef& psp) {
+    Game* game = player.m_game;
+
+    // CHECK_WEAPON_CODEPOINTER("A_WeaponAlert", player); TODO
+
+    if (!game->isMBF21() || !psp.state)
+        return;
+
+    game->m_map.noiseAlert(&player, &player);
+}
+
+void Player::weaponJump(Player& player, PspDef& psp) {
+    Game* game = player.m_game;
+
+    // CHECK_WEAPON_CODEPOINTER("A_WeaponJump", player); TODO
+
+    if (!game->isMBF21() || !psp.state)
+        return;
+
+    if (game->m_rng.random(pr_mbf21) < psp.state->m_args[1])
+        player.setPspritePtr(psp, (Statenum)psp.state->m_args[0]);
+}
+
+void Player::consumeAmmo(Player& player, PspDef& psp) {
+    Game* game = player.m_game;
+
+    // CHECK_WEAPON_CODEPOINTER("A_ConsumeAmmo", player); TODO
+
+    if (!game->isMBF21())
+        return;
+
+    AmmoType type = game->m_weaponInfo[player.readyweapon].ammo;
+
+    if (player.cheats & CF_INFINITE_AMMO || !psp.state || type == am_noammo)
+        return;
+
+    int amount;
+    if (psp.state->m_args[0] != 0)
+        amount = psp.state->m_args[0];
+    else
+        amount = game->m_weaponInfo[player.readyweapon].ammopershot;
+
+    if (player.ammo[type] >= amount)
+        player.ammo[type] -= amount;
+    else
+        player.ammo[type] = 0;
+}
+
+void Player::checkAmmo(Player& player, PspDef& psp) {
+    Game* game = player.m_game;
+
+    // CHECK_WEAPON_CODEPOINTER("A_CheckAmmo", player); TODO
+
+    if (!game->isMBF21())
+        return;
+
+    AmmoType type = game->m_weaponInfo[player.readyweapon].ammo;
+
+    if (!psp.state || type == am_noammo)
+        return;
+
+    int amount;
+    if (psp.state->m_args[1] != 0)
+        amount = psp.state->m_args[1];
+    else
+        amount = game->m_weaponInfo[player.readyweapon].ammopershot;
+
+    if (player.ammo[type] < amount)
+        player.setPspritePtr(psp, (Statenum)psp.state->m_args[0]);
+}
+
+void Player::refireTo(Player& player, PspDef& psp) {
+    Game* game = player.m_game;
+
+    // CHECK_WEAPON_CODEPOINTER("A_RefireTo", player); TODO
+
+    if (!game->isMBF21() || !psp.state)
+        return;
+
+    if ((psp.state->m_args[1] || player.checkAmmo()) && (player.cmd.buttons & BT_ATTACK) &&
+        (player.pendingweapon == wp_nochange && player.health)) {
+        player.setPspritePtr(psp, (Statenum)psp.state->m_args[0]);
+    }
+}
+
+void Player::gunFlashTo(Player& player, PspDef& psp) {
+    Game* game = player.m_game;
+
+    // CHECK_WEAPON_CODEPOINTER("A_GunFlashTo", player); TODO
+
+    if (!game->isMBF21() || !psp.state)
+        return;
+
+    if (!psp.state->m_args[1])
+        player.setState(S_PLAY_ATK2);
+
+    player.setPsprite(ps_flash, (Statenum)psp.state->m_args[0]);
 }
 
 }

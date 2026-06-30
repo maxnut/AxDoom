@@ -745,8 +745,10 @@ void Mobj::dealDamage(Mobj* inflictor, Mobj* source, int damage) {
         if (health * 2 < getSpawnHealth()) {
             auto& container = m_game->m_playManager.m_thinkers[flags & MF_FRIEND ? th_friends : th_enemies];
             auto it = std::find(container.begin(), container.end(), shared_from_this());
-            container.push_back(*it);
-            container.erase(it);
+            if (it != container.end()) {
+                container.erase(it);
+            }
+            container.push_back(shared_from_this());
         }
     }
 
@@ -1250,8 +1252,8 @@ void Mobj::XYMovement() {
             */
 
             if (player && playerId != -1) { /* Not voodoo dolls */
-                player->momx = Fixed::mul(player->momx, ORIG_FRICTION);
-                player->momy = Fixed::mul(player->momy, ORIG_FRICTION);
+                player->playerMomx = Fixed::mul(player->playerMomx, ORIG_FRICTION);
+                player->playerMomy = Fixed::mul(player->playerMomy, ORIG_FRICTION);
             }
         }
     }
@@ -3998,6 +4000,790 @@ void Mobj::mushroom(Mobj& actor) {
             mo->momz = Fixed::mul(mo->momz, misc2);
             mo->flags &= ~MF_NOGRAVITY; // Make debris fall under gravity
         }
+}
+
+bool Mobj::checkBossDeath() {
+    // make sure there is a player alive for victory
+    size_t i = 0;
+    for (; i < m_game->m_maxPlayers; i++)
+        if (m_game->m_playerInfo[i].m_inGame && m_game->m_playerInfo[i].m_player->playerHealth > 0)
+            break;
+
+    if (i == m_game->m_maxPlayers)
+        return false; // no one left alive, so do not end game
+
+    // scan the remaining thinkers to see
+    // if all bosses are dead
+    for (auto& thinker : m_game->m_playManager.m_thinkers[th_all])
+        if (auto mo2 = dyn_cast<Mobj>(thinker.get())) {
+            if (mo2 != this && mo2->type == this->type && mo2->health > 0)
+                return false; // other boss not dead
+        }
+
+    return true;
+}
+
+void Mobj::bossDeath(Mobj& mo) {
+    Linedef junk;
+
+    Game* game = mo.m_game;
+
+    // heretic_note: probably we can adopt the clean heretic style and merge
+    // if (game->isHeretic())
+    //     return Heretic_A_BossDeath(mo);
+
+    // if (dsda_BossAction(mo)) { TODO
+    //     return;
+    // }
+
+    if (WadManager::get()->getGameMode() == commercial) {
+        if (game->m_map.m_mapNum != 7)
+            return;
+
+        if (!(mo.flags2 & (MF2_MAP07BOSS1 | MF2_MAP07BOSS2)))
+            return;
+    } else {
+        // e6y
+        // Additional check of gameepisode is necessary, because
+        // there is no right or wrong solution for E4M6 in original EXEs,
+        // there's nothing to emulate.
+        if (game->m_comp[comp_666] && game->m_map.m_episode < 4) {
+            // e6y
+            // Only following checks are present in doom2.exe ver. 1.666 and 1.9
+            // instead of separate checks for each episode in doomult.exe, plutonia.exe and tnt.exe
+            // There is no more desync on doom.wad\episode3.lmp
+            // http://www.doomworld.com/idgames/index.php?id=6909
+            if (game->m_map.m_mapNum != 8)
+                return;
+            if (mo.flags2 & MF2_E1M8BOSS && game->m_map.m_episode != 1)
+                return;
+        } else {
+            switch (game->m_map.m_episode) {
+            case 1:
+                if (game->m_map.m_mapNum != 8)
+                    return;
+
+                if (!(mo.flags2 & MF2_E1M8BOSS))
+                    return;
+                break;
+
+            case 2:
+                if (game->m_map.m_mapNum != 8)
+                    return;
+
+                if (!(mo.flags2 & MF2_E2M8BOSS))
+                    return;
+                break;
+
+            case 3:
+                if (game->m_map.m_mapNum != 8)
+                    return;
+
+                if (!(mo.flags2 & MF2_E3M8BOSS))
+                    return;
+
+                break;
+
+            case 4:
+                switch (game->m_map.m_mapNum) {
+                case 6:
+                    if (!(mo.flags2 & MF2_E4M6BOSS))
+                        return;
+                    break;
+
+                case 8:
+                    if (!(mo.flags2 & MF2_E4M8BOSS))
+                        return;
+                    break;
+
+                default:
+                    return;
+                    break;
+                }
+                break;
+
+            default:
+                if (game->m_map.m_mapNum != 8)
+                    return;
+                break;
+            }
+        }
+    }
+
+    if (!mo.checkBossDeath()) {
+        return;
+    }
+
+    // victory!
+    if (WadManager::get()->getGameMode() == commercial) {
+        if (game->m_map.m_mapNum == 7) {
+            if (mo.flags2 & MF2_MAP07BOSS1) {
+                junk.special_args[0] = 666;
+                game->m_playManager.doFloor(&junk, lowerFloorToLowest);
+                return;
+            }
+
+            if (mo.flags2 & MF2_MAP07BOSS2) {
+                junk.special_args[0] = 667;
+                game->m_playManager.doFloor(&junk, raiseToTexture);
+                return;
+            }
+        }
+    } else {
+        switch (game->m_map.m_episode) {
+        case 1:
+            junk.special_args[0] = 666;
+            game->m_playManager.doFloor(&junk, lowerFloorToLowest);
+            return;
+            break;
+
+        case 4:
+            switch (game->m_map.m_mapNum) {
+            case 6:
+                junk.special_args[0] = 666;
+                game->m_playManager.doDoor(&junk, blazeOpen);
+                return;
+                break;
+
+            case 8:
+                junk.special_args[0] = 666;
+                game->m_playManager.doFloor(&junk, lowerFloorToLowest);
+                return;
+                break;
+            }
+        }
+    }
+    // G_ExitLevel(0); TODO
+}
+
+void Mobj::brainAwake(Mobj& actor) {
+    Game* game = actor.m_game;
+    //e6y
+    if (game->hasDemoCompatibility() && !game->m_prboomComp[PC_BOOM_BRAINAWAKE].state) {
+        game->m_brain.targeton = 0;
+        game->m_brain.easy = 0;
+    }
+
+    game->startVoidSound(sfx_bossit); // killough 3/26/98: only generates sound now
+}
+
+void Mobj::brainPain(Mobj& actor) {
+    actor.m_game->startVoidSound(sfx_bospn);
+}
+
+void Mobj::brainScream(Mobj& mo) {
+    Game* game = mo.m_game;
+    for (int x = mo.x - 196 * FRACUNIT; x < mo.x + 320 * FRACUNIT; x += FRACUNIT * 8) {
+        int y = mo.y - 320 * FRACUNIT;
+        int z = 128 + game->m_rng.random(pr_brainscream) * 2 * FRACUNIT;
+        auto th = game->m_playManager.spawnMobj(x, y, z, MT_ROCKET);
+        th->momz = game->m_rng.random(pr_brainscream) * 512;
+        th->setState(S_BRAINEXPLODE1);
+        th->tics -= game->m_rng.random(pr_brainscream) & 7;
+        if (th->tics < 1)
+            th->tics = 1;
+    }
+    game->startVoidSound(sfx_bosdth);
+}
+
+void Mobj::brainExplode(Mobj& mo) {
+    Game* game = mo.m_game;
+    int t = game->m_rng.random(pr_brainexp);
+    int x = mo.x + (t - game->m_rng.random(pr_brainexp)) * 2048;
+    int y = mo.y;
+    int z = 128 + game->m_rng.random(pr_brainexp) * 2 * FRACUNIT;
+    auto th = game->m_playManager.spawnMobj(x, y, z, MT_ROCKET);
+    th->momz = game->m_rng.random(pr_brainexp) * 512;
+    th->setState(S_BRAINEXPLODE1);
+    th->tics -= game->m_rng.random(pr_brainexp) & 7;
+    if (th->tics < 1)
+        th->tics = 1;
+}
+
+void Mobj::brainDie(Mobj& mo) {
+    // G_ExitLevel(0); TODO
+}
+
+void Mobj::brainSpit(Mobj& mo) {
+    Game* game = mo.m_game;
+    auto& targets = game->m_brainTargets;
+    auto& brain = game->m_brain;
+    if (!targets.empty()) // killough 4/1/98: ignore if no targets
+        return;
+
+    brain.easy ^= 1; // killough 3/26/98: use brain struct
+    if (game->m_skillInfo.flags & SI_EASY_BOSS_BRAIN && !brain.easy)
+        return;
+
+    // shoot a cube at current target
+    Mobj* targ = targets[brain.targeton++]; // killough 3/26/98:
+    brain.targeton %= targets.size(); // Use brain struct for targets
+
+    // spawn brain missile
+    auto newmobj = mo.spawnMissile(targ, MT_SPAWNSHOT);
+
+    // e6y: do not crash with 'incorrect' DEHs
+    if (!newmobj || !newmobj->state || newmobj->momy == 0 || newmobj->state->m_tics == 0)
+        abort(); // I_Error("A_BrainSpit: can't spawn brain missile (incorrect DEH)");
+
+    newmobj->target = Mobj::ref(targ);
+    newmobj->reactiontime = (short)(((targ->y - mo.y) / newmobj->momy) / newmobj->state->m_tics);
+
+    // killough 7/18/98: brain friendliness is transferred
+    newmobj->flags = (newmobj->flags & ~MF_FRIEND) | (mo.flags & MF_FRIEND);
+
+    // killough 8/29/98: add to appropriate thread
+    game->m_playManager.updateThinkerClass(newmobj);
+
+    game->startVoidSound(sfx_bospit);
+}
+
+void Mobj::spawnSound(Mobj& mo) {
+    mo.startSound(sfx_boscub);
+    spawnFly(mo);
+}
+
+void Mobj::spawnFly(Mobj& mo) {
+    if (--mo.reactiontime)
+        return; // still flying
+
+    Game* game = mo.m_game;
+    auto& map = game->m_map;
+
+    auto targ = Mobj::substNullMobj(mo.target, game);
+
+    // First spawn teleport fog.
+    auto fog = game->m_playManager.spawnMobj(targ->x, targ->y, targ->z, MT_SPAWNFIRE);
+    fog->startSound(sfx_telept);
+
+    // Randomly select monster to spawn.
+    int r = game->m_rng.random(pr_spawnfly);
+
+    MobjType type;
+
+    // Probability distribution (kind of :), decreasing likelihood.
+    if (r < 50)
+        type = MT_TROOP;
+    else if (r < 90)
+        type = MT_SERGEANT;
+    else if (r < 120)
+        type = MT_SHADOWS;
+    else if (r < 130)
+        type = MT_PAIN;
+    else if (r < 160)
+        type = MT_HEAD;
+    else if (r < 162)
+        type = MT_VILE;
+    else if (r < 172)
+        type = MT_UNDEAD;
+    else if (r < 192)
+        type = MT_BABY;
+    else if (r < 222)
+        type = MT_FATSO;
+    else if (r < 246)
+        type = MT_KNIGHT;
+    else
+        type = MT_BRUISER;
+
+    auto newmobj = game->m_playManager.spawnMobj(targ->x, targ->y, targ->z, type);
+
+    /* killough 7/18/98: brain friendliness is transferred */
+    newmobj->flags = (newmobj->flags & ~MF_FRIEND) | (mo.flags & MF_FRIEND);
+
+    //e6y: monsters spawned by Icon of Sin should not be countable for total killed.
+    newmobj->flags |= MF_RESSURECTED;
+
+    // dsda_WatchIconSpawn(newmobj);
+
+    /* killough 8/29/98: add to appropriate thread */
+    game->m_playManager.updateThinkerClass(newmobj);
+
+    if (newmobj->lookForTargets(true)) /* killough 9/4/98 */
+        newmobj->setState((Statenum)newmobj->info->m_seestate);
+
+    // telefrag anything in this spot
+    map.teleportMove(newmobj.get(), newmobj->x, newmobj->y, true); /* killough 8/9/98 */
+
+    // remove self (i.e., cube).
+    game->m_playManager.removeMobj(Mobj::ref(&mo));
+}
+
+void Mobj::spawn(Mobj& mo) {
+    Game* game = mo.m_game;
+    if (game->m_compLevel < lxdoom_1_compatibility &&
+        !game->m_prboomComp[PC_APPLY_MBF_CODEPOINTERS_TO_ANY_COMPLEVEL].state)
+        return;
+
+    if (mo.state->m_misc1) {
+        auto newmobj = game->m_playManager.spawnMobj(
+            mo.x, mo.y, (mo.state->m_misc2 << FRACBITS) + mo.z, MobjType(mo.state->m_misc1 - 1));
+
+        if (game->hasMBFFeatures() && game->m_comp[comp_friendlyspawn] &&
+            !game->m_prboomComp[PC_DO_NOT_INHERIT_FRIENDLYNESS_FLAG_ON_SPAWN].state)
+            newmobj->flags = (newmobj->flags & ~MF_FRIEND) | (mo.flags & MF_FRIEND);
+    }
+}
+
+void Mobj::turn(Mobj& mo) {
+    Game* game = mo.m_game;
+    if (game->m_compLevel < lxdoom_1_compatibility &&
+        !game->m_prboomComp[PC_APPLY_MBF_CODEPOINTERS_TO_ANY_COMPLEVEL].state)
+        return;
+    mo.angle.m_value += (unsigned int)(((uint64_t)mo.state->m_misc1 << 32) / 360);
+}
+
+void Mobj::face(Mobj& mo) {
+    Game* game = mo.m_game;
+    if (game->m_compLevel < lxdoom_1_compatibility &&
+        !game->m_prboomComp[PC_APPLY_MBF_CODEPOINTERS_TO_ANY_COMPLEVEL].state)
+        return;
+
+    mo.angle = (unsigned int)(((uint64_t)mo.state->m_misc1 << 32) / 360);
+}
+
+void Mobj::scratch(Mobj& mo) {
+    Game* game = mo.m_game;
+    if (game->m_compLevel < lxdoom_1_compatibility &&
+        !game->m_prboomComp[PC_APPLY_MBF_CODEPOINTERS_TO_ANY_COMPLEVEL].state)
+        return;
+
+    mo.target && (faceTarget(mo), mo.checkMeleeRange())
+        ? mo.state->m_misc2 ? mo.startSound(mo.state->m_misc2) : (void)0,
+        mo.target->dealDamage(&mo, &mo, mo.state->m_misc1) : (void)0;
+}
+
+void Mobj::playSound(Mobj& mo) {
+    Game* game = mo.m_game;
+    if (game->m_compLevel < lxdoom_1_compatibility &&
+        !game->m_prboomComp[PC_APPLY_MBF_CODEPOINTERS_TO_ANY_COMPLEVEL].state)
+        return;
+
+    if (mo.state->m_misc2) {
+        game->startSound(nullptr, mo.state->m_misc1);
+        return;
+    }
+    mo.startSound(mo.state->m_misc1);
+}
+
+void Mobj::randomJump(Mobj& mo) {
+    Game* game = mo.m_game;
+    if (game->m_compLevel < lxdoom_1_compatibility &&
+        !game->m_prboomComp[PC_APPLY_MBF_CODEPOINTERS_TO_ANY_COMPLEVEL].state)
+        return;
+
+    if (game->m_rng.random(pr_randomjump) < mo.state->m_misc2)
+        mo.setState((Statenum)mo.state->m_misc1);
+}
+
+void Mobj::lineEffect(Mobj& mo) {
+    Game* game = mo.m_game;
+    if (game->m_compLevel < lxdoom_1_compatibility &&
+        !game->m_prboomComp[PC_APPLY_MBF_CODEPOINTERS_TO_ANY_COMPLEVEL].state)
+        return;
+
+    Linedef junk;
+    Player player{game};
+    Player* oldplayer = mo.player;
+    mo.player = &player;
+    player.health = 100;
+    junk.special = (short)mo.state->m_misc1;
+    if (!junk.special)
+        return;
+    junk.special_args[0] = (short)mo.state->m_misc2;
+    if (!game->m_playManager.useSpecialLine(&mo, &junk, 0, false))
+        game->m_mapFormat->crossSpecialLine(&junk, 0, &mo, false);
+    mo.state->m_misc1 = junk.special;
+    mo.player = oldplayer;
+}
+
+void Mobj::spawnObject(Mobj& actor) {
+    Game* game = actor.m_game;
+    if (!game->isMBF21() || !actor.state->m_args[0])
+        return;
+
+    int type = actor.state->m_args[0] - 1;
+    int angle = actor.state->m_args[1];
+    int ofs_x = actor.state->m_args[2];
+    int ofs_y = actor.state->m_args[3];
+    int ofs_z = actor.state->m_args[4];
+    int vel_x = actor.state->m_args[5];
+    int vel_y = actor.state->m_args[6];
+    int vel_z = actor.state->m_args[7];
+
+    // calculate position offsets
+    Angle an = actor.angle + (unsigned int)(((int64_t)angle << 16) / 360);
+    int fan = an >> ANGLETOFINESHIFT;
+    int dx = Fixed::mul(ofs_x, game->m_fineCosine[fan]) - Fixed::mul(ofs_y, game->m_fineSine[fan]);
+    int dy = Fixed::mul(ofs_x, game->m_fineSine[fan]) + Fixed::mul(ofs_y, game->m_fineCosine[fan]);
+
+    // spawn it, yo
+    auto mo = game->m_playManager.spawnMobj(actor.x + dx, actor.y + dy, actor.z + ofs_z, (MobjType)type);
+    if (!mo)
+        return;
+
+    // angle dangle
+    mo->angle = an;
+
+    // set velocity
+    mo->momx = Fixed::mul(vel_x, game->m_fineCosine[fan]) - Fixed::mul(vel_y, game->m_fineSine[fan]);
+    mo->momy = Fixed::mul(vel_x, game->m_fineSine[fan]) + Fixed::mul(vel_y, game->m_fineCosine[fan]);
+    mo->momz = vel_z;
+
+    // if spawned object is a missile, set target+tracer
+    if (mo->info->m_flags & (MF_MISSILE | MF_BOUNCES)) {
+        // if spawner is also a missile, copy 'em
+        if (actor.info->m_flags & (MF_MISSILE | MF_BOUNCES)) {
+            mo->target = actor.target;
+            mo->tracer = actor.tracer;
+        }
+        // otherwise, set 'em as if a monster fired 'em
+        else {
+            mo->target = Mobj::ref(&actor);
+            mo->tracer = actor.target;
+        }
+    }
+}
+
+void Mobj::monsterProjectile(Mobj& actor) {
+    Game* game = actor.m_game;
+    if (!game->isMBF21() || !actor.target || !actor.state->m_args[0])
+        return;
+
+    int type = actor.state->m_args[0] - 1;
+    int angle = actor.state->m_args[1];
+    int pitch = actor.state->m_args[2];
+    int spawnofs_xy = actor.state->m_args[3];
+    int spawnofs_z = actor.state->m_args[4];
+
+    faceTarget(actor);
+    auto mo = actor.spawnMissile(actor.target.get(), (MobjType)type);
+    if (!mo)
+        return;
+
+    // adjust angle
+    mo->angle.m_value += (unsigned int)(((int64_t)angle << 16) / 360);
+    int an = mo->angle >> ANGLETOFINESHIFT;
+    mo->momx = Fixed::mul(mo->info->m_speed, game->m_fineCosine[an]);
+    mo->momy = Fixed::mul(mo->info->m_speed, game->m_fineSine[an]);
+
+    // adjust pitch (approximated, using Doom's ye olde
+    // finetangent table; same method as monster aim)
+    mo->momz += Fixed::mul(mo->info->m_speed, game->degToSlope(pitch));
+
+    // adjust position
+    an = (actor.angle - ANG90) >> ANGLETOFINESHIFT;
+    mo->x += Fixed::mul(spawnofs_xy, game->m_fineCosine[an]);
+    mo->y += Fixed::mul(spawnofs_xy, game->m_fineSine[an]);
+    mo->z += spawnofs_z;
+
+    // always set the 'tracer' field, so this pointer
+    // can be used to fire seeker missiles at will.
+    mo->tracer = actor.target;
+}
+
+void Mobj::monsterBulletAttack(Mobj& actor) {
+    Game* game = actor.m_game;
+    auto& map = game->m_map;
+    if (!game->isMBF21() || !actor.target)
+        return;
+
+    int hspread = actor.state->m_args[0];
+    int vspread = actor.state->m_args[1];
+    int numbullets = actor.state->m_args[2];
+    int damagebase = actor.state->m_args[3];
+    int damagemod = actor.state->m_args[4];
+
+    faceTarget(actor);
+    actor.startSound(actor.info->m_attacksound);
+
+    int aimslope = map.aimLineAttack(&actor, actor.angle, MISSILERANGE, 0);
+
+    for (int i = 0; i < numbullets; i++) {
+        int damage = (game->m_rng.random(pr_mbf21) % damagemod + 1) * damagebase;
+        int angle = (int)actor.angle + game->m_rng.randomHitscanAngle(pr_mbf21, hspread);
+        int slope = aimslope + game->m_rng.randomHitscanSlope(pr_mbf21, vspread);
+
+        map.lineAttack(&actor, angle, MISSILERANGE, slope, damage);
+    }
+}
+
+void Mobj::monsterMeleeAttack(Mobj& actor) {
+    Game* game = actor.m_game;
+    auto& map = game->m_map;
+    if (!game->isMBF21() || !actor.target)
+        return;
+
+    int damagebase = actor.state->m_args[0];
+    int damagemod = actor.state->m_args[1];
+    int hitsound = actor.state->m_args[2];
+    int range = actor.state->m_args[3];
+
+    if (range == 0)
+        range = actor.info->m_meleerange;
+
+    range += actor.target->info->m_radius - 20 * FRACUNIT;
+
+    faceTarget(actor);
+    if (!actor.checkRange(range))
+        return;
+
+    actor.startSound(hitsound);
+
+    int damage = (game->m_rng.random(pr_mbf21) % damagemod + 1) * damagebase;
+    actor.target->dealDamage(&actor, &actor, damage);
+}
+
+void Mobj::radiusDamage(Mobj& actor) {
+    Game* game = actor.m_game;
+    auto& map = game->m_map;
+    if (!game->isMBF21() || !actor.state)
+        return;
+
+    map.radiusAttack(&actor, actor.target.get(), actor.state->m_args[0], actor.state->m_args[1], BF_DAMAGESOURCE);
+}
+
+void Mobj::noiseAlert(Mobj& actor) {
+    Game* game = actor.m_game;
+    auto& map = game->m_map;
+    if (!game->isMBF21() || !actor.target)
+        return;
+
+    map.noiseAlert(actor.target.get(), &actor);
+}
+
+void Mobj::healChase(Mobj& actor) {
+    Game* game = actor.m_game;
+    auto& map = game->m_map;
+    if (!game->isMBF21())
+        return;
+
+    int state = actor.state->m_args[0];
+    int sound = actor.state->m_args[1];
+
+    if (!actor.healCorpse(actor.info->m_radius, (Statenum)state, (SfxEnum)sound))
+        chase(actor);
+}
+
+bool Mobj::seekerMissile(Mobj** seekTarget, Angle thresh, Angle turnMax, bool seekcenter) {
+    Game* game = m_game;
+    auto& map = game->m_map;
+
+    Mobj* target = *seekTarget;
+    if (!target)
+        return false;
+
+    if (!(target->info->m_flags & MF_SHOOTABLE)) {
+        *seekTarget = nullptr;
+        return false;
+    }
+
+    Angle delta;
+    int dir = faceMobj(target, &delta);
+
+    if (delta > thresh) {
+        delta.m_value >>= 1;
+        if (delta > turnMax)
+            delta = turnMax;
+    }
+
+    if (dir)
+        angle.m_value += delta;
+    else
+        angle.m_value -= delta;
+
+    angle = angle >> ANGLETOFINESHIFT;
+    momx = Fixed::mul(info->m_speed, game->m_fineCosine[angle]);
+    momy = Fixed::mul(info->m_speed, game->m_fineSine[angle]);
+
+    if (z + height < target->z || target->z + target->height < z || seekcenter) {
+        int dist = approxDistance(target->x - x, target->y - y);
+        dist = dist / info->m_speed;
+        if (dist < 1)
+            dist = 1;
+
+        if (game->isHexen()) {
+            momz = (target->z + (target->height >> 1) - (z + (height >> 1))) / dist;
+        } else {
+            momz = (target->z + (seekcenter ? target->height / 2 : 0) - z) / dist;
+        }
+    }
+
+    return true;
+}
+
+void Mobj::seekTracer(Mobj& actor) {
+    Game* game = actor.m_game;
+    auto& map = game->m_map;
+
+    if (!game->isMBF21())
+        return;
+
+    Angle threshold = Fixed(actor.state->m_args[0]).toAngle();
+    Angle maxturnangle = Fixed(actor.state->m_args[1]).toAngle();
+
+    Mobj* old = actor.tracer.get();
+    actor.seekerMissile(&old, threshold, maxturnangle, true);
+    if (old != actor.tracer.get())
+        actor.tracer = Mobj::ref(old);
+}
+
+void Mobj::findTracer(Mobj& actor) {
+    Game* game = actor.m_game;
+    auto& map = game->m_map;
+
+    if (!game->isMBF21() || actor.tracer)
+        return;
+
+    Angle fov = Fixed(actor.state->m_args[0]).toAngle();
+    int dist = actor.state->m_args[1];
+
+    actor.tracer = Mobj::ref(map.roughTargetSearch(&actor, fov, dist));
+}
+
+void Mobj::clearTracer(Mobj& actor) {
+    Game* game = actor.m_game;
+
+    if (!game->isMBF21())
+        return;
+
+    actor.tracer = nullptr;
+}
+
+void Mobj::jumpIfHealthBelow(Mobj& actor) {
+    Game* game = actor.m_game;
+
+    if (!game->isMBF21())
+        return;
+
+    int state = actor.state->m_args[0];
+    int health = actor.state->m_args[1];
+
+    if (actor.health < health)
+        actor.setState((Statenum)state);
+}
+
+void Mobj::jumpIfTargetInSight(Mobj& actor) {
+    Game* game = actor.m_game;
+    auto& map = game->m_map;
+
+    if (!game->isMBF21() || !actor.target)
+        return;
+
+    int state = actor.state->m_args[0];
+    Angle fov = Fixed(actor.state->m_args[1]).toAngle();
+
+    // Check FOV first since it's faster
+    if (fov > 0 && !map.checkFov(&actor, actor.target.get(), fov))
+        return;
+
+    if (map.checkSight(&actor, actor.target.get()))
+        actor.setState((Statenum)state);
+}
+
+void Mobj::jumpIfTargetCloser(Mobj& actor) {
+    Game* game = actor.m_game;
+    auto& map = game->m_map;
+
+    if (!game->isMBF21() || !actor.target)
+        return;
+
+    int state = actor.state->m_args[0];
+    int distance = actor.state->m_args[1];
+
+    if (distance > approxDistance(actor.x - actor.target->x, actor.y - actor.target->y))
+        actor.setState((Statenum)state);
+}
+
+void Mobj::jumpIfTracerInSight(Mobj& actor) {
+    Game* game = actor.m_game;
+    auto& map = game->m_map;
+
+    if (!game->isMBF21() || !actor.tracer)
+        return;
+
+    int state = actor.state->m_args[0];
+    Angle fov = Fixed(actor.state->m_args[1]).toAngle();
+
+    // Check FOV first since it's faster
+    if (fov > 0 && !map.checkFov(&actor, actor.tracer.get(), fov))
+        return;
+
+    if (map.checkSight(&actor, actor.tracer.get()))
+        actor.setState((Statenum)state);
+}
+
+void Mobj::jumpIfTracerCloser(Mobj& actor) {
+    Game* game = actor.m_game;
+    auto& map = game->m_map;
+
+    if (!game->isMBF21() || !actor.tracer)
+        return;
+
+    int state = actor.state->m_args[0];
+    int distance = actor.state->m_args[1];
+
+    if (distance > approxDistance(actor.x - actor.tracer->x, actor.y - actor.tracer->y))
+        actor.setState((Statenum)state);
+}
+
+void Mobj::jumpIfFlagsSet(Mobj& actor) {
+    Game* game = actor.m_game;
+
+    if (!game->isMBF21())
+        return;
+
+    int state = actor.state->m_args[0];
+    uint64_t flags = actor.state->m_args[1];
+    uint64_t flags2 = actor.state->m_args[2];
+
+    if ((actor.flags & flags) == flags && (actor.flags2 & flags2) == flags2)
+        actor.setState((Statenum)state);
+}
+
+void Mobj::addFlags(Mobj& actor) {
+    Game* game = actor.m_game;
+    auto& map = game->m_map;
+
+    if (!game->isMBF21())
+        return;
+
+    uint64_t flags = actor.state->m_args[0];
+    uint64_t flags2 = actor.state->m_args[1];
+
+    bool update_blockmap = ((flags & MF_NOBLOCKMAP) && !(actor.flags & MF_NOBLOCKMAP)) ||
+        ((flags & MF_NOSECTOR) && !(actor.flags & MF_NOSECTOR));
+
+    if (update_blockmap)
+        actor.unlinkFromPosition();
+
+    actor.flags |= flags;
+    actor.flags2 |= flags2;
+
+    if (update_blockmap)
+        actor.linkFromPosition();
+}
+
+void Mobj::removeFlags(Mobj& actor) {
+    Game* game = actor.m_game;
+    auto& map = game->m_map;
+
+    if (!game->isMBF21())
+        return;
+
+    uint64_t flags = actor.state->m_args[0];
+    uint64_t flags2 = actor.state->m_args[1];
+
+    bool update_blockmap = ((flags & MF_NOBLOCKMAP) && (actor.flags & MF_NOBLOCKMAP)) ||
+        ((flags & MF_NOSECTOR) && (actor.flags & MF_NOSECTOR));
+
+    if (update_blockmap)
+        actor.unlinkFromPosition();
+
+    actor.flags &= ~flags;
+    actor.flags2 &= ~flags2;
+
+    if (update_blockmap)
+        actor.linkFromPosition();
 }
 
 }

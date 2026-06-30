@@ -1,5 +1,7 @@
 #pragma once
 
+#include "doom/map_format.hpp"
+#include "doom/play/map.hpp"
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -6542,29 +6544,29 @@ struct MobjInfo {
     int m_raisestate;   /* The first state for an Archvile or respawn
             resurrection.  Zero means it won't come
             back to life. */
-    MobjType m_droppeditem; /* ferk: Mobj to drop after death */
+    MobjType m_droppeditem = MT_NULL; /* ferk: Mobj to drop after death */
 
     // heretic
     int m_crashstate;
     uint64_t m_flags2;
 
     // mbf21
-    int m_infighting_group;
-    int m_projectile_group;
-    int m_splash_group;
+    int m_infighting_group = IG_DEFAULT;
+    int m_projectile_group = PG_DEFAULT;
+    int m_splash_group = SG_DEFAULT;
     int m_ripsound;
-    int m_altspeed;
-    int m_meleerange;
+    int m_altspeed = -1;
+    int m_meleerange = MELEERANGE;
 
     // misc
     int m_bloodcolor;
-    int m_visibility;
+    int m_visibility = VF_DOOM;
 };
 
 constexpr int NO_ALTSPEED = -1;
 
 extern std::array<State, DOOM_NUMSTATES> g_doomStates;
-extern std::array<const char *, DOOM_NUMSPRITES> g_doomSpritenames;
+extern std::array<std::string, DOOM_NUMSPRITES> g_doomSpritenames;
 extern std::array<DoomMobjInfo, DOOM_NUMMOBJTYPES> g_doomMobjInfo;
 
 constexpr int ZMT_UNDEFINED = -2;

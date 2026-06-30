@@ -33,7 +33,7 @@ MusicManager::MusicManager(std::span<MusicInfo> musicInfo, SettingsManager& sett
 
     settings.addCallback("music.volume", [&]() {
         m_mutex.lock();
-        m_currentPlayer->setVolume(m_settings.get<int>("music.volume", 8));
+        m_currentPlayer->setVolume(m_settings.get<float>("music.volume", 8.f));
         m_mutex.unlock();
     });
 }
@@ -101,7 +101,7 @@ void MusicManager::playSong(MusicEnum song, bool looping) {
 void MusicManager::playSong(bool looping) {
     m_mutex.lock();
     m_currentPlayer->play(looping);
-    m_currentPlayer->setVolume(m_settings.get<int>("music.volume", 8));
+    m_currentPlayer->setVolume(m_settings.get<float>("music.volume", 8.f));
     m_mutex.unlock();
 }
 

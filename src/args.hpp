@@ -9,8 +9,8 @@ struct Args {
     std::vector<std::string> pwads;
     std::vector<std::string> demos;
 
-    int skill = 3;
-    int complevel = 9;
+    std::optional<int> skill;
+    std::optional<int> complevel;
     std::optional<int> warpMap;
     std::optional<int> warpEpisode;
 };

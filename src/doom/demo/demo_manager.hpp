@@ -1,6 +1,5 @@
 #pragma once
 
-#include "doom/manager.hpp"
 #include "doom/ticcmd.hpp"
 #include "doom/type.hpp"
 #include "wad/reader.hpp"
@@ -9,9 +8,9 @@
 
 namespace doom {
 
-class DemoManager : public Manager {
+class DemoManager {
 public:
-    DemoManager(Game* game) : Manager(game) {}
+    DemoManager(Game* game) : m_game(game) {}
 
     void loadDemo(const std::filesystem::path& path);
     void tryPlaybackOneTick(TicCmd& cmd);
@@ -33,6 +32,7 @@ private:
     std::vector<uint8_t> m_data;
     const uint8_t* m_beginPlaybackP = nullptr;
     const uint8_t* m_playbackP = nullptr;
+    Game* m_game = nullptr;
 };
 
 }

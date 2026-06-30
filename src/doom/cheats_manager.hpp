@@ -1,20 +1,21 @@
 #pragma once
 
-#include "doom/manager.hpp"
-
 namespace doom {
+    
+class Game;
 
-class CheatsManager : public Manager {
+class CheatsManager {
 public:
-    CheatsManager(Game* game) : Manager(game) {}
-
-    void tick() {};
+    CheatsManager(Game* game) : m_game(game) {}
 
     void massacre();
     void keys();
     void fullAmmo();
     void kfa();
     void noclip();
+
+private:
+    Game* m_game = nullptr;
 };
 
 }

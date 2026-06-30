@@ -320,7 +320,7 @@ void FluidSynthPlayer::stop() {
     }
 }
 
-void FluidSynthPlayer::setVolume(int v) {
+void FluidSynthPlayer::setVolume(float v) {
     f_volume = v;
 }
 

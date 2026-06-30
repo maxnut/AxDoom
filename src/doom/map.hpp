@@ -74,6 +74,7 @@ public:
     bool checkSight(Mobj* t1, Mobj* t2);
     bool checkSight12(Mobj* t1, Mobj* t2);
     bool checkSides(Mobj* actor, int x, int y);
+    bool checkFov(Mobj* t1, Mobj* t2, Angle fov);
 
     short getFloorLightLevel(Sector* sec);
     short getCeilingLightLevel(Sector* sec);
@@ -84,6 +85,9 @@ public:
     Fixed aimLineAttack(Mobj* t1, Angle angle, Fixed distance, uint64_t mask);
 
     Sector* getSectorAtNullAddress();
+
+    Mobj* roughBlockCheck(Mobj* mo, int index, Angle fov);
+    Mobj* roughTargetSearch(Mobj* mo, Angle fov, int distance);
 
 private:
     int groupLines();
@@ -139,6 +143,7 @@ public:
     bool m_floatOk = false, m_fellDown = false, m_noFit = false;
     bool m_currentAllAround = false;
     bool m_telefrag = false;
+    int m_episode = 1, m_mapNum = 1;
     int m_validCount = 1, m_validCount2 = 1;
     int m_tmFlags = 0, m_tmUnstuck = 0;
     int m_crushChange = 0;

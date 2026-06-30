@@ -12,6 +12,7 @@
 #include "wad_manager.hpp"
 #include <format>
 #include <iostream>
+#include <sstream>
 #include <stdexcept>
 #include <GLFW/glfw3.h>
 
@@ -76,6 +77,8 @@ void Game::loadMap(const wad::Map& map) {
         //     thing.type = 3004;
         auto mobj = m_playManager.spawnMapThing(thing);
     }
+    
+    spawnBrainTargets();
 
     m_playManager.buildMobjThingIDList();
 
@@ -104,11 +107,16 @@ DoomGame::DoomGame(SettingsManager& settings)
     m_mobjTypeZero = DOOM_MT_ZERO;
     m_mapFormat = std::make_unique<DoomMapFormat>(this);
 
-    m_states = std::span<State>(g_doomStates);
-    m_spritenames = std::span<const char*>(g_doomSpritenames);
+    m_states.insert(m_states.begin(), g_doomStates.begin(), g_doomStates.end());
+    m_spritenames.insert(m_spritenames.begin(), g_doomSpritenames.begin(), g_doomSpritenames.end());
+    for(size_t i = 0; i < DOOM_NUMSFX; i++) {
+        m_sfx.push_back(g_doomSfx[i]);
+    }
+    for(size_t i = 0; i < DOOM_NUMMUSIC; i++) {
+        m_music.push_back(g_doomMusic[i]);
+    }
     m_weaponInfo = std::span<WeaponInfo>(g_doomWeaponInfo);
     m_skillInfos = std::span<SkillInfo>(g_doomSkillInfos);
-    m_sfx = std::span<SfxInfo>(g_doomSfx, DOOM_NUMSFX);
     m_skillInfo = m_skillInfos[3];
 
     for (auto& doomInfo : g_doomMobjInfo) {
@@ -176,9 +184,6 @@ DoomGame::DoomGame(SettingsManager& settings)
     m_doorOpen = DoorType::openDoor;
     m_doorRaiseIn5Mins = DoorType::waitRaiseDoor;
 
-    initSpriteDefs();
-    initSounds();
-
     m_playerClasses[PCLASS_NULL].m_normalState = S_PLAY;
     m_playerClasses[PCLASS_NULL].m_runState = S_PLAY_RUN1;
     m_playerClasses[PCLASS_NULL].m_fireWeaponState = S_PLAY_ATK1;
@@ -186,10 +191,20 @@ DoomGame::DoomGame(SettingsManager& settings)
     m_playerClasses[PCLASS_NULL].m_attackEndState = S_PLAY_ATK2;
 
     reloadDefaults();
+
+    for (auto& deh : WadManager::get()->getDehackedLumps()) {
+        std::stringstream ss(deh);
+        m_dehManager.processDehacked(ss, true);
+    }
+
+    initSpriteDefs();
+    initSounds();
 }
 
 Game::Game(SettingsManager& settings)
-    : m_rng(false, *this), m_ticCmdBuilder(this), m_settings(settings) {
+    : m_rng(false, *this)
+    , m_ticCmdBuilder(this)
+    , m_settings(settings) {
     m_input.init(App::get()->getWindow());
 
     m_playerClasses[PCLASS_NULL] = PlayerClass{
@@ -1812,8 +1827,8 @@ void Game::initSpriteDefs() {
         };
 
     for (size_t i = 0; i < m_spriteDefs.size(); i++) {
-        const char* spritename = m_spritenames[i];
-        if (!spritename)
+        const std::string& spritename = m_spritenames[i];
+        if (spritename.empty())
             continue;
 
         int j = hash[spriteNameHash(spritename) % spriteLumps.size()].index;
@@ -1898,7 +1913,7 @@ void Game::initSpriteDefs() {
 
 void Game::initSounds() {
     for (auto& info : m_sfx) {
-        if (!info.name)
+        if (info.name.empty())
             continue;
         auto opt = WadManager::get()->getSound(info.name);
         if (!opt)
@@ -2253,7 +2268,7 @@ void Game::compatibility() {
 }
 
 void Game::e6yCompatibility() {
-    // deh_applyCompatibility(); TODO dehacked
+    m_dehManager.applyCompatibility();
 
     if (!m_playbackName.empty()) {
         //         int i; TODO ?
@@ -2440,6 +2455,28 @@ void Game::updateAnimations() {
                                                                               item);
         }
     }
+}
+
+void Game::spawnBrainTargets() {
+    // find all the target spots
+    m_brainTargets.clear();
+    m_brain.targeton = 0;
+    m_brain.easy = 0; // killough 3/26/98: always init easy to 0
+
+    for (auto& thinker : m_playManager.m_thinkers[th_all]) {
+        if (auto m = dyn_cast<Mobj>(thinker.get())) {
+            if (m->type == MT_BOSSTARGET) { // killough 2/7/98: remove limit on icon landings:
+                m_brainTargets.push_back(m);
+            }
+        }
+    }
+}
+
+Fixed Game::degToSlope(Fixed a) {
+    if(a >= 0) {
+        return a.toAngle().toSlope(*this);
+    }
+    return Angle(-(int)a.toAngle()).toSlope(*this);
 }
 
 }

@@ -1,6 +1,5 @@
 #include "random.hpp"
 #include "game.hpp"
-#include "spdlog/spdlog.h"
 
 namespace doom {
 
@@ -38,7 +37,6 @@ RNG::RNG(bool hexen, Game& game)
     clear();
 }
 
-
 int RNG::random(RandomClass rclass) {
     // killough 2/16/98:  We always update both sets of random number
     // generators, to ensure repeatability if the demo_compatibility
@@ -48,7 +46,7 @@ int RNG::random(RandomClass rclass) {
     //
     // All of this RNG stuff is tricky as far as demo sync goes --
     // it's like playing with explosives :) Lee
-    if(rclass != pr_misc) {
+    if (rclass != pr_misc) {
         m_callsThisFrame++;
     }
 
@@ -102,6 +100,17 @@ int RNG::randomHitscanAngle(RandomClass rclass, Fixed spread) {
     int64_t spread_bam = (spread < 0 ? Fixed(-spread).toAngle() : spread.toAngle());
     int t = random(rclass);
     return (int)((spread_bam * (t - random(rclass))) / 255);
+}
+
+int RNG::randomHitscanSlope(RandomClass rclass, Fixed spread) {
+    int angle = randomHitscanAngle(rclass, spread);
+
+    if (angle > ANG90)
+        return m_game.m_fineTangent[0];
+    else if (-angle > ANG90)
+        return m_game.m_fineTangent[FINEANGLES / 2 - 1];
+    else
+        return m_game.m_fineTangent[(ANG90 - angle) >> ANGLETOFINESHIFT];
 }
 
 int RNG::subRandom() {

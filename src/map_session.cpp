@@ -122,6 +122,9 @@ void MapSession::update(double frac) {
     if (pl && input.isKeyPressed(Key::B)) {
         m_game->m_cheatsManager.noclip();
     }
+    if (pl && input.isKeyPressed(Key::T)) {
+        m_game->m_cheatsManager.massacre();
+    }
 
     m_game->interpolateView(m_game->m_playerInfo[m_game->m_displayPlayer].m_player, m_game->getTimeFrac(frac));
     updateWallHeigts();

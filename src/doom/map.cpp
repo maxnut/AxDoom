@@ -321,6 +321,9 @@ static int getOffset(Vertex* v1, Vertex* v2) {
 
 Map::Map(Game* game, const wad::Map& map)
     : m_game(game) {
+    m_episode = map.getEpisode();
+    m_mapNum = map.getMapNumber();
+
     m_vertices.reserve(map.getVertices().size());
     for (size_t i = 0; i < map.getVertices().size(); i++) {
         auto& wadVtx = map.getVertices()[i];
@@ -1123,8 +1126,7 @@ bool Map::ITCheckLine(Linedef& ld) {
             // explicitly blocking everything
             // or blocking player
             // or blocking projectile
-            if (ld.flags & ML_BLOCKING ||
-                (m_game->isMBF21() && m_tmThing->player && ld.flags & ML_BLOCKPLAYERS) ||
+            if (ld.flags & ML_BLOCKING || (m_game->isMBF21() && m_tmThing->player && ld.flags & ML_BLOCKPLAYERS) ||
                 m_tmThing->flags & (MF_MISSILE | MF_BOUNCES)) {
                 if (m_game->m_mapFormat->hexen) {
                     if (m_tmThing->flags2 & MF2_BLASTED) {
@@ -1623,16 +1625,11 @@ bool Map::tryMove(Mobj* thing, Fixed x, Fixed y, int dropoff) {
 
     thing->linkFromPosition();
 
-    // TODO getthingfloortype
-    // if (thing->flags2 & MF2_FOOTCLIP
-    //     && P_GetThingFloorType(thing) != FLOOR_SOLID)
-    // {
-    //     thing->flags2 |= MF2_FEETARECLIPPED;
-    // }
-    // else if (thing->flags2 & MF2_FEETARECLIPPED)
-    // {
-    //     thing->flags2 &= ~MF2_FEETARECLIPPED;
-    // }
+    if (thing->flags2 & MF2_FOOTCLIP && thing->getFloorType() != FLOOR_SOLID) {
+        thing->flags2 |= MF2_FEETARECLIPPED;
+    } else if (thing->flags2 & MF2_FEETARECLIPPED) {
+        thing->flags2 &= ~MF2_FEETARECLIPPED;
+    }
 
     // TODO map trail
     // if (map_trail_mode == map_trail_mode_ignore_collisions &&
@@ -2238,9 +2235,9 @@ void Map::slideMove(Mobj* mo) {
         /* killough 10/98: affect the bobbing the same way (but not voodoo dolls)
         * cph - DEMOSYNC? */
         if (!m_game->isRaven() && moPlayer && m_game->getPlayerID(moPlayer) != -1) {
-            if (std::abs(moPlayer->momx) > std::abs(m_tmXMove))
+            if (std::abs(moPlayer->playerMomx) > std::abs(m_tmXMove))
                 moPlayer->playerMomx = m_tmXMove;
-            if (std::abs(moPlayer->momy) > std::abs(m_tmYMove))
+            if (std::abs(moPlayer->playerMomy) > std::abs(m_tmYMove))
                 moPlayer->playerMomy = m_tmYMove;
         }
     } // killough 3/15/98: Allow objects to drop off ledges:
@@ -4099,8 +4096,9 @@ bool Map::ITFindTarget(Mobj* mo) {
     {
         auto& container = m_game->m_playManager.m_thinkers[mo->flags & MF_FRIEND ? th_friends : th_enemies];
         auto it = std::find(container.begin(), container.end(), mo->shared_from_this());
-        container.push_back(*it);
-        container.erase(it);
+        if (it != container.end())
+            container.erase(it);
+        container.push_back(mo->shared_from_this());
     }
 
     return false;
@@ -4424,6 +4422,137 @@ bool Map::PTRNoWayTraverse(Intercept& in) {
                        m_lineOpening.m_bottom > m_useThing->z + 24 * FRACUNIT || // Too high it blocks
                        m_lineOpening.m_top < m_useThing->z + m_useThing->height // Too low it blocks
                    ));
+}
+
+bool Map::checkFov(Mobj* t1, Mobj* t2, Angle fov) {
+    Angle angle = m_game->pointToAngle2(t1->x, t1->y, t2->x, t2->y);
+    Angle minang = t1->angle - fov / 2;
+    Angle maxang = t1->angle + fov / 2;
+
+    return ((minang > maxang) ? angle >= minang || angle <= maxang : angle >= minang && angle <= maxang);
+}
+
+Mobj* Map::roughBlockCheck(Mobj* mo, int index, Angle fov) {
+    // if (m_game->isHexen())
+    //     return Hexen_RoughBlockCheck(mo, index);
+
+    auto& list = m_blockmap.m_mobjs[index];
+    for (auto it = list.begin(); it != list.end();) {
+        Mobj* link = *it;
+        // skip non-shootable actors
+        if (!(link->flags & MF_SHOOTABLE)) {
+            it++;
+            continue;
+        }
+
+        // skip dormant actors
+        if (link->flags2 & MF2_DORMANT) {
+            it++;
+            continue;
+        }
+
+        // skip the projectile's owner
+        if (link == mo->target.get()) {
+            it++;
+            continue;
+        }
+
+        // skip actors on the same "team", unless infighting or deathmatching
+        if (mo->target && !((link->flags ^ mo->target->flags) & MF_FRIEND) && mo->target->target.get() != link &&
+            !(m_game->m_deathmatch && link->player && mo->target->player)) {
+            it++;
+            continue;
+        }
+
+        // skip actors outside of specified FOV
+        if (fov > 0 && !checkFov(mo, link, fov)) {
+            continue;
+        }
+
+        // skip actors not in line of sight
+        if (!checkSight(mo, link)) {
+            it++;
+            continue;
+        }
+
+        // all good! return it.
+        return link;
+    }
+
+    // couldn't find a valid target
+    return nullptr;
+}
+
+Mobj* Map::roughTargetSearch(Mobj* mo, Angle fov, int distance) {
+    int startX = (mo->x - m_blockmap.m_xOrigin) >> MAPBLOCKSHIFT;
+    int startY = (mo->y - m_blockmap.m_yOrigin) >> MAPBLOCKSHIFT;
+
+    Mobj* target;
+    if (startX >= 0 && startX < m_blockmap.m_columns && startY >= 0 && startY < m_blockmap.m_rows) {
+        if ((target = roughBlockCheck(mo, startY * m_blockmap.m_columns + startX, fov))) { // found a target right away
+            return target;
+        }
+    }
+    for (int count = 1; count <= distance; count++) {
+        int blockX = startX - count;
+        int blockY = startY - count;
+
+        if (blockY < 0) {
+            blockY = 0;
+        } else if (blockY >= m_blockmap.m_rows) {
+            blockY = m_blockmap.m_rows - 1;
+        }
+        if (blockX < 0) {
+            blockX = 0;
+        } else if (blockX >= m_blockmap.m_columns) {
+            blockX = m_blockmap.m_columns - 1;
+        }
+        int blockIndex = blockY * m_blockmap.m_columns + blockX;
+        int firstStop = startX + count;
+        if (firstStop < 0) {
+            continue;
+        }
+        if (firstStop >= m_blockmap.m_columns) {
+            firstStop = m_blockmap.m_columns - 1;
+        }
+        int secondStop = startY + count;
+        if (secondStop < 0) {
+            continue;
+        }
+        if (secondStop >= m_blockmap.m_rows) {
+            secondStop = m_blockmap.m_rows - 1;
+        }
+        int thirdStop = secondStop * m_blockmap.m_columns + blockX;
+        secondStop = secondStop * m_blockmap.m_columns + firstStop;
+        firstStop += blockY * m_blockmap.m_columns;
+        int finalStop = blockIndex;
+
+        // Trace the first block section (along the top)
+        for (; blockIndex <= firstStop; blockIndex++) {
+            if ((target = roughBlockCheck(mo, blockIndex, fov))) {
+                return target;
+            }
+        }
+        // Trace the second block section (right edge)
+        for (blockIndex--; blockIndex <= secondStop; blockIndex += m_blockmap.m_columns) {
+            if ((target = roughBlockCheck(mo, blockIndex, fov))) {
+                return target;
+            }
+        }
+        // Trace the third block section (bottom edge)
+        for (blockIndex -= m_blockmap.m_columns; blockIndex >= thirdStop; blockIndex--) {
+            if ((target = roughBlockCheck(mo, blockIndex, fov))) {
+                return target;
+            }
+        }
+        // Trace the final block section (left edge)
+        for (blockIndex++; blockIndex > finalStop; blockIndex -= m_blockmap.m_columns) {
+            if ((target = roughBlockCheck(mo, blockIndex, fov))) {
+                return target;
+            }
+        }
+    }
+    return nullptr;
 }
 
 }

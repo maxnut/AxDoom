@@ -7,7 +7,7 @@ public:
     virtual const char* getName() = 0;
     virtual int init(int sampleRate) = 0;
     virtual void shutdown() = 0;
-    virtual void setVolume(int volume) = 0;
+    virtual void setVolume(float volume) = 0;
     virtual void pause() = 0;
     virtual void resume() = 0;
     virtual bool registerSong(const void* data, unsigned length) = 0;

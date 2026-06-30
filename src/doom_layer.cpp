@@ -2,6 +2,7 @@
 #include "doom/angle.hpp"
 #include "doom/defs.hpp"
 #include "doom/sounds.hpp"
+#include "doom/type.hpp"
 #include "engine/core/app.hpp"
 #include "engine/core/input.hpp"
 #include "engine/core/window.hpp"
@@ -28,13 +29,17 @@ void DoomLayer::onInit() {
         App::get()->getWindow()->setFullscreen(m_settingsManager.get<bool>("display.fullscreen"));
     });
     App::get()->getWindow()->setFullscreen(m_settingsManager.get<bool>("display.fullscreen", false));
-    App::get()->getWindow()->setResolution({100,100});
-
-    m_musicManager.emplace(std::span<MusicInfo>(g_doomMusic, DOOM_NUMMUSIC), m_settingsManager);
 
     m_game = std::make_unique<DoomGame>(m_settingsManager);
-    m_game->m_compLevel = (CompLevel)m_args.complevel;
-    m_game->m_skillInfo = m_game->m_skillInfos[m_args.skill];
+    if (m_args.complevel)
+        m_game->m_compLevel = (CompLevel)m_args.complevel.value();
+    if (m_args.skill)
+        m_game->m_skillInfo = m_game->m_skillInfos[m_args.skill.value()];
+
+    if(auto opt = WadManager::get()->getWadCompLevel()) {
+        m_game->m_compLevel = opt.value();
+    }
+    m_musicManager.emplace(std::span<MusicInfo>(m_game->m_music), m_settingsManager);
 
     if (!m_args.demos.empty()) {
         m_game->m_demoManager.loadDemo(m_args.demos.back());
@@ -315,8 +320,8 @@ void DoomLayer::settingsGui() {
 
     if (ImGui::BeginTabBar("settings_tabs")) {
         if (ImGui::BeginTabItem("Audio")) {
-            int music = m_settingsManager.get<int>("music.volume", 8);
-            if (ImGui::SliderInt("Music Volume", &music, 0, 8)) {
+            float music = m_settingsManager.get<float>("music.volume", 8);
+            if (ImGui::SliderFloat("Music Volume", &music, 0, 8)) {
                 m_settingsManager.set("music.volume", music);
             }
 
@@ -347,7 +352,7 @@ void DoomLayer::settingsGui() {
 
         if (ImGui::BeginTabItem("Display")) {
             bool fullscreen = m_settingsManager.get<bool>("display.fullscreen", false);
-            if(ImGui::Checkbox("Fullscreen", &fullscreen)) {
+            if (ImGui::Checkbox("Fullscreen", &fullscreen)) {
                 m_settingsManager.set("display.fullscreen", fullscreen);
             }
             ImGui::EndTabItem();

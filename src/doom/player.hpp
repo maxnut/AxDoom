@@ -8,51 +8,44 @@
 
 namespace doom {
 
-constexpr int FF_FULLBRIGHT = 0x8000;  /* flag in thing->frame */
+constexpr int FF_FULLBRIGHT = 0x8000; /* flag in thing->frame */
 constexpr int FF_FRAMEMASK = 0x7fff;
 
-enum PsprNum
-{
-  ps_weapon,
-  ps_flash,
-  NUMPSPRITES
+enum PsprNum { ps_weapon, ps_flash, NUMPSPRITES };
+
+struct PspDef {
+    State* state = nullptr; /* a NULL state means not active */
+    int tics = 0;
+    Fixed sx = 0;
+    Fixed sy = 0;
 };
 
-struct PspDef
-{
-  State *state = nullptr;       /* a NULL state means not active */
-  int     tics = 0;
-  Fixed sx = 0;
-  Fixed sy = 0;
-};
-
-enum
-{
+enum {
     CENTERWEAPON_OFF,
     CENTERWEAPON_HOR,
     CENTERWEAPON_HORVER,
     CENTERWEAPON_BOB,
     NUM_CENTERWEAPON,
 };
-    
+
 //
 // Player states.
 //
 enum PlayerState {
-  // Playing or camping.
-  PST_LIVE,
-  // Dead on the ground, view follows killer.
-  PST_DEAD,
-  // Ready to restart/respawn???
-  PST_REBORN
+    // Playing or camping.
+    PST_LIVE,
+    // Dead on the ground, view follows killer.
+    PST_DEAD,
+    // Ready to restart/respawn???
+    PST_REBORN
 
 };
 
-constexpr int CF_NOCLIP        = 0x01; // no clipping
-constexpr int CF_GODMODE       = 0x02; // immune to damage
+constexpr int CF_NOCLIP = 0x01; // no clipping
+constexpr int CF_GODMODE = 0x02; // immune to damage
 constexpr int CF_INFINITE_AMMO = 0x04; // infinite ammo
-constexpr int CF_NOTARGET      = 0x08; // monsters don't target
-constexpr int CF_FLY           = 0x10; // flying player
+constexpr int CF_NOTARGET = 0x08; // monsters don't target
+constexpr int CF_FLY = 0x10; // flying player
 
 // heretic
 struct Inventory {
@@ -119,13 +112,15 @@ constexpr int NUMINVENTORYSLOTS = HEXEN_NUMARTIFACTS;
 struct Aim {
     Angle m_angle = 0;
     Fixed m_slope = 0;
-    Fixed m_zOffset = 0;  
+    Fixed m_zOffset = 0;
 };
 
 class Player : public Mobj {
 public:
-    Player(Game* game) : Mobj(game) {}
-    Player(Player* reborn) : Mobj(*reborn) {}
+    Player(Game* game)
+        : Mobj(game) {}
+    Player(Player* reborn)
+        : Mobj(*reborn) {}
 
     void playerThink(); // separate function because it needs to run before any thinker
     void deathThink();
@@ -195,93 +190,101 @@ public:
     PSP_FN(fireBFG);
     PSP_FN(saw);
     PSP_FN(firePlasma);
-    PSP_FN(bfgSpray);
     PSP_FN(punch);
     PSP_FN(openShotgun2);
     PSP_FN(loadShotgun2);
     PSP_FN(closeShotgun2);
     PSP_FN(bfgSound);
     PSP_FN(fireOldBFG);
+    PSP_FN(weaponProjectile);
+    PSP_FN(weaponBulletAttack);
+    PSP_FN(weaponMeleeAttack);
+    PSP_FN(weaponSound);
+    PSP_FN(weaponAlert);
+    PSP_FN(weaponJump);
+    PSP_FN(consumeAmmo);
+    PSP_FN(checkAmmo);
+    PSP_FN(refireTo);
+    PSP_FN(gunFlashTo);
 
 #undef PSP_FN
 
 public:
-
-    PlayerState       playerstate = PST_REBORN;
-    TicCmd            cmd;
+    PlayerState playerstate = PST_REBORN;
+    TicCmd cmd;
 
     // Determine POV,
     //  including viewpoint bobbing during movement.
     // Focal origin above r.z
-    Fixed             viewz = 0;
+    Fixed viewz = 0;
     // Base height above floor for viewz.
-    Fixed             viewheight = 0;
+    Fixed viewheight = 0;
     // Bob/squat speed.
-    Fixed             deltaviewheight = 0;
+    Fixed deltaviewheight = 0;
     // bounded/scaled total momentum.
-    Fixed             m_bob = 0;
+    Fixed m_bob = 0;
 
     // This is only used between levels,
     // mo->health is used during levels.
-    int                 playerHealth = 0;
-    int                 armorpoints[NUMARMOR] = {0};
+    int playerHealth = 0;
+    int armorpoints[NUMARMOR] = {0};
     // Armor type is 0-2.
-    int                 armortype = 0;
+    int armortype = 0;
 
     // Power ups. invinc and invis are tic counters.
-    int                 powers[NUMPOWERS] = {0};
-    bool           cards[NUMCARDS] = {0};
-    bool           backpack = 0;
+    int powers[NUMPOWERS] = {0};
+    bool cards[NUMCARDS] = {0};
+    bool backpack = 0;
 
     // Frags, kills of other players.
-    std::array<int, MAX_MAXPLAYERS>                 frags = {0};
-    WeaponType        readyweapon;
+    std::array<int, MAX_MAXPLAYERS> frags = {0};
+    WeaponType readyweapon;
 
     // Is wp_nochange if not changing.
-    WeaponType        pendingweapon;
+    WeaponType pendingweapon;
 
-    bool           weaponowned[NUMWEAPONS] = {0};
-    int                 ammo[NUMAMMO] = {0};
-    int                 maxammo[NUMAMMO] = {0};
+    bool weaponowned[NUMWEAPONS] = {0};
+    int ammo[NUMAMMO] = {0};
+    int maxammo[NUMAMMO] = {0};
 
     // True if button down last tic.
-    int                 attackdown = 0;
-    int                 usedown = 0;
+    int attackdown = 0;
+    int usedown = 0;
 
     // See CF flags above.
-    int                 cheats = 0;
+    int cheats = 0;
 
     // Refired shots are less accurate.
-    int                 refire = 0;
+    int refire = 0;
 
     // For intermission stats.
-    int                 killcount = 0;
-    int                 itemcount = 0;
-    int                 secretcount = 0;
+    int killcount = 0;
+    int itemcount = 0;
+    int secretcount = 0;
 
     // For screen flashing (red or bright).
-    int                 damagecount = 0;
-    int                 bonuscount = 0;
+    int damagecount = 0;
+    int bonuscount = 0;
 
     // Who did damage (NULL for floors/ceilings).
-    std::shared_ptr<Mobj>             attacker = nullptr;
+    std::shared_ptr<Mobj> attacker = nullptr;
 
     // So gun flashes light up areas.
-    int                 extralight = 0;
+    int extralight = 0;
 
     // Current PLAYPAL, ???
     //  can be set to REDCOLORMAP for pain, etc.
-    int                 fixedcolormap = 0;
+    int fixedcolormap = 0;
 
     // Player skin colorshift,
     //  0-3 for which color to draw player.
-    int                 colormap = 0;
+    int colormap = 0;
 
     // Overlay view sprites (gun, etc).
     std::array<PspDef, NUMPSPRITES> psprites;
 
     // True if secret level has been done.
-    bool           didsecret = 0;
+    bool didsecret = 0;
 
     // e6y
     // All non original (new) fields of player_t struct are moved to bottom
@@ -292,10 +295,10 @@ public:
     * This only represents the thrust that the player applies himself.
     * This avoids anomolies with such things as Boom ice and conveyors.
     */
-    Fixed            playerMomx = 0, playerMomy = 0;      // killough 10/98
+    Fixed playerMomx = 0, playerMomy = 0; // killough 10/98
 
     //e6y
-    int                 maxkilldiscount = 0;
+    int maxkilldiscount = 0;
 
     Fixed prev_viewz = 0;
     Angle prev_viewangle = 0;
@@ -309,22 +312,22 @@ public:
     ArtifactType readyArtifact;
     int artifactCount = 0;
     int inventorySlotNum = 0;
-    int flamecount = 0;             // for flame thrower duration
-    int chickenTics = 0;            // player is a chicken if > 0
-    int chickenPeck = 0;            // chicken peck countdown
-    std::shared_ptr<Mobj> rain1 = nullptr;              // active rain maker 1
-    std::shared_ptr<Mobj> rain2 = nullptr;              // active rain maker 2
+    int flamecount = 0; // for flame thrower duration
+    int chickenTics = 0; // player is a chicken if > 0
+    int chickenPeck = 0; // chicken peck countdown
+    std::shared_ptr<Mobj> rain1 = nullptr; // active rain maker 1
+    std::shared_ptr<Mobj> rain2 = nullptr; // active rain maker 2
 
     // hexen
-    PlayerClassType pclass = PCLASS_NULL;            // player class type
-    int morphTics = 0;              // player is a pig if > 0
-    int pieces = 0;                 // Fourth Weapon pieces
-    int ravenkeys = 0;              // Track statusbar keys
+    PlayerClassType pclass = PCLASS_NULL; // player class type
+    int morphTics = 0; // player is a pig if > 0
+    int pieces = 0; // Fourth Weapon pieces
+    int ravenkeys = 0; // Track statusbar keys
     short yellowMessage = 0;
-    int poisoncount = 0;            // screen flash for poison damage
-    std::shared_ptr<Mobj> poisoner = nullptr;           // NULL for non-player mobjs
-    unsigned int jumpTics = 0;      // delay the next jump for a moment
-    unsigned int worldTimer = 0;    // total time the player's been playing
+    int poisoncount = 0; // screen flash for poison damage
+    std::shared_ptr<Mobj> poisoner = nullptr; // NULL for non-player mobjs
+    unsigned int jumpTics = 0; // delay the next jump for a moment
+    unsigned int worldTimer = 0; // total time the player's been playing
 
     // zdoom
     int hazardcount = 0;

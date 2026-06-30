@@ -448,7 +448,7 @@ std::array<State, DOOM_NUMSTATES> g_doomStates = {
     {SPR_FATT, 16, 6, NULL, S_FATT_DIE8, 0, 0}, // S_FATT_DIE7
     {SPR_FATT, 17, 6, NULL, S_FATT_DIE9, 0, 0}, // S_FATT_DIE8
     {SPR_FATT, 18, 6, NULL, S_FATT_DIE10, 0, 0}, // S_FATT_DIE9
-    {SPR_FATT, 19, -1, /*A_BossDeath*/ nullptr, S_NULL, 0, 0}, // S_FATT_DIE10
+    {SPR_FATT, 19, -1, StateFn{.mobjFn=Mobj::bossDeath}, S_NULL, 0, 0}, // S_FATT_DIE10
     {SPR_FATT, 17, 5, NULL, S_FATT_RAISE2, 0, 0}, // S_FATT_RAISE1
     {SPR_FATT, 16, 5, NULL, S_FATT_RAISE3, 0, 0}, // S_FATT_RAISE2
     {SPR_FATT, 15, 5, NULL, S_FATT_RAISE4, 0, 0}, // S_FATT_RAISE3
@@ -599,7 +599,7 @@ std::array<State, DOOM_NUMSTATES> g_doomStates = {
     {SPR_BOSS, 11, 8, StateFn{.mobjFn = Mobj::fall}, S_BOSS_DIE5, 0, 0}, // S_BOSS_DIE4
     {SPR_BOSS, 12, 8, NULL, S_BOSS_DIE6, 0, 0}, // S_BOSS_DIE5
     {SPR_BOSS, 13, 8, NULL, S_BOSS_DIE7, 0, 0}, // S_BOSS_DIE6
-    {SPR_BOSS, 14, -1, /*A_BossDeath*/ nullptr, S_NULL, 0, 0}, // S_BOSS_DIE7
+    {SPR_BOSS, 14, -1, StateFn{.mobjFn=Mobj::bossDeath}, S_NULL, 0, 0}, // S_BOSS_DIE7
     {SPR_BOSS, 14, 8, NULL, S_BOSS_RAISE2, 0, 0}, // S_BOSS_RAISE1
     {SPR_BOSS, 13, 8, NULL, S_BOSS_RAISE3, 0, 0}, // S_BOSS_RAISE2
     {SPR_BOSS, 12, 8, NULL, S_BOSS_RAISE4, 0, 0}, // S_BOSS_RAISE3
@@ -682,7 +682,7 @@ std::array<State, DOOM_NUMSTATES> g_doomStates = {
     {SPR_SPID, 16, 10, NULL, S_SPID_DIE9, 0, 0}, // S_SPID_DIE8
     {SPR_SPID, 17, 10, NULL, S_SPID_DIE10, 0, 0}, // S_SPID_DIE9
     {SPR_SPID, 18, 30, NULL, S_SPID_DIE11, 0, 0}, // S_SPID_DIE10
-    {SPR_SPID, 18, -1, /*A_BossDeath*/ nullptr, S_NULL, 0, 0}, // S_SPID_DIE11
+    {SPR_SPID, 18, -1, StateFn{.mobjFn=Mobj::bossDeath}, S_NULL, 0, 0}, // S_SPID_DIE11
     {SPR_BSPI, 0, 10, StateFn{.mobjFn=Mobj::look}, S_BSPI_STND2, 0, 0}, // S_BSPI_STND
     {SPR_BSPI, 1, 10, StateFn{.mobjFn=Mobj::look}, S_BSPI_STND, 0, 0}, // S_BSPI_STND2
     {SPR_BSPI, 0, 20, NULL, S_BSPI_RUN1, 0, 0}, // S_BSPI_SIGHT
@@ -710,7 +710,7 @@ std::array<State, DOOM_NUMSTATES> g_doomStates = {
     {SPR_BSPI, 12, 7, NULL, S_BSPI_DIE5, 0, 0}, // S_BSPI_DIE4
     {SPR_BSPI, 13, 7, NULL, S_BSPI_DIE6, 0, 0}, // S_BSPI_DIE5
     {SPR_BSPI, 14, 7, NULL, S_BSPI_DIE7, 0, 0}, // S_BSPI_DIE6
-    {SPR_BSPI, 15, -1, /*A_BossDeath*/ nullptr, S_NULL, 0, 0}, // S_BSPI_DIE7
+    {SPR_BSPI, 15, -1, StateFn{.mobjFn=Mobj::bossDeath}, S_NULL, 0, 0}, // S_BSPI_DIE7
     {SPR_BSPI, 15, 5, NULL, S_BSPI_RAISE2, 0, 0}, // S_BSPI_RAISE1
     {SPR_BSPI, 14, 5, NULL, S_BSPI_RAISE3, 0, 0}, // S_BSPI_RAISE2
     {SPR_BSPI, 13, 5, NULL, S_BSPI_RAISE4, 0, 0}, // S_BSPI_RAISE3
@@ -751,7 +751,7 @@ std::array<State, DOOM_NUMSTATES> g_doomStates = {
     {SPR_CYBR, 13, 10, NULL, S_CYBER_DIE8, 0, 0}, // S_CYBER_DIE7
     {SPR_CYBR, 14, 10, NULL, S_CYBER_DIE9, 0, 0}, // S_CYBER_DIE8
     {SPR_CYBR, 15, 30, NULL, S_CYBER_DIE10, 0, 0}, // S_CYBER_DIE9
-    {SPR_CYBR, 15, -1, /*A_BossDeath*/ nullptr, S_NULL, 0, 0}, // S_CYBER_DIE10
+    {SPR_CYBR, 15, -1, StateFn{.mobjFn=Mobj::bossDeath}, S_NULL, 0, 0}, // S_CYBER_DIE10
     {SPR_PAIN, 0, 10, StateFn{.mobjFn=Mobj::look}, S_PAIN_STND, 0, 0}, // S_PAIN_STND
     {SPR_PAIN, 0, 3, StateFn{.mobjFn=Mobj::chase}, S_PAIN_RUN2, 0, 0}, // S_PAIN_RUN1
     {SPR_PAIN, 0, 3, StateFn{.mobjFn=Mobj::chase}, S_PAIN_RUN3, 0, 0}, // S_PAIN_RUN2
@@ -830,18 +830,18 @@ std::array<State, DOOM_NUMSTATES> g_doomStates = {
     {SPR_KEEN, 12, 4, NULL, S_KEENPAIN2, 0, 0}, // S_KEENPAIN
     {SPR_KEEN, 12, 8, StateFn{.mobjFn=Mobj::pain}, S_KEENSTND, 0, 0}, // S_KEENPAIN2
     {SPR_BBRN, 0, -1, NULL, S_NULL, 0, 0}, // S_BRAIN
-    {SPR_BBRN, 1, 36, /*A_BrainPain*/ nullptr, S_BRAIN, 0, 0}, // S_BRAIN_PAIN
-    {SPR_BBRN, 0, 100, /*A_BrainScream*/ nullptr, S_BRAIN_DIE2, 0, 0}, // S_BRAIN_DIE1
+    {SPR_BBRN, 1, 36, StateFn{.mobjFn=Mobj::brainPain}, S_BRAIN, 0, 0}, // S_BRAIN_PAIN
+    {SPR_BBRN, 0, 100, StateFn{.mobjFn=Mobj::brainScream}, S_BRAIN_DIE2, 0, 0}, // S_BRAIN_DIE1
     {SPR_BBRN, 0, 10, NULL, S_BRAIN_DIE3, 0, 0}, // S_BRAIN_DIE2
     {SPR_BBRN, 0, 10, NULL, S_BRAIN_DIE4, 0, 0}, // S_BRAIN_DIE3
-    {SPR_BBRN, 0, -1, /*A_BrainDie*/ nullptr, S_NULL, 0, 0}, // S_BRAIN_DIE4
+    {SPR_BBRN, 0, -1, StateFn{.mobjFn=Mobj::brainDie}, S_NULL, 0, 0}, // S_BRAIN_DIE4
     {SPR_SSWV, 0, 10, StateFn{.mobjFn=Mobj::look}, S_BRAINEYE, 0, 0}, // S_BRAINEYE
-    {SPR_SSWV, 0, 181, /*A_BrainAwake*/ nullptr, S_BRAINEYE1, 0, 0}, // S_BRAINEYESEE
-    {SPR_SSWV, 0, 150, /*A_BrainSpit*/ nullptr, S_BRAINEYE1, 0, 0}, // S_BRAINEYE1
-    {SPR_BOSF, 32768, 3, /*A_SpawnSound*/ nullptr, S_SPAWN2, 0, 0}, // S_SPAWN1
-    {SPR_BOSF, 32769, 3, /*A_SpawnFly*/ nullptr, S_SPAWN3, 0, 0}, // S_SPAWN2
-    {SPR_BOSF, 32770, 3, /*A_SpawnFly*/ nullptr, S_SPAWN4, 0, 0}, // S_SPAWN3
-    {SPR_BOSF, 32771, 3, /*A_SpawnFly*/ nullptr, S_SPAWN1, 0, 0}, // S_SPAWN4
+    {SPR_SSWV, 0, 181, StateFn{.mobjFn=Mobj::brainAwake}, S_BRAINEYE1, 0, 0}, // S_BRAINEYESEE
+    {SPR_SSWV, 0, 150, StateFn{.mobjFn=Mobj::brainSpit}, S_BRAINEYE1, 0, 0}, // S_BRAINEYE1
+    {SPR_BOSF, 32768, 3, StateFn{.mobjFn=Mobj::spawnSound}, S_SPAWN2, 0, 0}, // S_SPAWN1
+    {SPR_BOSF, 32769, 3, StateFn{.mobjFn=Mobj::spawnFly}, S_SPAWN3, 0, 0}, // S_SPAWN2
+    {SPR_BOSF, 32770, 3, StateFn{.mobjFn=Mobj::spawnFly}, S_SPAWN4, 0, 0}, // S_SPAWN3
+    {SPR_BOSF, 32771, 3, StateFn{.mobjFn=Mobj::spawnFly}, S_SPAWN1, 0, 0}, // S_SPAWN4
     {SPR_FIRE, 32768, 4, StateFn{.mobjFn=Mobj::fire}, S_SPAWNFIRE2, 0, 0}, // S_SPAWNFIRE1
     {SPR_FIRE, 32769, 4, StateFn{.mobjFn=Mobj::fire}, S_SPAWNFIRE3, 0, 0}, // S_SPAWNFIRE2
     {SPR_FIRE, 32770, 4, StateFn{.mobjFn=Mobj::fire}, S_SPAWNFIRE4, 0, 0}, // S_SPAWNFIRE3
@@ -852,7 +852,7 @@ std::array<State, DOOM_NUMSTATES> g_doomStates = {
     {SPR_FIRE, 32775, 4, StateFn{.mobjFn=Mobj::fire}, S_NULL, 0, 0}, // S_SPAWNFIRE8
     {SPR_MISL, 32769, 10, NULL, S_BRAINEXPLODE2, 0, 0}, // S_BRAINEXPLODE1
     {SPR_MISL, 32770, 10, NULL, S_BRAINEXPLODE3, 0, 0}, // S_BRAINEXPLODE2
-    {SPR_MISL, 32771, 10, /*A_BrainExplode*/ nullptr, S_NULL, 0, 0}, // S_BRAINEXPLODE3
+    {SPR_MISL, 32771, 10, StateFn{.mobjFn=Mobj::brainExplode}, S_NULL, 0, 0}, // S_BRAINEXPLODE3
     {SPR_ARM1, 0, 6, NULL, S_ARM1A, 0, 0}, // S_ARM1
     {SPR_ARM1, 32769, 7, NULL, S_ARM1, 0, 0}, // S_ARM1A
     {SPR_ARM2, 0, 6, NULL, S_ARM2A, 0, 0}, // S_ARM2
@@ -5058,7 +5058,7 @@ std::array<DoomMobjInfo, DOOM_NUMMOBJTYPES> g_doomMobjInfo = {
 
 };
 
-std::array<const char*, DOOM_NUMSPRITES> g_doomSpritenames = {
+std::array<std::string, DOOM_NUMSPRITES> g_doomSpritenames = {
     "TROO",
     "SHTG",
     "PUNG",

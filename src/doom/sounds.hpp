@@ -876,8 +876,8 @@ enum SfxEnum {
 };
 
 struct SfxInfo {
-    const char* name;
-    int priority;
+    std::string name;
+    int priority = 127;
     SfxInfo* link;
     int pitch;
 	SoundEntry data;
@@ -900,7 +900,7 @@ public:
 };
 
 struct MusicInfo {
-    const char* name;
+    std::string name;
     std::vector<char> data;
 };
 

@@ -4744,7 +4744,7 @@ int PlayManager::teleportToDestination(Mobj* destination, Linedef* line, Mobj* t
 
         /* killough 10/98: kill all bobbing momentum too */
         if (player)
-            player->momx = player->momy = 0;
+            player->playerMomx = player->playerMomy = 0;
     }
 
     if (player) {

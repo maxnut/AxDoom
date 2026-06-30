@@ -4,6 +4,7 @@
 #include "defs.hpp"
 #include "doom/camera.hpp"
 #include "doom/cheats_manager.hpp"
+#include "doom/deh_manager.hpp"
 #include "doom/demo/demo_manager.hpp"
 #include "doom/ticcmd_builder.hpp"
 #include "doom/type.hpp"
@@ -106,6 +107,7 @@ public:
     void startSectorSound(Sector* sector, int sfxId);
     void startVoidSound(int sfxId);
     void startSoundAtVolume(SoundOrigin* origin, int sfxId, int volume);
+    void spawnBrainTargets();
 
     Subsector* pointInSubsector(Fixed x, Fixed y);
     Sector* pointInSector(Fixed x, Fixed y) { return pointInSubsector(x, y)->sector; };
@@ -132,6 +134,7 @@ public:
     Angle pointToAngleEx2(Fixed x1, Fixed y1, Fixed x, Fixed y);
 
     Fixed getTimeFrac(double doomAccumulator);
+    Fixed degToSlope(Fixed a);
 
 private:
     bool isDoomnumAllowed(short type);
@@ -151,19 +154,21 @@ public:
     TicCmdBuilder m_ticCmdBuilder;
     CheatsManager m_cheatsManager{this};
     DemoManager m_demoManager{this};
+    DehManager m_dehManager{this};
     std::unique_ptr<MapFormat> m_mapFormat = nullptr;
     std::vector<std::shared_ptr<Mobj>> m_mobjList;
+    std::vector<Mobj*> m_brainTargets;
 
     std::vector<SpriteDef> m_spriteDefs;
     std::vector<MobjInfo> m_mobjInfo;
     std::vector<LumpTexture> m_switchList;
     int m_mobjTypeZero;
-    std::span<State> m_states;
-    std::span<const char*> m_spritenames;
+    std::vector<State> m_states;
+    std::vector<std::string> m_spritenames;
     std::span<WeaponInfo> m_weaponInfo;
     std::span<SkillInfo> m_skillInfos;
-    std::span<SfxInfo> m_sfx;
-    std::span<MusicInfo> m_music;
+    std::vector<SfxInfo> m_sfx;
+    std::vector<MusicInfo> m_music;
     GameType m_gameType = GameType::Doom;
     std::array<PlayerInfo, MAX_MAXPLAYERS> m_playerInfo;
     std::array<std::array<Thing, MAX_PLAYER_STARTS>, MAX_MAXPLAYERS> m_playerStarts;
@@ -221,8 +226,6 @@ public:
     int m_helperThing = -1; // TODO dehacked
     int m_distFriend = 128;
     int m_fuzzyAimShift = 0;
-    int m_episode = 1;
-    int m_mapNum = 1;
     int m_thrustFactor;
     int m_bloodSplatterShift;
     int m_bloodSplatterWeight;
@@ -330,8 +333,12 @@ public:
         {0x00000000, 0x02050102, 0, dsda_arg_apply_mbf_codepointers_to_any_complevel},
         {0x00000000, 0x02050104, 0, dsda_arg_reset_monsterspawner_params_after_loading},
     };
+    struct Brain {         /* killough 3/26/98: global state of boss brain */
+        int easy = 0, targeton = 0;
+    } m_brain;
 
     Mobj* m_missileMobj = nullptr;
+    Fixed m_bulletSlope = 0;
 
 private:
     std::unordered_map<std::string, int> m_terrainTypes;
