@@ -740,9 +740,8 @@ uint64_t DehManager::stringToFlags(std::string_view sv, const FlagMap& map) {
             sv.remove_prefix(pos + 1);
         }
 
-        if (auto it = map.find(sv); it != map.end()) {
+        if (auto it = map.find(token); it != map.end()) {
             value |= it->second;
-            break;
         }
     }
 
@@ -1036,9 +1035,8 @@ void DehManager::procFrame(std::istream& stream, std::string_view line) {
                         strval.remove_prefix(pos + 1);
                     }
 
-                    if (auto it = deh_stateflags_mbf21.find(strval); it != deh_stateflags_mbf21.end()) {
+                    if (auto it = deh_stateflags_mbf21.find(token); it != deh_stateflags_mbf21.end()) {
                         value |= it->second;
-                        break;
                     }
                 }
             }
@@ -1221,9 +1219,8 @@ void DehManager::procWeapon(std::istream& stream, std::string_view line) {
                         strval.remove_prefix(pos + 1);
                     }
 
-                    if (auto it = deh_weaponflags_mbf21.find(strval); it != deh_weaponflags_mbf21.end()) {
+                    if (auto it = deh_weaponflags_mbf21.find(token); it != deh_weaponflags_mbf21.end()) {
                         value |= it->second;
-                        break;
                     }
                 }
             }
