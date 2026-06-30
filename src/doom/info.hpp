@@ -6469,97 +6469,97 @@ enum SplashGroup {
 };
 
 struct DoomMobjInfo {
-    int m_doomednum;
-    int m_spawnstate;
-    int m_spawnhealth;
-    int m_seestate;
-    int m_seesound;
-    int m_reactiontime;
-    int m_attacksound;
-    int m_painstate;
-    int m_painchance;
-    int m_painsound;
-    int m_meleestate;
-    int m_missilestate;
-    int m_deathstate;
-    int m_xdeathstate;
-    int m_deathsound;
-    int m_speed;
-    int m_radius;
-    int m_height;
-    int m_mass;
-    int m_damage;
-    int m_activesound;
-    uint64_t m_flags;
-    int m_raisestate;
-    MobjType m_droppeditem;
+    int m_doomednum = 0;
+    int m_spawnstate = 0;
+    int m_spawnhealth = 0;
+    int m_seestate = 0;
+    int m_seesound = 0;
+    int m_reactiontime = 0;
+    int m_attacksound = 0;
+    int m_painstate = 0;
+    int m_painchance = 0;
+    int m_painsound = 0;
+    int m_meleestate = 0;
+    int m_missilestate = 0;
+    int m_deathstate = 0;
+    int m_xdeathstate = 0;
+    int m_deathsound = 0;
+    int m_speed = 0;
+    int m_radius = 0;
+    int m_height = 0;
+    int m_mass = 0;
+    int m_damage = 0;
+    int m_activesound = 0;
+    uint64_t m_flags = 0;
+    int m_raisestate = 0;
+    MobjType m_droppeditem = MT_NULL;
 };
 
 struct MobjInfo {
 	MobjInfo() = default;
 	MobjInfo(const DoomMobjInfo& doomMobjInfo);
 
-    int m_doomednum;    /* Thing number used in id's editor, and now
+    int m_doomednum = 0;    /* Thing number used in id's editor, and now
         probably by every other editor too */
-    int m_spawnstate;   /* The state (frame) index when this Thing is
+    int m_spawnstate = 0;   /* The state (frame) index when this Thing is
             first created */
-    int m_spawnhealth;  /* The initial hit points for this Thing */
-    int m_seestate;     /* The state when it sees you or wakes up */
-    int m_seesound;     /* The sound it makes when waking */
-    int m_reactiontime; /* How many tics it waits after it wakes up
+    int m_spawnhealth = 0;  /* The initial hit points for this Thing */
+    int m_seestate = 0;     /* The state when it sees you or wakes up */
+    int m_seesound = 0;     /* The sound it makes when waking */
+    int m_reactiontime = 0; /* How many tics it waits after it wakes up
             before it will start to attack, in normal
             skills (halved for nightmare) */
-    int m_attacksound;  /* The sound it makes when it attacks */
-    int m_painstate;    /* The state to indicate pain */
-    int m_painchance;   /* A number that is checked against a random
+    int m_attacksound = 0;  /* The sound it makes when it attacks */
+    int m_painstate = 0;    /* The state to indicate pain */
+    int m_painchance = 0;   /* A number that is checked against a random
             number 0-255 to see if the Thing is supposed
             to go to its painstate or not.  Note this
             has absolutely nothing to do with the chance
             it will get hurt, just the chance of it
             reacting visibly. */
-    int m_painsound;    /* The sound it emits when it feels pain */
-    int m_meleestate;   /* Melee==close attack */
-    int m_missilestate; /* What states to use when it's in the air, if
+    int m_painsound = 0;    /* The sound it emits when it feels pain */
+    int m_meleestate = 0;   /* Melee==close attack */
+    int m_missilestate = 0; /* What states to use when it's in the air, if
             in fact it is ever used as a missile */
-    int m_deathstate;   /* What state begins the death sequence */
-    int m_xdeathstate;  /* What state begins the horrible death sequence
+    int m_deathstate = 0;   /* What state begins the death sequence */
+    int m_xdeathstate = 0;  /* What state begins the horrible death sequence
             like when a rocket takes out a trooper */
-    int m_deathsound;   /* The death sound.  See also A_Scream() in
+    int m_deathsound = 0;   /* The death sound.  See also A_Scream() in
             p_enemy.c for some tweaking that goes on
             for certain monsters */
-    int m_speed;        /* How fast it moves.  Too fast and it can miss
+    int m_speed = 0;        /* How fast it moves.  Too fast and it can miss
             collision logic. */
-    int m_radius;       /* An often incorrect radius */
-    int m_height;       /* An often incorrect height, used only to see
+    int m_radius = 0;       /* An often incorrect radius */
+    int m_height = 0;       /* An often incorrect height, used only to see
             if a monster can enter a sector */
-    int m_mass;         /* How much an impact will move it.  Cacodemons
+    int m_mass = 0;         /* How much an impact will move it.  Cacodemons
             seem to retreat when shot because they have
             very little mass and are moved by impact */
-    int m_damage;       /* If this is a missile, how much does it hurt? */
-    int m_activesound;  /* What sound it makes wandering around, once
+    int m_damage = 0;       /* If this is a missile, how much does it hurt? */
+    int m_activesound = 0;  /* What sound it makes wandering around, once
             in a while.  Chance is 3/256 it will. */
-    uint64_t m_flags;  /* Bit masks for lots of things.  See p_mobj.h */
+    uint64_t m_flags = 0;  /* Bit masks for lots of things.  See p_mobj.h */
 
     // not in heretic
-    int m_raisestate;   /* The first state for an Archvile or respawn
+    int m_raisestate = 0;   /* The first state for an Archvile or respawn
             resurrection.  Zero means it won't come
             back to life. */
     MobjType m_droppeditem = MT_NULL; /* ferk: Mobj to drop after death */
 
     // heretic
-    int m_crashstate;
-    uint64_t m_flags2;
+    int m_crashstate = 0;
+    uint64_t m_flags2 = 0;
 
     // mbf21
     int m_infighting_group = IG_DEFAULT;
     int m_projectile_group = PG_DEFAULT;
     int m_splash_group = SG_DEFAULT;
-    int m_ripsound;
+    int m_ripsound = 0;
     int m_altspeed = -1;
     int m_meleerange = MELEERANGE;
 
     // misc
-    int m_bloodcolor;
+    int m_bloodcolor = 0;
     int m_visibility = VF_DOOM;
 };
 

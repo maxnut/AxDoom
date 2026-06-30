@@ -21,7 +21,6 @@ struct DoomRenderContext {
 class DoomForwardPass {
 public:
     DoomForwardPass(const std::vector<doom::Mobj*>& mobjs, doom::Game* game, Buffer sceneConstants, Buffer sectorBuffer, Buffer sidedefBuffer);
-    ~DoomForwardPass();
 
     void draw(const DoomRenderContext& ctx);
     void resize(glm::vec2 resolution);

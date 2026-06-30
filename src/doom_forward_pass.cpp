@@ -54,11 +54,6 @@ DoomForwardPass::DoomForwardPass(
     };
 }
 
-DoomForwardPass::~DoomForwardPass() {
-    m_game->m_addMobjCallback = nullptr;
-    m_game->m_removeMobjCallback = nullptr;
-}
-
 // DWF 2012-05-10
 // Euclid's algorithm to find the greatest common divisor.
 static uint32_t gcd(uint32_t n, uint32_t d) {
