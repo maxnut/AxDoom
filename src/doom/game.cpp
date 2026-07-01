@@ -200,6 +200,8 @@ DoomGame::DoomGame(SettingsManager& settings)
         m_dehManager.processDehacked(ss, true);
     }
 
+    m_dehManager.postProcessDehacked();
+
     initSpriteDefs();
     initSounds();
 }

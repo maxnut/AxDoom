@@ -30,6 +30,7 @@ public:
 
     void processDehacked(std::istream& stream, bool isLump);
     void applyCompatibility();
+    void postProcessDehacked();
 
 private:
     std::string_view trimLeft(std::string_view sv);
@@ -85,7 +86,9 @@ private:
     bool m_noText = false;
     bool m_bfgCellsModified = false;
     bool m_isDehMaxSoul = false, m_isDehMegaHealth = false, m_isDehMaxHealth = false;
+    bool m_processed = false;
     int m_dehMaxSoul = 0, m_dehMegaHealth = 0, m_dehMaxHealth = 0;
+    size_t m_mobjStartIndex = 0;
     Game* m_game = nullptr;
 };
 

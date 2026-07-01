@@ -42,6 +42,8 @@ DehManager::DehManager(Game* game)
 }
 
 void DehManager::processDehacked(std::istream& stream, bool isLump) {
+    m_processed = true;
+
     if (m_dehCodeptr.empty()) {
         m_dehCodeptr.reserve(m_game->m_states.size());
         for (auto& state : m_game->m_states) {
@@ -68,6 +70,10 @@ void DehManager::processDehacked(std::istream& stream, bool isLump) {
         for (auto& name : m_game->m_music) {
             m_dehMusicnames.push_back(name.name);
         }
+    }
+
+    if(m_mobjStartIndex == 0) {
+        m_mobjStartIndex = m_game->m_mobjInfo.size();
     }
 
     auto spos = stream.tellg();
@@ -574,7 +580,7 @@ void DehManager::procThing(std::istream& stream, std::string_view line) {
 }
 
 int DehManager::translateMobjIndex(int index) {
-    if (index >= m_game->m_mobjInfo.size()) {
+    if (index >= m_mobjStartIndex) {
         if (auto it = m_mobjIndexMap.find(index); it != m_mobjIndexMap.end()) {
             return it->second;
         }
@@ -635,7 +641,7 @@ int DehManager::getData(std::string_view in,
                         uint64_t& outValue,
                         std::string_view* outStrvalue) {
     int ret = 1;
-    uint64_t val = 0;
+    int64_t val = 0; // make this signed so from chars doesnt complain about - sign
 
     std::string_view key;
     std::string_view t(in);
@@ -1697,6 +1703,83 @@ int DehManager::getOriginalMusicIndex(std::string_view key) {
     }
 
     return -1;
+}
+
+static DehBexptr s_nullBexptr = {nullptr};
+
+void DehManager::postProcessDehacked() {
+    // sanity-check bfgcells and bfg ammopershot
+    if (m_bfgCellsModified && m_game->m_weaponInfo[wp_bfg].intflags & WIF_ENABLEAPS &&
+        m_game->m_bfgCells != m_game->m_weaponInfo[wp_bfg].ammopershot)
+        abort(); // I_Error("Mismatch between bfgcells and bfg ammo per shot modifications! Check your dehacked.");
+
+    if (m_processed) {
+        for (int i = 0; i < m_game->m_states.size(); i++) {
+            auto& state = m_game->m_states[i];
+            DehBexptr& bexptrMatch = s_nullBexptr;
+
+            for (auto& dehBexptr : deh_bexptrs)
+                if (state.m_action.mobjFn == dehBexptr.second.cptr.mobjFn ||
+                    state.m_action.pspFn == dehBexptr.second.cptr.pspFn) {
+                    bexptrMatch = dehBexptr.second;
+                    break;
+                }
+
+            // ensure states don't use more mbf21 args than their
+            // action pointer expects, for future-proofing's sake
+            int j;
+            for (j = MAXSTATEARGS - 1; j >= bexptrMatch.argcount; j--)
+                if (state.m_args[j] != 0)
+                    abort();
+            // I_Error(
+            //     "Action %s on state %d expects no more than %d nonzero args (%d found). Check your dehacked.",
+            //     bexptrMatch->lookup,
+            //     i,
+            //     bexptrMatch->argcount,
+            //     j + 1);
+
+            // replace unset fields with default values
+            for (; j >= 0; j--)
+                if (!(m_definedCodeptrArgs[i] & (1 << j)))
+                    state.m_args[j] = bexptrMatch.default_args[j];
+
+            // State arguments that refer to thing indices need to be translated
+            if (bexptrMatch.ti_flags) {
+                short args_i;
+                short ti_flags = bexptrMatch.ti_flags;
+
+                if (ti_flags & TI_MISC1)
+                    state.m_misc1 = translateMobjIndex(state.m_misc1);
+
+                if (ti_flags & TI_MISC2)
+                    state.m_misc2 = translateMobjIndex(state.m_misc2);
+
+                ti_flags >>= TI_ARGSSHIFT;
+                for (args_i = 0; args_i < MAXSTATEARGS; ++args_i)
+                    if (ti_flags & (1 << args_i))
+                        state.m_args[args_i] = translateMobjIndex(state.m_args[args_i]);
+            }
+
+            // Flags specifications aren't cross-port consistent -> must translate / mask bits
+            if (bexptrMatch.cptr.mobjFn == Mobj::addFlags || bexptrMatch.cptr.mobjFn == Mobj::removeFlags) {
+                state.m_args[0] = translateBits(state.m_args[0], deh_mobjflags_standard);
+                state.m_args[1] = translateBits(state.m_args[1], deh_mobjflags_mbf21);
+            } else if (bexptrMatch.cptr.mobjFn == Mobj::jumpIfFlagsSet) {
+                state.m_args[1] = translateBits(state.m_args[1], deh_mobjflags_standard);
+                state.m_args[2] = translateBits(state.m_args[2], deh_mobjflags_mbf21);
+            }
+        }
+    }
+
+    m_definedCodeptrArgs.clear();
+    m_dehCodeptr.clear();
+    m_dehSpritenames.clear();
+    m_sprnamesState.clear();
+    m_dehSoundnames.clear();
+    m_sfxState.clear();
+    m_musicState.clear();
+    m_dehMusicnames.clear();
+    m_editedMobjinfoBits.clear();
 }
 
 }
