@@ -57,10 +57,12 @@ std::vector<wad::Map*>& WadManager::getMaps() {
 }
 
 void WadManager::loadMap(wad::Map& map) {
-    if (m_pwads.size() > 0)
-        m_pwads.back().loadMap(map);
-    else
-        m_iwad->loadMap(map);
+    for (wad::Wad* wad : getWadList()) {
+        for (auto& map2 : wad->getMaps()) {
+            if (&map == &map2)
+                wad->loadMap(map);
+        }
+    }
 }
 
 const std::vector<SpriteEntry>& WadManager::getSprites() {
@@ -82,8 +84,8 @@ const std::vector<SpriteEntry>& WadManager::getSprites() {
     static wad::Patch s_tntPatch;
     s_tntEntry.m_name = "TNT1A0";
     std::vector<uint16_t> indices = {0x00};
-    auto texture = App::get()->getAssetManager()->getTexture(
-        (uint8_t*)indices.data(), 1, 1, nvrhi::Format::R16_UINT, 2);
+    auto texture =
+        App::get()->getAssetManager()->getTexture((uint8_t*)indices.data(), 1, 1, nvrhi::Format::R16_UINT, 2);
     sprites["TNT1"] = {&s_tntEntry, &s_tntPatch, texture};
 
     m_cachedSprites.resize(sprites.size());

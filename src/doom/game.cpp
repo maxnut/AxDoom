@@ -194,8 +194,8 @@ DoomGame::DoomGame(SettingsManager& settings)
     reloadDefaults();
 
     for (auto& deh : WadManager::get()->getDehackedLumps()) {
-        std::ofstream orcodio("orcodio.deh");
-        orcodio << deh;
+        // std::ofstream orcodio("orcodio.deh");
+        // orcodio << deh;
         std::stringstream ss(deh);
         m_dehManager.processDehacked(ss, true);
     }
