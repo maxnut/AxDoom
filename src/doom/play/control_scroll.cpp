@@ -62,14 +62,14 @@ void ControlScroll::carry() {
         ? m_game->m_map.m_sectors[sec.heightsec].floorheight
         : Fixed(INT_MIN);
 
-    for (const SecNode& node : sec.m_touchingMobjs) {
-        Mobj* thing = node.m_mobj.get();
+    for (SecNode* node = sec.touching_thinglist; node; node = node->m_snext) {
+        Mobj* thing = node->m_thing;
 
         // Move objects only if on floor or underwater, non-floating, and clipped
         if (!(thing->flags & MF_NOCLIP) &&
             (!(thing->flags & MF_NOGRAVITY || thing->z > height) || thing->z < waterheight)) {
-            thing->momx += vdx;
-            thing->momy += vdy;
+            thing->momx += dx;
+            thing->momy += dy;
             thing->intflags |= MIF_SCROLLING;
         }
     }

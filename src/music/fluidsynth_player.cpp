@@ -194,7 +194,7 @@ int FluidSynthPlayer::init(int samplerate) {
         int lumpnum;
         int checked_file = false;
         bool replaced_soundfont = false;
-        const char* checked_f_font = NULL;
+        const char* checked_f_font = nullptr;
         const char* snd_soundfont;
 
         // lumpnum = W_CheckNumForName("SNDFONT");
@@ -243,13 +243,13 @@ int FluidSynthPlayer::init(int samplerate) {
 void FluidSynthPlayer::shutdown() {
     if (f_syn) {
         delete_fluid_synth(f_syn);
-        f_syn = NULL;
+        f_syn = nullptr;
         f_font = 0;
     }
 
     if (f_set) {
         delete_fluid_settings(f_set);
-        f_set = NULL;
+        f_set = nullptr;
     }
 }
 
@@ -282,11 +282,11 @@ bool FluidSynthPlayer::registerSong(const void* data, unsigned len) {
 void FluidSynthPlayer::unregisterSong() {
     if (events) {
         MIDI_DestroyFlatList(events);
-        events = NULL;
+        events = nullptr;
     }
     if (midifile) {
         MIDI_FreeFile(midifile);
-        midifile = NULL;
+        midifile = nullptr;
     }
 }
 
@@ -328,7 +328,7 @@ void FluidSynthPlayer::writeSamples(short* dest, int nsamp) { // does volume con
     int i;
     float multiplier = 16384.0f / 15.0f * f_volume;
 
-    static float* fbuff = NULL;
+    static float* fbuff = nullptr;
     static int fbuff_siz = 0;
 
     if (nsamp * 2 > fbuff_siz) {

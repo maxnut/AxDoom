@@ -5,13 +5,9 @@
 #include "doom/angle.hpp"
 #include "doom/play/thinker.hpp"
 #include "doom/sounds.hpp"
-#include "engine/render/mesh.hpp"
-#include "engine/render/texture.hpp"
 #include "split.hpp"
 #include "wad/types.hpp"
 #include "wad_manager.hpp"
-#include <list>
-#include <utility>
 
 namespace doom {
 
@@ -72,9 +68,16 @@ class Linedef;
 class Player;
 
 struct SecNode {
-    // Mobj* m_mobj = nullptr;
-    std::shared_ptr<Mobj> m_mobj = nullptr;
-    bool m_visited = false;
+    static SecNode* deleteSecNode(SecNode* node);
+    static void deleteSecNodeList(SecNode* node);
+
+    Sector* m_sector; // a sector containing this object
+    Mobj* m_thing; // this object
+    SecNode* m_tprev; // prev msecnode_t for this thing
+    SecNode* m_tnext; // next msecnode_t for this thing
+    SecNode* m_sprev; // prev msecnode_t for this sector
+    SecNode* m_snext; // next msecnode_t for this sector
+    bool visited; // killough 4/4/98, 4/7/98: used in search algorithms
 };
 
 struct Sector {
@@ -103,7 +106,7 @@ struct Sector {
     int validcount = 0; // if == validcount, already checked
     // Needed by GL path to register flats in sector for rendering only once
     //   int gl_validcount;
-    std::list<Mobj*> m_mobjs;
+    Mobj* thinglist = nullptr;
 
     /* killough 8/28/98: friction is a sector property, not an mobj property.
     * these fields used to be in mobj_t, but presented performance problems
@@ -132,8 +135,7 @@ struct Sector {
 
     // list of mobjs that are at least partially in the sector
     // thinglist is a subset of touching_thinglist
-    //   struct msecnode_s *touching_thinglist;               // phares 3/14/98
-    std::list<SecNode> m_touchingMobjs;
+    SecNode* touching_thinglist = nullptr;               // phares 3/14/98
     std::vector<Linedef*> m_lines;
 
     int floorsky = 0;
@@ -435,7 +437,7 @@ struct Blockmap {
     int m_columns = 0;
     int m_rows = 0;
     std::vector<std::vector<int>> m_blocklist;
-    std::vector<std::list<Mobj*>> m_mobjs;
+    std::vector<Mobj*> m_blocklinks;
 };
 
 struct Thing {

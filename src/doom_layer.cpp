@@ -36,7 +36,7 @@ void DoomLayer::onInit() {
     if (m_args.skill)
         m_game->m_skillInfo = m_game->m_skillInfos[m_args.skill.value()];
 
-    if(auto opt = WadManager::get()->getWadCompLevel()) {
+    if (auto opt = WadManager::get()->getWadCompLevel()) {
         m_game->m_compLevel = opt.value();
     }
     m_musicManager.emplace(std::span<MusicInfo>(m_game->m_music), m_settingsManager);
@@ -116,6 +116,10 @@ void DoomLayer::update() {
         m_mapSession = std::nullopt;
         m_game->m_gameState = GS_DEFAULT;
         App::get()->getWindow()->setCursorMode(CursorMode::Visible);
+        if (WadManager::get()->getGameMode() == GameMode::commercial)
+            m_musicManager->playSong(MusicEnum::mus_dm2ttl);
+        else
+            m_musicManager->playSong(MusicEnum::mus_intro);
     }
 
     if (input.isKeyPressed(Key::P)) {

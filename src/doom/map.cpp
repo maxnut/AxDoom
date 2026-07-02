@@ -115,7 +115,7 @@ static Blockmap createBlockMap(Map& map, size_t vertexLimit) {
 
     // CPhipps - calloc's
     ret.m_blocklist.resize(NBlocks);
-    ret.m_mobjs.resize(NBlocks);
+    ret.m_blocklinks.resize(NBlocks);
     blocklists.resize(NBlocks, nullptr);
     blockcount.resize(NBlocks, 0);
     blockdone.resize(NBlocks, 0);
@@ -547,8 +547,8 @@ void Map::loadGLZSegs(Game* game, const wad::Map& map, int type) {
             } else {
                 seg->angle = 0;
                 seg->offset = 0;
-                seg->linedef = NULL;
-                seg->sidedef = NULL;
+                seg->linedef = nullptr;
+                seg->sidedef = nullptr;
                 seg->frontsector = m_segs[m_subsectors[i].firstline].frontsector;
                 seg->backsector = seg->frontsector;
             }
@@ -658,20 +658,33 @@ int Map::getSafeBlockY(int coord) {
 }
 
 bool Map::ITGetSectors(Linedef& ld) {
-    if (m_tmBbox.m_box[BOXRIGHT] <= ld.m_bbox.m_box[BOXLEFT] || m_tmBbox.m_box[BOXLEFT] >= ld.m_bbox.m_box[BOXRIGHT] ||
-        m_tmBbox.m_box[BOXTOP] <= ld.m_bbox.m_box[BOXBOTTOM] || m_tmBbox.m_box[BOXBOTTOM] >= ld.m_bbox.m_box[BOXTOP]) {
+    if (m_tmBbox[BOXRIGHT] <= ld.m_bbox[BOXLEFT] || m_tmBbox[BOXLEFT] >= ld.m_bbox[BOXRIGHT] ||
+        m_tmBbox[BOXTOP] <= ld.m_bbox[BOXBOTTOM] || m_tmBbox[BOXBOTTOM] >= ld.m_bbox[BOXTOP])
         return true;
-    }
 
-    if (m_game->m_mapFormat->boxOnLineSide(m_tmBbox, ld) != -1) {
+    if (m_game->m_mapFormat->boxOnLineSide(m_tmBbox, ld) != -1)
         return true;
-    }
 
-    addSecnode(ld.frontsector, m_tmThing);
+    // This line crosses through the object.
 
-    if (ld.backsector && ld.backsector != ld.frontsector) {
-        addSecnode(ld.backsector, m_tmThing);
-    }
+    // Collect the sector(s) from the line and add to the
+    // sector_list you're examining. If the Thing ends up being
+    // allowed to move to this position, then the sector_list
+    // will be attached to the Thing's mobj_t at touching_sectorlist.
+
+    m_sectorList = addSecnode(ld.frontsector, m_tmThing, m_sectorList);
+
+    /* Don't assume all lines are 2-sided, since some Things
+   * like MT_TFOG are allowed regardless of whether their radius takes
+   * them beyond an impassable linedef.
+   *
+   * killough 3/27/98, 4/4/98:
+   * Use sidedefs instead of 2s flag to determine two-sidedness.
+   * killough 8/1/98: avoid duplicate if same sector on both sides
+   * cph - DEMOSYNC? */
+
+    if (ld.backsector && ld.backsector != ld.frontsector)
+        m_sectorList = addSecnode(ld.backsector, m_tmThing, m_sectorList);
 
     return true;
 }
@@ -807,7 +820,7 @@ bool Map::ITCheckThing(Mobj* thing) {
                     }
                     if (thing->health <= 0) {
                         m_tmThing->special1.i = 0;
-                        m_tmThing->special1.m = NULL;
+                        m_tmThing->special1.m = nullptr;
                     }
                 }
                 return true;
@@ -1239,82 +1252,126 @@ bool Map::blockLinesIterator2(int x, int y, std::function<bool(Linedef&)> func) 
 }
 
 bool Map::blockThingsIterator(int x, int y, std::function<bool(Mobj*)> func) {
-    if (!(x < 0 || y < 0 || x >= m_blockmap.m_columns || y >= m_blockmap.m_rows)) {
-        std::list<Mobj*>& list = m_blockmap.m_mobjs[y * m_blockmap.m_columns + x];
-        // mobjs could remove themselves from the list. this stupid iterator things prevent problems with it
-        for (auto it = list.begin(); it != list.end();) {
-            Mobj* mobj = *it;
-
-            ++it; // advance before calling func
-
+    Mobj* mobj;
+    if (!(x < 0 || y < 0 || x >= m_blockmap.m_columns || y >= m_blockmap.m_rows))
+        for (mobj = m_blockmap.m_blocklinks[y * m_blockmap.m_columns + x]; mobj; mobj = mobj->bnext)
             if (!func(mobj))
                 return false;
-        }
-    }
     return true;
 }
 
-void Map::addSecnode(Sector* sector, Mobj* mobj) {
-    if (std::find_if(sector->m_touchingMobjs.begin(), sector->m_touchingMobjs.end(), [mobj](const SecNode& node) {
-            return node.m_mobj.get() == mobj;
-        }) == sector->m_touchingMobjs.end()) {
-        sector->m_touchingMobjs.push_back({Mobj::ref(mobj), false});
+SecNode* Map::addSecnode(Sector* s, Mobj* thing, SecNode* nextnode) {
+    SecNode* node = nextnode;
+    while (node) {
+        if (node->m_sector == s) // Already have a node for this sector?
+        {
+            node->m_thing = thing; // Yes. Setting m_thing says 'keep it'.
+            return nextnode;
+        }
+        node = node->m_tnext;
     }
-    if (std::find(mobj->m_touchingSectors.begin(), mobj->m_touchingSectors.end(), sector) ==
-        mobj->m_touchingSectors.end()) {
-        mobj->m_touchingSectors.push_back(sector);
-    }
+
+    // Couldn't find an existing node for this sector. Add one at the head
+    // of the list.
+
+    node = (SecNode*)std::malloc(sizeof(SecNode));
+
+    // killough 4/4/98, 4/7/98: mark new nodes unvisited.
+    node->visited = 0;
+
+    node->m_sector = s; // sector
+    node->m_thing = thing; // mobj
+    node->m_tprev = nullptr; // prev node on Thing thread
+    node->m_tnext = nextnode; // next node on Thing thread
+    if (nextnode)
+        nextnode->m_tprev = node; // set back link on Thing
+
+    // Add new node at head of sector thread starting at s->touching_thinglist
+
+    node->m_sprev = nullptr; // prev node on sector thread
+    node->m_snext = s->touching_thinglist; // next node on sector thread
+    if (s->touching_thinglist)
+        node->m_snext->m_sprev = node;
+    s->touching_thinglist = node;
+    return (node);
 }
 
 void Map::createSecnodeList(Mobj* thing, Fixed x, Fixed y) {
+    Mobj* saved_tmthing = m_tmThing; /* cph - see comment at func end */
+    Fixed saved_tmx = m_tmX, saved_tmy = m_tmY; /* ditto */
+
+    // First, clear out the existing m_thing fields. As each node is
+    // added or verified as needed, m_thing will be set properly. When
+    // finished, delete all nodes where m_thing is still NULL. These
+    // represent the sectors the Thing has vacated.
+
+    SecNode* node = m_sectorList;
+    while (node) {
+        node->m_thing = nullptr;
+        node = node->m_tnext;
+    }
+
     m_tmThing = thing;
+
     m_tmX = x;
     m_tmY = y;
 
-    m_tmBbox.m_box[BOXTOP] = y + m_tmThing->radius;
-    m_tmBbox.m_box[BOXBOTTOM] = y - m_tmThing->radius;
-    m_tmBbox.m_box[BOXRIGHT] = x + m_tmThing->radius;
-    m_tmBbox.m_box[BOXLEFT] = x - m_tmThing->radius;
+    m_tmBbox[BOXTOP] = y + m_tmThing->radius;
+    m_tmBbox[BOXBOTTOM] = y - m_tmThing->radius;
+    m_tmBbox[BOXRIGHT] = x + m_tmThing->radius;
+    m_tmBbox[BOXLEFT] = x - m_tmThing->radius;
 
     m_validCount2++; // used to make sure we only process a line once
 
-    int xl = Map::getSafeBlockX(m_tmBbox.m_box[BOXLEFT] - m_blockmap.m_xOrigin);
-    int xh = Map::getSafeBlockX(m_tmBbox.m_box[BOXRIGHT] - m_blockmap.m_xOrigin);
-    int yl = Map::getSafeBlockY(m_tmBbox.m_box[BOXBOTTOM] - m_blockmap.m_yOrigin);
-    int yh = Map::getSafeBlockY(m_tmBbox.m_box[BOXTOP] - m_blockmap.m_yOrigin);
+    int xl = getSafeBlockX(m_tmBbox[BOXLEFT] - m_blockmap.m_xOrigin);
+    int xh = getSafeBlockX(m_tmBbox[BOXRIGHT] - m_blockmap.m_xOrigin);
+    int yl = getSafeBlockY(m_tmBbox[BOXBOTTOM] - m_blockmap.m_yOrigin);
+    int yh = getSafeBlockY(m_tmBbox[BOXTOP] - m_blockmap.m_yOrigin);
 
-    for (int bx = xl; bx <= xh; bx++) {
-        for (int by = yl; by <= yh; by++) {
-            blockLinesIterator2(bx, by, [&](Linedef& linedef) { return ITGetSectors(linedef); });
-        }
+    for (int bx = xl; bx <= xh; bx++)
+        for (int by = yl; by <= yh; by++)
+            blockLinesIterator2(bx, by, [&](Linedef& l) { return ITGetSectors(l); });
+
+    // Add the sector of the (x,y) point to sector_list.
+
+    m_sectorList = addSecnode(thing->subsector->sector, thing, m_sectorList);
+
+    // Now delete any nodes that won't be used. These are the ones where
+    // m_thing is still NULL.
+
+    node = m_sectorList;
+    while (node) {
+        if (node->m_thing == nullptr) {
+            if (node == m_sectorList)
+                m_sectorList = node->m_tnext;
+            node = SecNode::deleteSecNode(node);
+        } else
+            node = node->m_tnext;
     }
 
-    addSecnode(thing->subsector->sector, thing);
-
     /* cph -
-   * This is the strife we get into for using global variables. tmthing
-   *  is being used by several different functions calling
-   *  P_BlockThingIterator, including functions that can be called *from*
-   *  P_BlockThingIterator. Using a global tmthing is not reentrant.
-   * OTOH for Boom/MBF demos we have to preserve the buggy behavior.
-   *  Fun. We restore its previous value unless we're in a Boom/MBF demo.
-   */
-    //   if (!m_game->m_prboomComp[PC_FORCE_LXDOOM_DEMO_COMPATIBILITY].state)
-    //   if ((compatibility_level < boom_compatibility_compatibility) ||
-    //       (compatibility_level >= prboom_3_compatibility))
-    //     tmthing = saved_tmthing;
-    //   /* And, duh, the same for tmx/y - cph 2002/09/22
-    //    * And for tmbbox - cph 2003/08/10 */
-    //   if ((compatibility_level < boom_compatibility_compatibility) /* ||
-    //       (compatibility_level >= prboom_4_compatibility) */) {
-    //     tmx = saved_tmx, tmy = saved_tmy;
-    //     if (tmthing) {
-    //       tmbbox[BOXTOP]  = tmy + tmthing->radius;
-    //       tmbbox[BOXBOTTOM] = tmy - tmthing->radius;
-    //       tmbbox[BOXRIGHT]  = tmx + tmthing->radius;
-    //       tmbbox[BOXLEFT]   = tmx - tmthing->radius;
-    //     }
-    //   }
+    * This is the strife we get into for using global variables. tmthing
+    *  is being used by several different functions calling
+    *  P_BlockThingIterator, including functions that can be called *from*
+    *  P_BlockThingIterator. Using a global tmthing is not reentrant.
+    * OTOH for Boom/MBF demos we have to preserve the buggy behavior.
+    *  Fun. We restore its previous value unless we're in a Boom/MBF demo.
+    */
+    if (!m_game->m_prboomComp[PC_FORCE_LXDOOM_DEMO_COMPATIBILITY].state)
+        if ((m_game->m_compLevel < boom_compatibility_compatibility) || (m_game->m_compLevel >= prboom_3_compatibility))
+            m_tmThing = saved_tmthing;
+    /* And, duh, the same for tmx/y - cph 2002/09/22
+    * And for tmbbox - cph 2003/08/10 */
+    if ((m_game->m_compLevel < boom_compatibility_compatibility) /* ||
+      (compatibility_level >= prboom_4_compatibility) */) {
+        m_tmX = saved_tmx, m_tmY = saved_tmy;
+        if (m_tmThing) {
+            m_tmBbox[BOXTOP] = m_tmY + m_tmThing->radius;
+            m_tmBbox[BOXBOTTOM] = m_tmY - m_tmThing->radius;
+            m_tmBbox[BOXRIGHT] = m_tmX + m_tmThing->radius;
+            m_tmBbox[BOXLEFT] = m_tmX - m_tmThing->radius;
+        }
+    }
 }
 
 void Map::initSubsectorLines() {
@@ -2642,37 +2699,20 @@ bool Map::checkSector(Sector* sector, int crunch) {
 
     // Mark all things invalid
 
-    for (auto& secnode : sector->m_touchingMobjs) {
-        secnode.m_visited = false;
-    }
+    SecNode* n;
+    for (n = sector->touching_thinglist; n; n = n->m_snext)
+        n->visited = false;
 
-    bool exit = false;
     do {
-        exit = true;
-        for (auto it = sector->m_touchingMobjs.begin(); it != sector->m_touchingMobjs.end();) {
-            SecNode& secnode = *it;
-            it++;
-            if (secnode.m_visited)
-                continue;
-            secnode.m_visited = true;
-            exit = false;
-            if (!(secnode.m_mobj->flags & MF_NOBLOCKMAP)) {
-                ITChangeSector(secnode.m_mobj.get());
+        for (n = sector->touching_thinglist; n; n = n->m_snext) // go through list
+            if (!n->visited) // unprocessed thing found
+            {
+                n->visited = true; // mark thing as processed
+                if (!(n->m_thing->flags & MF_NOBLOCKMAP)) //jff 4/7/98 don't do these
+                    ITChangeSector(n->m_thing); // process it
+                break; // exit and start over
             }
-            break;
-        }
-    } while (!exit);
-
-    // do
-    //     for (n = sector->touching_thinglist; n; n = n->m_snext) // go through list
-    //         if (!n->visited) // unprocessed thing found
-    //         {
-    //             n->visited = true; // mark thing as processed
-    //             if (!(n->m_thing->flags & MF_NOBLOCKMAP)) //jff 4/7/98 don't do these
-    //                 PIT_ChangeSector(n->m_thing); // process it
-    //             break; // exit and start over
-    //         }
-    // while (n); // repeat from scratch until all things left are marked valid
+    } while (n); // repeat from scratch until all things left are marked valid
 
     return m_noFit;
 }
@@ -2793,7 +2833,7 @@ Sector* Map::getSectorAtNullAddress() {
     // if (m_game->hasDemoCompatibility() && EMULATE(OVERFLOW_MISSEDBACKSIDE)) {
     //     if (!null_sector_is_initialized) {
     //         memset(&null_sector, 0, sizeof(null_sector));
-    //         null_sector.flags = NULL_SECTOR;
+    //         null_sector.flags = nullptr_SECTOR;
     //         GetMemoryValue(0, &null_sector.floorheight, 4);
     //         GetMemoryValue(4, &null_sector.ceilingheight, 4);
     //         null_sector_is_initialized = true;
@@ -2821,7 +2861,7 @@ Fixed Map::aimLineAttack(Mobj* t1, Angle angle, Fixed distance, uint64_t mask) {
     m_bottomSlope = -100 * FRACUNIT / 160;
 
     m_attackRange = distance;
-    m_lineTarget = NULL;
+    m_lineTarget = nullptr;
 
     /* killough 8/2/98: prevent friends from aiming at friends */
     m_aimFlagsMask = mask;
@@ -4436,42 +4476,42 @@ Mobj* Map::roughBlockCheck(Mobj* mo, int index, Angle fov) {
     // if (m_game->isHexen())
     //     return Hexen_RoughBlockCheck(mo, index);
 
-    auto& list = m_blockmap.m_mobjs[index];
-    for (auto it = list.begin(); it != list.end();) {
-        Mobj* link = *it;
+    Mobj* link = m_blockmap.m_blocklinks[index];
+    while (link) {
         // skip non-shootable actors
         if (!(link->flags & MF_SHOOTABLE)) {
-            it++;
+            link = link->bnext;
             continue;
         }
 
         // skip dormant actors
         if (link->flags2 & MF2_DORMANT) {
-            it++;
+            link = link->bnext;
             continue;
         }
 
         // skip the projectile's owner
         if (link == mo->target.get()) {
-            it++;
+            link = link->bnext;
             continue;
         }
 
         // skip actors on the same "team", unless infighting or deathmatching
         if (mo->target && !((link->flags ^ mo->target->flags) & MF_FRIEND) && mo->target->target.get() != link &&
             !(m_game->m_deathmatch && link->player && mo->target->player)) {
-            it++;
+            link = link->bnext;
             continue;
         }
 
         // skip actors outside of specified FOV
         if (fov > 0 && !checkFov(mo, link, fov)) {
+            link = link->bnext;
             continue;
         }
 
         // skip actors not in line of sight
         if (!checkSight(mo, link)) {
-            it++;
+            link = link->bnext;
             continue;
         }
 

@@ -14,8 +14,6 @@
 #include "doom/specials.hpp"
 #include "wad_manager.hpp"
 #include <algorithm>
-#include <format>
-#include <iostream>
 #include <memory>
 #include <unordered_set>
 
@@ -76,47 +74,106 @@ bool Mobj::isProjectileImmune(Mobj* source) const {
 }
 
 void Mobj::unlinkFromPosition() {
-    if (!(flags & MF_NOSECTOR)) {
-        std::erase(subsector->sector->m_mobjs, this);
-        m_touchingSectors.clear();
-        std::erase_if(subsector->sector->m_touchingMobjs,
-                      [&](const SecNode& node) { return this == node.m_mobj.get(); });
-        subsector = nullptr;
+    if (!(this->flags & MF_NOSECTOR)) {
+        /* invisible things don't need to be in sector list
+       * unlink from subsector
+       *
+       * killough 8/11/98: simpler scheme using pointers-to-pointers for prev
+       * pointers, allows head node pointers to be treated like everything else
+       */
+
+        Mobj** sprev = this->sprev;
+        Mobj* snext = this->snext;
+        if ((*sprev = snext)) // unlink from sector list
+            snext->sprev = sprev;
+
+        // phares 3/14/98
+        //
+        // Save the sector list pointed to by touching_sectorlist.
+        // In P_SetThingPosition, we'll keep any nodes that represent
+        // sectors the Thing still touches. We'll add new ones then, and
+        // delete any nodes for sectors the Thing has vacated. Then we'll
+        // put it back into touching_sectorlist. It's done this way to
+        // avoid a lot of deleting/creating for nodes, when most of the
+        // time you just get back what you deleted anyway.
+        //
+        // If this Thing is being removed entirely, then the calling
+        // routine will clear out the nodes in sector_list.
+
+        m_game->m_map.m_sectorList = this->touching_sectorlist;
+        this->touching_sectorlist = nullptr; //to be restored by P_SetThingPosition
     }
 
-    if (!(flags & MF_NOBLOCKMAP) && m_bmapList) {
-        std::erase(*m_bmapList, this);
-        m_bmapList = nullptr;
+    if (!(this->flags & MF_NOBLOCKMAP)) {
+        /* inert things don't need to be in blockmap
+        *
+        * killough 8/11/98: simpler scheme using pointers-to-pointers for prev
+        * pointers, allows head node pointers to be treated like everything else
+        *
+        * Also more robust, since it doesn't depend on current position for
+        * unlinking. Old method required computing head node based on position
+        * at time of unlinking, assuming it was the same position as during
+        * linking.
+        */
+
+        Mobj *bnext, **bprev = this->bprev;
+        if (bprev && (*bprev = bnext = this->bnext)) // unlink from block map
+            bnext->bprev = bprev;
     }
 }
 
 void Mobj::linkFromPosition() {
-    Subsector* ss = subsector = m_game->pointInSubsector(x, y);
+    auto& map = m_game->m_map;
+    Subsector* ss = this->subsector = m_game->pointInSubsector(this->x, this->y);
+    if (!(this->flags & MF_NOSECTOR)) {
+        // invisible things don't go into the sector links
 
-    if (!ss) {
-        std::cout << std::format("Mobj can't find subsector! {} {}\n", x.toFloat(), y.toFloat());
-        m_game->pointInSubsector(x, y);
-        markForDeletion();
-        return;
+        // killough 8/11/98: simpler scheme using pointer-to-pointer prev
+        // pointers, allows head nodes to be treated like everything else
+
+        Mobj** link = &ss->sector->thinglist;
+        Mobj* snext = *link;
+        if ((this->snext = snext))
+            snext->sprev = &this->snext;
+        this->sprev = link;
+        *link = this;
+
+        // phares 3/16/98
+        //
+        // If sector_list isn't NULL, it has a collection of sector
+        // nodes that were just removed from this Thing.
+
+        // Collect the sectors the object will live in by looking at
+        // the existing sector_list and adding new nodes and deleting
+        // obsolete ones.
+
+        // When a node is deleted, its sector links (the links starting
+        // at sector_t->touching_thinglist) are broken. When a node is
+        // added, new sector links are created.
+
+        map.createSecnodeList(this, this->x, this->y);
+        this->touching_sectorlist = map.m_sectorList; // Attach to Thing's mobj_t
+        map.m_sectorList = nullptr; // clear for next time
     }
-    if (!(flags & MF_NOSECTOR)) {
-        ss->sector->m_mobjs.push_back(this);
 
-        m_game->m_map.createSecnodeList(this, x, y);
-    }
-
-    if (!(flags & MF_NOBLOCKMAP)) {
-        auto& bmap = m_game->m_map.m_blockmap;
-        int blockx = m_game->m_map.getSafeBlockX(x - bmap.m_xOrigin);
-        int blocky = m_game->m_map.getSafeBlockY(y - bmap.m_yOrigin);
+    // link into blockmap
+    if (!(this->flags & MF_NOBLOCKMAP)) {
+        auto& bmap = map.m_blockmap;
+        // inert things don't need to be in blockmap
+        int blockx = map.getSafeBlockX(this->x - bmap.m_xOrigin);
+        int blocky = map.getSafeBlockY(this->y - bmap.m_yOrigin);
         if (blockx >= 0 && blockx < bmap.m_columns && blocky >= 0 && blocky < bmap.m_rows) {
-            m_bmapList = &bmap.m_mobjs[blocky * bmap.m_columns + blockx];
-            // IMPORTANT!!!!! doom linked list traverses from head,
-            // so for an insertion like a -> b -> c,
-            // the traversal will be c -> b -> a.
-            // replicate this by pushing at the front.
-            m_bmapList->push_front(this);
-        }
+            // killough 8/11/98: simpler scheme using pointer-to-pointer prev
+            // pointers, allows head nodes to be treated like everything else
+
+            Mobj** link = &bmap.m_blocklinks[blocky * bmap.m_columns + blockx];
+            Mobj* bnext = *link;
+            if ((this->bnext = bnext))
+                bnext->bprev = &this->bnext;
+            this->bprev = link;
+            *link = this;
+        } else // thing is off the map
+            this->bnext = nullptr, this->bprev = nullptr;
     }
 }
 
@@ -854,10 +911,12 @@ int Mobj::getFriction(int* frictionFactor) {
     } else {
         if (!(flags & (MF_NOCLIP | MF_NOGRAVITY)) &&
             (m_game->hasMBFFeatures() || (player && !m_game->hasCompatibility())) && m_game->m_variableFriction) {
-            for (Sector* sec : m_touchingSectors) {
-                if (sec->flags & SECF_FRICTION && (sec->friction < friction || friction == ORIG_FRICTION) &&
-                    (z <= sec->floorheight ||
-                     (sec->heightsec != -1 && z <= m_game->m_map.m_sectors[sec->heightsec].floorheight &&
+            Sector* sec;
+            for (SecNode* m = this->touching_sectorlist; m; m = m->m_tnext) {
+                if ((sec = m->m_sector)->flags & SECF_FRICTION &&
+                    (sec->friction < friction || friction == ORIG_FRICTION) &&
+                    (this->z <= sec->floorheight ||
+                     (sec->heightsec != -1 && this->z <= m_game->m_map.m_sectors[sec->heightsec].floorheight &&
                       m_game->hasMBFFeatures()))) {
                     friction = sec->friction;
                     movefactor = sec->movefactor;
@@ -1870,7 +1929,7 @@ void Mobj::think() {
 // protection. This function substitutes NULL pointers for
 // pointers to a dummy mobj, to avoid a crash.
 std::shared_ptr<Mobj> Mobj::substNullMobj(std::shared_ptr<Mobj> mobj, Game* game) {
-    if (mobj == NULL) {
+    if (mobj == nullptr) {
         static std::shared_ptr<Mobj> dummy_mobj = std::make_shared<Mobj>(game);
 
         dummy_mobj->x = 0;
@@ -1951,7 +2010,7 @@ bool Mobj::lookForPlayers(bool allAround) {
             if (!m_game->hasMBFFeatures() && !m_game->hasDemoCompatibility() && m_game->m_monstersRemember) {
                 if (lastenemy && lastenemy->health > 0) {
                     target = lastenemy;
-                    lastenemy = NULL;
+                    lastenemy = nullptr;
                     return true;
                 }
             }
@@ -2214,12 +2273,11 @@ bool Mobj::isOnLift() const {
 }
 
 int Mobj::isUnderDamage() const {
+    const SecNode* seclist;
     int dir = 0;
-    for (Sector* sec : m_touchingSectors) {
-        if (auto cl = dyn_cast_n<Ceiling>(sec->m_ceilingdata)) {
+    for (seclist = this->touching_sectorlist; seclist; seclist = seclist->m_tnext)
+        if (auto cl = dyn_cast<Ceiling>(seclist->m_sector->m_ceilingdata))
             dir |= cl->direction;
-        }
-    }
     return dir;
 }
 
@@ -3546,7 +3604,7 @@ void Mobj::headAttack(Mobj& actor) {
     // Distance threshold = 8 cells
 
     auto target = actor.target;
-    if (target == NULL)
+    if (target == nullptr)
         return;
 
     faceTarget(actor);

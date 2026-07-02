@@ -115,7 +115,7 @@ private:
     bool sightCheckLine(Linedef& ld);
     bool sightPathTraverse(Fixed x1, Fixed y1, Fixed x2, Fixed y2);
     void loadGLZSegs(Game* game, const wad::Map& map, int type);
-    void addSecnode(Sector* sector, Mobj* mobj);
+    SecNode* addSecnode(Sector* sector, Mobj* mobj, SecNode* nextNode);
     void initSubsectorLines();
     void lineOpening(Linedef& linedef, const Mobj* actor);
     void lineOpening3dMidtex(Linedef& linedef, const Mobj* actor);
@@ -155,6 +155,7 @@ public:
     int m_lsY = 0;
     uint64_t m_aimFlagsMask = 0;
     LumpTexture m_tmFloorpic;
+    SecNode* m_sectorList = nullptr;
     Mobj* m_tmThing = nullptr;
     Mobj* m_blockingMobj = nullptr;
     Mobj* m_slideMo = nullptr;

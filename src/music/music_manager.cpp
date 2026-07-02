@@ -121,6 +121,7 @@ void MusicManager::stopSong() {
     m_mutex.lock();
     m_currentPlayer->stop();
     m_mutex.unlock();
+    m_playing = doom::mus_None;
 }
 
 void MusicManager::stopSongIfPlaying(int episode, int map, bool heretic) {

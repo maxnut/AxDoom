@@ -204,7 +204,7 @@ Blockmap::Blockmap(const wad::Blockmap& blockmap) {
             m_blocklist[i].push_back((int)blockmap.m_blocklist[i].m_lines[j]);
         }
     }
-    m_mobjs.resize(m_columns * m_rows);
+    m_blocklinks.resize(m_columns * m_rows);
     m_xNeg = (m_columns > 255 ? m_columns - 512 : -257);
     m_yNeg = (m_rows > 255 ? m_rows - 512 : -257);
 }
@@ -596,6 +596,49 @@ void Sector::collectSecretBoom(Player* player) {
     if (special < 32)
         special = 0;
     collectSecretCommon(player);
+}
+
+SecNode* SecNode::deleteSecNode(SecNode* node) {
+    SecNode* tp; // prev node on thing thread
+    SecNode* tn; // next node on thing thread
+    SecNode* sp; // prev node on sector thread
+    SecNode* sn; // next node on sector thread
+
+    if (node) {
+        // Unlink from the Thing thread. The Thing thread begins at
+        // sector_list and not from mobj_t->touching_sectorlist.
+
+        tp = node->m_tprev;
+        tn = node->m_tnext;
+        if (tp)
+            tp->m_tnext = tn;
+        if (tn)
+            tn->m_tprev = tp;
+
+        // Unlink from the sector thread. This thread begins at
+        // sector_t->touching_thinglist.
+
+        sp = node->m_sprev;
+        sn = node->m_snext;
+        if (sp)
+            sp->m_snext = sn;
+        else
+            node->m_sector->touching_thinglist = sn;
+        if (sn)
+            sn->m_sprev = sp;
+
+        // Return this node to the freelist
+
+        std::free(node);
+        return (tn);
+    }
+    return nullptr;
+}
+
+void SecNode::deleteSecNodeList(SecNode* node) {
+    while (node) {
+        node = deleteSecNode(node);
+    }
 }
 
 }

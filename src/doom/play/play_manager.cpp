@@ -227,7 +227,7 @@ void PlayManager::spawnMobj(std::shared_ptr<Mobj> mobj, Fixed x, Fixed y, Fixed 
     mobj->alpha = 1.f;
     mobj->index = -1;
 
-    mobj->target = mobj->tracer = mobj->lastenemy = NULL;
+    mobj->target = mobj->tracer = mobj->lastenemy = nullptr;
     addThinker(mobj);
     if (!((mobj->flags ^ MF_COUNTKILL) & (MF_FRIEND | MF_COUNTKILL))) {
         m_game->m_totalLive++;
@@ -514,6 +514,11 @@ void PlayManager::removeMobj(std::shared_ptr<Mobj> mobj) {
         // }
 
         mobj->unlinkFromPosition();
+        if (m_game->m_map.m_sectorList) {
+            SecNode::deleteSecNodeList(m_game->m_map.m_sectorList);
+            m_game->m_map.m_sectorList = nullptr;
+        }
+
         // S_StopSound(mobj);
         removeThinker(mobj);
         if (m_game->m_removeMobjCallback)
@@ -546,10 +551,10 @@ void PlayManager::removeMobj(std::shared_ptr<Mobj> mobj) {
 
     // Delete all nodes on the current sector_list               phares 3/16/98
 
-    // if (sector_list) {
-    //     P_DelSeclist(sector_list);
-    //     sector_list = NULL;
-    // }
+    if (m_game->m_map.m_sectorList) {
+        SecNode::deleteSecNodeList(m_game->m_map.m_sectorList);
+        m_game->m_map.m_sectorList = nullptr;
+    }
 
     // stop any playing sound
 
@@ -5049,7 +5054,7 @@ void PlayManager::spawnDoorCloseIn30(Sector* sec) {
     door->type = m_game->m_doorNormal;
     door->speed = VDOORSPEED;
     door->topcountdown = 30 * 35;
-    door->line = NULL; // jff 1/31/98 remember line that triggered us
+    door->line = nullptr; // jff 1/31/98 remember line that triggered us
     door->lighttag = 0; /* killough 10/98: no lighting changes */
 }
 
@@ -5066,7 +5071,7 @@ void PlayManager::spawnDoorRaiseIn5Mins(Sector* sec) {
     door->topheight -= 4 * FRACUNIT;
     door->topwait = VDOORWAIT;
     door->topcountdown = 5 * 60 * 35;
-    door->line = NULL; // jff 1/31/98 remember line that triggered us
+    door->line = nullptr; // jff 1/31/98 remember line that triggered us
     door->lighttag = 0; /* killough 10/98: no lighting changes */
 }
 

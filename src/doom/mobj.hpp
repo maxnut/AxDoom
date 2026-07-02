@@ -169,9 +169,17 @@ public:
 
 public:
     Fixed x = 0, y = 0, z = 0;
+
+    Mobj* snext = nullptr;
+    Mobj** sprev = nullptr;
+
     Angle angle = 0;
     Spritenum spritenum = SPR_TROO;
     int frame = 0;
+
+    Mobj* bnext = nullptr;
+    Mobj** bprev = nullptr;
+
     Subsector* subsector = nullptr;
     Fixed floorz = 0;
     Fixed ceilingz = 0;
@@ -246,8 +254,7 @@ public:
     int movefactor = 0;
 
     // a linked list of sectors where this object appears
-    // struct msecnode_s* touching_sectorlist;                 // phares 3/14/98
-    std::vector<Sector*> m_touchingSectors;
+    SecNode* touching_sectorlist;                 // phares 3/14/98
 
     Fixed PrevX = 0;
     Fixed PrevY = 0;
@@ -281,8 +288,6 @@ public:
     // misc
     byte color = 0;
     const byte* tranmap = nullptr;
-
-    std::list<Mobj*>* m_bmapList = nullptr;
 };
 
 constexpr int MAXMOVE = (30 * FRACUNIT);
