@@ -18,13 +18,17 @@ set(GLFW_BUILD_TESTS OFF CACHE BOOL "" FORCE)
 set(GLFW_BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
 
 find_package(Vulkan REQUIRED)
-find_package(FluidSynth CONFIG REQUIRED)
+find_package(FluidSynth CONFIG QUIET)
+
+if(NOT FluidSynth_FOUND)
+    find_package(FluidSynth REQUIRED)
+endif()
 
 include(FetchContent)
 FetchContent_Declare(
     fetch_vk_bootstrap
     GIT_REPOSITORY https://github.com/charles-lunarg/vk-bootstrap
-    GIT_TAG 4ecaa0fbb0eacb8dda1a7b9850df576824b47388
+    GIT_TAG main
 )
 FetchContent_MakeAvailable(fetch_vk_bootstrap)
 
@@ -45,14 +49,14 @@ FetchContent_MakeAvailable(glfw)
 FetchContent_Declare(
     spdlog
     GIT_REPOSITORY https://github.com/gabime/spdlog
-    GIT_TAG 486b55554f11c9cccc913e11a87085b2a91f706f
+    GIT_TAG v1.x
 )
 FetchContent_MakeAvailable(spdlog)
 
 FetchContent_Declare(
     glm
     GIT_REPOSITORY https://github.com/g-truc/glm
-    GIT_TAG d34c19ecd03ec67811e655866b78145032cd52ae
+    GIT_TAG master
 )
 FetchContent_MakeAvailable(glm)
 

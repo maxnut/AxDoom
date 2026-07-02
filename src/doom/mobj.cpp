@@ -236,24 +236,21 @@ void Mobj::kill(Mobj* source) {
 
     // dsda_WatchDeath(this);
 
-    // if (m_game->m_mapFormat->hexen && special)
-    // {
-    //     if (!m_game->isHexen() || (flags & MF_COUNTKILL || type == HEXEN_MT_ZBELL))
-    //     {                           // Initiate monster death actions
-    //         if (m_game->isHexen() && type == HEXEN_MT_SORCBOSS)
-    //         {
-    //             byte dummyArgs[3] = {0, 0, 0};
-    //             P_StartACS(special, 0, dummyArgs, this, NULL, 0);
-    //         }
-    //         else
-    //         {
-    //             m_game->m_mapFormat.execute_line_special(
-    //             special, special_args, NULL, 0,
-    //             map_info.flags & MI_ACTIVATE_OWN_DEATH_SPECIALS ? this : source
-    //             );
-    //         }
-    //     }
-    // }
+    if (m_game->m_mapFormat->hexen && special) {
+        if (!m_game->isHexen() || (flags & MF_COUNTKILL || type == HEXEN_MT_ZBELL)) { // Initiate monster death actions
+            // if (m_game->isHexen() && type == HEXEN_MT_SORCBOSS) {
+            //     byte dummyArgs[3] = {0, 0, 0};
+            //     P_StartACS(special, 0, dummyArgs, this, NULL, 0);
+            // } else {
+            m_game->m_mapFormat->executeLineSpecial(
+                special,
+                special_args,
+                NULL,
+                0,
+                m_game->m_mapInfoManager.flags & MI_ACTIVATE_OWN_DEATH_SPECIALS ? this : source);
+            // }
+        }
+    }
 
     Player* sourcePlayer = source ? source->player : nullptr;
     if (sourcePlayer) {
@@ -264,17 +261,14 @@ void Mobj::kill(Mobj* source) {
         if (this->player) {
             sourcePlayer->frags[m_game->getPlayerID(this->player)]++;
 
-            // if (m_game->isHeretic() && this != source)
-            // {
-            //     if (sourcePlayer == m_game->m_playerInfo[m_game->m_consolePlayer].m_player)
-            //     {
-            //         S_StartVoidSound(heretic_sfx_gfrag);
-            //     }
-            //     if (source->player->chickenTics)
-            //     {               // Make a super chicken
-            //         P_GivePower(source->player, pw_weaponlevel2);
-            //     }
-            // }
+            if (m_game->isHeretic() && this != source) {
+                if (sourcePlayer == m_game->m_playerInfo[m_game->m_consolePlayer].m_player) {
+                    m_game->startVoidSound(heretic_sfx_gfrag);
+                }
+                if (source->player->chickenTics) { // Make a super chicken
+                    sourcePlayer->player->givePower(pw_weaponlevel2);
+                }
+            }
         }
     }
     // else if (flags & MF_COUNTKILL) { /* Add to kills tally */
@@ -963,7 +957,6 @@ void Mobj::XYMovement() {
     }
 
     special = subsector->sector->special;
-    // TODO apply sector movement special
     m_game->m_mapFormat->applySectorMovementSpecial(this, special);
 
     player = this->player;
@@ -1071,7 +1064,6 @@ void Mobj::XYMovement() {
                             angle.m_value >>= ANGLETOFINESHIFT;
                             momx = Fixed::mul(speed, m_game->m_fineCosine[angle]);
                             momy = Fixed::mul(speed, m_game->m_fineSine[angle]);
-                            // TODO start mobj sound
                             if (info->m_seesound) {
                                 startSound(info->m_seesound);
                             }
@@ -1176,19 +1168,15 @@ void Mobj::XYMovement() {
         return;
     }
 
-    // TODO mapinfo map info
-    // if (
-    //     z > floorz && !(flags2 & MF2_ONMOBJ) && !(flags & MF_FLY) &&
-    //     player && player && map_info.air_control > 256
-    // )
-    // {
-    //     momx = Fixed::mul(momx, map_info.air_friction);
-    //     momy = Fixed::mul(momy, map_info.air_friction);
+    if (z > floorz && !(flags2 & MF2_ONMOBJ) && !(flags & MF_FLY) && player && player &&
+        m_game->m_mapInfoManager.air_control > 256) {
+        momx = Fixed::mul(momx, m_game->m_mapInfoManager.air_friction);
+        momy = Fixed::mul(momy, m_game->m_mapInfoManager.air_friction);
 
-    //     player->playerMomx = Fixed::mul(player->playerMomx, map_info.air_friction);
-    //     player->playerMomy = Fixed::mul(player->playerMomy, map_info.air_friction);
-    //     return;
-    // }
+        player->playerMomx = Fixed::mul(player->playerMomx, m_game->m_mapInfoManager.air_friction);
+        player->playerMomy = Fixed::mul(player->playerMomy, m_game->m_mapInfoManager.air_friction);
+        return;
+    }
 
     if (z > floorz && !(flags & MF_FLY) && !(flags2 & MF2_FLY) && !(flags2 & MF2_ONMOBJ) &&
         (!m_game->isHexen() || type != HEXEN_MT_BLASTEFFECT)) {
@@ -1224,17 +1212,14 @@ void Mobj::XYMovement() {
                 if ((unsigned)(player->state - m_game->m_states.data() - HERETIC_S_CHICPLAY_RUN1) < 4) {
                     player->setState(HERETIC_S_CHICPLAY);
                 }
+            } else {
+                if ((unsigned)(player->state - m_game->m_states.data() -
+                               m_game->m_playerClasses[player->pclass].m_runState) < 4) {
+                    if (m_game->isRaven() || player == this || m_game->m_compLevel >= lxdoom_1_compatibility) {
+                        player->setState((Statenum)m_game->m_playerClasses[player->pclass].m_normalState);
+                    }
+                }
             }
-            // TODO pclass
-            // else {
-            //     if ((unsigned)(player->state - m_game->m_states.data() - pclass[player->pclass].run_state) < 4)
-            //     {
-            //     if (m_game->isRaven() || player->mo == mo || compatibility_level >= lxdoom_1_compatibility)
-            //     {
-            //         P_SetMobjState(player->mo, pclass[player->pclass].normal_state);
-            //     }
-            //     }
-            // }
         }
 
         momx = momy = 0;
@@ -1268,11 +1253,7 @@ void Mobj::XYMovement() {
             if (flags2 & MF2_FLY && !(z <= floorz) && !(flags2 & MF2_ONMOBJ)) {
                 momx = Fixed::mul(momx, FRICTION_FLY);
                 momy = Fixed::mul(momy, FRICTION_FLY);
-            } else if (
-                // TODO get thing floor type
-                // hexen ? P_GetThingFloorType(mo) == FLOOR_ICE :
-                // heretic ? special == 15 :
-                false) {
+            } else if (m_game->isHexen() ? getFloorType() == FLOOR_ICE : m_game->isHeretic() ? special == 15 : false) {
                 momx = Fixed::mul(momx, FRICTION_LOW);
                 momy = Fixed::mul(momy, FRICTION_LOW);
             } else {
@@ -1319,13 +1300,11 @@ void Mobj::XYMovement() {
 }
 
 int Mobj::getFloorType() const {
-    // TODO hexen weird stuff
-    // if (hexen && thing->floorpic) {
-    //     return (TerrainTypes[thing->floorpic]);
-    // }
-    // else {
-    return m_game->getTerrainType(subsector->sector->floorpic.m_name);
-    // }
+    if (m_game->isHexen() && !floorpic.m_name.empty()) {
+        return m_game->getTerrainType(floorpic.m_name);
+    } else {
+        return m_game->getTerrainType(subsector->sector->floorpic.m_name);
+    }
 }
 
 int Mobj::hitFloor() {
@@ -2450,7 +2429,7 @@ bool Mobj::smartMove() {
 
     // haleyjd: allow all friends of HelperType to also jump down
 
-    if ((type == MT_DOGS || (type == (m_game->m_helperThing - 1) && flags & MF_FRIEND)) && target &&
+    if ((type == MT_DOGS || (type == (m_game->m_dehManager.getHelperThing() - 1) && flags & MF_FRIEND)) && target &&
         m_game->m_dogJumping && !((target->flags ^ flags) & MF_FRIEND) &&
         approxDistance(x - target->x, y - target->y) < FRACUNIT * 144 && m_game->m_rng.random(pr_dropoff) < 235)
         dropoff = 2;
@@ -2544,7 +2523,7 @@ bool Mobj::checkRange(Fixed range) {
         pl && !(flags & pl->flags & MF_FRIEND) && approxDistance(pl->x - x, pl->y - y) < range &&
         m_game->m_map.checkSight(this, target.get()) &&
         ( // finite height!
-            !(m_game->isRaven() /*|| map_info.flags & MI_PASSOVER TODO map info mapinfo*/) ||
+            !(m_game->isRaven() || m_game->m_mapInfoManager.flags & MI_PASSOVER) ||
             (pl->z <= z + height && z <= pl->z + pl->height));
 }
 

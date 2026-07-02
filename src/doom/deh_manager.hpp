@@ -32,6 +32,10 @@ public:
     void applyCompatibility();
     void postProcessDehacked();
 
+    int translateMobjIndex(int index);
+    int getDehMobjIndex(int index);
+    int getHelperThing() const { return m_helperThing; }
+
 private:
     std::string_view trimLeft(std::string_view sv);
     std::string_view trimRight(std::string_view sv);
@@ -46,6 +50,7 @@ private:
     void procSprite(std::istream& stream, std::string_view line);
     void procMisc(std::istream& stream, std::string_view line);
     void procText(std::istream& stream, std::string_view line);
+    void procHelperThing(std::istream& stream, std::string_view line);
     void procTodo(std::istream& stream, std::string_view line);
     void procBexCodePointers(std::istream& stream, std::string_view line);
     void procBexSprites(std::istream& stream, std::string_view line);
@@ -53,7 +58,6 @@ private:
     void procBexMusic(std::istream& stream, std::string_view line);
     void setMobjInfoValue(int mobjInfoIndex, int keyIndex, uint64_t value);
 
-    int translateMobjIndex(int index);
     int getData(std::string_view in, std::string_view& outkey, uint64_t& outValue, std::string_view* outStrvalue);
     int svCaseCompare(std::string_view a, std::string_view b);
     int getDehSpriteIndex(const char* key);
@@ -88,6 +92,7 @@ private:
     bool m_isDehMaxSoul = false, m_isDehMegaHealth = false, m_isDehMaxHealth = false;
     bool m_processed = false;
     int m_dehMaxSoul = 0, m_dehMegaHealth = 0, m_dehMaxHealth = 0;
+    int m_helperThing = -1;
     size_t m_mobjStartIndex = 0;
     Game* m_game = nullptr;
 };

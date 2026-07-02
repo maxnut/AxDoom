@@ -188,8 +188,6 @@ void Sector::read(Reader& reader) {
     m_tag = reader.readShort();
 }
 
-//todo blockmap
-
 Color::Color(Reader& reader) {
     read(reader);
 }

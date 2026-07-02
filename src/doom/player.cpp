@@ -397,21 +397,21 @@ void Player::move() {
                 bob(angle - ANG90, cmd.sidemove * bobfactor);
                 thrust(angle - ANG90, cmd.sidemove * movefactor);
             }
-        } /*else if (map_info.air_control) {
-            int friction, movefactor = P_GetMoveFactor(mo, &friction);
+        } else if (m_game->m_mapInfoManager.air_control) {
+            int friction, movefactor = m_game->m_map.getMoveFactor(this, &friction);
 
-            movefactor = Fixed::mul(movefactor, map_info.air_control);
+            movefactor = Fixed::mul(movefactor, m_game->m_mapInfoManager.air_control);
 
             if (cmd.forwardmove) {
-                P_Bob(player, mo->angle, cmd.forwardmove * movefactor);
-                P_Thrust(player, player->mo->angle, cmd.forwardmove * movefactor);
+                player->bob(angle, cmd.forwardmove * movefactor);
+                player->thrust(angle, cmd.forwardmove * movefactor);
             }
 
             if (cmd.sidemove) {
-                P_Bob(player, mo->angle - ANG90, cmd.sidemove * movefactor);
-                P_Thrust(player, player->mo->angle - ANG90, cmd.sidemove * movefactor);
+                player->bob(angle - ANG90, cmd.sidemove * movefactor);
+                player->thrust(angle - ANG90, cmd.sidemove * movefactor);
             }
-        } TODO map info mapinfo */
+        }
         if (state == &m_game->m_states[S_PLAY])
             setState(S_PLAY_RUN1);
     }

@@ -637,7 +637,6 @@ template <> struct std::hash<GroundKey> {
     }
 };
 
-//TODO: remove all shared vertices and retriangulate
 std::vector<GroundResult> Mesher::optimizeGround(std::vector<GroundResult> results) {
     std::vector<GroundResult> out;
 

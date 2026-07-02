@@ -16,7 +16,6 @@ void CheatsManager::massacre() {
 
     // killough 7/20/98: kill friendly monsters only if no others to kill
     uint64_t mask = MF_FRIEND;
-    // P_MapStart();
     m_game->m_map.mapStart();
     auto& list = m_game->m_playManager.m_thinkers[th_all];
     do
@@ -30,9 +29,8 @@ void CheatsManager::massacre() {
                     mobj->dealDamage(nullptr, nullptr, 10000);
                 }
                 if (mobj->type == MT_PAIN) {
-                    // TODO vile
-                    // A_PainDie((mobj_t*)currentthinker); // killough 2/8/98
-                    // P_SetMobjState((mobj_t*)currentthinker, S_PAIN_DIE6);
+                    Mobj::painDie(*mobj);
+                    mobj->setState(S_PAIN_DIE6);
                 }
             }
         }

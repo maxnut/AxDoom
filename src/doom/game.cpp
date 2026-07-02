@@ -4,6 +4,7 @@
 #include "doom/info.hpp"
 #include "doom/items.hpp"
 #include "doom/map_format.hpp"
+#include "doom/skill_info.hpp"
 #include "doom/sounds.hpp"
 #include "doom/specials.hpp"
 #include "doom/type.hpp"
@@ -64,6 +65,8 @@ void Game::loadMap(const wad::Map& map) {
     m_gameState = GameState::GS_LEVEL;
 
     m_map = Map(this, map);
+    m_mapInfoManager.updateMapInfo();
+
     m_map.spawnSpecials();
 
     m_mobjList.reserve(m_map.m_things.size());
@@ -78,7 +81,7 @@ void Game::loadMap(const wad::Map& map) {
         //     thing.type = 3004;
         auto mobj = m_playManager.spawnMapThing(thing);
     }
-    
+
     spawnBrainTargets();
 
     m_playManager.buildMobjThingIDList();
@@ -110,15 +113,13 @@ DoomGame::DoomGame(SettingsManager& settings)
 
     m_states.insert(m_states.begin(), g_doomStates.begin(), g_doomStates.end());
     m_spritenames.insert(m_spritenames.begin(), g_doomSpritenames.begin(), g_doomSpritenames.end());
-    for(size_t i = 0; i < DOOM_NUMSFX; i++) {
+    for (size_t i = 0; i < DOOM_NUMSFX; i++) {
         m_sfx.push_back(g_doomSfx[i]);
     }
-    for(size_t i = 0; i < DOOM_NUMMUSIC; i++) {
+    for (size_t i = 0; i < DOOM_NUMMUSIC; i++) {
         m_music.push_back(g_doomMusic[i]);
     }
     m_weaponInfo = std::span<WeaponInfo>(g_doomWeaponInfo);
-    m_skillInfos = std::span<SkillInfo>(g_doomSkillInfos);
-    m_skillInfo = m_skillInfos[3];
 
     for (auto& doomInfo : g_doomMobjInfo) {
         m_mobjInfo.emplace_back(doomInfo);
@@ -204,6 +205,10 @@ DoomGame::DoomGame(SettingsManager& settings)
 
     initSpriteDefs();
     initSounds();
+
+    loadMapInfo();
+    initSkills(g_doomSkillInfos);
+    m_skillInfo = m_skillInfos[3];
 }
 
 Game::Game(SettingsManager& settings)
@@ -2478,10 +2483,58 @@ void Game::spawnBrainTargets() {
 }
 
 Fixed Game::degToSlope(Fixed a) {
-    if(a >= 0) {
+    if (a >= 0) {
         return a.toAngle().toSlope(*this);
     }
     return Angle(-(int)a.toAngle()).toSlope(*this);
+}
+
+void Game::loadMapInfo() {
+    m_mapInfoManager.loadDoomMapInfo();
+    m_mapInfoManager.loadUMapInfo();
+}
+
+void Game::initSkills(std::span<SkillInfo> original) {
+    size_t i = 0;
+    auto& dmi = m_mapInfoManager.getDoomMapInfo();
+
+    bool clear_skills = (dmi.m_skills.size() && dmi.skills_cleared);
+
+    int numSkills = (clear_skills ? 0 : 5) + dmi.m_skills.size();
+    m_skillInfos.resize(numSkills);
+
+    if (!clear_skills) {
+        const SkillInfo* original_skill_infos;
+
+        for (i = 0; i < 5; ++i)
+            m_skillInfos[i] = original[i];
+    }
+
+    for (size_t j = 0; j < dmi.m_skills.size(); j++) {
+        auto& skill = dmi.m_skills[j];
+        if (!strcasecmp(skill.unique_id, "baby")) {
+            m_mapInfoManager.copySkillInfo(0, skill);
+            --i;
+            --numSkills;
+        } else if (!strcasecmp(skill.unique_id, "easy")) {
+            m_mapInfoManager.copySkillInfo(1, skill);
+            --i;
+            --numSkills;
+        } else if (!strcasecmp(skill.unique_id, "normal")) {
+            m_mapInfoManager.copySkillInfo(2, skill);
+            --i;
+            --numSkills;
+        } else if (!strcasecmp(skill.unique_id, "hard")) {
+            m_mapInfoManager.copySkillInfo(3, skill);
+            --i;
+            --numSkills;
+        } else if (!strcasecmp(skill.unique_id, "nightmare")) {
+            m_mapInfoManager.copySkillInfo(4, skill);
+            --i;
+            --numSkills;
+        } else
+            m_mapInfoManager.copySkillInfo(i + j, skill);
+    }
 }
 
 }

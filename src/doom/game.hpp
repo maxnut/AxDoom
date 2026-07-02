@@ -6,6 +6,7 @@
 #include "doom/cheats_manager.hpp"
 #include "doom/deh_manager.hpp"
 #include "doom/demo/demo_manager.hpp"
+#include "doom/mapinfo/mapinfo_manager.hpp"
 #include "doom/ticcmd_builder.hpp"
 #include "doom/type.hpp"
 #include "doom/info.hpp"
@@ -108,6 +109,8 @@ public:
     void startVoidSound(int sfxId);
     void startSoundAtVolume(SoundOrigin* origin, int sfxId, int volume);
     void spawnBrainTargets();
+    void loadMapInfo();
+    void initSkills(std::span<SkillInfo> original);
 
     Subsector* pointInSubsector(Fixed x, Fixed y);
     Sector* pointInSector(Fixed x, Fixed y) { return pointInSubsector(x, y)->sector; };
@@ -155,6 +158,7 @@ public:
     CheatsManager m_cheatsManager{this};
     DemoManager m_demoManager{this};
     DehManager m_dehManager{this};
+    MapInfoManager m_mapInfoManager{this};
     std::unique_ptr<MapFormat> m_mapFormat = nullptr;
     std::vector<std::shared_ptr<Mobj>> m_mobjList;
     std::vector<Mobj*> m_brainTargets;
@@ -166,7 +170,7 @@ public:
     std::vector<State> m_states;
     std::vector<std::string> m_spritenames;
     std::span<WeaponInfo> m_weaponInfo;
-    std::span<SkillInfo> m_skillInfos;
+    std::vector<SkillInfo> m_skillInfos;
     std::vector<SfxInfo> m_sfx;
     std::vector<MusicInfo> m_music;
     GameType m_gameType = GameType::Doom;
@@ -223,7 +227,6 @@ public:
     int m_newTorch = 0;
     int m_newTorchDelta = 0;
     int m_demoVer = 0;
-    int m_helperThing = -1; // TODO dehacked
     int m_distFriend = 128;
     int m_fuzzyAimShift = 0;
     int m_thrustFactor;

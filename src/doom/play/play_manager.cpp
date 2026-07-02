@@ -115,8 +115,8 @@ void PlayManager::spawnMobj(std::shared_ptr<Mobj> mobj, Fixed x, Fixed y, Fixed 
     mobj->height = info->m_height; // phares
     mobj->flags = info->m_flags;
     mobj->flags2 = info->m_flags2;
-    if(info->m_flags2 != 0) {
-        int a = 1+1;
+    if (info->m_flags2 != 0) {
+        int a = 1 + 1;
     }
     if (m_game->isRaven())
         mobj->damage = info->m_damage;
@@ -128,8 +128,8 @@ void PlayManager::spawnMobj(std::shared_ptr<Mobj> mobj, Fixed x, Fixed y, Fixed 
         mobj->flags |= MF_FRIEND; // are always friends.
     }
 
-    // if (map_info.flags & MI_PASSOVER && mobj->flags & MF_SOLID)
-    //     mobj->flags2 |= MF2_PASSMOBJ;
+    if (m_game->m_mapInfoManager.flags & MI_PASSOVER && mobj->flags & MF_SOLID)
+        mobj->flags2 |= MF2_PASSMOBJ;
 
     mobj->health = mobj->getSpawnHealth();
 
@@ -222,8 +222,7 @@ void PlayManager::spawnMobj(std::shared_ptr<Mobj> mobj, Fixed x, Fixed y, Fixed 
 
     //e6y
     mobj->friction = ORIG_FRICTION; // phares 3/17/98
-    // mobj->gravity = map_info.gravity;
-    mobj->gravity = FRACUNIT; // dsda_LegacyGravity
+    mobj->gravity = m_game->m_mapInfoManager.gravity;
     mobj->alpha = 1.f;
     mobj->index = -1;
 
@@ -442,8 +441,8 @@ void PlayManager::spawnPlayer(const Thing& mthing, int player) {
 
     m_game->playerReborn(player);
 
-    // if (map_info.flags & MI_USE_PLAYER_START_Z)
-    //     mobj->z += mthing->height;
+    if (m_game->m_mapInfoManager.flags & MI_USE_PLAYER_START_Z)
+        pptr->z += mthing.height;
 
     // if (map_format.zdoom)
     //     P_AdjustZLimits(mobj);
@@ -473,7 +472,7 @@ void PlayManager::spawnPlayer(const Thing& mthing, int player) {
     // else
     pptr->angle = ANG45 * (mthing.angle / 45);
 
-    pptr->player     = pptr.get();
+    pptr->player = pptr.get();
     // pptr->health     = p->health;
     pptr->prev_viewangle = pptr->angle;
 
@@ -640,9 +639,8 @@ std::shared_ptr<Mobj> PlayManager::spawnMapThing(const Thing& mthing) {
         if (mthing.gravity != FRACUNIT) {
             if (mthing.gravity < 0)
                 mobj->gravity = -mthing.gravity;
-            // else mobj->gravity = Fixed::mul(map_info.gravity, mthing.gravity);
             else
-                mobj->gravity = Fixed::mul(FRACUNIT, mthing.gravity); // dsda_LegacyGravity
+                mobj->gravity = Fixed::mul(m_game->m_mapInfoManager.gravity, mthing.gravity);
         }
 
         mobj->alpha = mthing.alpha;
@@ -793,39 +791,33 @@ std::shared_ptr<Mobj> PlayManager::spawnMapThing(const Thing& mthing) {
     // check for players specially
     int player = typeToPlayer(thingtype);
     if (player >= 0) {
-        // if (map_info.flags & MI_FILTER_STARTS)
-        // if (!P_ShouldSpawnMapThing(options))
-        //     return NULL;
+        if (m_game->m_mapInfoManager.flags & MI_FILTER_STARTS)
+            if (!shouldSpawnMapThing(options))
+                return NULL;
 
+        Player* pptr = m_game->m_playerInfo[player].m_player;
         // killough 7/19/98: Marine's best friend :)
-        // if (
-        // !netgame &&
-        // player > 0 && player <= dogs &&
-        // !players[player].secretcount
-        // )
-        // {  // use secretcount to avoid multiple dogs in case of multiple starts
-        //     players[player].secretcount = 1;
+        if (!m_game->m_netGame && player > 0 && player <= m_game->m_dogs &&
+            !pptr->secretcount) { // use secretcount to avoid multiple dogs in case of multiple starts
+            pptr->secretcount = 1;
 
-        //     // killough 10/98: force it to be a friend
-        //     options |= (map_format.zdoom ? MTF_FRIENDLY : MTF_FRIEND);
-        //     if (HelperThing != -1) // haleyjd 9/22/99: deh substitution
-        //     {
-        //         int type = HelperThing - 1;
-        //         if (type >= 0 && type < num_mobj_types)
-        //         {
-        //         i = type;
-        //         }
-        //         else
-        //         {
-        //         doom_printf("Invalid value %i for helper, ignored.", HelperThing);
-        //         i = MT_DOGS;
-        //         }
-        //     }
-        //     else {
-        //         i = MT_DOGS;
-        //     }
-        //     goto spawnit;
-        // }
+            int i;
+            // killough 10/98: force it to be a friend
+            options |= (m_game->m_mapFormat->zdoom ? MTF_FRIENDLY : MTF_FRIEND);
+            if (m_game->m_dehManager.getHelperThing() != -1) // haleyjd 9/22/99: deh substitution
+            {
+                int type = m_game->m_dehManager.getHelperThing() - 1;
+                if (type >= 0 && type < m_game->m_mobjInfo.size()) {
+                    i = type;
+                } else {
+                    // doom_printf("Invalid value %i for helper, ignored.", HelperThing);
+                    i = MT_DOGS;
+                }
+            } else {
+                i = MT_DOGS;
+            }
+            return spawnIt();
+        }
 
         trySpawnPlayer(mthing, player);
 
@@ -1285,10 +1277,9 @@ int PlayManager::verticalDoor(Linedef* line, Mobj* thing) {
             if (outval) {
                 if (ddoor) {
                     ddoor->direction = outval;
-                } /* else if (door->thinker.function == T_PlatRaise) { TODO platforms plat
-                    plat_t* p = (plat_t*)door;
+                }  else if (auto p = dyn_cast<Plat>(door)) {
                     p->wait = outval;
-                } else {
+                } /*else {
                     lprintf(LO_DEBUG, "EV_VerticalDoor: unknown thinker.function in thinker corruption emulation");
                 }*/
 
@@ -3722,8 +3713,7 @@ int PlayManager::doGenDoor(Linedef* line) {
         door->line = line; // jff 1/31/98 remember line that triggered us
 
         /* killough 10/98: implement gradual lighting */
-        door->lighttag =
-            !m_game->m_comp[comp_doorlight] && (line->special & 6) == 6 && line->special > GenLockedBase
+        door->lighttag = !m_game->m_comp[comp_doorlight] && (line->special & 6) == 6 && line->special > GenLockedBase
             ? line->special_args[0]
             : 0;
 
@@ -3735,7 +3725,8 @@ int PlayManager::doGenDoor(Linedef* line) {
             door->topheight = findLowestCeilingSurrounding(sec);
             door->topheight -= 4 * FRACUNIT;
             if (door->topheight != sec->ceilingheight)
-                m_game->startSectorSound(door->sector, Sped >= SpeedFast || m_game->m_comp[comp_sound] ? sfx_bdopn : sfx_doropn);
+                m_game->startSectorSound(door->sector,
+                                         Sped >= SpeedFast || m_game->m_comp[comp_sound] ? sfx_bdopn : sfx_doropn);
             door->type = Sped >= SpeedFast ? genBlazeRaise : genRaise;
             break;
         case ODoor:
@@ -3743,7 +3734,8 @@ int PlayManager::doGenDoor(Linedef* line) {
             door->topheight = findLowestCeilingSurrounding(sec);
             door->topheight -= 4 * FRACUNIT;
             if (door->topheight != sec->ceilingheight)
-                m_game->startSectorSound(door->sector, Sped >= SpeedFast || m_game->m_comp[comp_sound] ? sfx_bdopn : sfx_doropn);
+                m_game->startSectorSound(door->sector,
+                                         Sped >= SpeedFast || m_game->m_comp[comp_sound] ? sfx_bdopn : sfx_doropn);
             door->type = Sped >= SpeedFast ? genBlazeOpen : genOpen;
             break;
         case CdODoor:
@@ -4283,7 +4275,7 @@ int PlayManager::spawnDonut(Sector* s1, Linedef* line, Fixed pillarspeed, Fixed 
             // } else {
             //     lprintf(LO_WARN, "doDonut: Not emulated.\n");
             break;
-            // } TODO overrun wtf is this?
+            // } TODO overrun
         } else {
             s3_floorheight = s3->floorheight;
             s3_floorpic = s3->floorpic;

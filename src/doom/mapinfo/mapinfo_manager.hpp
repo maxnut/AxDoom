@@ -1,0 +1,99 @@
+#pragma once
+
+#include "doom/fixed.hpp"
+#include "doom/mapinfo/doom/parser.hpp"
+#include "doom/mapinfo/u/umapinfo.hpp"
+
+namespace doom {
+
+class Game;
+
+constexpr int WI_SHOW_NEXT_LOC = 0x01;
+constexpr int WI_SHOW_NEXT_DONE = 0x02;
+constexpr int WI_SHOW_NEXT_EPISODAL = 0x04;
+
+constexpr int DC_VICTORY = 0x01;
+
+constexpr int WD_VICTORY = 0x01;
+constexpr int WD_START_FINALE = 0x02;
+
+constexpr int MI_INTERMISSION = 0x00000001ul;
+constexpr int MI_ALLOW_MONSTER_TELEFRAGS = 0x00000002ul;
+constexpr int MI_ACTIVATE_OWN_DEATH_SPECIALS = 0x00000004ul;
+constexpr int MI_LAX_MONSTER_ACTIVATION = 0x00000008ul;
+constexpr int MI_MISSILES_ACTIVATE_IMPACT_LINES = 0x00000010ul;
+constexpr int MI_FILTER_STARTS = 0x00000020ul;
+constexpr int MI_ALLOW_RESPAWN = 0x00000040ul;
+constexpr int MI_ALLOW_JUMP = 0x00000080ul;
+constexpr int MI_ALLOW_FREE_LOOK = 0x00000100ul;
+constexpr int MI_CHECK_SWITCH_RANGE = 0x00000200ul;
+constexpr int MI_RESET_HEALTH = 0x00000400ul;
+constexpr int MI_RESET_INVENTORY = 0x00000800ul;
+constexpr int MI_USE_PLAYER_START_Z = 0x00001000ul;
+constexpr int MI_VERTICAL_EXPLOSION_THRUST = 0x00002000ul;
+constexpr int MI_EXPLODE_IN_3D = 0x00004000ul;
+constexpr int MI_SHOW_AUTHOR = 0x00008000ul;
+constexpr int MI_PASSOVER = 0x00010000ul;
+constexpr int MI_EVEN_LIGHTING = 0x00020000ul;
+constexpr int MI_SMOOTH_LIGHTING = 0x00040000ul;
+
+using MapInfoFlags = uint32_t;
+
+class MapInfoManager {
+public:
+    MapInfoManager(Game* game)
+        : m_game(game) {}
+
+    void updateMapInfo();
+
+    void loadDoomMapInfo();
+    void loadUMapInfo();
+
+    DoomMapInfo& getDoomMapInfo() { return m_doomMapInfo; }
+    std::vector<MapEntry> getUMaps() { return m_uMaps; }
+
+    void copySkillInfo(int i, const DoomMapInfoSkill& skill);
+
+private:
+    void updateDoomMapInfo();
+    void updateUMapInfo();
+
+    DoomMapInfoMap* getDoomMapEntry(int id);
+    DoomMapInfoCluster* getDoomClusterEntry(int id);
+
+    MapEntry* getUMapEntry(int episode, int map);
+
+    MapInfoFlags getMapFlags();
+    bool doomMapFlags(MapInfoFlags& flags);
+    bool uMapFlags(MapInfoFlags& flags);
+    bool legacyMapFlags(MapInfoFlags& flags);
+
+    Fixed getGravity();
+    bool doomGravity(Fixed& gravity);
+    bool uGravity(Fixed& gravity);
+    bool legacyGravity(Fixed& gravity);
+
+    Fixed getAirControl();
+    bool doomAirControl(Fixed& airControl);
+    bool uAirControl(Fixed& airControl);
+    bool legacyAirControl(Fixed& airControl);
+
+public:
+    Fixed gravity = 0;
+    Fixed air_control = 0;
+    Fixed air_friction = 0;
+    int default_colormap = 0;
+    MapInfoFlags flags = 0;
+
+private:
+    DoomMapInfo m_doomMapInfo;
+    DoomMapInfoMap* m_doomCurrentMap = nullptr;
+    DoomMapInfoCluster* m_doomCurrentCluster = nullptr;
+
+    std::vector<MapEntry> m_uMaps;
+    MapEntry* m_uCurrentMap = nullptr;
+
+    Game* m_game = nullptr;
+};
+
+}

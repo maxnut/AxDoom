@@ -7,6 +7,7 @@
 #include "doom/math.hpp"
 #include "doom/play/map.hpp"
 #include "doom/game.hpp"
+#include "doom/sounds.hpp"
 #include "doom/unchanged/m_swap.hpp"
 #include "wad/wad.hpp"
 
@@ -2582,7 +2583,7 @@ bool Map::ITChangeSector(Mobj* thing) {
                         thing->setState(HEXEN_S_GIBS1);
                         thing->height = 0;
                         thing->radius = 0;
-                        // S_StartMobjSound(thing, hexen_sfx_player_falling_splat); TODO sounds
+                        thing->startSound(hexen_sfx_player_falling_splat);
                     }
                 }
                 return true; // keep checking
@@ -3983,8 +3984,8 @@ bool Map::ITStompThing(Mobj* thing) {
 
     // monsters don't stomp things except on boss level
     // killough 8/9/98: make consistent across all levels
-    if (!m_telefrag &&
-        /*!(map_info.flags & MI_ALLOW_MONSTER_TELEFRAGS) && TODO map info*/ !(m_tmThing->flags2 & MF2_TELESTOMP))
+    if (!m_telefrag && !(m_game->m_mapInfoManager.flags & MI_ALLOW_MONSTER_TELEFRAGS) &&
+        !(m_tmThing->flags2 & MF2_TELESTOMP))
         return false;
 
     thing->dealDamage(m_tmThing, m_tmThing, 10000); // Stomp!
@@ -4003,8 +4004,7 @@ bool Map::teleportMove(Mobj* thing, Fixed x, Fixed y, bool boss) {
     Player* thingPlayer = thing->player;
 
     /* killough 8/9/98: make telefragging more consistent, preserve compatibility */
-    m_telefrag = !m_game->isRaven() &&
-        (thingPlayer || (!m_game->m_comp[comp_telefrag] ? boss : false /*(gamemap == 30)TODO gamemap*/));
+    m_telefrag = !m_game->isRaven() && (thingPlayer || (!m_game->m_comp[comp_telefrag] ? boss : m_mapNum == 30));
 
     // kill anything occupying the position
 
@@ -4227,29 +4227,28 @@ bool Map::ITRadiusAttack(Mobj* thing) {
 
     dist = dx > dy ? dx : dy;
 
-    // TODO map info mapinfo
-    // if (map_info.flags & MI_EXPLODE_IN_3D &&
-    //     (m_bomb.spot->z < thing->z || m_bomb.spot->z >= thing->z + thing->height)) {
-    //     fixed_t dz;
+    if (m_game->m_mapInfoManager.flags & MI_EXPLODE_IN_3D &&
+        (m_bomb.spot->z < thing->z || m_bomb.spot->z >= thing->z + thing->height)) {
+        Fixed dz;
 
-    //     if (m_bomb.spot->z > thing->z) {
-    //         dz = m_bomb.spot->z - thing->z - thing->height;
-    //     } else {
-    //         dz = thing->z - m_bomb.spot->z;
-    //     }
+        if (m_bomb.spot->z > thing->z) {
+            dz = m_bomb.spot->z - thing->z - thing->height;
+        } else {
+            dz = thing->z - m_bomb.spot->z;
+        }
 
-    //     if (dist <= thing->radius) {
-    //         dist = dz;
-    //     } else {
-    //         dist -= thing->radius;
-    //         dist = P_AproxDistance(dist, dz);
-    //     }
-    // } else {
-    dist -= thing->radius;
+        if (dist <= thing->radius) {
+            dist = dz;
+        } else {
+            dist -= thing->radius;
+            dist = approxDistance(dist, dz);
+        }
+    } else {
+        dist -= thing->radius;
 
-    if (dist < 0)
-        dist = 0;
-    // }
+        if (dist < 0)
+            dist = 0;
+    }
 
     dist.m_value >>= FRACBITS;
 
@@ -4267,20 +4266,19 @@ bool Map::ITRadiusAttack(Mobj* thing) {
 
         thing->dealDamage(m_bomb.spot, m_bomb.source, damage);
 
-        // TODO map info mapinfo
-        // if (map_info.flags & MI_VERTICAL_EXPLOSION_THRUST && !(m_bomb.flags & BF_HORIZONTAL)) {
-        //     fixed_t thrust;
-        //     fixed_t dxy, dz;
-        //     angle_t an;
+        if (m_game->m_mapInfoManager.flags & MI_VERTICAL_EXPLOSION_THRUST && !(m_bomb.flags & BF_HORIZONTAL)) {
+            Fixed thrust;
+            Fixed dxy, dz;
+            Angle an;
 
-        //     dxy = P_AproxDistance(dx, dy);
-        //     dz = thing->z + thing->height / 2 - m_bomb.spot->z;
-        //     an = R_PointToAngle2(0, 0, dxy, dz);
+            dxy = approxDistance(dx, dy);
+            dz = thing->z + thing->height / 2 - m_bomb.spot->z;
+            an = m_game->pointToAngle2(0, 0, dxy, dz);
 
-        //     thrust = damage * (FRACUNIT >> 3) * g_thrust_factor / thing->info->mass;
+            thrust = damage * (FRACUNIT >> 3) * m_game->m_thrustFactor / thing->info->m_mass;
 
-        //     thing->momz += FixedMul(thrust, finesine[an >> ANGLETOFINESHIFT]);
-        // }
+            thing->momz += Fixed::mul(thrust, m_game->m_fineSine[an >> ANGLETOFINESHIFT]);
+        }
     }
 
     return true;

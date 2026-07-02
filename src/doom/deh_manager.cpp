@@ -31,7 +31,7 @@ DehManager::DehManager(Game* game)
     m_blocks.emplace_back("[PARS]", [&](std::istream& stream, std::string_view line) { procTodo(stream, line); });
     m_blocks.emplace_back("[CODEPTR]",
                           [&](std::istream& stream, std::string_view line) { procBexCodePointers(stream, line); });
-    m_blocks.emplace_back("[HELPER]", [&](std::istream& stream, std::string_view line) { procTodo(stream, line); });
+    m_blocks.emplace_back("[HELPER]", [&](std::istream& stream, std::string_view line) { procHelperThing(stream, line); });
     m_blocks.emplace_back("[SPRITES]",
                           [&](std::istream& stream, std::string_view line) { procBexSprites(stream, line); });
     m_blocks.emplace_back("[SOUNDS]",
@@ -72,7 +72,7 @@ void DehManager::processDehacked(std::istream& stream, bool isLump) {
         }
     }
 
-    if(m_mobjStartIndex == 0) {
+    if (m_mobjStartIndex == 0) {
         m_mobjStartIndex = m_game->m_mobjInfo.size();
     }
 
@@ -579,7 +579,7 @@ void DehManager::procThing(std::istream& stream, std::string_view line) {
     }
 }
 
-int DehManager::translateMobjIndex(int index) {
+int DehManager::getDehMobjIndex(int index) {
     if (index >= m_mobjStartIndex) {
         if (auto it = m_mobjIndexMap.find(index); it != m_mobjIndexMap.end()) {
             return it->second;
@@ -588,6 +588,10 @@ int DehManager::translateMobjIndex(int index) {
         return m_game->m_mobjInfo.size() + 1;
     }
     return index;
+}
+
+int DehManager::translateMobjIndex(int index) {
+    return getDehMobjIndex(index - 1) + 1;
 }
 
 DehMobjInfo DehManager::getDehMobjInfo(int index) {
@@ -1780,6 +1784,36 @@ void DehManager::postProcessDehacked() {
     m_musicState.clear();
     m_dehMusicnames.clear();
     m_editedMobjinfoBits.clear();
+}
+
+void DehManager::procHelperThing(std::istream& stream, std::string_view line) {
+    std::string lineStr;
+    while (std::getline(stream, lineStr) && lineStr[0] && lineStr[0] != ' ') {
+        std::string_view line(lineStr);
+
+        if (!line.empty() && line.back() == '\r')
+            line.remove_suffix(1);
+
+        line = trimLeft(line);
+
+        if (line.empty() || !line[0])
+            break;
+
+        std::string_view key, strval;
+        uint64_t value;
+        int getDataRes = getData(line, key, value, &strval);
+
+        if (!getDataRes)
+            continue;
+
+        std::string_view key4 = key;
+        while (key.size() > 4)
+            key.remove_suffix(1);
+
+        if (!svCaseCompare(key, "type")) {
+            m_helperThing = translateMobjIndex(value);
+        }
+    }
 }
 
 }
