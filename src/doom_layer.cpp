@@ -121,9 +121,11 @@ void DoomLayer::update() {
     auto& input = App::get()->getInput();
     if (input.isKeyPressed(Key::Escape)) {
         if (m_menuLayer->getState()) {
+            m_game->startVoidSound(m_game->m_sfxSwtchx);
             m_menuLayer->toggle(false);
         }
         else {
+            m_game->startVoidSound(m_game->m_sfxSwtchn);
             m_menuLayer->setAndToggleMenu(MenuKind::MainMenu);
         }
     }

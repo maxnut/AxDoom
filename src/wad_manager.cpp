@@ -12,6 +12,8 @@
 #include <optional>
 #include <stdexcept>
 #include <string>
+#include <ranges>
+#include <string_view>
 #include <vector>
 
 void WadManager::loadIWAD(const std::string& path) {
@@ -191,7 +193,7 @@ std::vector<uint16_t> WadManager::getTextureAsIndices(
         *outHeight = height;
     if (outName)
         *outName = foundName;
-    if(outPatch) {
+    if (outPatch) {
         *outPatch = foundPatch;
     }
     return data;
@@ -674,5 +676,27 @@ std::vector<std::string> WadManager::getDehackedLumps() {
             ret.push_back(deh);
         }
     }
+    return ret;
+}
+
+Preferences WadManager::getWadPreferences() {
+    if (m_wadPreferences.has_value()) {
+        return m_wadPreferences.value();
+    }
+    Preferences ret;
+
+    auto data = getLumpData("DSDAPREF");
+    if (!data.empty()) {
+        std::string_view text(data.data(), data.size());
+
+        for (auto&& part : text | std::views::split(std::string_view("\n\r"))) {
+            std::string_view sv(part.begin(), part.end());
+            if (sv.starts_with("use_mapinfo")) {
+                ret.m_mapInfo = true;
+            }
+        }
+    }
+    
+    m_wadPreferences = ret;
     return ret;
 }

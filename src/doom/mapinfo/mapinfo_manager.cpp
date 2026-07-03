@@ -3,6 +3,7 @@
 #include "doom/game.hpp"
 #include "doom/mapinfo/doom/parser.hpp"
 #include "doom/skill_info.hpp"
+#include "spdlog/spdlog.h"
 #include "wad_manager.hpp"
 #include <format>
 #include <fstream>
@@ -207,27 +208,34 @@ bool MapInfoManager::legacyAirControl(Fixed& airControl) {
     return true;
 }
 
-static void throwaway(const char* fmt, ...) {
+static void err(const char* fmt, ...) {
+    char errmsg[2048];
+    va_list argptr;
+    va_start(argptr, fmt);
+    vsnprintf(errmsg, sizeof(errmsg), fmt, argptr);
+    va_end(argptr);
+    spdlog::error("{}", errmsg);
     abort();
 }
 
 void MapInfoManager::loadDoomMapInfo() {
+    if (!WadManager::get()->getWadPreferences().m_mapInfo)
+        return;
     auto data = WadManager::get()->getLumpData("MAPINFO");
     if (data.empty())
         return;
     MapInfoParser parser(m_game);
-    m_doomMapInfo =
-        parser.parseDoomMapInfo((unsigned char*)data.data(), data.size(), throwaway);
+    m_doomMapInfo = parser.parseDoomMapInfo((unsigned char*)data.data(), data.size(), err);
 }
 
 void MapInfoManager::loadUMapInfo() {
+    if (!WadManager::get()->getWadPreferences().m_mapInfo)
+        return;
     auto data = WadManager::get()->getLumpData("UMAPINFO");
     if (data.empty())
         return;
-    std::ofstream ac("acqua");
-    ac << std::string_view(data.data(), data.size()) << std::endl;
     UMapInfoParser parser(m_game);
-    m_uMaps = parser.parseUMapInfo((unsigned char*)data.data(), data.size(), throwaway);
+    m_uMaps = parser.parseUMapInfo((unsigned char*)data.data(), data.size(), err);
 }
 
 static void copyFactor(Fixed& dest, const char* source) {

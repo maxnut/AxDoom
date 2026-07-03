@@ -8,6 +8,8 @@ namespace doom {
 class Game;
 }
 
+class MenuLayer;
+
 struct MenuItem {
     short status = 0; // 0 = no cursor here, 1 = ok, 2 = arrows ok
     char name[10];
@@ -15,7 +17,7 @@ struct MenuItem {
     // choice = menu item #.
     // if status = 2,
     //   choice=0:leftarrow,1:rightarrow
-    std::function<void(int)> routine = nullptr;
+    std::function<void(MenuLayer*, int)> routine = nullptr;
     char alphaKey = 0; // hotkey in menu
     const char* alttext = nullptr;
     int color = 0;
@@ -23,14 +25,14 @@ struct MenuItem {
 
 constexpr int MENUF_TEXTINPUT = 0x01;
 
-enum class MenuKind { MainMenu, Count };
-
-class MenuLayer;
+enum class MenuKind { MainMenu, SkillMenu, Count };
 
 class Menu {
 public:
     Menu(GUIRenderer* renderer, MenuLayer* menuLayer, MenuKind kind)
-        : m_renderer(renderer), m_menuLayer(menuLayer), m_kind(kind) {}
+        : m_renderer(renderer)
+        , m_menuLayer(menuLayer)
+        , m_kind(kind) {}
 
     virtual ~Menu() = default;
 
@@ -38,7 +40,7 @@ public:
     virtual void draw() = 0;
 
     MenuKind getKind() const { return m_kind; }
-    
+
 public:
     std::vector<MenuItem> menuitems;
     Menu* prevMenu = nullptr; // previous menu
@@ -56,21 +58,27 @@ protected:
 class MainMenu : public Menu {
 public:
     MainMenu(GUIRenderer* renderer, MenuLayer* menuLayer);
-    
+
+    void draw() override;
+};
+
+class SkillMenu : public Menu {
+public:
+    SkillMenu(GUIRenderer* renderer, MenuLayer* menuLayer);
+
     void draw() override;
 };
 
 class MenuLayer : public Layer {
 public:
-    MenuLayer(doom::Game* game)
-        : m_game(game) {}
+    MenuLayer(doom::Game* game);
 
     void onInit() override;
     void update() override;
     void draw() override;
 
     void toggle(bool state) { m_toggleState = state; }
-    void setCurrentMenu(MenuKind menu) { m_currentMenu = m_menus[(size_t)menu].get(); }
+    void setCurrentMenu(MenuKind menu);
     void setAndToggleMenu(MenuKind menu, bool state = true) {
         setCurrentMenu(menu);
         toggle(state);

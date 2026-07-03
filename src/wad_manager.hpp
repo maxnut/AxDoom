@@ -38,6 +38,10 @@ struct SoundEntry {
     Sound m_sound{};
 };
 
+struct Preferences {
+    bool m_mapInfo = false;
+};
+
 class WadManager {
 public:
     static WadManager* get() {
@@ -73,6 +77,7 @@ public:
     doom::GameMode getGameMode();
     std::optional<doom::CompLevel> getWadCompLevel();
     wad::Map* getMap(int episode, int map);
+    Preferences getWadPreferences();
 
 private:
     WadManager() = default;
@@ -106,4 +111,5 @@ private:
     nvrhi::DescriptorTableHandle m_spriteTable = nullptr;
     nvrhi::DescriptorTableHandle m_textureTable = nullptr;
     doom::GameMode m_gameMode = doom::indetermined;
+    std::optional<Preferences> m_wadPreferences;
 };
