@@ -89,7 +89,8 @@ void App::update() {
                               m_currentLayers.end());
     }
     m_pendingRemoveLayers.clear();
-    for (auto& pending : m_pendingLayers) {
+    for (size_t i = 0; i < m_pendingLayers.size(); i++) {
+        auto& pending = m_pendingLayers[i];
         Layer* ptr = pending.get();
         m_currentLayers.push_back(std::move(pending));
         ptr->onInit();

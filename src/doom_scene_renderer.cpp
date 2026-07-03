@@ -92,15 +92,6 @@ void DoomSceneRenderer::resize(const glm::vec2& size) {
                        .addItem(nvrhi::BindingSetItem::Sampler(0, sampler))
                        .addItem(nvrhi::BindingSetItem::Texture_SRV(0, m_pass->getOutput()));
     m_set = deviceManager->getDevice()->createBindingSet(setDesc, m_gPipeline->getDesc().bindingLayouts.at(0));
-
-    nvrhi::TextureDesc texDesc;
-    texDesc.setDimension(nvrhi::TextureDimension::Texture2D)
-        .setWidth(size.x)
-        .setHeight(size.y)
-        .setSampleCount(1)
-        .setIsRenderTarget(true)
-        .enableAutomaticStateTracking(nvrhi::ResourceStates::RenderTarget)
-        .setKeepInitialState(true);
 }
 
 void DoomSceneRenderer::draw(Camera& camera) {

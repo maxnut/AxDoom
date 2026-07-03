@@ -1,0 +1,306 @@
+//
+// Copyright(C) 2022 by Ryan Krafnick
+//
+// This program is free software; you can redistribute it and/or
+// modify it under the terms of the GNU General Public License
+// as published by the Free Software Foundation; either version 2
+// of the License, or (at your option) any later version.
+//
+// This program is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// DESCRIPTION:
+//	DSDA Stretch
+//
+
+#include "stretch.hpp"
+#include "engine/core/app.hpp"
+#include "engine/render/renderer.hpp"
+#include <cstring>
+
+namespace doom {
+
+int wide_offsetx;
+int wide_offset2x;
+int wide_offsety;
+int wide_offset2y;
+
+int render_stretch_hud = patch_stretch_doom_format;
+
+int patches_scalex;
+int patches_scaley;
+
+int ST_SCALED_HEIGHT;
+int ST_SCALED_WIDTH;
+int ST_SCALED_OFFSETX;
+
+static cb_video_t video;
+static cb_video_t video_stretch;
+static cb_video_t video_full;
+static cb_video_t video_ex_text;
+
+static stretch_param_t* stretch_params;
+static stretch_param_t stretch_params_table[patch_stretch_max][VPT_ALIGN_MAX];
+
+static int ex_text_screenwidth;
+static int ex_text_screenheight;
+static int ex_text_st_scaled_height;
+static double ex_text_scale_x;
+static double ex_text_scale_y;
+
+static void GenLookup(short* lookup1, short* lookup2, int size, int max, int step) {
+    int i;
+    Fixed frac, lastfrac;
+
+    std::memset(lookup1, 0, max * sizeof(lookup1[0]));
+    std::memset(lookup2, 0, max * sizeof(lookup2[0]));
+
+    lastfrac = frac = 0;
+
+    // lookup1[0] = 0;
+    // for (i = 1; i < max; ++i) {
+    //   lookup1[i] = (float) i * size / max;
+    //   lookup2[i - 1] = lookup1[i] - 1;
+    // }
+
+    // lookup2[max - 1] = size - 1;
+    // lookup1[max] = lookup2[max] = size;
+
+    for (i = 0; i < size; i++) {
+        if (frac >> FRACBITS > lastfrac >> FRACBITS) {
+            lookup1[frac >> FRACBITS] = i;
+            lookup2[lastfrac >> FRACBITS] = i - 1;
+
+            lastfrac = frac;
+        }
+
+        frac += step;
+    }
+
+    lookup2[max - 1] = size - 1;
+    lookup1[max] = lookup2[max] = size;
+
+    for (i = 1; i < max; i++) {
+        if (lookup1[i] == 0 && lookup1[i - 1] != 0)
+            lookup1[i] = lookup1[i - 1];
+
+        if (lookup2[i] == 0 && lookup2[i - 1] != 0)
+            lookup2[i] = lookup2[i - 1];
+    }
+}
+
+static void EvaluateExTextScale(void) {
+    // ex_text_scale_x = dsda_IntConfig(dsda_config_ex_text_scale_x) / 100.0;
+    // ex_text_scale_y = dsda_IntConfig(dsda_config_ex_text_ratio_y) / 100.0;
+    ex_text_scale_x = 4000 / 100.0;
+    ex_text_scale_y = 200 / 100.0;
+
+    Renderer* r = App::get()->getRenderer();
+
+    if (!ex_text_scale_x)
+        ex_text_scale_x = (double)r->getWideWidth() / 320;
+
+    if (!ex_text_scale_y)
+        ex_text_scale_y = 1.0;
+
+    ex_text_scale_y *= ex_text_scale_x;
+
+    ex_text_screenwidth = 320 * ex_text_scale_x;
+    ex_text_screenheight = 200 * ex_text_scale_y;
+    // ex_text_st_scaled_height = g_st_height * ex_text_scale_y;
+    ex_text_st_scaled_height = 32 * ex_text_scale_y;
+}
+
+stretch_param_t* dsda_StretchParams(int flags) {
+    if (flags & VPT_EX_TEXT)
+        return &stretch_params_table[patch_stretch_ex_text][flags & VPT_ALIGN_MASK];
+
+    return &stretch_params[flags & VPT_ALIGN_MASK];
+}
+
+static void InitExTextParam(stretch_param_t* offsets, PatchTranslation flags) {
+    int offset2x, offset2y;
+
+    auto fbi = App::get()->getRenderer()->getFramebuffer()->getFramebufferInfo();
+
+    offset2x = fbi.width - ex_text_screenwidth;
+    offset2y =
+        (fbi.height - ex_text_screenheight) /*- R_PartialView()*/ * (ST_SCALED_HEIGHT - ex_text_st_scaled_height);
+
+    memset(offsets, 0, sizeof(*offsets));
+
+    offsets->video = &video_ex_text;
+
+    if (flags == VPT_ALIGN_LEFT || flags == VPT_ALIGN_LEFT_BOTTOM || flags == VPT_ALIGN_LEFT_TOP) {
+        offsets->deltax1 = 0;
+        offsets->deltax2 = 0;
+    }
+
+    if (flags == VPT_ALIGN_RIGHT || flags == VPT_ALIGN_RIGHT_BOTTOM || flags == VPT_ALIGN_RIGHT_TOP) {
+        offsets->deltax1 = offset2x;
+        offsets->deltax2 = offset2x;
+    }
+
+    if (flags == VPT_ALIGN_BOTTOM || flags == VPT_ALIGN_LEFT_BOTTOM || flags == VPT_ALIGN_RIGHT_BOTTOM)
+        offsets->deltay1 = offset2y;
+}
+
+void dsda_ResetExTextOffsets(void) {
+    int k;
+
+    for (k = 0; k < VPT_ALIGN_MAX; k++)
+        InitExTextParam(&stretch_params_table[patch_stretch_ex_text][k], (PatchTranslation)k);
+}
+
+static void InitStretchParam(stretch_param_t* offsets, int stretch, PatchTranslation flags) {
+    memset(offsets, 0, sizeof(*offsets));
+
+    auto r = App::get()->getRenderer();
+    auto fbi = r->getFramebuffer()->getFramebufferInfo();
+
+    switch (stretch) {
+    case patch_stretch_not_adjusted:
+        if (flags == VPT_ALIGN_WIDE) {
+            offsets->video = &video_stretch;
+            offsets->deltax1 = (fbi.width - r->getWideWidth()) / 2;
+            offsets->deltax2 = (fbi.width - r->getWideWidth()) / 2;
+        } else {
+            offsets->video = &video;
+            offsets->deltax1 = wide_offsetx;
+            offsets->deltax2 = wide_offsetx;
+        }
+        break;
+    case patch_stretch_doom_format:
+        offsets->video = &video_stretch;
+        offsets->deltax1 = (fbi.width - r->getWideWidth()) / 2;
+        offsets->deltax2 = (fbi.width - r->getWideWidth()) / 2;
+        break;
+    case patch_stretch_fit_to_width:
+        offsets->video = &video_full;
+        offsets->deltax1 = 0;
+        offsets->deltax2 = 0;
+        break;
+    }
+
+    if (flags == VPT_ALIGN_LEFT || flags == VPT_ALIGN_LEFT_BOTTOM || flags == VPT_ALIGN_LEFT_TOP) {
+        offsets->deltax1 = 0;
+        offsets->deltax2 = 0;
+    }
+
+    if (flags == VPT_ALIGN_RIGHT || flags == VPT_ALIGN_RIGHT_BOTTOM || flags == VPT_ALIGN_RIGHT_TOP) {
+        offsets->deltax1 *= 2;
+        offsets->deltax2 *= 2;
+    }
+
+    offsets->deltay1 = wide_offsety;
+
+    if (flags == VPT_ALIGN_BOTTOM || flags == VPT_ALIGN_LEFT_BOTTOM || flags == VPT_ALIGN_RIGHT_BOTTOM)
+        offsets->deltay1 = wide_offset2y;
+
+    if (flags == VPT_ALIGN_TOP || flags == VPT_ALIGN_LEFT_TOP || flags == VPT_ALIGN_RIGHT_TOP)
+        offsets->deltay1 = 0;
+
+    if (flags == VPT_ALIGN_WIDE && !r->isTallScreen())
+        offsets->deltay1 = 0;
+}
+
+void dsda_SetupStretchParams(void) {
+    int i, k;
+
+    EvaluateExTextScale();
+
+    for (k = 0; k < VPT_ALIGN_MAX; k++)
+        for (i = 0; i < patch_stretch_max_config; i++)
+            InitStretchParam(&stretch_params_table[i][k], i, (PatchTranslation)k);
+
+    dsda_ResetExTextOffsets();
+
+    auto r = App::get()->getRenderer();
+    auto fbi = r->getFramebuffer()->getFramebufferInfo();
+
+    stretch_params = stretch_params_table[render_stretch_hud];
+
+    video.xstep = ((320 << FRACBITS) / 320 / patches_scalex) + 1;
+    video.ystep = ((200 << FRACBITS) / 200 / patches_scaley) + 1;
+    video_stretch.xstep = ((320 << FRACBITS) / r->getWideWidth()) + 1;
+    video_stretch.ystep = ((200 << FRACBITS) / r->getWideHeight()) + 1;
+    video_full.xstep = ((320 << FRACBITS) / fbi.width) + 1;
+    video_full.ystep = ((200 << FRACBITS) / fbi.height) + 1;
+    video_ex_text.xstep = ((320 << FRACBITS) / ex_text_screenwidth) + 1;
+    video_ex_text.ystep = ((200 << FRACBITS) / ex_text_screenheight) + 1;
+
+    video.width = 320 * patches_scalex;
+    video.height = 200 * patches_scaley;
+    GenLookup(video.x1lookup, video.x2lookup, video.width, 320, video.xstep);
+    GenLookup(video.y1lookup, video.y2lookup, video.height, 200, video.ystep);
+
+    video_stretch.width = r->getWideWidth();
+    video_stretch.height = r->getWideHeight();
+    GenLookup(video_stretch.x1lookup, video_stretch.x2lookup, video_stretch.width, 320, video_stretch.xstep);
+    GenLookup(video_stretch.y1lookup, video_stretch.y2lookup, video_stretch.height, 200, video_stretch.ystep);
+
+    video_full.width = fbi.width;
+    video_full.height = fbi.height;
+    GenLookup(video_full.x1lookup, video_full.x2lookup, video_full.width, 320, video_full.xstep);
+    GenLookup(video_full.y1lookup, video_full.y2lookup, video_full.height, 200, video_full.ystep);
+
+    video_ex_text.width = ex_text_screenwidth;
+    video_ex_text.height = ex_text_screenheight;
+    GenLookup(video_ex_text.x1lookup, video_ex_text.x2lookup, video_ex_text.width, 320, video_ex_text.xstep);
+    GenLookup(video_ex_text.y1lookup, video_ex_text.y2lookup, video_ex_text.height, 200, video_ex_text.ystep);
+}
+
+void dsda_EvaluatePatchScale(void) {
+    int render_patches_scalex = 1;
+    int render_patches_scaley = 1;
+
+    auto r = App::get()->getRenderer();
+    auto fbi = r->getFramebuffer()->getFramebufferInfo();
+
+    // render_patches_scalex = dsda_IntConfig(dsda_config_render_patches_scalex);
+    // render_patches_scaley = dsda_IntConfig(dsda_config_render_patches_scaley);
+
+    patches_scalex = std::min(fbi.width / 320, fbi.height / 200);
+    patches_scalex = std::max(1, patches_scalex);
+    patches_scaley = patches_scalex;
+
+    if (render_patches_scalex > 0)
+        patches_scalex = std::min(render_patches_scalex, patches_scalex);
+
+    if (render_patches_scaley > 0)
+        patches_scaley = std::min(render_patches_scaley, patches_scaley);
+
+    // ST_SCALED_HEIGHT = g_st_height * patches_scaley;
+    ST_SCALED_HEIGHT = 32 * patches_scaley;
+
+    if (fbi.width < 320 || r->getWideWidth() < 320 || fbi.height < 200 || r->getWideHeight() < 200)
+        render_stretch_hud = patch_stretch_fit_to_width;
+
+    switch (render_stretch_hud) {
+    case patch_stretch_not_adjusted:
+        wide_offset2x = fbi.width - patches_scalex * 320;
+        wide_offset2y = fbi.height - patches_scaley * 200;
+        break;
+    case patch_stretch_doom_format:
+        // ST_SCALED_HEIGHT = g_st_height * r->getWideHeight() / 200;
+        ST_SCALED_HEIGHT = 32 * r->getWideHeight() / 200;
+
+        wide_offset2x = fbi.width - r->getWideWidth();
+        wide_offset2y = fbi.height - r->getWideHeight();
+        break;
+    case patch_stretch_fit_to_width:
+        // ST_SCALED_HEIGHT = g_st_height * fbi.height / 200;
+        ST_SCALED_HEIGHT = 32 * fbi.height / 200;
+
+        wide_offset2x = 0;
+        wide_offset2y = 0;
+        break;
+    }
+
+    wide_offsetx = wide_offset2x / 2;
+    wide_offsety = wide_offset2y / 2;
+}
+
+}

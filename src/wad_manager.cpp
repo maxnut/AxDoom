@@ -104,7 +104,8 @@ LumpTexture WadManager::getTexture(const std::string& name) {
 
     size_t width, height;
     std::string outname;
-    std::vector<uint16_t> data = getTextureAsIndices(name, &width, &height, &outname);
+    const wad::Patch* outpatch;
+    std::vector<uint16_t> data = getTextureAsIndices(name, &width, &height, &outname, &outpatch);
 
     if (data.empty())
         return {};
@@ -119,7 +120,7 @@ LumpTexture WadManager::getTexture(const std::string& name) {
 
     auto texture =
         App::get()->getAssetManager()->getTexture((uint8_t*)data.data(), width, height, nvrhi::Format::R16_UINT, 2);
-    LumpTexture entry = {outname, texture, (uint16_t)index};
+    LumpTexture entry = {outname, texture, outpatch, (uint16_t)index};
     m_cachedTextures.insert({name, entry});
 
     nvrhi::BindingSetItem item = nvrhi::BindingSetItem::Texture_SRV(index, texture->getHandle());
@@ -128,12 +129,13 @@ LumpTexture WadManager::getTexture(const std::string& name) {
     return entry;
 }
 
-std::vector<uint16_t>
-WadManager::getTextureAsIndices(const std::string& name, size_t* outWidth, size_t* outHeight, std::string* outName) {
+std::vector<uint16_t> WadManager::getTextureAsIndices(
+    const std::string& name, size_t* outWidth, size_t* outHeight, std::string* outName, const wad::Patch** outPatch) {
     assert(m_iwad);
 
     std::vector<uint16_t> data;
     std::string foundName;
+    const wad::Patch* foundPatch = nullptr;
     size_t width = 0;
     size_t height = 0;
 
@@ -164,11 +166,12 @@ WadManager::getTextureAsIndices(const std::string& name, size_t* outWidth, size_
             break;
         } else if ((isLowercase = wad->getPatches().contains(name), isLowercase) ||
                    wad->getPatches().contains(nameUpper)) {
-            wad::Patch patch = wad->getPatches().at(isLowercase ? name : nameUpper);
+            const wad::Patch& patch = wad->getPatches().at(isLowercase ? name : nameUpper);
             width = patch.m_width;
             height = patch.m_height;
             data = wad->getPatchAsIndices(patch);
             foundName = isLowercase ? name : nameUpper;
+            foundPatch = &patch;
 
             break;
         } else if ((isLowercase = wad->getFlats().contains(name), isLowercase) || wad->getFlats().contains(nameUpper)) {
@@ -188,6 +191,9 @@ WadManager::getTextureAsIndices(const std::string& name, size_t* outWidth, size_
         *outHeight = height;
     if (outName)
         *outName = foundName;
+    if(outPatch) {
+        *outPatch = foundPatch;
+    }
     return data;
 }
 

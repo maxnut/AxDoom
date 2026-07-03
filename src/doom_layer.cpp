@@ -31,6 +31,11 @@ void DoomLayer::onInit() {
     App::get()->getWindow()->setFullscreen(m_settingsManager.get<bool>("display.fullscreen", false));
 
     m_game = std::make_unique<DoomGame>(m_settingsManager);
+
+    auto ml = std::make_unique<MenuLayer>(m_game.get());
+    m_menuLayer = ml.get();
+    App::get()->addLayer(std::move(ml));
+
     if (m_args.complevel)
         m_game->m_compLevel = (CompLevel)m_args.complevel.value();
     if (m_args.skill)
@@ -50,6 +55,8 @@ void DoomLayer::onInit() {
             m_game->m_demoManager.m_episode, m_game->m_demoManager.m_map, &m_musicManager.value(), m_game.get());
         return;
     } else {
+        m_game->m_gameState = GS_DEMOSCREEN;
+        m_menuLayer->setCurrentMenu(MenuKind::MainMenu);
         switch (WadManager::get()->getGameMode()) {
         case shareware:
         case registered:
@@ -87,7 +94,7 @@ void DoomLayer::update() {
     while (m_doomAccumulator >= DOOM_DT) {
         switch (m_game->m_gameState) {
         case GameState::GS_LEVEL:
-            if (m_settings)
+            if (m_settings || (m_menuLayer->getState()))
                 m_game->m_input.update();
             else
                 m_game->tick();
@@ -112,14 +119,13 @@ void DoomLayer::update() {
     }
 
     auto& input = App::get()->getInput();
-    if (input.isKeyPressed(Key::Escape) && m_mapSession) {
-        m_mapSession = std::nullopt;
-        m_game->m_gameState = GS_DEFAULT;
-        App::get()->getWindow()->setCursorMode(CursorMode::Visible);
-        if (WadManager::get()->getGameMode() == GameMode::commercial)
-            m_musicManager->playSong(MusicEnum::mus_dm2ttl);
-        else
-            m_musicManager->playSong(MusicEnum::mus_intro);
+    if (input.isKeyPressed(Key::Escape)) {
+        if (m_menuLayer->getState()) {
+            m_menuLayer->toggle(false);
+        }
+        else {
+            m_menuLayer->setAndToggleMenu(MenuKind::MainMenu);
+        }
     }
 
     if (input.isKeyPressed(Key::P)) {
@@ -156,7 +162,7 @@ void DoomLayer::gui() {
     if (m_game->m_gameState == GS_LEVEL && m_mapSession) {
         m_mapSession->gui();
     } else if (m_game->m_gameState == GS_DEFAULT) {
-        menuGui();
+        // menuGui();
     }
 
     if (m_settings) {

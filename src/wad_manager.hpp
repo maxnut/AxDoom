@@ -19,6 +19,7 @@ struct SpriteEntry {
 struct LumpTexture {
     std::string m_name;
     std::shared_ptr<Texture> m_texture = nullptr;
+    const wad::Patch* m_patch = nullptr;
     uint16_t m_textureTableIndex = 0;
 };
 
@@ -79,7 +80,8 @@ private:
     std::vector<uint16_t> getTextureAsIndices(const std::string& name,
                                               size_t* outWidth = nullptr,
                                               size_t* outHeight = nullptr,
-                                              std::string* outName = nullptr);
+                                              std::string* outName = nullptr,
+                                              const wad::Patch** outPatch = nullptr);
     std::vector<uint16_t> getTextureAsIndices(wad::Wad& source, wad::MapTexture& texture);
 
     std::optional<AnimationEntry>

@@ -53,10 +53,6 @@ private:
     std::vector<InstanceGroup> m_groups;
 
     bool m_realFrame = false;
-    bool m_tallScreen = false;
     int m_savedGametic = -1;
-    int m_pspriteOffset = 0;
     PspInterpolate m_pspInterpolate;
-    uint32_t m_ratioMultiplier = 0, m_ratioScale = 0;
-    int m_wideWidth = 0, m_wideHeight = 0;
 };

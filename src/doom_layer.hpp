@@ -3,6 +3,7 @@
 #include "args.hpp"
 #include "doom/game.hpp"
 #include "map_session.hpp"
+#include "menu_layer.hpp"
 #include "music/music_manager.hpp"
 #include "engine/render/buffer.hpp"
 #include "engine/core/layer.hpp"
@@ -35,6 +36,7 @@ public:
     std::optional<MusicManager> m_musicManager = std::nullopt;
     std::optional<MapSession> m_mapSession = std::nullopt;
     SettingsManager m_settingsManager;
+    MenuLayer* m_menuLayer = nullptr;
 
 	int m_guiEpisode = 1, m_guiMap = 1, m_guiVsync = 3, m_guiFPSLimit = 0;
     bool m_settings = false;

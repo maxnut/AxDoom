@@ -2,15 +2,16 @@
 #include "imgui.h"
 #include "nvrhi/nvrhi.h"
 
-Renderer::Renderer(DeviceManager* deviceManager, AssetManager* assetManager) : m_deviceManager(deviceManager) {
-	IMGUI_CHECKVERSION();
+Renderer::Renderer(DeviceManager* deviceManager, AssetManager* assetManager)
+    : m_deviceManager(deviceManager) {
+    IMGUI_CHECKVERSION();
     ImGui::CreateContext();
     m_imgui.init(deviceManager->getDevice(), assetManager);
-	ImGuiIO& io = ImGui::GetIO();
-	(void)io;
-	io.ConfigFlags |= ImGuiConfigFlags_DockingEnable;
-	ImGui::StyleColorsDark();
-    if(std::filesystem::exists("robotomono-regular.ttf")) {
+    ImGuiIO& io = ImGui::GetIO();
+    (void)io;
+    io.ConfigFlags |= ImGuiConfigFlags_DockingEnable;
+    ImGui::StyleColorsDark();
+    if (std::filesystem::exists("robotomono-regular.ttf")) {
         ImFont* font = io.Fonts->AddFontFromFileTTF("robotomono-regular.ttf", 18.0f);
         io.FontDefault = font;
     }
@@ -23,7 +24,7 @@ Renderer::~Renderer() {
 }
 
 void Renderer::beginFrame() {
-    if(m_imguiFrameOpened) {
+    if (m_imguiFrameOpened) {
         ImGui::EndFrame();
         m_imguiFrameOpened = false;
     }
@@ -48,7 +49,65 @@ void Renderer::endFrame() {
     m_imguiFrameOpened = false;
 }
 
-void Renderer::resizeInternal(glm::vec2 size) {
-    for(auto& resize : m_onResizeCallbacks) resize(size);
+// DWF 2012-05-10
+// Euclid's algorithm to find the greatest common divisor.
+static uint32_t gcd(uint32_t n, uint32_t d) {
+    return (d ? gcd(d, n % d) : n);
+}
+
+// DWF 2012-05-10
+// Reduce aspect ratio fractions to make the log messages nicer.  Even if
+// integer math were still being used for FPS scaling, this would not
+// necessarily speed it up, but it does no harm.
+// Order of parameters (numerator, denominator) doesn't matter.
+static void reduceFraction(uint32_t& num1, uint32_t& num2) {
+    uint32_t g = gcd(num1, num2);
+    num1 /= g;
+    num2 /= g;
+}
+
+void Renderer::resizeInternal(glm::vec2 res) {
+    m_ratioMultiplier = res.x;
+    m_ratioScale = res.y;
+    reduceFraction(m_ratioMultiplier, m_ratioScale);
+
+    if (res.y == 200 || res.y == 400) {
+        m_ratioMultiplier = res.x * 5;
+        m_ratioScale = res.y * 6;
+        reduceFraction(m_ratioMultiplier, m_ratioScale);
+    }
+
+    std::swap(m_ratioMultiplier, m_ratioScale);
+    m_ratioMultiplier *= 4;
+    m_ratioScale *= 3;
+    reduceFraction(m_ratioMultiplier, m_ratioScale);
+    m_tallScreen = m_ratioScale < m_ratioMultiplier;
+
+    constexpr int FRACBITS = 16;
+    constexpr int FRACUNIT = (1 << FRACBITS);
+
+    if (m_tallScreen) {
+        float ratioQuotient = (float)m_ratioMultiplier / m_ratioScale;
+        float ratioPercentage = (ratioQuotient - 1) * 100.0;
+        m_pspriteOffset = (int)(ratioPercentage * FRACUNIT);
+
+        std::swap(m_ratioMultiplier, m_ratioScale);
+    } else {
+        m_pspriteOffset = 0;
+    }
+
+    if (m_tallScreen) {
+        m_wideWidth = res.x;
+        m_wideHeight = res.y * m_ratioMultiplier / m_ratioScale;
+    } else {
+        m_wideWidth = res.x * m_ratioMultiplier / m_ratioScale;
+        m_wideHeight = res.y;
+    }
+
+    m_wideWidth = std::max(1, m_wideWidth);
+    m_wideHeight = std::max(1, m_wideHeight);
+
+    for (auto& resize : m_onResizeCallbacks)
+        resize(res);
     m_imgui.backbufferResizing();
 }
