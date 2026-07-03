@@ -26,6 +26,8 @@ public:
     void gui() override;
 
 private:
+    void setupMenuLayer();
+
     void menuGui();
     void settingsGui();
 

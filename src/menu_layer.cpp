@@ -12,16 +12,22 @@ constexpr int SKULLXOFF = -32;
 constexpr int LINEHEIGHT = 16;
 static const char skullName[2][9] = {"M_SKULL1", "M_SKULL2"};
 
-static void newGame(MenuLayer* menuLayer, int choice) {
+void MenuLayer::newGame(MenuLayer* menuLayer, int choice) {
     if (menuLayer->getGame()->m_demoRecording)
         return;
 
     menuLayer->setCurrentMenu(MenuKind::SkillMenu);
 }
 
+void MenuLayer::selectSkill(MenuLayer* menuLayer, int choice) {
+    if (menuLayer->m_newGame) {
+        menuLayer->m_newGame(choice);
+    }
+}
+
 MainMenu::MainMenu(GUIRenderer* renderer, MenuLayer* menuLayer)
     : Menu(renderer, menuLayer, MenuKind::MainMenu) {
-    menuitems = {{1, "M_NGAME", newGame, 'n', "NEW GAME"},
+    menuitems = {{1, "M_NGAME", MenuLayer::newGame, 'n', "NEW GAME"},
                  {1, "M_OPTION", nullptr, 'o', "OPTIONS"},
                  {1, "M_LOADG", nullptr, 'l', "LOAD GAME"},
                  {1, "M_SAVEG", nullptr, 's', "SAVE GAME"},
@@ -78,7 +84,7 @@ void MenuLayer::onInit() {
         item.alttext = skill.name;
         item.color = skill.text_color;
 
-        item.routine = nullptr;
+        item.routine = MenuLayer::selectSkill;
         item.alphaKey = skill.key;
 
         if (skill.flags & SI_DEFAULT_SKILL)

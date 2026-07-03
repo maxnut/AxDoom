@@ -32,9 +32,7 @@ void DoomLayer::onInit() {
 
     m_game = std::make_unique<DoomGame>(m_settingsManager);
 
-    auto ml = std::make_unique<MenuLayer>(m_game.get());
-    m_menuLayer = ml.get();
-    App::get()->addLayer(std::move(ml));
+    setupMenuLayer();
 
     if (m_args.complevel)
         m_game->m_compLevel = (CompLevel)m_args.complevel.value();
@@ -83,6 +81,17 @@ void DoomLayer::onInit() {
     }
 }
 
+void DoomLayer::setupMenuLayer() {
+    auto ml = std::make_unique<MenuLayer>(m_game.get());
+    m_menuLayer = ml.get();
+    m_menuLayer->setNewGameCallback([&](int skill) {
+        m_game->m_skillInfo = m_game->m_skillInfos[skill];
+        m_mapSession.emplace(1, 1, &m_musicManager.value(), m_game.get());
+        m_menuLayer->toggle(false);
+    });
+    App::get()->addLayer(std::move(ml));
+}
+
 void DoomLayer::onDestroy() {
     m_settingsManager.saveSettings("settings.json");
 }
@@ -110,7 +119,7 @@ void DoomLayer::update() {
     double frac = m_doomAccumulator / DOOM_DT;
 
     if (m_mapSession) {
-        if (!m_settings) {
+        if (!m_settings && !m_menuLayer->getState()) {
             m_mapSession->update(frac);
             App::get()->getWindow()->setCursorMode(CursorMode::Disabled);
         } else {
@@ -123,8 +132,7 @@ void DoomLayer::update() {
         if (m_menuLayer->getState()) {
             m_game->startVoidSound(m_game->m_sfxSwtchx);
             m_menuLayer->toggle(false);
-        }
-        else {
+        } else {
             m_game->startVoidSound(m_game->m_sfxSwtchn);
             m_menuLayer->setAndToggleMenu(MenuKind::MainMenu);
         }
