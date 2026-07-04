@@ -14,7 +14,6 @@
 #include "doom/play/thinker.hpp"
 #include "doom/specials.hpp"
 #include "doom/type.hpp"
-#include "spdlog/spdlog.h"
 #include "wad_manager.hpp"
 
 #include <array>
@@ -1277,7 +1276,7 @@ int PlayManager::verticalDoor(Linedef* line, Mobj* thing) {
             if (outval) {
                 if (ddoor) {
                     ddoor->direction = outval;
-                }  else if (auto p = dyn_cast<Plat>(door)) {
+                } else if (auto p = dyn_cast<Plat>(door)) {
                     p->wait = outval;
                 } /*else {
                     lprintf(LO_DEBUG, "EV_VerticalDoor: unknown thinker.function in thinker corruption emulation");
@@ -3217,15 +3216,22 @@ int PlayManager::doFloor(Linedef* line, FloorMoveType floortype) {
                 if (isTwoSided(line)) {
                     side = getSide(line, 0);
                     // jff 8/14/98 don't scan texture 0, its not real
-                    // TODO
-                    // if (side->bottomtexture > 0 || (m_game->m_comp[comp_model] && !side->bottomtexture))
-                    if ((side->bottomtexture.m_texture->getHeight() << FRACBITS) < minsize)
-                        minsize = side->bottomtexture.m_texture->getHeight() << FRACBITS;
+                    if (side->bottomtexture.m_texture ||
+                        (m_game->m_comp[comp_model] && !side->bottomtexture.m_texture)) {
+                        uint32_t height =
+                            side->bottomtexture.m_texture ? side->bottomtexture.m_texture->getHeight() : 0;
+                        if ((height << FRACBITS) < minsize)
+                            minsize = height << FRACBITS;
+                    }
                     side = getSide(line, 1);
                     // jff 8/14/98 don't scan texture 0, its not real
-                    // if (side->bottomtexture > 0 || (m_game->m_comp[comp_model] && !side->bottomtexture))
-                    if ((side->bottomtexture.m_texture->getHeight() << FRACBITS) < minsize)
-                        minsize = side->bottomtexture.m_texture->getHeight() << FRACBITS;
+                    if (side->bottomtexture.m_texture ||
+                        (m_game->m_comp[comp_model] && !side->bottomtexture.m_texture)) {
+                        uint32_t height =
+                            side->bottomtexture.m_texture ? side->bottomtexture.m_texture->getHeight() : 0;
+                        if ((height << FRACBITS) < minsize)
+                            minsize = height << FRACBITS;
+                    }
                 }
             }
             if (m_game->m_comp[comp_model])

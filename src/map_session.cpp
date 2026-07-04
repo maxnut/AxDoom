@@ -126,6 +126,24 @@ void MapSession::update(double frac) {
         m_game->m_cheatsManager.massacre();
     }
 
+    if (input.isKeyPressed(Key::Page_down)) {
+        if (wad::Map* map = m_game->m_mapInfoManager.nextMap()) {
+            m_map = map;
+            if (!m_map->isLoaded())
+                WadManager::get()->loadMap(*m_map);
+            loadMap();
+            m_musicManager->playSong(m_map->getEpisode(), m_map->getMapNumber());
+        }
+    } else if (input.isKeyPressed(Key::Page_up)) {
+        if (wad::Map* map = m_game->m_mapInfoManager.prevMap()) {
+            m_map = map;
+            if (!m_map->isLoaded())
+                WadManager::get()->loadMap(*m_map);
+            loadMap();
+            m_musicManager->playSong(m_map->getEpisode(), m_map->getMapNumber());
+        }
+    }
+
     m_game->interpolateView(m_game->m_playerInfo[m_game->m_displayPlayer].m_player, m_game->getTimeFrac(frac));
     updateWallHeigts();
     updateSectorData();

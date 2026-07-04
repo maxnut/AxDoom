@@ -2490,8 +2490,10 @@ Fixed Game::degToSlope(Fixed a) {
 }
 
 void Game::loadMapInfo() {
+    addOriginalEpisodes();
     m_mapInfoManager.loadDoomMapInfo();
     m_mapInfoManager.loadUMapInfo();
+    m_mapInfoManager.addCustomEpisodes();
 }
 
 void Game::initSkills(std::span<SkillInfo> original) {
@@ -2534,6 +2536,38 @@ void Game::initSkills(std::span<SkillInfo> original) {
             --numSkills;
         } else
             m_mapInfoManager.copySkillInfo(i + j, skill);
+    }
+}
+
+void Game::addEpisode(
+    const std::string& mapLump, const std::string& name, const std::string& picName, char key, bool vanilla) {
+    auto& episode = m_episodes.emplace_back(mapLump, name, picName, key, vanilla, m_mapInfoManager.nameToMap(mapLump));
+    if (!episode.m_map)
+        throw std::runtime_error(std::format("Cannot evaluate start map for episode {} (map {})", name, mapLump));
+}
+
+void Game::addOriginalEpisodes() {
+    if (isHeretic()) {
+        addEpisode("e1m1", "CITY OF THE DAMNED", "", 'c', true);
+        addEpisode("e2m1", "HELL'S MAW", "", 'h', true);
+        addEpisode("e3m1", "THE DOME OF D'SPARIL", "", 't', true);
+
+        if (WadManager::get()->getGameMode() == retail) {
+            addEpisode("e4m1", "THE OSSUARY", "", 't', true);
+            addEpisode("e5m1", "THE STAGNANT DEMESNE", "", 't', true);
+        }
+    } else if (isHexen()) {
+        addEpisode("map01", "FIGHTER", "", 'f', true);
+        addEpisode("map01", "CLERIC", "", 'c', true);
+        addEpisode("map01", "MAGE", "", 'm', true);
+    } else if (WadManager::get()->getGameMode() != commercial /* && gamemission != tc_chex*/) {
+        addEpisode("e1m1", "", "M_EPI1", 'k', true);
+        addEpisode("e2m1", "", "M_EPI2", 't', true);
+        addEpisode("e3m1", "", "M_EPI3", 'i', true);
+
+        if (WadManager::get()->getGameMode() == retail &&
+            (m_compLevel >= ultdoom_compatibility || WadManager::get()->pwadLumpExists("E4M1")))
+            addEpisode("e4m1", "", "M_EPI4", 't', true);
     }
 }
 

@@ -83,3 +83,22 @@ void utils::drawFullScreenQuad(nvrhi::ICommandList* cmd, nvrhi::GraphicsState& s
     args.setVertexCount(6);
     cmd->drawIndexed(args);
 }
+
+int utils::icompare(std::string_view a, std::string_view b) {
+    auto tolower = [](unsigned char c) { return std::tolower(c); };
+
+    auto mismatch = std::mismatch(
+        a.begin(), a.end(), b.begin(), b.end(), [&](char ac, char bc) { return tolower(ac) == tolower(bc); });
+
+    if (mismatch.first != a.end() && mismatch.second != b.end()) {
+        auto ca = tolower(*mismatch.first);
+        auto cb = tolower(*mismatch.second);
+        return (ca < cb) ? -1 : 1;
+    }
+
+    if (a.size() < b.size())
+        return -1;
+    if (a.size() > b.size())
+        return 1;
+    return 0;
+}

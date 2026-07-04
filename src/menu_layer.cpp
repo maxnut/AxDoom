@@ -16,40 +16,22 @@ void MenuLayer::newGame(MenuLayer* menuLayer, int choice) {
     if (menuLayer->getGame()->m_demoRecording)
         return;
 
-    menuLayer->setCurrentMenu(MenuKind::SkillMenu);
+    if (menuLayer->m_game->m_episodes.size() <= 1) {
+        menuLayer->setCurrentMenu(MenuKind::SkillMenu);
+    } else {
+        menuLayer->setCurrentMenu(MenuKind::EpisodeMenu);
+    }
 }
 
 void MenuLayer::selectSkill(MenuLayer* menuLayer, int choice) {
     if (menuLayer->m_newGame) {
-        menuLayer->m_newGame(choice);
+        menuLayer->m_newGame(menuLayer->m_chosenEpisode, choice);
     }
 }
 
-MainMenu::MainMenu(GUIRenderer* renderer, MenuLayer* menuLayer)
-    : Menu(renderer, menuLayer, MenuKind::MainMenu) {
-    menuitems = {{1, "M_NGAME", MenuLayer::newGame, 'n', "NEW GAME"},
-                 {1, "M_OPTION", nullptr, 'o', "OPTIONS"},
-                 {1, "M_LOADG", nullptr, 'l', "LOAD GAME"},
-                 {1, "M_SAVEG", nullptr, 's', "SAVE GAME"},
-                 {1, "M_RDTHIS", nullptr, 'r', "READ THIS"},
-                 {1, "M_QUITG", nullptr, 'q', "QUIT GAME"}};
-    x = 97;
-    y = 64;
-}
-
-void MainMenu::draw() {
-    m_renderer->drawTexture(94, 2, "M_DOOM", 0, false, VPT_STRETCH);
-}
-
-SkillMenu::SkillMenu(GUIRenderer* renderer, MenuLayer* menuLayer)
-    : Menu(renderer, menuLayer, MenuKind::MainMenu) {
-    x = 48;
-    y = 63;
-}
-
-void SkillMenu::draw() {
-    m_renderer->drawTexture(96, 14, "M_NEWG", 0, false, VPT_STRETCH);
-    m_renderer->drawTexture(54, 38, "M_SKILL", 0, false, VPT_STRETCH);
+void MenuLayer::selectEpisode(MenuLayer* menuLayer, int choice) {
+    menuLayer->m_chosenEpisode = choice;
+    menuLayer->setCurrentMenu(MenuKind::SkillMenu);
 }
 
 MenuLayer::MenuLayer(Game* game)
@@ -60,6 +42,7 @@ MenuLayer::MenuLayer(Game* game)
         mainMenu->y += 8;
     }
     m_menus[(size_t)MenuKind::MainMenu] = std::move(mainMenu);
+    m_menus[(size_t)MenuKind::EpisodeMenu] = std::make_unique<EpisodeMenu>(m_guiRenderer.get(), this);
     m_menus[(size_t)MenuKind::SkillMenu] = std::make_unique<SkillMenu>(m_guiRenderer.get(), this);
 }
 
@@ -95,6 +78,33 @@ void MenuLayer::onInit() {
 
     if (skillMenu->lastOn >= m_game->m_skillInfos.size())
         skillMenu->lastOn = m_game->m_skillInfos.size() - 1;
+
+    auto& epiMenu = m_menus[(size_t)MenuKind::EpisodeMenu];
+    for (auto& episode : m_game->m_episodes) {
+        MenuItem item;
+        item.status = 1;
+        if (!episode.pic_name.empty()) {
+            strncpy(item.name, episode.pic_name.c_str(), 8);
+        }
+        item.alttext = episode.name.c_str();
+        item.routine = selectEpisode;
+        item.alphaKey = episode.key;
+        epiMenu->menuitems.push_back(item);
+    }
+
+    if (!m_game->isRaven()) {
+        if (epiMenu->menuitems.size() <= 4) {
+            epiMenu->y = 63;
+        } else {
+            epiMenu->y = 63 - (epiMenu->menuitems.size() - 4) * (LINEHEIGHT / 2);
+        }
+    }
+
+    if (m_game->m_episodes.size() > 1)
+        skillMenu->prevMenu = epiMenu.get();
+    else
+        skillMenu->prevMenu = m_menus[(size_t)MenuKind::MainMenu].get();
+;
 }
 
 void MenuLayer::update() {

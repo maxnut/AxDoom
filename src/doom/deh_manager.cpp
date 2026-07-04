@@ -1,6 +1,7 @@
 #include "deh_manager.hpp"
 #include "doom/info.hpp"
 #include "doom/game.hpp"
+#include "../utils.hpp"
 
 #include <array>
 #include <charconv>
@@ -696,31 +697,12 @@ std::string_view DehManager::trimRight(std::string_view sv) {
     return sv;
 }
 
-int icompare(std::string_view a, std::string_view b) {
-    auto tolower = [](unsigned char c) { return std::tolower(c); };
-
-    auto mismatch = std::mismatch(
-        a.begin(), a.end(), b.begin(), b.end(), [&](char ac, char bc) { return tolower(ac) == tolower(bc); });
-
-    if (mismatch.first != a.end() && mismatch.second != b.end()) {
-        auto ca = tolower(*mismatch.first);
-        auto cb = tolower(*mismatch.second);
-        return (ca < cb) ? -1 : 1;
-    }
-
-    if (a.size() < b.size())
-        return -1;
-    if (a.size() > b.size())
-        return 1;
-    return 0;
-}
-
 int DehManager::svCaseCompare(std::string_view a, std::string_view b) {
     if (m_game->m_prboomComp[PC_BOOM_DEH_PARSER].state && m_game->m_compLevel >= boom_compatibility_compatibility &&
         m_game->m_compLevel <= boom_202_compatibility) {
         return a.compare(b);
     } else {
-        return icompare(a, b);
+        return ::utils::icompare(a, b);
     }
 }
 

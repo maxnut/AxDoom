@@ -696,7 +696,15 @@ Preferences WadManager::getWadPreferences() {
             }
         }
     }
-    
+
     m_wadPreferences = ret;
     return ret;
+}
+
+bool WadManager::pwadLumpExists(const std::string& name) {
+    for (auto& wad : m_pwads) {
+        if (wad.getLump(name))
+            return true;
+    }
+    return false;
 }

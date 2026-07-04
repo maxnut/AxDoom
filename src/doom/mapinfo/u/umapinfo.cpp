@@ -253,7 +253,7 @@ int UMapInfoParser::parseStandardProperty(MapEntry& mape) {
     } else if (!stricmp(pname, "episode")) {
         if (m_scanner->CheckToken(TK_Identifier)) {
             if (m_scanner->StringMatch("clear")) {
-                // dsda_ClearEpisodes();
+                m_game->m_episodes.clear();
             } else {
                 m_scanner->ErrorF("Either 'clear' or string constant expected");
                 return 0;
@@ -273,7 +273,7 @@ int UMapInfoParser::parseStandardProperty(MapEntry& mape) {
                 }
             }
 
-            // dsda_AddEpisode(mape.mapname, alttext, lumpname, key, false);
+            m_game->addEpisode(mape.mapname, alttext, lumpname, key, false);
 
             if (alttext)
                 std::free(alttext);

@@ -84,9 +84,17 @@ void DoomLayer::onInit() {
 void DoomLayer::setupMenuLayer() {
     auto ml = std::make_unique<MenuLayer>(m_game.get());
     m_menuLayer = ml.get();
-    m_menuLayer->setNewGameCallback([&](int skill) {
+    m_menuLayer->setNewGameCallback([&](int episode, int skill) {
         m_game->m_skillInfo = m_game->m_skillInfos[skill];
-        m_mapSession.emplace(1, 1, &m_musicManager.value(), m_game.get());
+        int map;
+        if(m_game->m_episodes.empty()) {
+            episode = map = 1;
+        }
+        else {
+            map = m_game->m_episodes[episode].m_map->getMapNumber();
+            episode = m_game->m_episodes[episode].m_map->getEpisode();
+        }
+        m_mapSession.emplace(episode, map, &m_musicManager.value(), m_game.get());
         m_menuLayer->toggle(false);
     });
     App::get()->addLayer(std::move(ml));

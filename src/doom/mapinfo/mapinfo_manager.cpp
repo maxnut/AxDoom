@@ -1,10 +1,15 @@
 #include "mapinfo_manager.hpp"
+#include "doom/defs.hpp"
 #include "doom/fixed.hpp"
 #include "doom/game.hpp"
 #include "doom/mapinfo/doom/parser.hpp"
 #include "doom/skill_info.hpp"
+#include "doom/type.hpp"
 #include "spdlog/spdlog.h"
+#include "utils.hpp"
 #include "wad_manager.hpp"
+#include <cctype>
+#include <charconv>
 #include <format>
 #include <fstream>
 #include <iostream>
@@ -229,7 +234,7 @@ void MapInfoManager::loadDoomMapInfo() {
 }
 
 void MapInfoManager::loadUMapInfo() {
-    if (!WadManager::get()->getWadPreferences().m_mapInfo)
+    if (WadManager::get()->getWadPreferences().m_mapInfo)
         return;
     auto data = WadManager::get()->getLumpData("UMAPINFO");
     if (data.empty())
@@ -276,6 +281,302 @@ void MapInfoManager::copySkillInfo(int i, const DoomMapInfoSkill& info) {
     //     info2.text_color = dsda_ColorNameToIndex(info.text_color);
 
     info2.flags = info.flags;
+}
+
+wad::Map* MapInfoManager::nameToMap(std::string_view name) {
+    wad::Map* res = doomNameToMap(name);
+    if (res)
+        return res;
+    res = legacyNameToMap(name);
+    return res;
+}
+
+wad::Map* MapInfoManager::doomNameToMap(std::string_view name) {
+    if (!m_doomMapInfo.loaded)
+        return nullptr;
+
+    for (auto& map : m_doomMapInfo.m_maps) {
+        if (!utils::icompare(map.lump_name, name)) {
+            return WadManager::get()->getMap(1, map.level_num);
+        }
+    }
+
+    return nullptr;
+}
+
+wad::Map* MapInfoManager::legacyNameToMap(std::string_view name) {
+    if (name.length() > 8)
+        return nullptr;
+
+    if (WadManager::get()->getGameMode() != commercial) {
+        if (std::toupper(name[0]) != 'E' || std::toupper(name[2]) != 'M')
+            return nullptr;
+
+        int episode, map;
+        name.remove_prefix(1);
+        auto res = std::from_chars(name.begin(), name.end(), episode);
+        if (res.ec != std::errc())
+            return nullptr;
+        name.remove_prefix(2);
+        res = std::from_chars(name.begin(), name.end(), map);
+        if (res.ec != std::errc())
+            return nullptr;
+
+        return WadManager::get()->getMap(episode, map);
+    }
+
+    if (std::toupper(name[0]) != 'M' || std::toupper(name[1]) != 'A' || std::toupper(name[2]) != 'P')
+        return nullptr;
+
+    int map;
+    name.remove_prefix(3);
+    auto res = std::from_chars(name.begin(), name.end(), map);
+    if (res.ec != std::errc())
+        return nullptr;
+
+    return WadManager::get()->getMap(1, map);
+}
+
+void MapInfoManager::addCustomEpisodes() {
+    if (!m_doomMapInfo.loaded)
+        return;
+
+    // TODO: umapinfo edits episodes while parsing the lump,
+    // so we add the originals before loading info lumps,
+    // but we want to validate existence in the scope of mapinfo,
+    // so we start from scratch again...
+    m_game->m_episodes.clear();
+
+    if (!m_doomMapInfo.episodes_cleared)
+        m_game->addOriginalEpisodes();
+
+    for (auto& episode : m_doomMapInfo.m_episodes)
+        m_game->addEpisode(episode.map_lump, episode.name, episode.pic_name, episode.key, false);
+}
+
+wad::Map* MapInfoManager::nextMap() {
+    wad::Map* res = doomNextMap();
+    if (res)
+        return res;
+    res = legacyNextMap();
+    return res;
+}
+
+wad::Map* MapInfoManager::prevMap() {
+    wad::Map* res = doomPrevMap();
+    if (res)
+        return res;
+    res = legacyPrevMap();
+    return res;
+}
+
+DoomMapInfoMap* MapInfoManager::getDoomMapEntryByName(std::string_view name) {
+    for (auto& map : m_doomMapInfo.m_maps) {
+        if (utils::icompare(map.lump_name, name))
+            return &map;
+    }
+    return nullptr;
+}
+
+wad::Map* MapInfoManager::doomNextMap() {
+    if (!m_doomCurrentMap)
+        return nullptr;
+    DoomMapInfoMap* entry = nullptr;
+    const char* next = nullptr;
+
+    if (m_doomCurrentMap->secret_next.map)
+        next = m_doomCurrentMap->secret_next.map;
+
+    if (!next)
+        next = m_doomCurrentMap->next.map;
+
+    if (next)
+        entry = getDoomMapEntryByName(next);
+
+    if (!entry)
+        return doomFirstMap();
+
+    return WadManager::get()->getMap(1, entry->level_num);
+}
+
+wad::Map* MapInfoManager::uNextMap() {
+    if (!m_uCurrentMap)
+        return nullptr;
+
+    const char* name = nullptr;
+
+    if (m_uCurrentMap->nextsecret[0])
+        name = m_uCurrentMap->nextsecret;
+    else if (m_uCurrentMap->nextmap[0])
+        name = m_uCurrentMap->nextmap;
+    else if (m_uCurrentMap->endpic[0] && m_uCurrentMap->endpic[0] != '-') {
+        return WadManager::get()->getMap(1, 1);
+    }
+
+    if (name)
+        return nameToMap(name);
+
+    return nullptr;
+}
+
+wad::Map* MapInfoManager::legacyNextMap() {
+    static byte doom2_next[33] = {2,  3,  4,  5,  6,  7,  8,  9,  10, 11, 12, 13, 14, 15, 31, 17, 18,
+                                  19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 1,  32, 16, 3};
+    static byte doom_next[4][9] = {{12, 13, 19, 15, 16, 17, 18, 21, 14},
+                                   {22, 23, 24, 25, 29, 27, 28, 31, 26},
+                                   {32, 33, 34, 35, 36, 39, 38, 41, 37},
+                                   {42, 49, 44, 45, 46, 47, 48, 11, 43}};
+    static byte heretic_next[6][9] = {
+        {12, 13, 14, 15, 16, 19, 18, 21, 17},
+        {22, 23, 24, 29, 26, 27, 28, 31, 25},
+        {32, 33, 34, 39, 36, 37, 38, 41, 35},
+        {42, 43, 44, 49, 46, 47, 48, 51, 45},
+        {52, 53, 59, 55, 56, 57, 58, 61, 54},
+        {62, 63, 11, 11, 11, 11, 11, 11, 11}, // E6M4-E6M9 shouldn't be accessible
+    };
+
+    // next arrays are 0-based, unlike gameepisode and gamemap
+    int episode = m_game->m_map.m_episode - 1;
+    int map = m_game->m_map.m_mapNum - 1;
+
+    GameMode gamemode = WadManager::get()->getGameMode();
+
+    if (m_game->isHeretic()) {
+        int next;
+
+        if (gamemode == shareware)
+            heretic_next[0][7] = 11;
+
+        if (gamemode == registered)
+            heretic_next[2][7] = 11;
+
+        next = heretic_next[between(0, 5, episode)][between(0, 8, map)];
+        episode = next / 10;
+        map = next % 10;
+    } else if (gamemode == commercial) {
+        // secret level
+        doom2_next[14] = (/*haswolflevels ? 31 :*/ 16);
+
+        // if (bfgedition && allow_incompatibility) {
+        //     if (gamemission == pack_nerve) {
+        //         doom2_next[3] = 9;
+        //         doom2_next[7] = 1;
+        //         doom2_next[8] = 5;
+        //     } else
+        //         doom2_next[1] = 33;
+        // }
+
+        episode = 1;
+        map = doom2_next[between(0, 32, map)];
+    } else {
+        int next;
+
+        // shareware doom has only episode 1
+        doom_next[0][7] = (gamemode == shareware ? 11 : 21);
+
+        doom_next[2][7] = // the fourth episode for pre-ultimate complevels is not allowed
+            ((gamemode == registered) || (m_game->m_compLevel < ultdoom_compatibility) ? 11 : 41);
+
+        next = doom_next[between(0, 3, episode)][between(0, 9, map)];
+        episode = next / 10;
+        map = next % 10;
+    }
+
+    return WadManager::get()->getMap(episode, map);
+}
+
+wad::Map* MapInfoManager::doomPrevMap() {
+    if (!m_doomCurrentMap)
+        return nullptr;
+
+    for (auto& map : m_doomMapInfo.m_maps)
+        if (map.secret_next.map && !strcasecmp(map.secret_next.map, m_doomCurrentMap->lump_name)) {
+            return WadManager::get()->getMap(1, map.level_num);
+        }
+
+    for (auto& map : m_doomMapInfo.m_maps)
+        if (map.next.map && !strcasecmp(map.next.map, m_doomCurrentMap->lump_name)) {
+            return WadManager::get()->getMap(1, map.level_num);
+        }
+
+    return nullptr;
+}
+
+wad::Map* MapInfoManager::uPrevMap() {
+    if (!m_uCurrentMap)
+        return nullptr;
+
+    for (auto& map : m_uMaps)
+        if (map.nextsecret[0] && !strcasecmp(map.nextsecret, m_uCurrentMap->mapname))
+            return nameToMap(map.mapname);
+
+    for (auto& map : m_uMaps)
+        if (map.nextmap[0] && !strcasecmp(map.nextmap, m_uCurrentMap->mapname))
+            return nameToMap(map.mapname);
+
+    return nameToMap(m_uCurrentMap->mapname);
+}
+
+wad::Map* MapInfoManager::legacyPrevMap() {
+    static byte doom2_prev[33] = {1,  1,  2,  3,  4,  5,  6,  7,  8,  9,  10, 11, 12, 13, 14, 32, 16,
+                                  17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 15, 31, 2};
+    static byte doom_prev[4][9] = {{11, 11, 12, 19, 14, 15, 16, 17, 13},
+                                   {18, 21, 22, 23, 24, 29, 26, 27, 25},
+                                   {28, 31, 32, 33, 34, 35, 39, 37, 36},
+                                   {38, 41, 49, 43, 44, 45, 46, 47, 42}};
+    static byte heretic_prev[6][9] = {
+        {11, 11, 12, 13, 14, 15, 19, 17, 16},
+        {18, 21, 22, 23, 29, 25, 26, 27, 24},
+        {28, 31, 32, 33, 39, 35, 36, 37, 34},
+        {38, 41, 42, 43, 49, 45, 46, 47, 44},
+        {48, 51, 52, 59, 54, 55, 56, 57, 53},
+        {58, 61, 62, 63, 63, 63, 63, 63, 63}, // E6M4-E6M9 shouldn't be accessible
+    };
+
+    int episode = m_game->m_map.m_episode - 1;
+    int map = m_game->m_map.m_mapNum - 1;
+
+    GameMode gamemode = WadManager::get()->getGameMode();
+
+    if (m_game->isHeretic()) {
+        int prev;
+
+        prev = heretic_prev[between(0, 5, episode)][between(0, 8, map)];
+        episode = prev / 10;
+        map = prev % 10;
+    } else if (gamemode == commercial) {
+        // secret level
+        doom2_prev[15] = (/*haswolflevels ? 32 :*/ 15);
+
+        // if (bfgedition && allow_incompatibility) {
+        //     if (gamemission == pack_nerve) {
+        //         doom2_prev[4] = 9;
+        //         doom2_prev[8] = 4;
+        //     } else
+        //         doom2_prev[2] = 33;
+        // }
+
+        episode = 1;
+        map = doom2_prev[between(0, 32, map)];
+    } else {
+        int prev;
+
+        prev = doom_prev[between(0, 3, episode)][between(0, 9, map)];
+        episode = prev / 10;
+        map = prev % 10;
+    }
+
+    return WadManager::get()->getMap(episode, map);
+}
+
+wad::Map* MapInfoManager::doomFirstMap() {
+    if (!m_doomMapInfo.loaded)
+        return nullptr;
+
+    if (!m_game->m_episodes.empty()) {
+        return m_game->m_episodes.front().m_map;
+    }
+    return WadManager::get()->getMap(1, 1);
 }
 
 }

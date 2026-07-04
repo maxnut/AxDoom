@@ -55,6 +55,7 @@ public:
     void clear();
 
     bool hasMaps();
+    bool pwadLumpExists(const std::string& name);
 
     void loadMap(wad::Map& map);
     std::vector<wad::Map*>& getMaps();

@@ -12,6 +12,8 @@ LumpTexture tryGetCeilingSkyLine(const doom::Map& map, const doom::Sector* sec, 
 bool isSky(const std::string& name);
 void drawFullScreenQuad(nvrhi::ICommandList* cmd ,nvrhi::GraphicsState& state);
 
+int icompare(std::string_view a, std::string_view b);
+
 inline BS::light_thread_pool& getThreadPool() {
     static BS::light_thread_pool pool;
     return pool;

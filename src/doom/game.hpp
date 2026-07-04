@@ -6,6 +6,7 @@
 #include "doom/cheats_manager.hpp"
 #include "doom/deh_manager.hpp"
 #include "doom/demo/demo_manager.hpp"
+#include "doom/episode.hpp"
 #include "doom/mapinfo/mapinfo_manager.hpp"
 #include "doom/ticcmd_builder.hpp"
 #include "doom/type.hpp"
@@ -111,6 +112,12 @@ public:
     void spawnBrainTargets();
     void loadMapInfo();
     void initSkills(std::span<SkillInfo> original);
+    void addEpisode(const std::string& mapLump,
+                    const std::string& name,
+                    const std::string& picName,
+                    char key,
+                    bool vanilla);
+    void addOriginalEpisodes();
 
     Subsector* pointInSubsector(Fixed x, Fixed y);
     Sector* pointInSector(Fixed x, Fixed y) { return pointInSubsector(x, y)->sector; };
@@ -173,6 +180,7 @@ public:
     std::vector<SkillInfo> m_skillInfos;
     std::vector<SfxInfo> m_sfx;
     std::vector<MusicInfo> m_music;
+    std::vector<Episode> m_episodes;
     GameType m_gameType = GameType::Doom;
     std::array<PlayerInfo, MAX_MAXPLAYERS> m_playerInfo;
     std::array<std::array<Thing, MAX_PLAYER_STARTS>, MAX_MAXPLAYERS> m_playerStarts;
@@ -336,7 +344,7 @@ public:
         {0x00000000, 0x02050102, 0, dsda_arg_apply_mbf_codepointers_to_any_complevel},
         {0x00000000, 0x02050104, 0, dsda_arg_reset_monsterspawner_params_after_loading},
     };
-    struct Brain {         /* killough 3/26/98: global state of boss brain */
+    struct Brain { /* killough 3/26/98: global state of boss brain */
         int easy = 0, targeton = 0;
     } m_brain;
 

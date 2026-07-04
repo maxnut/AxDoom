@@ -4,6 +4,10 @@
 #include "doom/mapinfo/doom/parser.hpp"
 #include "doom/mapinfo/u/umapinfo.hpp"
 
+namespace wad {
+class Map;
+}
+
 namespace doom {
 
 class Game;
@@ -48,17 +52,22 @@ public:
 
     void loadDoomMapInfo();
     void loadUMapInfo();
+    void copySkillInfo(int i, const DoomMapInfoSkill& skill);
+    void addCustomEpisodes();
 
+    wad::Map* nameToMap(std::string_view name);
     DoomMapInfo& getDoomMapInfo() { return m_doomMapInfo; }
     std::vector<MapEntry> getUMaps() { return m_uMaps; }
 
-    void copySkillInfo(int i, const DoomMapInfoSkill& skill);
+    wad::Map* nextMap();
+    wad::Map* prevMap();
 
 private:
     void updateDoomMapInfo();
     void updateUMapInfo();
 
     DoomMapInfoMap* getDoomMapEntry(int id);
+    DoomMapInfoMap* getDoomMapEntryByName(std::string_view name);
     DoomMapInfoCluster* getDoomClusterEntry(int id);
 
     MapEntry* getUMapEntry(int episode, int map);
@@ -77,6 +86,19 @@ private:
     bool doomAirControl(Fixed& airControl);
     bool uAirControl(Fixed& airControl);
     bool legacyAirControl(Fixed& airControl);
+
+    wad::Map* doomNameToMap(std::string_view name);
+    wad::Map* legacyNameToMap(std::string_view name);
+
+    wad::Map* doomNextMap();
+    wad::Map* uNextMap();
+    wad::Map* legacyNextMap();
+
+    wad::Map* doomPrevMap();
+    wad::Map* uPrevMap();
+    wad::Map* legacyPrevMap();
+
+    wad::Map* doomFirstMap();
 
 public:
     Fixed gravity = 0;

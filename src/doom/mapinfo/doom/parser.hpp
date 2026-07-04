@@ -148,9 +148,9 @@ struct DoomMapInfo {
     std::vector<DoomMapInfoSkill> m_skills;
     std::vector<DoomMapInfoCluster> m_clusters;
     std::vector<DoomMapInfoEpisode> m_episodes;
-    int loaded;
-    int skills_cleared;
-    int episodes_cleared;
+    bool loaded = false;
+    bool skills_cleared = false;
+    bool episodes_cleared = false;
 };
 
 using DoomMapinfoErrorFunc = void (*)(const char* fmt, ...); // this must not return!
