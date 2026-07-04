@@ -1,6 +1,7 @@
 #include "deh_manager.hpp"
 #include "doom/info.hpp"
 #include "doom/game.hpp"
+#include "doom/strings.hpp"
 #include "../utils.hpp"
 
 #include <array>

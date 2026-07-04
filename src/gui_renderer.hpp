@@ -2,9 +2,12 @@
 
 #include "engine/render/mesh.hpp"
 #include "engine/render/shader.hpp"
+#include "font.hpp"
 #include "nvrhi/nvrhi.h"
 #include "stretch.hpp"
 #include "wad_manager.hpp"
+
+#include <string_view>
 
 class GUIRenderer {
 public:

@@ -7,6 +7,7 @@
 #include "engine/core/input.hpp"
 #include "engine/core/window.hpp"
 #include "engine/render/renderer.hpp"
+#include "font.hpp"
 #include "settings.hpp"
 #include "wad_manager.hpp"
 
@@ -31,7 +32,8 @@ void DoomLayer::onInit() {
     App::get()->getWindow()->setFullscreen(m_settingsManager.get<bool>("display.fullscreen", false));
 
     m_game = std::make_unique<DoomGame>(m_settingsManager);
-
+    
+    Font::init(m_game.get());
     setupMenuLayer();
 
     if (m_args.complevel)
@@ -136,16 +138,6 @@ void DoomLayer::update() {
     }
 
     auto& input = App::get()->getInput();
-    if (input.isKeyPressed(Key::Escape)) {
-        if (m_menuLayer->getState()) {
-            m_game->startVoidSound(m_game->m_sfxSwtchx);
-            m_menuLayer->toggle(false);
-        } else {
-            m_game->startVoidSound(m_game->m_sfxSwtchn);
-            m_menuLayer->setAndToggleMenu(MenuKind::MainMenu);
-        }
-    }
-
     if (input.isKeyPressed(Key::P)) {
         m_settings = !m_settings;
         if (m_settings)

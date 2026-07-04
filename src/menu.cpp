@@ -10,7 +10,7 @@ MainMenu::MainMenu(GUIRenderer* renderer, MenuLayer* menuLayer)
                  {1, "M_LOADG", nullptr, 'l', "LOAD GAME"},
                  {1, "M_SAVEG", nullptr, 's', "SAVE GAME"},
                  {1, "M_RDTHIS", nullptr, 'r', "READ THIS"},
-                 {1, "M_QUITG", nullptr, 'q', "QUIT GAME"}};
+                 {1, "M_QUITG", MenuLayer::quitGame, 'q', "QUIT GAME"}};
     x = 97;
     y = 64;
 }

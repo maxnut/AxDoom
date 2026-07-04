@@ -701,6 +701,14 @@ Preferences WadManager::getWadPreferences() {
     return ret;
 }
 
+bool WadManager::lumpExists(const std::string& name) {
+    for (auto& wad : getWadList()) {
+        if (wad->getLump(name))
+            return true;
+    }
+    return false;
+}
+
 bool WadManager::pwadLumpExists(const std::string& name) {
     for (auto& wad : m_pwads) {
         if (wad.getLump(name))

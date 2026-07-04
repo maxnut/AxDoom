@@ -2,6 +2,7 @@
 #include "engine/core/app.hpp"
 #include "engine/render/vertex.hpp"
 #include "nvrhi/nvrhi.h"
+#include "stretch.hpp"
 #include "wad_manager.hpp"
 
 using namespace doom;
@@ -70,6 +71,7 @@ static std::string s_shader = R"(
 struct PushConstants {
     uint texture;
     uint palette;
+    uint cmap;
     float x1;
     float x2;
     float y1;
@@ -123,7 +125,7 @@ uint indexColor(float2 uv, uint index) {
 }
 
 float4 indexRGB(uint colorIndex) {
-    uint paletteIndex = g_colormaps.Load(int3(colorIndex, 0, 0));
+    uint paletteIndex = g_colormaps.Load(int3(colorIndex, g_obj.cmap, 0));
     return g_palettes.Load(int3(paletteIndex, g_obj.palette, 0));
 }
 
@@ -141,6 +143,7 @@ void PSMain(
 struct PushConstants {
     uint32_t index;
     uint32_t palette;
+    uint32_t cmap;
     float x1, x2, y1, y2;
 };
 
@@ -209,10 +212,10 @@ void GUIRenderer::drawTexture(
     float x, float y, const LumpTexture& texture, bool center, int cm, PatchTranslation flags) {
     float width, height;
     float xpos, ypos;
-    // int cmap;
+    int cmap;
     int leftoffset, topoffset;
 
-    // cmap = ((flags & VPT_TRANS) ? cm : CR_DEFAULT);
+    cmap = ((flags & VPT_TRANS) ? cm : 0);
 
     if (!texture.m_patch)
         return;
@@ -266,7 +269,7 @@ void GUIRenderer::drawTexture(
     auto toNdcY = [&](float y) { return 1.0f - (y / fbi.height) * 2.0f; };
 
     PushConstants pc{
-        texture.m_textureTableIndex, 0, toNdcX(xpos), toNdcX(xpos + width), toNdcY(ypos), toNdcY(ypos + height)};
+        texture.m_textureTableIndex, 0, (uint32_t)cmap, toNdcX(xpos), toNdcX(xpos + width), toNdcY(ypos), toNdcY(ypos + height)};
     cmd->setPushConstants(&pc, sizeof(PushConstants));
 
     nvrhi::DrawArguments args;
