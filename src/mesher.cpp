@@ -27,6 +27,7 @@ struct SplitPrepare {
                                 m_texOffY,
                                 m_floorHeight,
                                 m_ceilingHeight,
+                                m_lowerUnpeggedSector,
                                 m_unpegged};
         }
 
@@ -36,6 +37,7 @@ struct SplitPrepare {
         float m_texOffY = 0;
         const doom::Fixed* m_floorHeight = nullptr;
         const doom::Fixed* m_ceilingHeight = nullptr;
+        const doom::Sector* m_lowerUnpeggedSector = nullptr;
         bool m_unpegged = false;
     };
     ankerl::unordered_dense::map<std::shared_ptr<DoomMesh>, std::vector<Entry>> m_affected;
@@ -135,7 +137,8 @@ WallResult Mesher::wallFromHeight(float floorHeight,
                                   bool sky,
                                   WallType type,
                                   uint32_t sectorIdx,
-                                  uint32_t sidedefIndex) {
+                                  uint32_t sidedefIndex,
+                                  const doom::Sector* lowerUnpeggedSector) {
     std::shared_ptr<DoomMesh> mesh = std::make_shared<DoomMesh>(sky ? DoomMesh::Kind::SkyWall : DoomMesh::Kind::Wall);
 
     if (type == WallType::MIDDLE_FLOATING) {
@@ -172,6 +175,13 @@ WallResult Mesher::wallFromHeight(float floorHeight,
             followCeiling();
         else
             followFloor();
+    } else if (type == WallType::LOWER) {
+        if (unpegged) {
+            float sectorHeight = lowerUnpeggedSector->ceilingheight.toFloat() - lowerUnpeggedSector->floorheight.toFloat();
+            y1 = texRes.y + sectorHeight;
+            y2 = texRes.y - height + sectorHeight;
+        } else
+            followCeiling();
     } else {
         if (unpegged)
             followFloor();
@@ -206,6 +216,7 @@ WallResult Mesher::wallFromHeight(float floorHeight,
     res.m_texResY = texRes.y;
     res.m_unpegged = unpegged;
     res.m_wallType = type;
+    res.m_lowerUnpeggedSector = lowerUnpeggedSector;
     return res;
 }
 
@@ -386,7 +397,8 @@ std::vector<WallResult> Mesher::wallsFromLinedef(const doom::Linedef& linedef, s
                            sky,
                            WallType::LOWER,
                            frontSector->m_sectorIndex,
-                           frontSide->m_index);
+                           frontSide->m_index,
+                           invert ? backHeightSector : frontHeightSector);
         mesh.m_floorHeight = &frontHeightSector->floorheight;
         mesh.m_ceilingHeight = &backHeightSector->floorheight;
 
@@ -429,7 +441,8 @@ std::vector<WallResult> Mesher::wallsFromLinedef(const doom::Linedef& linedef, s
                            sky,
                            WallType::LOWER,
                            backSector->m_sectorIndex,
-                           backSide->m_index);
+                           backSide->m_index,
+                           invert ? frontHeightSector : backHeightSector);
         mesh.m_floorHeight = &backHeightSector->floorheight;
         mesh.m_ceilingHeight = &frontHeightSector->floorheight;
 
@@ -590,6 +603,7 @@ OptimizedWalls Mesher::optimizeWalls(std::vector<WallResult> meshes) {
                 entry.m_texResY = oldMesh.m_texResY;
                 entry.m_type = oldMesh.m_wallType;
                 entry.m_unpegged = oldMesh.m_unpegged;
+                entry.m_lowerUnpeggedSector = oldMesh.m_lowerUnpeggedSector;
                 entry.m_vertices = {v - 4, v - 3, v - 2, v - 1};
             };
 

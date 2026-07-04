@@ -251,6 +251,7 @@ Key Input::imGuiKeyToKey(ImGuiKey key) {
 }
 
 std::vector<Input*> Input::s_inputs;
+std::vector<std::function<void(Key, bool)>> Input::s_keyCallbacks;
 
 Input::Input() {
     s_inputs.push_back(this);
@@ -284,6 +285,10 @@ void Input::keyCallback(GLFWwindow* window, int key, int scancode, int action, i
         state.m_down = (action == GLFW_PRESS);
         if(state.m_down) state.m_framePressed = ptr->m_inputFrame;
         else state.m_frameReleased = ptr->m_inputFrame;
+    }
+
+    for(auto& callback : s_keyCallbacks) {
+        callback((Key)key, action == GLFW_PRESS);
     }
 
     ImGuiIO& io = ImGui::GetIO();

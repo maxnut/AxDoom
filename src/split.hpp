@@ -24,6 +24,7 @@ struct Split {
         float m_texOffY = 0;
         const doom::Fixed* m_floorHeight = nullptr;
         const doom::Fixed* m_ceilingHeight = nullptr;
+        const doom::Sector* m_lowerUnpeggedSector = nullptr;
         bool m_unpegged = false;
     };
 	std::vector<std::shared_ptr<DoomMesh>> m_affectedMeshes;

@@ -231,9 +231,12 @@ void PlayManager::spawnMobj(std::shared_ptr<Mobj> mobj, Fixed x, Fixed y, Fixed 
         m_game->m_totalLive++;
     }
 
+    if (type != m_game->m_mtPlayer) {
+        // we do this in spawn player function otherwise
+        if (m_game->m_addMobjCallback)
+            m_game->m_addMobjCallback(mobj.get());
+    }
     m_game->m_mobjList.push_back(mobj);
-    if (m_game->m_addMobjCallback)
-        m_game->m_addMobjCallback(mobj.get());
 }
 
 static int typeToPlayer(short type) {
@@ -494,6 +497,9 @@ void PlayManager::spawnPlayer(const Thing& mthing, int player) {
     } else if (pptr.get() == m_game->m_playerInfo[m_game->m_consolePlayer].m_player && !m_game->isHexen()) {
         pptr->ravenkeys = 0;
     }
+
+    if (m_game->m_addMobjCallback)
+        m_game->m_addMobjCallback(pptr.get());
 
     // R_SmoothPlaying_Reset(p); // e6y
 }

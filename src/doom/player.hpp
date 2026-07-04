@@ -125,7 +125,7 @@ public:
     void playerThink(); // separate function because it needs to run before any thinker
     void deathThink();
     void kill(Mobj* source) override;
-    void dealDamagePlayer(Mobj* inflictor, Mobj* source, int& damage);
+    bool dealDamagePlayer(Mobj* inflictor, Mobj* source, int& damage);
     void applySectorDamage(int damage, int leak);
     void applySectorDamageEndLevel();
     void setupPsprites();

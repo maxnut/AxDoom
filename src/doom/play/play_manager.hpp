@@ -60,6 +60,8 @@ public:
     void addMobjSecret(Mobj* mobj);
     void spawnDoorCloseIn30(Sector* sec);
     void spawnDoorRaiseIn5Mins(Sector* sec);
+    void trySpawnPlayer(const Thing& thing, int player);
+    void spawnPlayer(const Thing& thing, int player);
 
     PlaneMoveResult moveFloorPlane(Sector* sector, Fixed speed, Fixed dest, int crush, int direction, bool hexencrush);
     PlaneMoveResult moveCeilingPlane(Sector* sector, Fixed speed, Fixed dest, int crush, int direction, bool hexencrush);
@@ -132,8 +134,6 @@ private:
     bool isTypeMatch(unsigned doomednum, int type);
     bool shouldSpawnMapThing(int options);
     bool shouldSpawnPlayer(const Thing& thing);
-    void trySpawnPlayer(const Thing& thing, int player);
-    void spawnPlayer(const Thing& thing, int player);
 
     void spawnMobj(std::shared_ptr<Mobj> mobj, Fixed x, Fixed y, Fixed z, MobjType type);
 

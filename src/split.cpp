@@ -1,4 +1,5 @@
 #include "split.hpp"
+#include "doom/map_types.hpp"
 #include <algorithm>
 
 void Split::recalculate() {
@@ -42,6 +43,14 @@ void Split::Entry::recalculateVertices() {
             followCeiling();
         else
             followFloor();
+    } else if (m_type == WallType::LOWER) {
+        if (m_unpegged) {
+            float sectorHeight =
+                m_lowerUnpeggedSector->ceilingheight.toFloat() - m_lowerUnpeggedSector->floorheight.toFloat();
+            y1 = m_texResY + sectorHeight;
+            y2 = m_texResY - height + sectorHeight;
+        } else
+            followCeiling();
     } else {
         if (m_unpegged)
             followFloor();

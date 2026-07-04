@@ -34,11 +34,23 @@ DoomForwardPass::DoomForwardPass(
     createInstanceGroups(mobjs, game);
 
     game->m_addMobjCallback = [&](Mobj* mobj) {
+        if (mobj->isTeleportDestination())
+            return;
+        else if (mobj->player) {
+            if (m_game->getPlayerID(mobj->player) != -1)
+                return;
+        }
         m_groups.back().m_mobjs.push_back({mobj});
         m_groups.back().m_instances.emplace_back();
     };
 
     game->m_removeMobjCallback = [&](Mobj* mobj) {
+        if (mobj->isTeleportDestination())
+            return;
+        else if (mobj->player) {
+            if (m_game->getPlayerID(mobj->player) != -1)
+                return;
+        }
         for (auto rit = m_groups.rbegin(); rit != m_groups.rend(); rit++) {
             auto& group = *rit;
 

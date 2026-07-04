@@ -134,7 +134,17 @@ void MenuLayer::onInit() {
         skillMenu->prevMenu = epiMenu.get();
     else
         skillMenu->prevMenu = m_menus[(size_t)MenuKind::MainMenu].get();
-    ;
+
+    if (!m_game->isRaven()) {
+        if (WadManager::get()->getGameMode() == commercial) {
+            auto& mainMenu = m_menus[(size_t)MenuKind::MainMenu];
+            mainMenu->y += 8;
+            // if (!extended_help_count) {
+                mainMenu->menuitems[4] = mainMenu->menuitems[5];
+                mainMenu->menuitems.resize(5);
+            // }
+        }
+    }
 }
 
 void MenuLayer::update() {

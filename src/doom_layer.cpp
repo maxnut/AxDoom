@@ -32,9 +32,10 @@ void DoomLayer::onInit() {
     App::get()->getWindow()->setFullscreen(m_settingsManager.get<bool>("display.fullscreen", false));
 
     m_game = std::make_unique<DoomGame>(m_settingsManager);
-    
+
     Font::init(m_game.get());
     setupMenuLayer();
+    setupCheatOverrides();
 
     if (m_args.complevel)
         m_game->m_compLevel = (CompLevel)m_args.complevel.value();
@@ -89,10 +90,9 @@ void DoomLayer::setupMenuLayer() {
     m_menuLayer->setNewGameCallback([&](int episode, int skill) {
         m_game->m_skillInfo = m_game->m_skillInfos[skill];
         int map;
-        if(m_game->m_episodes.empty()) {
+        if (m_game->m_episodes.empty()) {
             episode = map = 1;
-        }
-        else {
+        } else {
             map = m_game->m_episodes[episode].m_map->getMapNumber();
             episode = m_game->m_episodes[episode].m_map->getEpisode();
         }
@@ -382,4 +382,38 @@ void DoomLayer::settingsGui() {
     }
 
     ImGui::End();
+}
+
+void DoomLayer::setupCheatOverrides() {
+    //idmus
+    m_game->m_cheatsManager.m_cheats[0].func = [&](Game* game, std::vector<int> args) {
+        if (!isdigit(args[0]) || !isdigit(args[1]))
+            return;
+        int epsd, map;
+
+        if (WadManager::get()->getGameMode() == commercial) {
+            epsd = 1; //jff was 0, but espd is 1-based
+            map = (args[0] - '0') * 10 + args[1] - '0';
+        } else {
+            epsd = args[0] - '0';
+            map = args[1] - '0';
+        }
+        m_musicManager->playSong(epsd, map);
+    };
+
+    //idclev
+    m_game->m_cheatsManager.m_cheats[16].func = [&](Game* game, std::vector<int> args) {
+        if (!isdigit(args[0]) || !isdigit(args[1]))
+            return;
+        int epsd, map;
+
+        if (WadManager::get()->getGameMode() == commercial) {
+            epsd = 1; //jff was 0, but espd is 1-based
+            map = (args[0] - '0') * 10 + args[1] - '0';
+        } else {
+            epsd = args[0] - '0';
+            map = args[1] - '0';
+        }
+        m_mapSession.emplace(epsd, map, &m_musicManager.value(), game);
+    };
 }

@@ -101,6 +101,7 @@ private:
     float m_texOffY = 0;
     const doom::Fixed* m_floorHeight = nullptr;
     const doom::Fixed* m_ceilingHeight = nullptr;
+    const doom::Sector* m_lowerUnpeggedSector = nullptr;
     bool m_unpegged = false;
     bool m_inverted = false;
     int64_t m_floorSector = -1;
@@ -152,7 +153,8 @@ private:
                               bool sky,
                               WallType type,
                               uint32_t sectorIdx,
-                              uint32_t sidedefIndex);
+                              uint32_t sidedefIndex,
+                              const doom::Sector* lowerUnpeggedSector = nullptr);
 
     std::pair<GroundResult, GroundResult> makeGroundResult(std::shared_ptr<DoomMesh> meshFloor, uint32_t sectorIdx);
     OptimizedWalls optimizeWalls(std::vector<WallResult> meshes);

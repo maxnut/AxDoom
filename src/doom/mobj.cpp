@@ -724,8 +724,8 @@ void Mobj::dealDamage(Mobj* inflictor, Mobj* source, int damage) {
             gear = 0;
     }
 
-    if (player) {
-        player->dealDamagePlayer(inflictor, source, damage);
+    if (player && !player->dealDamagePlayer(inflictor, source, damage)) {
+        return;
     }
 
     // dsda_WatchDamage(target, inflictor, source, damage);

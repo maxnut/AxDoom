@@ -118,14 +118,6 @@ MapSession::~MapSession() {
 void MapSession::update(double frac) {
     auto& input = App::get()->getInput();
 
-    Player* pl = m_game->m_playerInfo[m_game->m_consolePlayer].m_player;
-    if (pl && input.isKeyPressed(Key::B)) {
-        m_game->m_cheatsManager.noclip();
-    }
-    if (pl && input.isKeyPressed(Key::T)) {
-        m_game->m_cheatsManager.massacre();
-    }
-
     if (input.isKeyPressed(Key::Page_down)) {
         if (wad::Map* map = m_game->m_mapInfoManager.nextMap()) {
             m_map = map;

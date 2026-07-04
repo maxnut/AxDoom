@@ -211,7 +211,7 @@ void Player::kill(Mobj* source) {
     Mobj::kill(source);
 }
 
-void Player::dealDamagePlayer(Mobj* inflictor, Mobj* source, int& damage) {
+bool Player::dealDamagePlayer(Mobj* inflictor, Mobj* source, int& damage) {
     // end of game hell hack
     if (!m_game->isRaven() && subsector->sector->special == 11 && damage >= health) {
         damage = health - 1;
@@ -221,9 +221,9 @@ void Player::dealDamagePlayer(Mobj* inflictor, Mobj* source, int& damage) {
     // ignore damage in GOD mode, or with INVUL power.
     // killough 3/26/98: make god mode 100% god mode in non-compat mode
 
-    if (!m_game->isHexen() && (damage < 1000 /*|| (!m_game->m_comp[comp_god] && (cheats & CF_GODMODE))*/) &&
+    if (!m_game->isHexen() && (damage < 1000 || (!m_game->m_comp[comp_god] && (cheats & CF_GODMODE))) &&
         (cheats & CF_GODMODE || powers[pw_invulnerability])) {
-        return;
+        return false;
     }
 
     if (m_game->isHexen()) {
@@ -295,6 +295,7 @@ void Player::dealDamagePlayer(Mobj* inflictor, Mobj* source, int& damage) {
     // {
     //   SB_PaletteFlash(false);
     // }
+    return true;
 }
 
 void Player::bob(Angle angle, Fixed move) {
