@@ -93,8 +93,6 @@ public:
 
 public:
     size_t m_callsThisFrame = 0;
-
-private:
     std::array<unsigned int, NUMPRCLASS> m_seed;
     std::array<unsigned char, 256> m_rndTable;
     int m_rndIndex = 0, m_prndIndex = 0;

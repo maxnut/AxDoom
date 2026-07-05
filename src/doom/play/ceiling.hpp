@@ -2,6 +2,7 @@
 
 #include "doom/map_types.hpp"
 #include "doom/play/thinker.hpp"
+#include "doom/save.hpp"
 #include "doom/specials.hpp"
 
 namespace doom {
@@ -13,6 +14,8 @@ public:
     void think() override;
 
 public:
+    T_BEGIN(Ceiling);
+
     CeilingType type;
     Sector* sector;
     Fixed bottomheight;
@@ -31,12 +34,13 @@ public:
     // ID
     int tag;
     int olddirection;
-    struct ceilinglist* list; // jff 2/22/98 copied from killough's plats
 
     // zdoom
     Fixed speed2;
     CrushMode crushmode;
     byte silent;
+
+    T_END(Ceiling);
 };
 
 }

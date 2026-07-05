@@ -3583,7 +3583,7 @@ void Mobj::headAttack(Mobj& actor) {
     // Distance threshold = 8 cells
 
     auto target = actor.target;
-    if (target == nullptr)
+    if (!target)
         return;
 
     faceTarget(actor);

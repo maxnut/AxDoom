@@ -1,5 +1,7 @@
 #pragma once
 
+#include "doom/play/thinker.hpp"
+#include "wad_manager.hpp"
 #include <cstdint>
 #include <filesystem>
 #include <vector>
@@ -20,7 +22,15 @@ public:
 
 private:
     void deserializeContext();
-    void deserializePlayers();
+    void deserializePlayerInfo();
+    void deserializeWorld();
+    void deserializeThinkers();
+    void deserializeBlocklinks();
+    void deserializeThinkerSubclass(doom::ThinkerClass tclass);
+    void deserializeSecNodes();
+
+    doom::Mobj* getMobj(int64_t i);
+    std::shared_ptr<doom::Mobj> getMobjRef(int64_t i);
 
     bool readFromFile(const std::filesystem::path& path);
 
@@ -31,6 +41,7 @@ private:
 
     void read(doom::Player* player);
     void read(doom::Mobj* mobj);
+    LumpTexture readLumpTexture();
 
 private:
     std::vector<uint8_t> m_data;

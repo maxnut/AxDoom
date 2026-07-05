@@ -4,16 +4,31 @@
 #include "doom/info.hpp"
 #include "doom/map_types.hpp"
 #include "doom/play/thinker.hpp"
+#include "doom/save.hpp"
 #include "sounds.hpp"
-#include <list>
+#include <cstddef>
 #include <memory>
-#include <vector>
+#include <variant>
 
 namespace doom {
 
+struct MobjHandle {
+    MobjHandle() = default;
+    MobjHandle(std::shared_ptr<Mobj> mobj) { m_data = mobj; }
+    MobjHandle(std::nullptr_t null) { m_data = null; }
+
+    bool operator==(Mobj* other) const { return std::get<0>(m_data).get() == other; }
+    operator bool() const { return std::get<0>(m_data) != nullptr; }
+    operator std::shared_ptr<Mobj>() const { return std::get<0>(m_data); }
+    std::shared_ptr<Mobj> operator->() { return std::get<0>(m_data); }
+    Mobj* get() const { return std::get<0>(m_data).get(); }
+
+    std::variant<std::shared_ptr<Mobj>, int64_t> m_data;
+};
+
 struct Specialval {
     int i = 0;
-    std::shared_ptr<Mobj> m = nullptr;
+    MobjHandle m = nullptr;
 };
 
 class Mobj : public Thinker, public SoundOrigin {
@@ -168,7 +183,7 @@ public:
     static void removeFlags(Mobj& actor);
 
 public:
-    char BEGIN_MOBJ_FIELDS = 0;
+    T_BEGIN(Mobj);
 
     Fixed x = 0, y = 0, z = 0;
 
@@ -217,7 +232,7 @@ public:
 
     // Thing being chased/attacked (or NULL),
     // also the originator for missiles.
-    std::shared_ptr<Mobj> target = nullptr;
+    MobjHandle target = nullptr;
 
     // Reaction time: if non 0, don't attack yet.
     // Used by player to freeze a bit after teleporting.
@@ -243,10 +258,10 @@ public:
     Thing spawnpoint{};
 
     // Thing being chased/attacked for tracers.
-    std::shared_ptr<Mobj> tracer = nullptr;
+    MobjHandle tracer = nullptr;
 
     // new field: last known enemy -- killough 2/15/98
-    std::shared_ptr<Mobj> lastenemy = nullptr;
+    MobjHandle lastenemy = nullptr;
 
     // killough 8/2/98: friction properties part of sectors,
     // not objects -- removed friction properties from here
@@ -256,7 +271,7 @@ public:
     int movefactor = 0;
 
     // a linked list of sectors where this object appears
-    SecNode* touching_sectorlist;                 // phares 3/14/98
+    SecNode* touching_sectorlist; // phares 3/14/98
 
     Fixed PrevX = 0;
     Fixed PrevY = 0;
@@ -276,7 +291,6 @@ public:
     Specialval special2; // Special info
 
     // hexen
-    LumpTexture floorpic; // contacted sec floorpic
     Fixed floorclip = 0; // value to use for floor clipping
     int archiveNum = 0; // Identity during archive
     short tid = 0; // thing identifier
@@ -291,7 +305,9 @@ public:
     byte color = 0;
     const byte* tranmap = nullptr;
 
-    char END_MOBJ_FIELDS = 0;
+    T_END(Mobj);
+
+    LumpTexture floorpic; // contacted sec floorpic
 };
 
 constexpr int MAXMOVE = (30 * FRACUNIT);

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "doom/play/thinker.hpp"
+#include "doom/save.hpp"
 #include "doom/specials.hpp"
 
 namespace doom {
@@ -12,6 +13,8 @@ public:
     void think() override;
 
 public:
+    T_BEGIN(Door);
+
     DoorType type = DoorType::normal;
     Sector* sector = nullptr;
     Fixed topheight = 0;
@@ -31,6 +34,8 @@ public:
 
     /* killough 10/98: sector tag for gradual lighting effects */
     int lighttag = 0;
+
+    T_END(Door);
 };
 
 }

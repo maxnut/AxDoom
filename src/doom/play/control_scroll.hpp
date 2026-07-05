@@ -26,17 +26,15 @@ public:
     void carry();
     void side();
 
-    Kind getKind() const { return m_kind; }
-
 public:
+    T_BEGIN(ControlScroll);
     int control = 0;
     Fixed last_height = 0;
     Fixed vdx = 0;
     Fixed vdy = 0;
     int accel = 0;
-
-private:
     Kind m_kind;
+    T_END(ControlScroll);
 };
 
 }

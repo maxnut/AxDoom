@@ -1,6 +1,7 @@
 #pragma once
 
 #include "doom/fixed.hpp"
+#include "doom/save.hpp"
 #include "thinker.hpp"
 
 namespace doom {
@@ -42,11 +43,13 @@ public:
         , m_kind(kind) {}
 
 public:
+    T_BEGIN(Scroll);
     Fixed dx = 0;
     Fixed dy = 0;
     int affectee = 0;
     int flags = 0;
     Kind m_kind;
+    T_END(Scroll);
 };
 
 }

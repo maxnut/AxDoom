@@ -1,4 +1,6 @@
 #include "map_session.hpp"
+#include "doom/save_deserializer.hpp"
+#include "doom/save_serializer.hpp"
 #include "engine/core/app.hpp"
 #include "mesher.hpp"
 #include "utils.hpp"
@@ -137,6 +139,29 @@ void MapSession::update(double frac) {
         if (wad::Map* map = m_game->m_mapInfoManager.prevMap()) {
             loadMap(map);
         }
+    }
+
+    if (input.isKeyPressed(Key::Insert)) {
+        SaveSerializer serializer(m_game);
+        serializer.serialize("save.dpps");
+    }
+    else if (input.isKeyPressed(Key::Delete)) {
+        SaveDeserializer deserializer(*this, m_game);
+        deserializer.deserialize("save.dpps");
+
+        std::vector<Mobj*> mobjs;
+        for (auto& mobj : m_game->m_mobjList) {
+            if (mobj->isTeleportDestination())
+                continue;
+            else if (mobj->player) {
+                if (m_game->getPlayerID(mobj->player) != -1)
+                    continue;
+            }
+            mobjs.push_back(mobj.get());
+        }
+
+        m_sceneRenderer = std::make_unique<DoomSceneRenderer>(mobjs, m_sceneRenderer->m_renderContext.m_meshes, m_game, m_sectorBuffer, m_sidedefBuffer);
+        m_sceneRenderer->resize({m_viewportSize.x, m_viewportSize.y});
     }
 
     m_game->interpolateView(m_game->m_playerInfo[m_game->m_displayPlayer].m_player, m_game->getTimeFrac(frac));

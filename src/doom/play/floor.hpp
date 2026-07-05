@@ -2,6 +2,7 @@
 
 #include "doom/map_types.hpp"
 #include "doom/play/thinker.hpp"
+#include "doom/save.hpp"
 #include "doom/specials.hpp"
 
 namespace doom {
@@ -14,6 +15,8 @@ public:
     void think() override;
 
 public:
+    T_BEGIN(Floor);
+
     FloorMoveType type = lowerFloor;
     int crush = 0;
     Sector* sector = nullptr;
@@ -35,6 +38,8 @@ public:
 
     // zdoom
     bool hexencrush = false;
+
+    T_END(Floor);
 };
 
 }

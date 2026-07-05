@@ -17,7 +17,7 @@ struct SpriteEntry {
 };
 
 struct LumpTexture {
-    std::string m_name;
+    std::string m_name = "";
     std::shared_ptr<Texture> m_texture = nullptr;
     const wad::Patch* m_patch = nullptr;
     uint16_t m_textureTableIndex = 0;

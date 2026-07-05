@@ -1,14 +1,11 @@
 #include "doom_layer.hpp"
 #include "doom/angle.hpp"
 #include "doom/defs.hpp"
-#include "doom/save_deserializer.hpp"
-#include "doom/save_serializer.hpp"
 #include "doom/sounds.hpp"
 #include "doom/type.hpp"
 #include "engine/core/app.hpp"
 #include "engine/core/input.hpp"
 #include "engine/core/window.hpp"
-#include "engine/render/renderer.hpp"
 #include "font.hpp"
 #include "settings.hpp"
 #include "wad_manager.hpp"
@@ -141,15 +138,6 @@ void DoomLayer::update() {
         m_settings = !m_settings;
         if (m_settings)
             m_settingsManager.saveSettings("settings.json");
-    }
-
-    if (input.isKeyPressed(Key::Insert)) {
-        SaveSerializer serializer(m_game.get());
-        serializer.serialize("save.dpps");
-    }
-    else if (input.isKeyPressed(Key::Delete)) {
-        SaveDeserializer deserializer(m_mapSession.value(), m_game.get());
-        deserializer.deserialize("save.dpps");
     }
 
     if (input.isKeyHeld(Key::Left_alt) && input.isKeyPressed(Key::Enter)) {

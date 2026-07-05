@@ -3,6 +3,7 @@
 #include "doom/defs.hpp"
 #include "doom/info.hpp"
 #include "doom/mobj.hpp"
+#include "doom/save.hpp"
 #include "doom/ticcmd.hpp"
 #include <memory>
 
@@ -210,7 +211,7 @@ public:
 #undef PSP_FN
 
 public:
-    char BEGIN_PLAYER_FIELDS = 0;
+    T_BEGIN(Player);
 
     PlayerState playerstate = PST_REBORN;
     TicCmd cmd;
@@ -269,7 +270,7 @@ public:
     int bonuscount = 0;
 
     // Who did damage (NULL for floors/ceilings).
-    std::shared_ptr<Mobj> attacker = nullptr;
+    MobjHandle attacker = nullptr;
 
     // So gun flashes light up areas.
     int extralight = 0;
@@ -317,8 +318,8 @@ public:
     int flamecount = 0; // for flame thrower duration
     int chickenTics = 0; // player is a chicken if > 0
     int chickenPeck = 0; // chicken peck countdown
-    std::shared_ptr<Mobj> rain1 = nullptr; // active rain maker 1
-    std::shared_ptr<Mobj> rain2 = nullptr; // active rain maker 2
+    MobjHandle rain1 = nullptr; // active rain maker 1
+    MobjHandle rain2 = nullptr; // active rain maker 2
 
     // hexen
     PlayerClassType pclass = PCLASS_NULL; // player class type
@@ -327,7 +328,7 @@ public:
     int ravenkeys = 0; // Track statusbar keys
     short yellowMessage = 0;
     int poisoncount = 0; // screen flash for poison damage
-    std::shared_ptr<Mobj> poisoner = nullptr; // NULL for non-player mobjs
+    MobjHandle poisoner = nullptr; // NULL for non-player mobjs
     unsigned int jumpTics = 0; // delay the next jump for a moment
     unsigned int worldTimer = 0; // total time the player's been playing
 
@@ -337,7 +338,7 @@ public:
 
     bool m_onGround = false;
 
-    char END_PLAYER_FIELDS = 0;
+    T_END(Player);
 
     static Fixed s_bulletSlope;
 };

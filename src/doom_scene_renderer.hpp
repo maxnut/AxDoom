@@ -21,6 +21,7 @@ private:
 
 public:
     std::unique_ptr<DoomForwardPass> m_pass = nullptr;
+    DoomRenderContext m_renderContext;
 
 private:
     nvrhi::GraphicsPipelineHandle m_gPipeline = nullptr;
@@ -28,6 +29,5 @@ private:
     std::shared_ptr<Shader> m_vs = nullptr;
     std::shared_ptr<Shader> m_ps = nullptr;
     doom::Game* m_game = nullptr;
-    DoomRenderContext m_renderContext;
     Buffer m_sceneConstants;
 };
