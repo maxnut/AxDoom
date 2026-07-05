@@ -77,8 +77,8 @@ private:
     std::string m_message;
     Menu* m_messageLastMenu = nullptr;
     std::function<void(MenuLayer*, int)> m_messageRoutine;
-
     std::function<void(int, int)> m_newGame;
+    std::vector<std::pair<Key, bool>> m_keyboardEvents;
 
     doom::Game* m_game = nullptr;
     SettingsManager& m_settingsManager;

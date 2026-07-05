@@ -156,6 +156,22 @@ void MenuLayer::onInit() {
 }
 
 void MenuLayer::update() {
+    for (auto& event : m_keyboardEvents) {
+        if (m_toggleState && m_currentMenu && !m_currentMenu->keyCallback(event.first, event.second)) {
+            m_keyboardEvents.clear();
+            return;
+        }
+
+        if (event.second) {
+            if (m_message.empty()) {
+                responder(event.first);
+            } else {
+                messageResponder(event.first);
+            }
+        }
+    }
+    m_keyboardEvents.clear();
+
     if (!m_toggleState) return;
 
     auto& input = App::get()->getInput();
@@ -442,7 +458,7 @@ void MenuLayer::drawTabs(const char** pages, int page, int m, int y) {
         w = getPixelWidth(pages[i]);
         x += w + 6;
     }
-    x = (320 - x + 6) / 2;
+    x = (320 - x) / 2;
 
     
     if (start_i > 0) drawString(x - getPixelWidth("<-") - 2, y, cr_tab, "<-");
@@ -458,15 +474,5 @@ void MenuLayer::drawTabs(const char** pages, int page, int m, int y) {
 }
 
 void MenuLayer::keyCallback(Key key, bool down) {
-    if (!m_currentMenu) return;
-
-    if (m_toggleState && !m_currentMenu->keyCallback(key, down)) return;
-
-    if (down) {
-        if (m_message.empty()) {
-            responder(key);
-        } else {
-            messageResponder(key);
-        }
-    }
+    m_keyboardEvents.push_back({key, down});
 }

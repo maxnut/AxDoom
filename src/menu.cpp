@@ -169,7 +169,7 @@ bool SaveMenu::keyCallback(Key key, bool down) {
         return false;
     }
 
-    if (key >= Key::Zero && key <= Key::Z && saveStr.length() <= 50) {
+    if (key >= Key::Zero && key <= Key::Z && saveStr.length() <= 23) {
         saveStr += std::tolower((char)key);
     }
 

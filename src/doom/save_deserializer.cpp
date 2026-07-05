@@ -535,7 +535,8 @@ void SaveDeserializer::read(doom::Mobj* mobj) {
     read(T_PTR(Mobj, mobj), T_SIZE(Mobj));
     mobj->floorpic = readLumpTexture();
 
-    mobj->state = &m_game->m_states[(size_t)mobj->state];
+    mobj->state = &m_game->m_states.at((size_t)mobj->state);
+    assert(mobj->state);
     mobj->bprev = nullptr;
     mobj->bnext = nullptr;
     mobj->info = &m_game->m_mobjInfo[mobj->type];

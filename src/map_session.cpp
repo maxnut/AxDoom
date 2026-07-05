@@ -46,6 +46,8 @@ void MapSession::loadMap(wad::Map* map) {
 }
 
 void MapSession::reloadMap() {
+    m_game->m_addMobjCallback = nullptr;
+    m_game->m_removeMobjCallback = nullptr;
     m_game->loadMap(*m_map);
 
     auto deviceManager = App::get()->getDeviceManager();

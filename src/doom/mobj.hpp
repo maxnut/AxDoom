@@ -271,7 +271,7 @@ public:
     int movefactor = 0;
 
     // a linked list of sectors where this object appears
-    SecNode* touching_sectorlist; // phares 3/14/98
+    SecNode* touching_sectorlist = nullptr; // phares 3/14/98
 
     Fixed PrevX = 0;
     Fixed PrevY = 0;
