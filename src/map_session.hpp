@@ -10,7 +10,6 @@
 class MapSession {
 public:
     MapSession(MusicManager* musicManager, doom::Game* m_game);
-    ~MapSession();
 
     void update(double frac);
     void draw();
@@ -19,6 +18,7 @@ public:
     void loadMap(int episode, int map);
     void loadMap(wad::Map* map);
     void reloadMap();
+    void loadedSave();
 
 private:
     void updateWallHeigts();

@@ -47,8 +47,7 @@ void SaveSerializer::serializeContext() {
 void SaveSerializer::serializePlayerInfo() {
     for (auto& info : m_game->m_playerInfo) {
         writeByte(info.m_inGame);
-        if (!info.m_inGame)
-            continue;
+        if (!info.m_inGame) continue;
         write(info.m_class);
     }
 }
@@ -154,8 +153,7 @@ void SaveSerializer::serializeThinkers() {
             auto player = dyn_cast<Player>(mobj);
             writeByte(player ? tc_player : tc_mobj);
 
-            if (player)
-                write(player);
+            if (player) write(player);
             write(mobj);
             continue;
         }
@@ -345,8 +343,7 @@ void SaveSerializer::serializeSecNodes() {
         count = 0;
         msecnode = map.m_sectors[sector_i].touching_thinglist;
         while (msecnode) {
-            if (dyn_cast<Mobj>(msecnode->m_thing))
-                count++;
+            if (dyn_cast<Mobj>(msecnode->m_thing)) count++;
             msecnode = msecnode->m_snext;
         }
 
@@ -394,8 +391,7 @@ void SaveSerializer::serializeSecNodes() {
 
 bool SaveSerializer::writeToFile(const std::filesystem::path& path) {
     std::ofstream file(path, std::ios::binary);
-    if (!file)
-        return false;
+    if (!file) return false;
 
     file.write((const char*)m_data.data(), m_data.size());
     return file.good();
@@ -429,8 +425,7 @@ void SaveSerializer::write(Player* player) {
     auto tmp4 = replaceMobjWithIndex(player->rain2);
     auto tmp5 = replaceMobjWithIndex(player->poisoner);
     for (auto& psp : player->psprites) {
-        if (!psp.state)
-            continue;
+        if (!psp.state) continue;
         psp.state = (State*)(psp.state - m_game->m_states.data());
     }
 

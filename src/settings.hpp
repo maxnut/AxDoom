@@ -3,6 +3,7 @@
 #include "ankerl/unordered_dense.h"
 #include "engine/core/input.hpp"
 
+#include <filesystem>
 #include <functional>
 #include <json_fwd.hpp>
 #include <string_view>
@@ -60,6 +61,9 @@ public:
 
     void loadSettings(const std::filesystem::path& path);
     void saveSettings(const std::filesystem::path& path);
+
+    std::filesystem::path saveFilePath(std::string_view name, int idx, int page);
+    void clearSaveFile(int idx, int page);
     
     static const std::string& getKeybindName(Keybind key) { return s_keybindNames[(size_t)key]; }
 

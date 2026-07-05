@@ -3,6 +3,13 @@
 #include "doom/map.hpp"
 #include "doom/specials.hpp"
 #include "engine/core/app.hpp"
+#include "wad_manager.hpp"
+#include <filesystem>
+
+#ifdef _WIN32
+#include <windows.h>
+#include <shlobj.h>
+#endif
 
 static ankerl::unordered_dense::map<std::string, std::string> s_skyFlatToTexture{
     {"F_SKY1", "SKY1"},
@@ -101,4 +108,60 @@ int utils::icompare(std::string_view a, std::string_view b) {
     if (a.size() > b.size())
         return 1;
     return 0;
+}
+
+inline std::filesystem::path utils::getAppDirectory(AppDirectory type) {
+    constexpr std::string_view appName = "dsda++";
+#ifdef _WIN32
+
+    PWSTR path = nullptr;
+
+    const KNOWNFOLDERID& folder = (type == AppDirectory::Config) ? FOLDERID_RoamingAppData : FOLDERID_LocalAppData;
+
+    if (SUCCEEDED(SHGetKnownFolderPath(folder, KF_FLAG_DEFAULT, nullptr, &path))) {
+        std::filesystem::path result(path);
+        CoTaskMemFree(path);
+        return result / appName;
+    }
+
+    if (const char* appData = std::getenv(type == AppDirectory::Config ? "APPDATA" : "LOCALAPPDATA")) {
+        return std::filesystem::path(appData) / appName;
+    }
+
+#elif defined(__APPLE__)
+
+    if (const char* home = std::getenv("HOME")) {
+        return std::filesystem::path(home) / "Library" / "Application Support" / appName;
+    }
+
+#else
+
+    if (type == AppDirectory::Config) {
+        if (const char* xdg = std::getenv("XDG_CONFIG_HOME"))
+            return std::filesystem::path(xdg) / appName;
+    } else {
+        if (const char* xdg = std::getenv("XDG_DATA_HOME"))
+            return std::filesystem::path(xdg) / appName;
+    }
+
+    if (const char* home = std::getenv("HOME")) {
+        return std::filesystem::path(home) / (type == AppDirectory::Config ? ".config" : ".local/share") / appName;
+    }
+
+#endif
+
+    return std::filesystem::current_path() / appName;
+}
+
+std::filesystem::path utils::getWadDirectory(AppDirectory kind) {
+    std::filesystem::path ret = getAppDirectory(kind);
+    auto& list = WadManager::get()->getWadList();
+
+    for(auto it = list.rbegin(); it != list.rend(); it++) {
+        wad::Wad* wad = *it;
+        std::filesystem::path wadP = wad->getPath();
+        ret /= wadP.filename().stem();
+    }
+
+    return ret;
 }

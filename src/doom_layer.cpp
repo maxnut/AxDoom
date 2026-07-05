@@ -8,6 +8,7 @@
 #include "engine/core/window.hpp"
 #include "font.hpp"
 #include "settings.hpp"
+#include "utils.hpp"
 #include "wad_manager.hpp"
 
 #include <ankerl/unordered_dense.h>
@@ -24,7 +25,7 @@ void DoomLayer::onInit() {
     WadManager::get()->getPalettesTexture();
     WadManager::get()->getColormapTexture();
 
-    m_settingsManager.loadSettings("settings.json");
+    m_settingsManager.loadSettings(utils::getAppDirectory(utils::AppDirectory::Config) / "settings.json");
     m_settingsManager.addCallback("display.fullscreen", [&]() {
         App::get()->getWindow()->setFullscreen(m_settingsManager.get<bool>("display.fullscreen"));
     });
@@ -33,7 +34,6 @@ void DoomLayer::onInit() {
     m_game = std::make_unique<DoomGame>(m_settingsManager);
 
     Font::init(m_game.get());
-    setupMenuLayer();
     setupCheatOverrides();
 
     if (m_args.complevel)
@@ -46,6 +46,8 @@ void DoomLayer::onInit() {
     }
     m_musicManager.emplace(std::span<MusicInfo>(m_game->m_music), m_settingsManager);
     m_mapSession.emplace(&m_musicManager.value(), m_game.get());
+
+    setupMenuLayer();
 
     if (!m_args.demos.empty()) {
         m_game->m_demoManager.loadDemo(m_args.demos.back());
@@ -83,7 +85,7 @@ void DoomLayer::onInit() {
 }
 
 void DoomLayer::setupMenuLayer() {
-    auto ml = std::make_unique<MenuLayer>(m_game.get());
+    auto ml = std::make_unique<MenuLayer>(m_game.get(), m_settingsManager, m_mapSession.value());
     m_menuLayer = ml.get();
     m_menuLayer->setNewGameCallback([&](int episode, int skill) {
         m_game->m_skillInfo = &m_game->m_skillInfos[skill];
@@ -101,7 +103,7 @@ void DoomLayer::setupMenuLayer() {
 }
 
 void DoomLayer::onDestroy() {
-    m_settingsManager.saveSettings("settings.json");
+    m_settingsManager.saveSettings(utils::getAppDirectory(utils::AppDirectory::Config) / "settings.json");
 }
 
 void DoomLayer::update() {
@@ -137,7 +139,7 @@ void DoomLayer::update() {
     if (input.isKeyPressed(Key::P)) {
         m_settings = !m_settings;
         if (m_settings)
-            m_settingsManager.saveSettings("settings.json");
+            m_settingsManager.saveSettings(utils::getAppDirectory(utils::AppDirectory::Config) / "settings.json");
     }
 
     if (input.isKeyHeld(Key::Left_alt) && input.isKeyPressed(Key::Enter)) {

@@ -3,6 +3,7 @@
 #include "doom/game.hpp"
 #include "doom/strings.hpp"
 #include "engine/core/app.hpp"
+#include "menu.hpp"
 #include "stretch.hpp"
 #include "wad_manager.hpp"
 #include <cstring>
@@ -11,13 +12,8 @@
 
 using namespace doom;
 
-constexpr int SKULLXOFF = -32;
-constexpr int LINEHEIGHT = 16;
-static const char skullName[2][9] = {"M_SKULL1", "M_SKULL2"};
-
 void MenuLayer::newGame(MenuLayer* menuLayer, int choice) {
-    if (menuLayer->getGame()->m_demoRecording)
-        return;
+    if (menuLayer->getGame()->m_demoRecording) return;
 
     if (menuLayer->m_game->m_episodes.size() <= 1) {
         menuLayer->setCurrentMenu(MenuKind::SkillMenu);
@@ -47,8 +43,7 @@ void MenuLayer::quitGame(MenuLayer* menuLayer, int choice) {
 }
 
 void MenuLayer::quitResponse(MenuLayer* menuLayer, int choice) {
-    if (choice)
-        exit(0);
+    if (choice) exit(0);
 }
 
 void MenuLayer::selectSkill(MenuLayer* menuLayer, int choice) {
@@ -62,8 +57,19 @@ void MenuLayer::selectEpisode(MenuLayer* menuLayer, int choice) {
     menuLayer->setCurrentMenu(MenuKind::SkillMenu);
 }
 
-MenuLayer::MenuLayer(Game* game)
+void MenuLayer::saveGame(MenuLayer* menuLayer, int choice) {
+    if (menuLayer->m_game->m_gameState != GS_LEVEL) return;
+    menuLayer->setCurrentMenu(MenuKind::SaveMenu);
+}
+
+void MenuLayer::loadGame(MenuLayer* menuLayer, int choice) {
+    menuLayer->setCurrentMenu(MenuKind::LoadMenu);
+}
+
+MenuLayer::MenuLayer(doom::Game* game, SettingsManager& settingsManager, MapSession& mapSession)
     : m_game(game)
+    , m_settingsManager(settingsManager)
+    , m_mapSession(mapSession)
     , m_menuFont(Font::getHudFont()) {
     m_guiRenderer = std::make_unique<GUIRenderer>();
     auto mainMenu = std::make_unique<MainMenu>(m_guiRenderer.get(), this);
@@ -73,6 +79,10 @@ MenuLayer::MenuLayer(Game* game)
     m_menus[(size_t)MenuKind::MainMenu] = std::move(mainMenu);
     m_menus[(size_t)MenuKind::EpisodeMenu] = std::make_unique<EpisodeMenu>(m_guiRenderer.get(), this);
     m_menus[(size_t)MenuKind::SkillMenu] = std::make_unique<SkillMenu>(m_guiRenderer.get(), this);
+    m_menus[(size_t)MenuKind::SaveMenu] = std::make_unique<SaveMenu>(m_guiRenderer.get(), this);
+    m_menus[(size_t)MenuKind::LoadMenu] = std::make_unique<LoadMenu>(m_guiRenderer.get(), this);
+
+    Input::addKeyCallback([&](Key key, bool down) { keyCallback(key, down); });
 }
 
 void MenuLayer::onInit() {
@@ -100,14 +110,12 @@ void MenuLayer::onInit() {
         item.routine = MenuLayer::selectSkill;
         item.alphaKey = skill.key;
 
-        if (skill.flags & SI_DEFAULT_SKILL)
-            skillMenu->lastOn = i;
+        if (skill.flags & SI_DEFAULT_SKILL) skillMenu->lastOn = i;
 
         skillMenu->menuitems.push_back(item);
     }
 
-    if (skillMenu->lastOn >= m_game->m_skillInfos.size())
-        skillMenu->lastOn = m_game->m_skillInfos.size() - 1;
+    if (skillMenu->lastOn >= m_game->m_skillInfos.size()) skillMenu->lastOn = m_game->m_skillInfos.size() - 1;
 
     auto& epiMenu = m_menus[(size_t)MenuKind::EpisodeMenu];
     for (auto& episode : m_game->m_episodes) {
@@ -140,22 +148,15 @@ void MenuLayer::onInit() {
             auto& mainMenu = m_menus[(size_t)MenuKind::MainMenu];
             mainMenu->y += 8;
             // if (!extended_help_count) {
-                mainMenu->menuitems[4] = mainMenu->menuitems[5];
-                mainMenu->menuitems.resize(5);
+            mainMenu->menuitems[4] = mainMenu->menuitems[5];
+            mainMenu->menuitems.resize(5);
             // }
         }
     }
 }
 
 void MenuLayer::update() {
-    if (m_message.empty()) {
-        responder();
-    } else {
-        messageResponder();
-    }
-
-    if (!m_toggleState)
-        return;
+    if (!m_toggleState) return;
 
     auto& input = App::get()->getInput();
 
@@ -165,8 +166,7 @@ void MenuLayer::update() {
         m_skullAnimationCounter = 8 * (1.f / 35.f);
     }
 
-    if (!m_currentMenu)
-        return;
+    if (!m_currentMenu) return;
 
     m_currentMenu->update();
 }
@@ -176,8 +176,7 @@ void MenuLayer::draw() {
         m_guiRenderer->drawTexture(0, 0, "TITLEPIC", true, 0, VPT_STRETCH);
     }
 
-    if (!m_toggleState)
-        return;
+    if (!m_toggleState) return;
 
     if (!m_message.empty()) {
         std::string ms = m_message;
@@ -186,19 +185,16 @@ void MenuLayer::draw() {
         int y = 100 - getStringHeight(m_message) / 2;
         while (*p) {
             char *string = p, c;
-            while ((c = *p) && *p != '\n')
-                p++;
+            while ((c = *p) && *p != '\n') p++;
             *p = 0;
             writeText(160 - getStringWidth(string) / 2, y, string, 0);
             y += m_menuFont.m_lineHeight;
-            if ((*p = c))
-                p++;
+            if ((*p = c)) p++;
         }
         return;
     }
 
-    if (!m_currentMenu)
-        return;
+    if (!m_currentMenu) return;
 
     m_currentMenu->draw();
 
@@ -245,9 +241,18 @@ void MenuLayer::draw() {
     m_currentMenu->lastOn = m_itemOn;
 }
 
+void MenuLayer::toggle(bool state) {
+    if (m_toggleState == state) {
+        return;
+    }
+    m_toggleState = state;
+    if (m_currentMenu) m_currentMenu->onOpen();
+}
+
 void MenuLayer::setCurrentMenu(MenuKind menu) {
     m_currentMenu = m_menus[(size_t)menu].get();
     m_itemOn = m_currentMenu->lastOn;
+    if (m_currentMenu && m_toggleState) m_currentMenu->onOpen();
 }
 
 void MenuLayer::drawString(int cx, int cy, int color, std::string_view string) {
@@ -260,8 +265,7 @@ void MenuLayer::drawString(int cx, int cy, int color, std::string_view string) {
             continue;
         }
         int w = m_menuFont.m_textures[c].m_patch->m_width;
-        if (cx + w > 320)
-            break;
+        if (cx + w > 320) break;
 
         // V_DrawpatchTranslated() will draw the string in the
         // desired color, colrngs[color]
@@ -309,8 +313,7 @@ void MenuLayer::writeText(int x, int y, std::string_view string, int cm) {
     cy = y;
 
     flags = VPT_STRETCH;
-    if (cm != 0)
-        flags |= VPT_TRANS;
+    if (cm != 0) flags |= VPT_TRANS;
 
     for (char c : string) {
         if (c == '\n') {
@@ -326,8 +329,7 @@ void MenuLayer::writeText(int x, int y, std::string_view string, int cm) {
         }
 
         w = m_menuFont.m_textures[c].m_patch->m_width;
-        if (cx + w > 320)
-            break;
+        if (cx + w > 320) break;
         // proff/nicolas 09/20/98 -- changed for hi-res
         // CPhipps - patch drawing updated
         m_guiRenderer->drawTexture(cx, cy, m_menuFont.m_textures[c], false, cm, PatchTranslation(flags));
@@ -346,8 +348,7 @@ int MenuLayer::getStringWidth(std::string_view string) {
 int MenuLayer::getStringHeight(std::string_view string) {
     int h = m_menuFont.m_height;
     for (char c : string) // killough 1/31/98
-        if (c == '\n')
-            h += m_menuFont.m_lineHeight;
+        if (c == '\n') h += m_menuFont.m_lineHeight;
     return h;
 }
 
@@ -357,9 +358,8 @@ void MenuLayer::startMessage(const std::string& message, std::function<void(Menu
     m_messageRoutine = routine;
 }
 
-void MenuLayer::responder() {
-    auto& input = App::get()->getInput();
-    if (input.isKeyPressed(Key::Escape)) {
+void MenuLayer::responder(Key key) {
+    if (key == Key::Escape) {
         if (getState()) {
             m_game->startVoidSound(m_game->m_sfxSwtchx);
             toggle(false);
@@ -369,10 +369,9 @@ void MenuLayer::responder() {
         }
     }
 
-    if (!m_toggleState || !m_currentMenu)
-        return;
+    if (!m_toggleState || !m_currentMenu) return;
 
-    if (input.isKeyPressed(Key::Up)) {
+    if (key == Key::Up) {
         if (m_itemOn == 0) {
             m_itemOn = m_currentMenu->menuitems.size() - 1;
         } else {
@@ -380,7 +379,7 @@ void MenuLayer::responder() {
         }
         m_game->startVoidSound(m_game->m_sfxMenu);
     }
-    if (input.isKeyPressed(Key::Down)) {
+    if (key == Key::Down) {
         if (m_itemOn + 1 >= m_currentMenu->menuitems.size()) {
             m_itemOn = 0;
         } else {
@@ -388,27 +387,22 @@ void MenuLayer::responder() {
         }
         m_game->startVoidSound(m_game->m_sfxMenu);
     }
-    if (input.isKeyPressed(Key::Enter) && m_currentMenu->menuitems[m_itemOn].routine) {
+    if (key == Key::Enter && m_currentMenu->menuitems[m_itemOn].routine) {
         m_currentMenu->menuitems[m_itemOn].routine(this, m_itemOn);
         m_game->startVoidSound(m_game->m_sfxPistol);
     }
 }
 
-void MenuLayer::messageResponder() {
-    if (!m_toggleState)
-        return;
-
+void MenuLayer::messageResponder(Key key) {
     int conf = 2;
-    auto& input = App::get()->getInput();
 
-    if (input.isKeyPressed(Key::Enter) || input.isKeyPressed(Key::Y)) {
+    if (key == Key::Enter || key == Key::Y) {
         conf = 1;
-    } else if (input.isKeyPressed(Key::N) || input.isKeyPressed(Key::Escape) || input.isKeyPressed(Key::Backspace)) {
+    } else if (key == Key::N || key == Key::Escape || key == Key::Backspace) {
         conf = 0;
     }
 
-    if (conf == 2)
-        return;
+    if (conf == 2) return;
 
     if (m_messageRoutine) {
         m_messageRoutine(this, conf);
@@ -417,4 +411,62 @@ void MenuLayer::messageResponder() {
     m_message = "";
     m_currentMenu = m_messageLastMenu;
     m_game->startVoidSound(m_game->m_sfxSwtchx);
+}
+
+void MenuLayer::drawTabs(const char** pages, int page, int m, int y) {
+    int x = 0;
+    int w = 0;
+    int i = 0;
+    int start_i = 0;
+    int end_i = m - 1;
+    int s = (m / 2); // halfway point
+
+    int cr_tab = 0;
+    int cr_tab_highlight = 1;
+
+    
+    if (page > s) {
+        while (pages[page + i] != NULL) i++;
+
+        if (i <= s) {
+            start_i = page + i - m;
+            end_i = page + i;
+        } else {
+            start_i = page - s;
+            end_i = page + s;
+        }
+    }
+
+    
+    for (i = start_i; (i <= end_i && pages[i] != NULL); i++) {
+        w = getPixelWidth(pages[i]);
+        x += w + 6;
+    }
+    x = (320 - x + 6) / 2;
+
+    
+    if (start_i > 0) drawString(x - getPixelWidth("<-") - 2, y, cr_tab, "<-");
+    if (pages[i] != NULL) drawString(320 - x + 2, y, cr_tab, "->");
+
+    
+    for (i = start_i; (i <= end_i && pages[i] != NULL); i++) {
+        drawString(x, y, i == page ? cr_tab_highlight : cr_tab, pages[i]);
+
+        w = getPixelWidth(pages[i]);
+        x += w + 6;
+    }
+}
+
+void MenuLayer::keyCallback(Key key, bool down) {
+    if (!m_currentMenu) return;
+
+    if (m_toggleState && !m_currentMenu->keyCallback(key, down)) return;
+
+    if (down) {
+        if (m_message.empty()) {
+            responder(key);
+        } else {
+            messageResponder(key);
+        }
+    }
 }

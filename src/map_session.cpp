@@ -38,13 +38,11 @@ void MapSession::loadMap(wad::Map* map) {
     if (!map) {
         throw std::runtime_error("Cannot find map");
     }
-    if (!map->isLoaded())
-        WadManager::get()->loadMap(*map);
+    if (!map->isLoaded()) WadManager::get()->loadMap(*map);
     bool same = m_map == map;
     m_map = map;
     reloadMap();
-    if (!same)
-        m_musicManager->playSong(m_map->getEpisode(), m_map->getMapNumber());
+    if (!same) m_musicManager->playSong(m_map->getEpisode(), m_map->getMapNumber());
 }
 
 void MapSession::reloadMap() {
@@ -98,18 +96,15 @@ void MapSession::reloadMap() {
         if (mobj->isTeleportDestination())
             continue;
         else if (mobj->player) {
-            if (m_game->getPlayerID(mobj->player) != -1)
-                continue;
+            if (m_game->getPlayerID(mobj->player) != -1) continue;
         }
         mobjs.push_back(mobj.get());
     }
 
     std::vector<std::shared_ptr<DoomMesh>> allMeshes;
     allMeshes.reserve(ground.size() + walls.m_walls.size());
-    for (const auto& meshRes : ground)
-        allMeshes.push_back(meshRes.m_mesh);
-    for (const auto& meshRes : walls.m_walls)
-        allMeshes.push_back(meshRes.m_mesh);
+    for (const auto& meshRes : ground) allMeshes.push_back(meshRes.m_mesh);
+    for (const auto& meshRes : walls.m_walls) allMeshes.push_back(meshRes.m_mesh);
 
     m_sceneRenderer = std::make_unique<DoomSceneRenderer>(mobjs, allMeshes, m_game, m_sectorBuffer, m_sidedefBuffer);
     m_sceneRenderer->resize({m_viewportSize.x, m_viewportSize.y});
@@ -119,15 +114,24 @@ void MapSession::reloadMap() {
     }
 }
 
-MapSession::~MapSession() {
-    m_game->m_addMobjCallback = nullptr;
-    m_game->m_removeMobjCallback = nullptr;
-    m_musicManager->stopSongIfPlaying(m_map->getEpisode(), m_map->getMapNumber());
+void MapSession::loadedSave() {
+    std::vector<Mobj*> mobjs;
+    for (auto& mobj : m_game->m_mobjList) {
+        if (mobj->isTeleportDestination())
+            continue;
+        else if (mobj->player) {
+            if (m_game->getPlayerID(mobj->player) != -1) continue;
+        }
+        mobjs.push_back(mobj.get());
+    }
+
+    m_sceneRenderer = std::make_unique<DoomSceneRenderer>(
+        mobjs, m_sceneRenderer->m_renderContext.m_meshes, m_game, m_sectorBuffer, m_sidedefBuffer);
+    m_sceneRenderer->resize({m_viewportSize.x, m_viewportSize.y});
 }
 
 void MapSession::update(double frac) {
-    if (m_game->m_gameState != GameState::GS_LEVEL)
-        return;
+    if (m_game->m_gameState != GameState::GS_LEVEL) return;
 
     auto& input = App::get()->getInput();
 
@@ -139,29 +143,6 @@ void MapSession::update(double frac) {
         if (wad::Map* map = m_game->m_mapInfoManager.prevMap()) {
             loadMap(map);
         }
-    }
-
-    if (input.isKeyPressed(Key::Insert)) {
-        SaveSerializer serializer(m_game);
-        serializer.serialize("save.dpps");
-    }
-    else if (input.isKeyPressed(Key::Delete)) {
-        SaveDeserializer deserializer(*this, m_game);
-        deserializer.deserialize("save.dpps");
-
-        std::vector<Mobj*> mobjs;
-        for (auto& mobj : m_game->m_mobjList) {
-            if (mobj->isTeleportDestination())
-                continue;
-            else if (mobj->player) {
-                if (m_game->getPlayerID(mobj->player) != -1)
-                    continue;
-            }
-            mobjs.push_back(mobj.get());
-        }
-
-        m_sceneRenderer = std::make_unique<DoomSceneRenderer>(mobjs, m_sceneRenderer->m_renderContext.m_meshes, m_game, m_sectorBuffer, m_sidedefBuffer);
-        m_sceneRenderer->resize({m_viewportSize.x, m_viewportSize.y});
     }
 
     m_game->interpolateView(m_game->m_playerInfo[m_game->m_displayPlayer].m_player, m_game->getTimeFrac(frac));
@@ -184,8 +165,7 @@ void MapSession::update(double frac) {
     m_doomCamera.update();
 
     if (m_resizeRequested) {
-        if (m_sceneRenderer)
-            m_sceneRenderer->resize({m_viewportSize.x, m_viewportSize.y});
+        if (m_sceneRenderer) m_sceneRenderer->resize({m_viewportSize.x, m_viewportSize.y});
         m_doomCamera.resize({m_viewportSize.x, m_viewportSize.y});
         m_resizeRequested = false;
     }
@@ -205,20 +185,16 @@ void MapSession::update(double frac) {
 }
 
 void MapSession::draw() {
-    if (m_game->m_gameState != GameState::GS_LEVEL)
-        return;
+    if (m_game->m_gameState != GameState::GS_LEVEL) return;
 
-    if (m_sceneRenderer)
-        m_sceneRenderer->draw(m_doomCamera.getCamera());
+    if (m_sceneRenderer) m_sceneRenderer->draw(m_doomCamera.getCamera());
 }
 
 void MapSession::gui() {
     const Player* p = m_game->m_playerInfo[m_game->m_displayPlayer].m_player;
 
-    if (!p)
-        return;
-    if (m_bigFont)
-        ImGui::PushFont(m_bigFont);
+    if (!p) return;
+    if (m_bigFont) ImGui::PushFont(m_bigFont);
     auto* draw = ImGui::GetForegroundDrawList();
 
     const float padding = 20.0f;
@@ -286,8 +262,7 @@ void MapSession::gui() {
     if (p->cards[it_redcard]) {
         draw->AddText(ImVec2(keyX, y), IM_COL32(255, 0, 0, 255), "[R]");
     }
-    if (m_bigFont)
-        ImGui::PopFont();
+    if (m_bigFont) ImGui::PopFont();
 }
 
 void MapSession::updateWallHeigts() {

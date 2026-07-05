@@ -21,8 +21,7 @@
 using namespace doom;
 
 bool SaveDeserializer::deserialize(const std::filesystem::path& path) {
-    if (!readFromFile(path))
-        return false;
+    if (!readFromFile(path)) return false;
 
     m_game->m_map.mapStart();
     deserializeContext();
@@ -56,8 +55,7 @@ void SaveDeserializer::deserializeContext() {
 void SaveDeserializer::deserializePlayerInfo() {
     for (auto& info : m_game->m_playerInfo) {
         info.m_inGame = readByte();
-        if (!info.m_inGame)
-            continue;
+        if (!info.m_inGame) continue;
         read(info.m_class);
     }
 }
@@ -169,8 +167,7 @@ void SaveDeserializer::deserializeThinkers() {
     size_t buttonIdx = 0;
     while (true) {
         TrueThinkerclass tc = (TrueThinkerclass)readByte();
-        if (tc == tc_end)
-            break;
+        if (tc == tc_end) break;
 
         switch (tc) {
         case tc_player: {
@@ -313,8 +310,7 @@ void SaveDeserializer::deserializeThinkers() {
     }
 
     for (auto& info : m_game->m_playerInfo) {
-        if (!info.m_player)
-            continue;
+        if (!info.m_player) continue;
         Player* pl = info.m_player;
         pl->attacker = getMobjRef(std::get<1>(pl->attacker.m_data));
         pl->rain1 = getMobjRef(std::get<1>(pl->rain1.m_data));
@@ -341,8 +337,7 @@ void SaveDeserializer::deserializeBlocklinks() {
         Mobj** bprev = &links[i];
         for (size_t j = 0; j < count; ++j) {
             Mobj* mobj = getMobj(read<size_t>());
-            if (!mobj)
-                throw std::runtime_error("mobj does not exist!");
+            if (!mobj) throw std::runtime_error("mobj does not exist!");
 
             *bprev = mobj;
             mobj->bprev = bprev;
@@ -360,8 +355,7 @@ void SaveDeserializer::deserializeThinkerSubclass(doom::ThinkerClass tclass) {
 
     for (size_t i = 0; i < count; i++) {
         Mobj* mobj = getMobj(read<size_t>());
-        if (!mobj)
-            throw std::runtime_error("mobj does not exist!");
+        if (!mobj) throw std::runtime_error("mobj does not exist!");
 
         std::erase(pl.m_thinkers[mobj->getClass()], mobj->shared_from_this());
         pl.m_thinkers[tclass].push_back(mobj->shared_from_this());
@@ -409,8 +403,7 @@ void SaveDeserializer::deserializeSecNodes() {
             }
 
             msecnode->m_thing = getMobj(read<int64_t>());
-            if (!msecnode->m_thing)
-                throw std::runtime_error("Mobj not found");
+            if (!msecnode->m_thing) throw std::runtime_error("Mobj not found");
 
             msecnode_prev = msecnode;
             msecnode_next = &msecnode->m_snext;
@@ -424,8 +417,7 @@ void SaveDeserializer::deserializeSecNodes() {
             msecnode->m_sector = &map.m_sectors[sector_i];
 
             msecnode->m_thing = getMobj(read<int64_t>());
-            if (!msecnode->m_thing)
-                throw std::runtime_error("Mobj not found");
+            if (!msecnode->m_thing) throw std::runtime_error("Mobj not found");
 
             // This will be filled in below
             msecnode->m_tprev = nullptr;
@@ -470,8 +462,7 @@ void SaveDeserializer::deserializeSecNodes() {
                     msecnode = msecnode->m_snext;
                 }
 
-                if (!found)
-                    throw std::runtime_error("mobj missing in sector msecnodes!\n");
+                if (!found) throw std::runtime_error("mobj missing in sector msecnodes!\n");
 
                 // Rewrite the m_tnext chain with the new msecnodes
                 msecnode->m_tprev = msecnode_prev;
@@ -485,8 +476,7 @@ void SaveDeserializer::deserializeSecNodes() {
 }
 
 doom::Mobj* SaveDeserializer::getMobj(int64_t i) {
-    if (i == -1)
-        return nullptr;
+    if (i == -1) return nullptr;
     if (i >= m_game->m_mobjList.size()) {
         throw std::runtime_error("Corrupted savegae");
     }
@@ -494,8 +484,7 @@ doom::Mobj* SaveDeserializer::getMobj(int64_t i) {
 }
 
 std::shared_ptr<doom::Mobj> SaveDeserializer::getMobjRef(int64_t i) {
-    if (i == -1)
-        return nullptr;
+    if (i == -1) return nullptr;
     if (i >= m_game->m_mobjList.size()) {
         throw std::runtime_error("Corrupted savegae");
     }
@@ -504,8 +493,7 @@ std::shared_ptr<doom::Mobj> SaveDeserializer::getMobjRef(int64_t i) {
 
 bool SaveDeserializer::readFromFile(const std::filesystem::path& path) {
     std::ifstream stream(path, std::ios::binary);
-    if (!stream.is_open())
-        return false;
+    if (!stream.is_open()) return false;
 
     m_data = std::vector<uint8_t>((std::istreambuf_iterator<char>(stream)), std::istreambuf_iterator<char>());
     m_ptr = m_data.data();
@@ -538,8 +526,7 @@ void SaveDeserializer::read(doom::Player* player) {
     m_game->m_playerInfo[id].m_player = player;
 
     for (auto& psp : player->psprites) {
-        if (!psp.state)
-            continue;
+        if (!psp.state) continue;
         psp.state = &m_game->m_states[(size_t)psp.state];
     }
 }
@@ -566,8 +553,7 @@ void SaveDeserializer::read(doom::Mobj* mobj) {
 
 LumpTexture SaveDeserializer::readLumpTexture() {
     uint8_t size = readByte();
-    if (size == 0)
-        return {};
+    if (size == 0) return {};
     char chars[size + 1];
     chars[size] = '\0';
     read(chars, size);
