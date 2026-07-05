@@ -208,7 +208,7 @@ DoomGame::DoomGame(SettingsManager& settings)
 
     loadMapInfo();
     initSkills(g_doomSkillInfos);
-    m_skillInfo = m_skillInfos[3];
+    m_skillInfo = &m_skillInfos[3];
 }
 
 Game::Game(SettingsManager& settings)

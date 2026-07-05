@@ -210,6 +210,8 @@ public:
 #undef PSP_FN
 
 public:
+    char BEGIN_PLAYER_FIELDS = 0;
+
     PlayerState playerstate = PST_REBORN;
     TicCmd cmd;
 
@@ -334,6 +336,8 @@ public:
     byte hazardinterval = 0;
 
     bool m_onGround = false;
+
+    char END_PLAYER_FIELDS = 0;
 
     static Fixed s_bulletSlope;
 };

@@ -168,6 +168,8 @@ public:
     static void removeFlags(Mobj& actor);
 
 public:
+    char BEGIN_MOBJ_FIELDS = 0;
+
     Fixed x = 0, y = 0, z = 0;
 
     Mobj* snext = nullptr;
@@ -288,6 +290,8 @@ public:
     // misc
     byte color = 0;
     const byte* tranmap = nullptr;
+
+    char END_MOBJ_FIELDS = 0;
 };
 
 constexpr int MAXMOVE = (30 * FRACUNIT);

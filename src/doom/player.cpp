@@ -1454,15 +1454,15 @@ void Player::fireCGun(Player& player, PspDef& psp) {
 }
 
 int Player::armorIncrease(int value) {
-    if (m_game->m_skillInfo.armor_factor)
-        value = Fixed::mul(value, m_game->m_skillInfo.armor_factor);
+    if (m_game->m_skillInfo->armor_factor)
+        value = Fixed::mul(value, m_game->m_skillInfo->armor_factor);
 
     return value;
 }
 
 int Player::healthIncrease(int value) {
-    if (m_game->m_skillInfo.health_factor)
-        value = Fixed::mul(value, m_game->m_skillInfo.health_factor);
+    if (m_game->m_skillInfo->health_factor)
+        value = Fixed::mul(value, m_game->m_skillInfo->health_factor);
 
     return value;
 }
@@ -1612,8 +1612,8 @@ bool Player::giveAmmo(AmmoType ammo, int num) {
     else
         num = m_game->m_clipAmmo[ammo] / 2;
 
-    if (m_game->m_skillInfo.ammo_factor)
-        num = Fixed::mul(num, m_game->m_skillInfo.ammo_factor);
+    if (m_game->m_skillInfo->ammo_factor)
+        num = Fixed::mul(num, m_game->m_skillInfo->ammo_factor);
 
     oldammo = this->ammo[ammo];
     this->ammo[ammo] += num;

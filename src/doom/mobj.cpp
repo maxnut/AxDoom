@@ -23,13 +23,13 @@ int Mobj::getSpawnHealth() const {
     if (type == MT_SKULL || flags & MF_COUNTKILL) {
         int result;
         if (flags & MF_FRIEND) {
-            if (m_game->m_skillInfo.friend_health_factor) {
-                result = Fixed::mul(info->m_spawnhealth, m_game->m_skillInfo.friend_health_factor);
+            if (m_game->m_skillInfo->friend_health_factor) {
+                result = Fixed::mul(info->m_spawnhealth, m_game->m_skillInfo->friend_health_factor);
 
                 return result > 0 ? result : 1;
             }
-        } else if (m_game->m_skillInfo.monster_health_factor) {
-            result = Fixed::mul(info->m_spawnhealth, m_game->m_skillInfo.monster_health_factor);
+        } else if (m_game->m_skillInfo->monster_health_factor) {
+            result = Fixed::mul(info->m_spawnhealth, m_game->m_skillInfo->monster_health_factor);
 
             return result > 0 ? result : 1;
         }
@@ -510,8 +510,8 @@ void Mobj::dealDamage(Mobj* inflictor, Mobj* source, int damage) {
         return;
     }
 
-    if (player && m_game->m_skillInfo.damage_factor) {
-        damage = Fixed::mul(damage, m_game->m_skillInfo.damage_factor);
+    if (player && m_game->m_skillInfo->damage_factor) {
+        damage = Fixed::mul(damage, m_game->m_skillInfo->damage_factor);
     }
 
     // Special damage types
@@ -805,7 +805,7 @@ void Mobj::dealDamage(Mobj* inflictor, Mobj* source, int damage) {
 
     bool justhit = false;
 
-    if (!(m_game->m_skillInfo.flags & SI_NO_PAIN) && m_game->m_rng.random(pr_painchance) < info->m_painchance &&
+    if (!(m_game->m_skillInfo->flags & SI_NO_PAIN) && m_game->m_rng.random(pr_painchance) < info->m_painchance &&
         !(flags & MF_SKULLFLY)) { //killough 11/98: see below
         if (m_game->isHexen() && inflictor && inflictor->type >= HEXEN_MT_LIGHTNING_FLOOR &&
             inflictor->type <= HEXEN_MT_LIGHTNING_ZAP) {
@@ -1884,12 +1884,12 @@ void Mobj::think() {
         if (!(flags & MF_COUNTKILL))
             return;
 
-        if (!m_game->m_skillInfo.respawn_time)
+        if (!m_game->m_skillInfo->respawn_time)
             return;
 
         movecount++;
 
-        if (movecount < m_game->m_skillInfo.respawn_time * 35)
+        if (movecount < m_game->m_skillInfo->respawn_time * 35)
             return;
 
         if (m_game->m_playManager.m_levelTime & 31)
@@ -2717,7 +2717,7 @@ void Mobj::chase(Mobj& actor) {
         }
     }
 
-    if (game->isRaven() && game->m_skillInfo.flags & SI_FAST_MONSTERS) { // Monsters move faster in nightmare mode
+    if (game->isRaven() && game->m_skillInfo->flags & SI_FAST_MONSTERS) { // Monsters move faster in nightmare mode
         actor.tics -= actor.tics / 2;
         if (actor.tics < 3) {
             actor.tics = 3;
@@ -2747,7 +2747,7 @@ void Mobj::chase(Mobj& actor) {
     // do not attack twice in a row
     if (actor.flags & MF_JUSTATTACKED) {
         actor.flags &= ~MF_JUSTATTACKED;
-        if (!(game->m_skillInfo.flags & SI_FAST_MONSTERS))
+        if (!(game->m_skillInfo->flags & SI_FAST_MONSTERS))
             actor.newChaseDir();
         return;
     }
@@ -2766,7 +2766,7 @@ void Mobj::chase(Mobj& actor) {
 
     // check for missile attack
     if (actor.info->m_missilestate)
-        if (!(!(game->m_skillInfo.flags & SI_FAST_MONSTERS) && actor.movecount))
+        if (!(!(game->m_skillInfo->flags & SI_FAST_MONSTERS) && actor.movecount))
             if (actor.checkMissileRange()) {
                 actor.setState((Statenum)actor.info->m_missilestate);
                 actor.flags |= MF_JUSTATTACKED;
@@ -4249,7 +4249,7 @@ void Mobj::brainSpit(Mobj& mo) {
         return;
 
     brain.easy ^= 1; // killough 3/26/98: use brain struct
-    if (game->m_skillInfo.flags & SI_EASY_BOSS_BRAIN && !brain.easy)
+    if (game->m_skillInfo->flags & SI_EASY_BOSS_BRAIN && !brain.easy)
         return;
 
     // shoot a cube at current target

@@ -189,7 +189,7 @@ public:
     RNG m_rng;
     Map m_map;
     Mission m_mission = Mission::doom;
-    SkillInfo m_skillInfo;
+    SkillInfo* m_skillInfo = nullptr;
     CompLevel m_compLevel = CompLevel::boom_202_compatibility;
     GameState m_gameState = GameState::GS_DEFAULT;
     MobjType m_mtPlayer = MT_NULL;

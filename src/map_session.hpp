@@ -9,15 +9,18 @@
 
 class MapSession {
 public:
-    MapSession(int episode, int map, MusicManager* musicManager, doom::Game* m_game);
+    MapSession(MusicManager* musicManager, doom::Game* m_game);
     ~MapSession();
 
     void update(double frac);
     void draw();
     void gui();
 
+    void loadMap(int episode, int map);
+    void loadMap(wad::Map* map);
+    void reloadMap();
+
 private:
-    void loadMap();
     void updateWallHeigts();
     void updateSectorData();
     void updateSidedefData();

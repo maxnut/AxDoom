@@ -132,7 +132,7 @@ void PlayManager::spawnMobj(std::shared_ptr<Mobj> mobj, Fixed x, Fixed y, Fixed 
 
     mobj->health = mobj->getSpawnHealth();
 
-    if (!(m_game->m_skillInfo.flags & SI_INSTANT_REACTION))
+    if (!(m_game->m_skillInfo->flags & SI_INSTANT_REACTION))
         mobj->reactiontime = info->m_reactiontime;
 
     if (type != m_game->m_zmtAmbientSound)
@@ -284,7 +284,7 @@ MobjType PlayManager::findDoomedNum(short type) {
 bool PlayManager::shouldSpawnMapThing(int options) {
     unsigned int spawnMask;
 
-    bool spawnMulti = m_game->m_skillInfo.flags & SI_SPAWN_MULTI;
+    bool spawnMulti = m_game->m_skillInfo->flags & SI_SPAWN_MULTI;
 
     if (m_game->m_mapFormat->hexen) {
         // Check current game type with spawn flags
@@ -315,10 +315,10 @@ bool PlayManager::shouldSpawnMapThing(int options) {
     }
 
     // check for appropriate skill level
-    if (m_game->m_skillInfo.spawn_filter == 1       ? !(options & MTF_SKILL1)
-            : m_game->m_skillInfo.spawn_filter == 2 ? !(options & MTF_SKILL2)
-            : m_game->m_skillInfo.spawn_filter == 3 ? !(options & MTF_SKILL3)
-            : m_game->m_skillInfo.spawn_filter == 4 ? !(options & MTF_SKILL4)
+    if (m_game->m_skillInfo->spawn_filter == 1       ? !(options & MTF_SKILL1)
+            : m_game->m_skillInfo->spawn_filter == 2 ? !(options & MTF_SKILL2)
+            : m_game->m_skillInfo->spawn_filter == 3 ? !(options & MTF_SKILL3)
+            : m_game->m_skillInfo->spawn_filter == 4 ? !(options & MTF_SKILL4)
                                                     : !(options & MTF_SKILL5)) {
         return false;
     }

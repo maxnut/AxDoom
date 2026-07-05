@@ -29,7 +29,6 @@ private:
     void setupMenuLayer();
     void setupCheatOverrides();
 
-    void menuGui();
     void settingsGui();
 
 public:

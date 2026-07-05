@@ -5,7 +5,7 @@
 
 using namespace doom;
 
-MapSession::MapSession(int episode, int map, MusicManager* musicManager, Game* game)
+MapSession::MapSession(MusicManager* musicManager, Game* game)
     : m_musicManager(musicManager)
     , m_game(game) {
     Renderer* r = App::get()->getRenderer();
@@ -26,18 +26,26 @@ MapSession::MapSession(int episode, int map, MusicManager* musicManager, Game* g
         m_bigFont = io.Fonts->AddFontFromFileTTF("robotomono-regular.ttf", 30.0f);
         io.Fonts->Build();
     }
-
-    m_map = WadManager::get()->getMap(episode, map);
-    if (!m_map) {
-        throw std::runtime_error("Cannot find map");
-    }
-    if (!m_map->isLoaded())
-        WadManager::get()->loadMap(*m_map);
-    loadMap();
-    m_musicManager->playSong(m_map->getEpisode(), m_map->getMapNumber());
 }
 
-void MapSession::loadMap() {
+void MapSession::loadMap(int episode, int map) {
+    loadMap(WadManager::get()->getMap(episode, map));
+}
+
+void MapSession::loadMap(wad::Map* map) {
+    if (!map) {
+        throw std::runtime_error("Cannot find map");
+    }
+    if (!map->isLoaded())
+        WadManager::get()->loadMap(*map);
+    bool same = m_map == map;
+    m_map = map;
+    reloadMap();
+    if (!same)
+        m_musicManager->playSong(m_map->getEpisode(), m_map->getMapNumber());
+}
+
+void MapSession::reloadMap() {
     m_game->loadMap(*m_map);
 
     auto deviceManager = App::get()->getDeviceManager();
@@ -116,23 +124,18 @@ MapSession::~MapSession() {
 }
 
 void MapSession::update(double frac) {
+    if (m_game->m_gameState != GameState::GS_LEVEL)
+        return;
+
     auto& input = App::get()->getInput();
 
     if (input.isKeyPressed(Key::Page_down)) {
         if (wad::Map* map = m_game->m_mapInfoManager.nextMap()) {
-            m_map = map;
-            if (!m_map->isLoaded())
-                WadManager::get()->loadMap(*m_map);
-            loadMap();
-            m_musicManager->playSong(m_map->getEpisode(), m_map->getMapNumber());
+            loadMap(map);
         }
     } else if (input.isKeyPressed(Key::Page_up)) {
         if (wad::Map* map = m_game->m_mapInfoManager.prevMap()) {
-            m_map = map;
-            if (!m_map->isLoaded())
-                WadManager::get()->loadMap(*m_map);
-            loadMap();
-            m_musicManager->playSong(m_map->getEpisode(), m_map->getMapNumber());
+            loadMap(map);
         }
     }
 
@@ -169,7 +172,7 @@ void MapSession::update(double frac) {
     if (input.isKeyPressed(Key::Backslash)) {
         m_game->m_freeAim = !m_game->m_freeAim;
     } else if (input.isKeyPressed(Key::Kp_add)) {
-        loadMap();
+        reloadMap();
         if (m_game->m_demoPlayback) {
             m_game->m_demoManager.restartPlayback();
         }
@@ -177,7 +180,11 @@ void MapSession::update(double frac) {
 }
 
 void MapSession::draw() {
-    m_sceneRenderer->draw(m_doomCamera.getCamera());
+    if (m_game->m_gameState != GameState::GS_LEVEL)
+        return;
+
+    if (m_sceneRenderer)
+        m_sceneRenderer->draw(m_doomCamera.getCamera());
 }
 
 void MapSession::gui() {
