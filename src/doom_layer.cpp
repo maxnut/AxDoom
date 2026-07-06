@@ -123,6 +123,7 @@ void DoomLayer::update() {
             break;
         }
 
+        m_game->m_input.getEvents().clear();
         m_doomAccumulator -= DOOM_DT;
     }
 

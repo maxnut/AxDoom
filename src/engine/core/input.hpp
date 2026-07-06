@@ -1,9 +1,9 @@
 #pragma once
 
 #include "imgui.h"
-#include <functional>
 #include <glm/vec2.hpp>
 #include <array>
+#include <variant>
 #include <vector>
 
 // enum ImGuiKey : int;
@@ -164,12 +164,15 @@ enum class MouseButton {
     Count = Last + 1
 };
 
+struct ButtonEvent {
+    std::variant<Key, MouseButton> m_button;
+    bool m_down = false;
+};
+
 class Input {
 public:
     Input();
     ~Input();
-
-    static void init(Window* window);
 
     void update();
 
@@ -188,13 +191,13 @@ public:
         return ret;
     }
     glm::vec2 getScrollDelta() const { return m_scrollPosition - m_lastScrollPosition; }
+    std::vector<ButtonEvent>& getEvents() { return m_events; }
 
     static ImGuiKey keyToImGuiKey(Key key);
     static Key imGuiKeyToKey(ImGuiKey key);
 
-    static void addKeyCallback(std::function<void(Key, bool)> callback) { s_keyCallbacks.push_back(callback); }
-
 private:
+    static void init(Window* window);
     static void scrollCallback(GLFWwindow* window, double xoffset, double yoffset);
     static void keyCallback(GLFWwindow* window, int key, int scancode, int action, int mods);
     static void mouseCallback(GLFWwindow* window, double x, double y);
@@ -209,9 +212,11 @@ private:
 
     std::array<ButtonState, (size_t)MouseButton::Count> m_mouseButtons;
     std::array<ButtonState, (size_t)Key::Count> m_keys;
+    std::vector<ButtonEvent> m_events;
 
     uint64_t m_inputFrame = 0;
 
     static std::vector<Input*> s_inputs;
-    static std::vector<std::function<void(Key, bool)>> s_keyCallbacks;
+
+friend class App;
 };

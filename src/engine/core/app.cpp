@@ -108,6 +108,8 @@ void App::update() {
 
     for (auto& layer : m_currentLayers)
         layer->update();
+
+    getInput().getEvents().clear();
 }
 
 void App::draw() {

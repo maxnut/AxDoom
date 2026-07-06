@@ -442,30 +442,27 @@ void SaveSerializer::write(Mobj* mobj) {
     size_t now = m_data.size();
 
     auto tmp1 = mobj->state;
-    auto tmp2 = mobj->player;
-    auto tmp3 = replaceMobjWithIndex(mobj->target);
-    auto tmp4 = replaceMobjWithIndex(mobj->tracer);
-    auto tmp5 = replaceMobjWithIndex(mobj->lastenemy);
-    MobjHandle tmp6, tmp7;
+    auto tmp2 = replaceMobjWithIndex(mobj->target);
+    auto tmp3 = replaceMobjWithIndex(mobj->tracer);
+    auto tmp4 = replaceMobjWithIndex(mobj->lastenemy);
+    MobjHandle tmp5, tmp6;
 
     if (m_game->isRaven()) {
-        tmp6 = replaceMobjWithIndex(mobj->special1.m);
-        tmp7 = replaceMobjWithIndex(mobj->special2.m);
+        tmp5 = replaceMobjWithIndex(mobj->special1.m);
+        tmp6 = replaceMobjWithIndex(mobj->special2.m);
     }
 
     mobj->state = (State*)(mobj->state - m_game->m_states.data());
-    mobj->player = (Player*)((int64_t)m_game->getPlayerID(mobj->player));
     write(T_PTR(Mobj, mobj), T_SIZE(Mobj));
     write(mobj->floorpic);
     mobj->state = tmp1;
-    mobj->player = tmp2;
-    mobj->target = tmp3;
-    mobj->tracer = tmp4;
-    mobj->lastenemy = tmp5;
+    mobj->target = tmp2;
+    mobj->tracer = tmp3;
+    mobj->lastenemy = tmp4;
 
     if (m_game->isRaven()) {
-        mobj->special1.m = tmp6;
-        mobj->special2.m = tmp7;
+        mobj->special1.m = tmp5;
+        mobj->special2.m = tmp6;
     }
 }
 

@@ -17,12 +17,19 @@
 #include <sstream>
 #include <stdexcept>
 #include <GLFW/glfw3.h>
+#include <variant>
 
 namespace doom {
 
 void Game::tick() {
-    if (!m_demoPlayback)
+    if (!m_demoPlayback) {
         m_ticCmdBuilder.responder();
+        for (auto& event : m_input.getEvents()) {
+            if (!std::holds_alternative<Key>(event.m_button)) continue;
+            Key key = std::get<Key>(event.m_button);
+            m_cheatsManager.responder(key, event.m_down);
+        }
+    }
 
     TicCmd& cmd = m_ticCmdBuilder.m_localCmds[m_consolePlayer][m_gameTic % BACKUPTICS];
     if (m_demoPlayback) {
@@ -36,8 +43,7 @@ void Game::tick() {
 
     for (size_t i = 0; i < m_playerInfo.size(); i++) {
         PlayerInfo& playerInfo = m_playerInfo[i];
-        if (!playerInfo.m_inGame || !playerInfo.m_player)
-            continue;
+        if (!playerInfo.m_inGame || !playerInfo.m_player) continue;
         playerInfo.m_player->cmd = cmd;
     }
 
@@ -72,8 +78,7 @@ void Game::loadMap(const wad::Map& map) {
     m_mobjList.reserve(m_map.m_things.size());
 
     for (auto& thing : m_map.m_things) {
-        if (!isDoomnumAllowed(thing.type))
-            continue;
+        if (!isDoomnumAllowed(thing.type)) continue;
         // Although all resources of the Wolf SS have been removed
         // off the BFG Edition, there is still one left in MAP33.
         // Replace with a Former Human instead.
@@ -95,8 +100,7 @@ void Game::loadMap(const wad::Map& map) {
     assert(m_playerInfo[m_displayPlayer].m_player);
 
     for (auto& p : m_playerInfo) {
-        if (!p.m_player)
-            continue;
+        if (!p.m_player) continue;
         p.m_player->playerHealth = p.m_player->health;
     }
 
@@ -215,8 +219,6 @@ Game::Game(SettingsManager& settings)
     : m_rng(false, *this)
     , m_ticCmdBuilder(this)
     , m_settings(settings) {
-    m_input.init(App::get()->getWindow());
-
     m_playerClasses[PCLASS_NULL] = PlayerClass{
         .m_armorIncrement = {0},
         .m_autoArmorSave = 0,
@@ -301,16 +303,13 @@ Game::Game(SettingsManager& settings)
                                                                                                                  : 1;
 
     for (const wad::Switch& sw : WadManager::get()->getSwitchList()) {
-        if (!(isHexen() || sw.m_episode <= episode))
-            continue;
-        if (!sw.m_episode)
-            break;
+        if (!(isHexen() || sw.m_episode <= episode)) continue;
+        if (!sw.m_episode) break;
 
         auto tex1 = WadManager::get()->getTexture(sw.m_name1);
         auto tex2 = WadManager::get()->getTexture(sw.m_name2);
 
-        if (!tex1.m_texture || !tex2.m_texture)
-            continue;
+        if (!tex1.m_texture || !tex2.m_texture) continue;
 
         m_switchList.push_back(tex1);
         m_switchList.push_back(tex2);
@@ -1686,8 +1685,7 @@ Subsector* Game::pointInSubsector(Fixed x, Fixed y) {
         i++;
         if (i > 10000) {
             std::cout << nodenum << " ";
-            if (i > 10020)
-                abort();
+            if (i > 10020) abort();
         }
     }
     return &m_map.m_subsectors[nodenum & ~NF_SUBSECTOR];
@@ -1838,17 +1836,14 @@ void Game::initSpriteDefs() {
 
     for (size_t i = 0; i < m_spriteDefs.size(); i++) {
         const std::string& spritename = m_spritenames[i];
-        if (spritename.empty())
-            continue;
+        if (spritename.empty()) continue;
 
         int j = hash[spriteNameHash(spritename) % spriteLumps.size()].index;
-        if (j < 0)
-            continue;
+        if (j < 0) continue;
 
         std::array<SpriteFrame, 30> sprtemp;
         int maxFrame = -1;
-        for (auto& entry : sprtemp)
-            entry.m_flip = 0;
+        for (auto& entry : sprtemp) entry.m_flip = 0;
 
         do {
             auto& entry = spriteLumps[j];
@@ -1862,8 +1857,7 @@ void Game::initSpriteDefs() {
             }
         } while ((j = hash[j].next) >= 0);
 
-        if (!(++maxFrame))
-            continue;
+        if (!(++maxFrame)) continue;
 
         for (size_t frame = 0; frame < maxFrame; frame++) {
             auto& entry = sprtemp[frame];
@@ -1909,8 +1903,7 @@ void Game::initSpriteDefs() {
 
         for (size_t frame = 0; frame < maxFrame; frame++) {
             auto& entry = sprtemp[frame];
-            if (entry.m_rotate != -1)
-                continue;
+            if (entry.m_rotate != -1) continue;
             entry.m_idx.fill(0);
             entry.m_flip = 0;
             entry.m_rotate = 0;
@@ -1923,23 +1916,19 @@ void Game::initSpriteDefs() {
 
 void Game::initSounds() {
     for (auto& info : m_sfx) {
-        if (info.name.empty())
-            continue;
+        if (info.name.empty()) continue;
         auto opt = WadManager::get()->getSound(info.name);
-        if (!opt)
-            continue;
+        if (!opt) continue;
         info.data = *opt;
     }
 }
 
 int Game::getPlayerID(Player* player) {
-    if (!player)
-        return -1;
+    if (!player) return -1;
 
     for (int i = 0; i < m_playerInfo.size(); i++) {
         auto& p = m_playerInfo[i];
-        if (p.m_player == player)
-            return i;
+        if (p.m_player == player) return i;
     }
     return -1;
 }
@@ -1952,8 +1941,7 @@ int Game::getTerrainType(const std::string& flat) const {
 }
 
 void Game::resetWalkcam() {
-    if (!m_walkCamera.type)
-        return;
+    if (!m_walkCamera.type) return;
 
     m_walkCamera.PrevX = m_walkCamera.x;
     m_walkCamera.PrevY = m_walkCamera.y;
@@ -1982,8 +1970,7 @@ void Game::interpolateView(Player* player, Fixed frac) {
         oviewer = player;
     }
 
-    if (NoInterpolate)
-        frac = FRACUNIT;
+    if (NoInterpolate) frac = FRACUNIT;
     m_ticVars.frac = frac;
 
     if (m_movementSmooth) {
@@ -2068,8 +2055,7 @@ void Game::interpolateView(Player* player, Fixed frac) {
 }
 
 Fixed Game::getTimeFrac(double doomAccumulator) {
-    if (!m_movementSmooth)
-        return FRACUNIT;
+    if (!m_movementSmooth) return FRACUNIT;
     Fixed frac = (Fixed)(doomAccumulator * FRACUNIT);
     frac = between(0, FRACUNIT, frac);
     return frac;
@@ -2079,11 +2065,9 @@ static const int upViewPitchLimit = -ANG90 + (1 << ANGLETOFINESHIFT);
 static const int downViewPitchLimit = ANG90 - (1 << ANGLETOFINESHIFT);
 
 void Game::checkPitch(signed int* pitch) {
-    if (*pitch < upViewPitchLimit)
-        *pitch = upViewPitchLimit;
+    if (*pitch < upViewPitchLimit) *pitch = upViewPitchLimit;
 
-    if (*pitch > downViewPitchLimit)
-        *pitch = downViewPitchLimit;
+    if (*pitch > downViewPitchLimit) *pitch = downViewPitchLimit;
 
     (*pitch) >>= 16;
     (*pitch) <<= 16;
@@ -2247,8 +2231,7 @@ void Game::compatibility() {
     static_assert(sizeof(levels) / sizeof(*levels) == MBF_COMP_TOTAL, "consistency error");
 
     for (size_t i = 0; i < sizeof(levels) / sizeof(*levels); i++)
-        if (m_compLevel < levels[i].opt)
-            m_comp[i] = (m_compLevel < levels[i].fix);
+        if (m_compLevel < levels[i].opt) m_comp[i] = (m_compLevel < levels[i].fix);
 
     // These options were deoptionalized in mbf21
     if (isMBF21()) {
@@ -2429,16 +2412,14 @@ void Game::startVoidSound(int sfxId) {
 void Game::startSoundAtVolume(SoundOrigin* origin, int sfxId, int volume) {
     sfxId &= ~PICKUP_SOUND;
 
-    if (sfxId == sfx_None)
-        return;
+    if (sfxId == sfx_None) return;
 
     Mobj* listener = getSoundListener();
     SfxInfo& info = m_sfx[sfxId];
 
     if (origin) {
         AudioParams params = computeSpatialAudio(listener, origin, volume / 127.f);
-        if (params.volume == 0)
-            return;
+        if (params.volume == 0) return;
         SetSoundVolume(info.data.m_sound, params.volume);
         // SetSoundPitch(info.data.m_sound, params.pitch);
         SetSoundPan(info.data.m_sound, params.pan);
@@ -2454,8 +2435,7 @@ void Game::updateAnimations() {
     for (auto& anim : WadManager::get()->getAnimationList()) {
         for (size_t i = 0; i < anim.m_frames.size(); i++) {
             int pic = ((m_playManager.m_levelTime / anim.m_speed + i) % anim.m_frames.size());
-            if (pic == anim.m_previousFrames[i])
-                continue;
+            if (pic == anim.m_previousFrames[i]) continue;
             anim.m_previousFrames[i] = pic;
             const LumpTexture& tex = anim.m_frames[i];
             const LumpTexture& newTex = anim.m_frames[pic];
@@ -2508,8 +2488,7 @@ void Game::initSkills(std::span<SkillInfo> original) {
     if (!clear_skills) {
         const SkillInfo* original_skill_infos;
 
-        for (i = 0; i < 5; ++i)
-            m_skillInfos[i] = original[i];
+        for (i = 0; i < 5; ++i) m_skillInfos[i] = original[i];
     }
 
     for (size_t j = 0; j < dmi.m_skills.size(); j++) {

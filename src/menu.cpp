@@ -12,6 +12,34 @@
 
 using namespace doom;
 
+bool Menu::keyCallback(Key key, bool down) {
+    if (!down) return true;
+
+    Game* game = m_menuLayer->getGame();
+    if (key == Key::Up) {
+        if (m_itemOn == 0) {
+            m_itemOn = menuitems.size() - 1;
+        } else {
+            m_itemOn--;
+        }
+        game->startVoidSound(game->m_sfxMenu);
+    }
+    if (key == Key::Down) {
+        if (m_itemOn + 1 >= menuitems.size()) {
+            m_itemOn = 0;
+        } else {
+            m_itemOn++;
+        }
+        game->startVoidSound(game->m_sfxMenu);
+    }
+    if (key == Key::Enter && menuitems[m_itemOn].routine) {
+        menuitems[m_itemOn].routine(m_menuLayer, m_itemOn);
+        game->startVoidSound(game->m_sfxPistol);
+        return false;
+    }
+    return true;
+}
+
 constexpr int LOADGRAPHIC_Y = 8;
 
 constexpr int save_page_limit = 17;
@@ -28,6 +56,18 @@ MainMenu::MainMenu(GUIRenderer* renderer, MenuLayer* menuLayer)
                  {1, "M_QUITG", MenuLayer::quitGame, 'q', "QUIT GAME"}};
     x = 97;
     y = 64;
+
+    Game* game = menuLayer->getGame();
+
+    if (!game->isRaven()) {
+        if (WadManager::get()->getGameMode() == commercial) {
+            y += 8;
+            // if (!extended_help_count) {
+            menuitems[4] = menuitems[5];
+            menuitems.resize(5);
+            // }
+        }
+    }
 }
 
 void MainMenu::draw() {
@@ -38,6 +78,28 @@ EpisodeMenu::EpisodeMenu(GUIRenderer* renderer, MenuLayer* menuLayer)
     : Menu(renderer, menuLayer, MenuKind::MainMenu) {
     x = 48;
     y = 63;
+
+    Game* game = menuLayer->getGame();
+
+    for (auto& episode : game->m_episodes) {
+        MenuItem item;
+        item.status = 1;
+        if (!episode.pic_name.empty()) {
+            strncpy(item.name, episode.pic_name.c_str(), 8);
+        }
+        item.alttext = episode.name.c_str();
+        item.routine = MenuLayer::selectEpisode;
+        item.alphaKey = episode.key;
+        menuitems.push_back(item);
+    }
+
+    if (!game->isRaven()) {
+        if (menuitems.size() <= 4) {
+            y = 63;
+        } else {
+            y = 63 - (menuitems.size() - 4) * (LINEHEIGHT / 2);
+        }
+    }
 }
 
 void EpisodeMenu::draw() {
@@ -48,6 +110,25 @@ SkillMenu::SkillMenu(GUIRenderer* renderer, MenuLayer* menuLayer)
     : Menu(renderer, menuLayer, MenuKind::MainMenu) {
     x = 48;
     y = 63;
+    m_itemOn = 3;
+    for (size_t i = 0; i < menuLayer->getGame()->m_skillInfos.size(); i++) {
+        auto& skill = menuLayer->getGame()->m_skillInfos[i];
+
+        MenuItem item;
+        if (skill.pic_name) {
+            strncpy(item.name, skill.pic_name, 8);
+        }
+        item.alttext = skill.name;
+        item.color = skill.text_color;
+
+        item.routine = MenuLayer::selectSkill;
+        item.alphaKey = skill.key;
+
+        if (skill.flags & SI_DEFAULT_SKILL) m_itemOn = i;
+        menuitems.push_back(item);
+    }
+
+    if (m_itemOn >= menuLayer->getGame()->m_skillInfos.size()) m_itemOn = menuLayer->getGame()->m_skillInfos.size() - 1;
 }
 
 void SkillMenu::draw() {
@@ -76,7 +157,7 @@ static void readSaveStrings(std::array<std::string, load_end>& arr, int page) {
         std::filesystem::create_directories(path);
     }
 
-    int start = page * (load_end+1), end = start + (load_end+1);
+    int start = page * (load_end + 1), end = start + (load_end + 1);
     for (auto& file : std::filesystem::directory_iterator(path)) {
         std::string name = file.path().filename().stem().string();
         std::string_view sv = name;
@@ -115,13 +196,13 @@ SaveMenu::SaveMenu(GUIRenderer* renderer, MenuLayer* menuLayer)
 }
 
 bool SaveMenu::keyCallback(Key key, bool down) {
-    if (!down) return true;
+    if (!down) return Menu::keyCallback(key, down);
 
     if (m_selected == -1) {
         if (m_wantsDelete) {
             if (key == Key::Y) {
-                m_menuLayer->getSettingsManager().clearSaveFile(m_menuLayer->getItemOn(), m_currentPage);
-                m_saveStrings[m_menuLayer->getItemOn()].clear();
+                m_menuLayer->getSettingsManager().clearSaveFile(m_itemOn, m_currentPage);
+                m_saveStrings[m_itemOn].clear();
                 m_wantsDelete = false;
             } else if (key == Key::N) {
                 m_wantsDelete = false;
@@ -129,7 +210,7 @@ bool SaveMenu::keyCallback(Key key, bool down) {
             return false;
         }
 
-        if (key == Key::Delete && !m_saveStrings[m_menuLayer->getItemOn()].empty()) {
+        if (key == Key::Delete && !m_saveStrings[m_itemOn].empty()) {
             m_wantsDelete = true;
             return false;
         }
@@ -152,7 +233,7 @@ bool SaveMenu::keyCallback(Key key, bool down) {
 
             readSaveStrings(m_saveStrings, m_currentPage);
         }
-        return true;
+        return Menu::keyCallback(key, down);
     }
 
     std::string& saveStr = m_saveStrings[m_selected];
@@ -262,12 +343,12 @@ void LoadMenu::onSelect(MenuLayer* menuLayer, int choice) {
 }
 
 bool LoadMenu::keyCallback(Key key, bool down) {
-    if (!down) return true;
+    if (!down) return Menu::keyCallback(key, down);
 
     if (m_wantsDelete) {
         if (key == Key::Y) {
-            m_menuLayer->getSettingsManager().clearSaveFile(m_menuLayer->getItemOn(), m_currentPage);
-            m_saveStrings[m_menuLayer->getItemOn()].clear();
+            m_menuLayer->getSettingsManager().clearSaveFile(m_itemOn, m_currentPage);
+            m_saveStrings[m_itemOn].clear();
             m_wantsDelete = false;
         } else if (key == Key::N) {
             m_wantsDelete = false;
@@ -275,7 +356,7 @@ bool LoadMenu::keyCallback(Key key, bool down) {
         return false;
     }
 
-    if (key == Key::Delete && !m_saveStrings[m_menuLayer->getItemOn()].empty()) {
+    if (key == Key::Delete && !m_saveStrings[m_itemOn].empty()) {
         m_wantsDelete = true;
         return false;
     }
@@ -298,7 +379,7 @@ bool LoadMenu::keyCallback(Key key, bool down) {
 
         readSaveStrings(m_saveStrings, m_currentPage);
     }
-    return true;
+    return Menu::keyCallback(key, down);
 }
 
 void LoadMenu::draw() {

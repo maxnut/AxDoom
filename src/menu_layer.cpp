@@ -9,6 +9,7 @@
 #include <cstring>
 #include <format>
 #include <random>
+#include <variant>
 
 using namespace doom;
 
@@ -81,8 +82,6 @@ MenuLayer::MenuLayer(doom::Game* game, SettingsManager& settingsManager, MapSess
     m_menus[(size_t)MenuKind::SkillMenu] = std::make_unique<SkillMenu>(m_guiRenderer.get(), this);
     m_menus[(size_t)MenuKind::SaveMenu] = std::make_unique<SaveMenu>(m_guiRenderer.get(), this);
     m_menus[(size_t)MenuKind::LoadMenu] = std::make_unique<LoadMenu>(m_guiRenderer.get(), this);
-
-    Input::addKeyCallback([&](Key key, bool down) { keyCallback(key, down); });
 }
 
 void MenuLayer::onInit() {
@@ -94,83 +93,25 @@ void MenuLayer::onInit() {
         dsda_EvaluatePatchScale();
         dsda_SetupStretchParams();
     });
-
-    auto& skillMenu = m_menus[(size_t)MenuKind::SkillMenu];
-    skillMenu->lastOn = 3;
-    for (size_t i = 0; i < m_game->m_skillInfos.size(); i++) {
-        auto& skill = m_game->m_skillInfos[i];
-
-        MenuItem item;
-        if (skill.pic_name) {
-            strncpy(item.name, skill.pic_name, 8);
-        }
-        item.alttext = skill.name;
-        item.color = skill.text_color;
-
-        item.routine = MenuLayer::selectSkill;
-        item.alphaKey = skill.key;
-
-        if (skill.flags & SI_DEFAULT_SKILL) skillMenu->lastOn = i;
-
-        skillMenu->menuitems.push_back(item);
-    }
-
-    if (skillMenu->lastOn >= m_game->m_skillInfos.size()) skillMenu->lastOn = m_game->m_skillInfos.size() - 1;
-
-    auto& epiMenu = m_menus[(size_t)MenuKind::EpisodeMenu];
-    for (auto& episode : m_game->m_episodes) {
-        MenuItem item;
-        item.status = 1;
-        if (!episode.pic_name.empty()) {
-            strncpy(item.name, episode.pic_name.c_str(), 8);
-        }
-        item.alttext = episode.name.c_str();
-        item.routine = selectEpisode;
-        item.alphaKey = episode.key;
-        epiMenu->menuitems.push_back(item);
-    }
-
-    if (!m_game->isRaven()) {
-        if (epiMenu->menuitems.size() <= 4) {
-            epiMenu->y = 63;
-        } else {
-            epiMenu->y = 63 - (epiMenu->menuitems.size() - 4) * (LINEHEIGHT / 2);
-        }
-    }
-
-    if (m_game->m_episodes.size() > 1)
-        skillMenu->prevMenu = epiMenu.get();
-    else
-        skillMenu->prevMenu = m_menus[(size_t)MenuKind::MainMenu].get();
-
-    if (!m_game->isRaven()) {
-        if (WadManager::get()->getGameMode() == commercial) {
-            auto& mainMenu = m_menus[(size_t)MenuKind::MainMenu];
-            mainMenu->y += 8;
-            // if (!extended_help_count) {
-            mainMenu->menuitems[4] = mainMenu->menuitems[5];
-            mainMenu->menuitems.resize(5);
-            // }
-        }
-    }
 }
 
 void MenuLayer::update() {
-    for (auto& event : m_keyboardEvents) {
-        if (m_toggleState && m_currentMenu && !m_currentMenu->keyCallback(event.first, event.second)) {
-            m_keyboardEvents.clear();
+    for (auto& event : App::get()->getInput().getEvents()) {
+        if (!std::holds_alternative<Key>(event.m_button)) continue;
+        Key key = std::get<Key>(event.m_button);
+
+        if (m_toggleState && m_currentMenu && !m_currentMenu->keyCallback(key, event.m_down)) {
             return;
         }
 
-        if (event.second) {
+        if (event.m_down) {
             if (m_message.empty()) {
-                responder(event.first);
+                responder(key);
             } else {
-                messageResponder(event.first);
+                messageResponder(key);
             }
         }
     }
-    m_keyboardEvents.clear();
 
     if (!m_toggleState) return;
 
@@ -248,13 +189,11 @@ void MenuLayer::draw() {
     if (max > 0)
         // CPhipps - patch drawing updated
         m_guiRenderer->drawTexture(x + SKULLXOFF,
-                                   m_currentMenu->y - 5 + m_itemOn * LINEHEIGHT,
+                                   m_currentMenu->y - 5 + m_currentMenu->getItemOn() * LINEHEIGHT,
                                    skullName[m_whichSkull],
                                    false,
                                    0,
                                    VPT_STRETCH);
-
-    m_currentMenu->lastOn = m_itemOn;
 }
 
 void MenuLayer::toggle(bool state) {
@@ -267,7 +206,6 @@ void MenuLayer::toggle(bool state) {
 
 void MenuLayer::setCurrentMenu(MenuKind menu) {
     m_currentMenu = m_menus[(size_t)menu].get();
-    m_itemOn = m_currentMenu->lastOn;
     if (m_currentMenu && m_toggleState) m_currentMenu->onOpen();
 }
 
@@ -384,29 +322,6 @@ void MenuLayer::responder(Key key) {
             setAndToggleMenu(MenuKind::MainMenu);
         }
     }
-
-    if (!m_toggleState || !m_currentMenu) return;
-
-    if (key == Key::Up) {
-        if (m_itemOn == 0) {
-            m_itemOn = m_currentMenu->menuitems.size() - 1;
-        } else {
-            m_itemOn--;
-        }
-        m_game->startVoidSound(m_game->m_sfxMenu);
-    }
-    if (key == Key::Down) {
-        if (m_itemOn + 1 >= m_currentMenu->menuitems.size()) {
-            m_itemOn = 0;
-        } else {
-            m_itemOn++;
-        }
-        m_game->startVoidSound(m_game->m_sfxMenu);
-    }
-    if (key == Key::Enter && m_currentMenu->menuitems[m_itemOn].routine) {
-        m_currentMenu->menuitems[m_itemOn].routine(this, m_itemOn);
-        m_game->startVoidSound(m_game->m_sfxPistol);
-    }
 }
 
 void MenuLayer::messageResponder(Key key) {
@@ -471,8 +386,4 @@ void MenuLayer::drawTabs(const char** pages, int page, int m, int y) {
         w = getPixelWidth(pages[i]);
         x += w + 6;
     }
-}
-
-void MenuLayer::keyCallback(Key key, bool down) {
-    m_keyboardEvents.push_back({key, down});
 }

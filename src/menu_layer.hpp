@@ -44,7 +44,6 @@ public:
     int getPixelWidth(std::string_view string);
     int getStringWidth(std::string_view string);
     int getStringHeight(std::string_view string);
-    size_t getItemOn() const { return m_itemOn; }
 
     short getSkull() const { return m_whichSkull; }
 
@@ -58,8 +57,6 @@ public:
     static void quitResponse(MenuLayer* menuLayer, int choice);
 
 private:
-    void keyCallback(Key key, bool down);
-
     void responder(Key key);
     void messageResponder(Key key);
 
@@ -69,7 +66,6 @@ private:
     std::array<std::unique_ptr<Menu>, (size_t)MenuKind::Count> m_menus;
     Menu* m_currentMenu = nullptr;
 
-    size_t m_itemOn = 0;
     short m_whichSkull = 0;
     int m_chosenEpisode = 1;
     float m_skullAnimationCounter = 0;
@@ -78,7 +74,6 @@ private:
     Menu* m_messageLastMenu = nullptr;
     std::function<void(MenuLayer*, int)> m_messageRoutine;
     std::function<void(int, int)> m_newGame;
-    std::vector<std::pair<Key, bool>> m_keyboardEvents;
 
     doom::Game* m_game = nullptr;
     SettingsManager& m_settingsManager;

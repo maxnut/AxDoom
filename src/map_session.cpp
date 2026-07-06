@@ -130,6 +130,7 @@ void MapSession::loadedSave() {
     m_sceneRenderer = std::make_unique<DoomSceneRenderer>(
         mobjs, m_sceneRenderer->m_renderContext.m_meshes, m_game, m_sectorBuffer, m_sidedefBuffer);
     m_sceneRenderer->resize({m_viewportSize.x, m_viewportSize.y});
+    m_game->m_input.update(); // dont flick mouse after save lag
 }
 
 void MapSession::update(double frac) {

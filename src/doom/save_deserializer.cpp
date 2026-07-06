@@ -174,6 +174,7 @@ void SaveDeserializer::deserializeThinkers() {
             auto player = std::make_shared<Player>(m_game);
             read(player.get());
             read((Mobj*)player.get());
+            player->player = player.get();
             pl.addThinker(player);
             mlist.push_back(player);
             break;
@@ -307,11 +308,10 @@ void SaveDeserializer::deserializeThinkers() {
             mobj->special1.m = getMobjRef(std::get<1>(mobj->special1.m.m_data));
             mobj->special2.m = getMobjRef(std::get<1>(mobj->special2.m.m_data));
         }
-    }
 
-    for (auto& info : m_game->m_playerInfo) {
-        if (!info.m_player) continue;
-        Player* pl = info.m_player;
+        if (!mobj->player) continue;
+
+        Player* pl = mobj->player;
         pl->attacker = getMobjRef(std::get<1>(pl->attacker.m_data));
         pl->rain1 = getMobjRef(std::get<1>(pl->rain1.m_data));
         pl->rain2 = getMobjRef(std::get<1>(pl->rain2.m_data));
@@ -523,7 +523,9 @@ void SaveDeserializer::read(doom::Player* player) {
     int id = read<int>();
     read(T_PTR(Player, player), T_SIZE(Player));
 
-    m_game->m_playerInfo[id].m_player = player;
+    if (id != -1) {
+        m_game->m_playerInfo[id].m_player = player;
+    }
 
     for (auto& psp : player->psprites) {
         if (!psp.state) continue;
@@ -543,13 +545,6 @@ void SaveDeserializer::read(doom::Mobj* mobj) {
     mobj->linkFromPosition();
     mobj->bprev = nullptr;
     mobj->bnext = nullptr;
-
-    int64_t playerId = (int64_t)mobj->player;
-    if (playerId > -1) {
-        mobj->player = m_game->m_playerInfo[playerId].m_player;
-    } else {
-        mobj->player = nullptr;
-    }
 }
 
 LumpTexture SaveDeserializer::readLumpTexture() {

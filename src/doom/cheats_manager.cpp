@@ -120,8 +120,6 @@ CheatsManager::CheatsManager(Game* game)
         CHEAT("mapsco", NULL, cht_always, ddt, 0, true),
         CHEAT("deliverance", NULL, not_demo, chicken, 0, false),
     };
-
-    Input::addKeyCallback([&](Key key, bool down) { responder(key, down); });
 }
 
 void CheatsManager::responder(Key key, bool down) {

@@ -87,20 +87,21 @@ public:
 
     virtual void onOpen() {}
     virtual void update() {}
-    virtual bool keyCallback(Key key, bool down) { return true; }
+    virtual bool keyCallback(Key key, bool down);
     virtual void draw() = 0;
 
     MenuKind getKind() const { return m_kind; }
+    short getItemOn() const { return m_itemOn; }
 
 public:
     std::vector<MenuItem> menuitems;
     Menu* prevMenu = nullptr; // previous menu
     short x = 0;
     short y = 0; // x,y of menu
-    short lastOn = 0; // last item user was on in menu
     uint8_t flags = 0;
 
 protected:
+    short m_itemOn = 0;
     GUIRenderer* m_renderer = nullptr;
     MenuLayer* m_menuLayer = nullptr;
     MenuKind m_kind = MenuKind::Count;
