@@ -16,7 +16,7 @@ class MapSession;
 
 class SaveDeserializer {
 public:
-    SaveDeserializer(MapSession& mapSession, doom::Game* game) : m_game(game), m_mapSession(mapSession) {}
+    SaveDeserializer(doom::Game* game) : m_game(game) {}
 
     bool deserialize(const std::filesystem::path& path);
 
@@ -47,6 +47,5 @@ private:
     std::vector<uint8_t> m_data;
     uint8_t* m_ptr = nullptr;
 
-    MapSession& m_mapSession;
     doom::Game* m_game = nullptr;
 };

@@ -5,6 +5,7 @@
 #include "doom_camera.hpp"
 #include "doom_scene_renderer.hpp"
 
+#include <filesystem>
 #include <memory>
 
 class MapSession {
@@ -18,9 +19,11 @@ public:
     void loadMap(int episode, int map);
     void loadMap(wad::Map* map);
     void reloadMap();
-    void loadedSave();
+    void loadFromSave(const std::filesystem::path& path);
 
 private:
+    void reloadMapInternal();
+
     void updateWallHeigts();
     void updateSectorData();
     void updateSidedefData();

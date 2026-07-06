@@ -335,10 +335,8 @@ LoadMenu::LoadMenu(GUIRenderer* renderer, MenuLayer* menuLayer)
 
 void LoadMenu::onSelect(MenuLayer* menuLayer, int choice) {
     if (m_saveStrings[choice].empty()) return;
-    SaveDeserializer deserializer(menuLayer->getMapSession(), menuLayer->getGame());
-    deserializer.deserialize(
+    menuLayer->getMapSession().loadFromSave(
         menuLayer->getSettingsManager().saveFilePath(m_saveStrings[choice], choice, m_currentPage));
-    menuLayer->getMapSession().loadedSave();
     menuLayer->toggle(false);
 }
 

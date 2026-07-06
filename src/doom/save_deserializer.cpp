@@ -41,15 +41,18 @@ void SaveDeserializer::deserializeContext() {
     m_game->m_compLevel = (CompLevel)readByte();
     uint8_t skill = readByte();
     m_game->m_skillInfo = &m_game->m_skillInfos[skill];
-    uint8_t episode = readByte(), map = readByte();
+    uint8_t episode = readByte(), mapNum = readByte();
 
     int boomLogicTic = read<int>(), trueLogicTic = read<int>();
     m_game->m_boomBaseTic = m_game->m_gameTic - boomLogicTic;
     m_game->m_trueBaseTic = m_game->m_gameTic - trueLogicTic;
 
-    m_mapSession.loadMap(episode, map);
-    m_game->m_addMobjCallback = nullptr;
-    m_game->m_removeMobjCallback = nullptr;
+    auto map = WadManager::get()->getMap(episode, mapNum);
+    if (!map) {
+        throw std::runtime_error("Cannot find map");
+    }
+    if (!map->isLoaded()) WadManager::get()->loadMap(*map);
+    m_game->loadMap(*map);
 }
 
 void SaveDeserializer::deserializePlayerInfo() {

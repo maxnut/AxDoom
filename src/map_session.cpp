@@ -49,7 +49,21 @@ void MapSession::reloadMap() {
     m_game->m_addMobjCallback = nullptr;
     m_game->m_removeMobjCallback = nullptr;
     m_game->loadMap(*m_map);
+    reloadMapInternal();
+}
 
+void MapSession::loadFromSave(const std::filesystem::path& path) {
+    m_game->m_addMobjCallback = nullptr;
+    m_game->m_removeMobjCallback = nullptr;
+    SaveDeserializer deserializer(m_game);
+    deserializer.deserialize(path);
+    wad::Map* prev = m_map;
+    m_map = WadManager::get()->getMap(m_game->m_map.m_episode, m_game->m_map.m_mapNum);
+    reloadMapInternal();
+    if (prev != m_map) m_musicManager->playSong(m_map->getEpisode(), m_map->getMapNumber());
+}
+
+void MapSession::reloadMapInternal() {
     auto deviceManager = App::get()->getDeviceManager();
     m_sectorData.clear();
     m_sectorData.reserve(m_game->m_map.m_sectors.size());
@@ -114,23 +128,6 @@ void MapSession::reloadMap() {
     for (auto& splitPair : walls.m_splits) {
         m_game->m_map.m_sectors[splitPair.first].m_split = splitPair.second;
     }
-}
-
-void MapSession::loadedSave() {
-    std::vector<Mobj*> mobjs;
-    for (auto& mobj : m_game->m_mobjList) {
-        if (mobj->isTeleportDestination())
-            continue;
-        else if (mobj->player) {
-            if (m_game->getPlayerID(mobj->player) != -1) continue;
-        }
-        mobjs.push_back(mobj.get());
-    }
-
-    m_sceneRenderer = std::make_unique<DoomSceneRenderer>(
-        mobjs, m_sceneRenderer->m_renderContext.m_meshes, m_game, m_sectorBuffer, m_sidedefBuffer);
-    m_sceneRenderer->resize({m_viewportSize.x, m_viewportSize.y});
-    m_game->m_input.update(); // dont flick mouse after save lag
 }
 
 void MapSession::update(double frac) {
