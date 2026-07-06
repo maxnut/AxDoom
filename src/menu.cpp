@@ -157,7 +157,7 @@ static void readSaveStrings(std::array<std::string, load_end>& arr, int page) {
         std::filesystem::create_directories(path);
     }
 
-    int start = page * (load_end + 1), end = start + (load_end + 1);
+    int start = page * (load_count), end = start + (load_count);
     for (auto& file : std::filesystem::directory_iterator(path)) {
         std::string name = file.path().filename().stem().string();
         std::string_view sv = name;
@@ -170,7 +170,7 @@ static void readSaveStrings(std::array<std::string, load_end>& arr, int page) {
         if (res.ec != std::errc()) continue;
         if (index < start || index > end) continue;
 
-        int itemIndex = index % (load_end + 1);
+        int itemIndex = index % (load_count);
 
         arr[itemIndex] = sv;
     }
@@ -201,7 +201,7 @@ bool SaveMenu::keyCallback(Key key, bool down) {
     if (m_selected == -1) {
         if (m_wantsDelete) {
             if (key == Key::Y) {
-                m_menuLayer->getSettingsManager().clearSaveFile(m_itemOn, m_currentPage);
+                m_menuLayer->clearSaveFile(m_itemOn, m_currentPage);
                 m_saveStrings[m_itemOn].clear();
                 m_wantsDelete = false;
             } else if (key == Key::N) {
@@ -262,6 +262,8 @@ constexpr int VERIFYBOXYORG = 88;
 
 void SaveMenu::draw() {
     int i;
+    auto& font = Font::getHudFont();
+
     // current_save_page = current_page;
     // current_save_item = itemOn;
 
@@ -273,21 +275,21 @@ void SaveMenu::draw() {
     m_renderer->drawTexture(72, LOADGRAPHIC_Y, "M_SAVEG", false, CR_DEFAULT, VPT_STRETCH);
     for (i = 0; i < load_end; i++) {
         drawSaveLoadBorder(m_renderer, x, y + LINEHEIGHT * i);
-        m_menuLayer->writeText(x, y + LINEHEIGHT * i, m_saveStrings[i], m_currentPage == 0 ? CR_DARKEN : CR_DEFAULT);
+        m_renderer->writeText(x, y + LINEHEIGHT * i, m_saveStrings[i], m_currentPage == 0 ? CR_DARKEN : CR_DEFAULT, font);
     }
 
-    m_menuLayer->drawTabs(saves_pages, m_currentPage, 5, 145);
+    m_renderer->drawTabs(saves_pages, m_currentPage, 5, 145, font);
 
     if (m_selected != -1) {
-        i = m_menuLayer->getStringWidth(m_saveStrings[m_selected]);
-        m_menuLayer->writeText(x + i, y + LINEHEIGHT * m_selected, "_", CR_DEFAULT);
+        i = font.getStringWidth(m_saveStrings[m_selected]);
+        m_renderer->writeText(x + i, y + LINEHEIGHT * m_selected, "_", CR_DEFAULT, font);
     }
 
     if (m_wantsDelete) {
         m_renderer->drawTexture(VERIFYBOXXORG, VERIFYBOXYORG, "M_VBOX", false, CR_DEFAULT, VPT_STRETCH);
 
         if (m_menuLayer->getSkull()) {
-            m_menuLayer->drawString(VERIFYBOXXORG + 8, VERIFYBOXYORG + 8, CR_DEFAULT, "Delete savegame? (Y or N)");
+            m_renderer->drawString(VERIFYBOXXORG + 8, VERIFYBOXYORG + 8, CR_DEFAULT, "Delete savegame? (Y or N)", font);
         }
     }
 }
@@ -298,14 +300,14 @@ void SaveMenu::onSelect(MenuLayer* menuLayer, int choice) {
 }
 
 void SaveMenu::confirm() {
-    m_menuLayer->getSettingsManager().clearSaveFile(m_selected, m_currentPage);
+    m_menuLayer->clearSaveFile(m_selected, m_currentPage);
     std::filesystem::path path = utils::getWadDirectory(utils::AppDirectory::Data);
     if (!std::filesystem::exists(path)) {
         std::filesystem::create_directories(path);
     }
     SaveSerializer serializer(m_menuLayer->getGame());
     serializer.serialize(
-        m_menuLayer->getSettingsManager().saveFilePath(m_saveStrings[m_selected], m_selected, m_currentPage));
+        utils::saveFilePath(m_saveStrings[m_selected], m_selected, m_currentPage, load_count));
     m_selected = -1;
     m_menuLayer->toggle(false);
 }
@@ -335,8 +337,8 @@ LoadMenu::LoadMenu(GUIRenderer* renderer, MenuLayer* menuLayer)
 
 void LoadMenu::onSelect(MenuLayer* menuLayer, int choice) {
     if (m_saveStrings[choice].empty()) return;
-    menuLayer->getMapSession().loadFromSave(
-        menuLayer->getSettingsManager().saveFilePath(m_saveStrings[choice], choice, m_currentPage));
+    menuLayer->getGameSession().loadFromSave(
+        utils::saveFilePath(m_saveStrings[choice], choice, m_currentPage, load_count));
     menuLayer->toggle(false);
 }
 
@@ -345,7 +347,7 @@ bool LoadMenu::keyCallback(Key key, bool down) {
 
     if (m_wantsDelete) {
         if (key == Key::Y) {
-            m_menuLayer->getSettingsManager().clearSaveFile(m_itemOn, m_currentPage);
+            m_menuLayer->clearSaveFile(m_itemOn, m_currentPage);
             m_saveStrings[m_itemOn].clear();
             m_wantsDelete = false;
         } else if (key == Key::N) {
@@ -381,19 +383,21 @@ bool LoadMenu::keyCallback(Key key, bool down) {
 }
 
 void LoadMenu::draw() {
+    auto& font = Font::getHudFont();
+
     m_renderer->drawTexture(72, LOADGRAPHIC_Y, "M_LOADG", false, CR_DEFAULT, VPT_STRETCH);
     for (size_t i = 0; i < load_end; i++) {
         drawSaveLoadBorder(m_renderer, x, y + LINEHEIGHT * i);
-        m_menuLayer->writeText(x, y + LINEHEIGHT * i, m_saveStrings[i], CR_DEFAULT);
+        m_renderer->writeText(x, y + LINEHEIGHT * i, m_saveStrings[i], CR_DEFAULT, font);
     }
 
-    m_menuLayer->drawTabs(saves_pages, m_currentPage, 5, 145);
+    m_renderer->drawTabs(saves_pages, m_currentPage, 5, 145, font);
 
     if (m_wantsDelete) {
         m_renderer->drawTexture(VERIFYBOXXORG, VERIFYBOXYORG, "M_VBOX", false, CR_DEFAULT, VPT_STRETCH);
 
         if (m_menuLayer->getSkull()) {
-            m_menuLayer->drawString(VERIFYBOXXORG + 8, VERIFYBOXYORG + 8, CR_DEFAULT, "Delete savegame? (Y or N)");
+            m_renderer->drawString(VERIFYBOXXORG + 8, VERIFYBOXYORG + 8, CR_DEFAULT, "Delete savegame? (Y or N)", font);
         }
     }
 }

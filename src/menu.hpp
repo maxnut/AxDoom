@@ -74,7 +74,7 @@ struct MenuItem {
 constexpr int MENUF_TEXTINPUT = 0x01;
 
 enum class MenuKind { MainMenu, EpisodeMenu, SkillMenu, SaveMenu, LoadMenu, Count };
-enum LoadEntries { load1, load2, load3, load4, load5, load6, load7, load_end };
+enum LoadEntries { load1, load2, load3, load4, load5, load6, load7, load_end, load_count };
 
 class Menu {
 public:

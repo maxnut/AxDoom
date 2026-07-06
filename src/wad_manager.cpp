@@ -2,7 +2,7 @@
 #include "ankerl/unordered_dense.h"
 #include "doom/defs.hpp"
 #include "doom/type.hpp"
-#include "engine/core/app.hpp"
+#include "app.hpp"
 #include "nvrhi/nvrhi.h"
 #include "wad/types.hpp"
 

@@ -1,6 +1,6 @@
 #include "doom_scene_renderer.hpp"
 #include "doom_forward_pass.hpp"
-#include "engine/core/app.hpp"
+#include "app.hpp"
 #include "engine/render/vertex.hpp"
 #include "utils.hpp"
 #include "nvrhi/utils.h"

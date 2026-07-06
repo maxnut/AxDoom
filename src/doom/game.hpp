@@ -33,6 +33,8 @@
 
 namespace doom {
 
+static constexpr double DOOM_DT = 1.0 / 35.0;
+
 constexpr int MAX_PLAYER_STARTS = 8;
 constexpr int BASETHRESHOLD = 100;
 constexpr int NUMCOLORMAPS = 32;
@@ -90,7 +92,7 @@ enum {
 
 class Game {
 public:
-    Game(SettingsManager& settings);
+    Game();
 
     void tick();
     void loadMap(const wad::Map& map);
@@ -310,7 +312,6 @@ public:
     Camera m_walkCamera;
     TicVars m_ticVars;
     Input m_input;
-    SettingsManager& m_settings;
     ankerl::unordered_dense::set<Sector*> m_dirtyHeightSectors;
     ankerl::unordered_dense::set<Sector*> m_dirtyOtherSectors;
     ankerl::unordered_dense::set<Sidedef*> m_dirtySidedefs;
@@ -357,7 +358,7 @@ private:
 
 class DoomGame : public Game {
 public:
-    DoomGame(SettingsManager& settings);
+    DoomGame();
 };
 
 }

@@ -12,7 +12,7 @@ class Player;
 class Mobj;
 }
 
-class MapSession;
+class GameSession;
 
 class SaveDeserializer {
 public:

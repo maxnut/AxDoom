@@ -63,3 +63,37 @@ Font& Font::getHudFont() {
 // Font& Font::getExHudFont() {
 //     return s_exHudFont;
 // }
+
+int Font::getStringWidth(std::string_view string) {
+    int w = 0;
+    for (char c : string)
+        w += (c = std::toupper(c) - HU_FONTSTART) < 0 || c >= HU_FONTSIZE ? m_spaceWidth
+                                                                          : m_textures[c].m_patch->m_width;
+    return w;
+}
+
+int Font::getStringHeight(std::string_view string) {
+    int h = m_height;
+    for (char c : string) // killough 1/31/98
+        if (c == '\n') h += m_lineHeight;
+    return h;
+}
+
+int Font::getPixelWidth(std::string_view string) {
+    int len = 0;
+    int spacing = -1;
+
+    for (char c : string) {
+        c = toupper(c) - HU_FONTSTART;
+        if (c < 0 || c > HU_FONTSIZE) {
+            len += m_spaceWidth;
+            continue;
+        }
+        len += m_textures[c].m_patch->m_width;
+        // len += g_menu_font_spacing;
+        len += spacing;
+    }
+    // len -= g_menu_font_spacing; // replace what you took away on the last char only
+    len -= spacing; // replace what you took away on the last char only
+    return len;
+}

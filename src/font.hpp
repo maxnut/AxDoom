@@ -15,6 +15,10 @@ struct Font {
     static Font& getHudFont();
     // static Font& getExHudFont();
 
+    int getPixelWidth(std::string_view string);
+    int getStringWidth(std::string_view string);
+    int getStringHeight(std::string_view string);
+
     std::vector<LumpTexture> m_textures{HU_FONTSIZE};
     int m_height = 0;
     int m_lineHeight = 0;

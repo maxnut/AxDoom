@@ -1,5 +1,5 @@
 #include "gui_renderer.hpp"
-#include "engine/core/app.hpp"
+#include "app.hpp"
 #include "engine/render/vertex.hpp"
 #include "nvrhi/nvrhi.h"
 #include "stretch.hpp"
@@ -275,4 +275,111 @@ void GUIRenderer::drawTexture(
     nvrhi::DrawArguments args;
     args.setVertexCount(6);
     cmd->drawIndexed(args);
+}
+
+void GUIRenderer::drawTabs(const char** pages, int page, int m, int y, Font& font) {
+    int x = 0;
+    int w = 0;
+    int i = 0;
+    int start_i = 0;
+    int end_i = m - 1;
+    int s = (m / 2); // halfway point
+
+    int cr_tab = 0;
+    int cr_tab_highlight = 8;
+
+    
+    if (page > s) {
+        while (pages[page + i] != NULL) i++;
+
+        if (i <= s) {
+            start_i = page + i - m;
+            end_i = page + i;
+        } else {
+            start_i = page - s;
+            end_i = page + s;
+        }
+    }
+
+    
+    for (i = start_i; (i <= end_i && pages[i] != NULL); i++) {
+        w = font.getPixelWidth(pages[i]);
+        x += w + 6;
+    }
+    x = (320 - x) / 2;
+
+    
+    if (start_i > 0) drawString(x - font.getPixelWidth("<-") - 2, y, cr_tab, "<-", font);
+    if (pages[i] != NULL) drawString(320 - x + 2, y, cr_tab, "->", font);
+
+    
+    for (i = start_i; (i <= end_i && pages[i] != NULL); i++) {
+        drawString(x, y, i == page ? cr_tab_highlight : cr_tab, pages[i], font);
+
+        w = font.getPixelWidth(pages[i]);
+        x += w + 6;
+    }
+}
+
+void GUIRenderer::drawString(int cx, int cy, int color, std::string_view string, Font& font) {
+    int spacing = -1;
+
+    for (char c : string) {
+        c = toupper(c) - HU_FONTSTART;
+        if (c < 0 || c > HU_FONTSIZE) {
+            cx += font.m_spaceWidth;
+            continue;
+        }
+        int w = font.m_textures[c].m_patch->m_width;
+        if (cx + w > 320) break;
+
+        // V_DrawpatchTranslated() will draw the string in the
+        // desired color, colrngs[color]
+
+        // CPhipps - patch drawing updated
+        drawTexture(
+            cx, cy, font.m_textures[c], false, color, PatchTranslation(VPT_STRETCH | VPT_TRANS));
+        // The screen is cramped, so trim one unit from each
+        // character so they butt up against each other.
+        // cx += w + g_menu_font_spacing;
+        cx += w + spacing;
+    }
+}
+
+void GUIRenderer::drawStringCentered(int cx, int cy, int color, std::string_view string, Font& font) {
+    drawString(cx - font.getPixelWidth(string) / 2, cy, color, string, font);
+}
+
+void GUIRenderer::writeText(int x, int y, std::string_view string, int cm, Font& font) {
+    int w;
+    int cx;
+    int cy;
+    int flags;
+
+    cx = x;
+    cy = y;
+
+    flags = VPT_STRETCH;
+    if (cm != 0) flags |= VPT_TRANS;
+
+    for (char c : string) {
+        if (c == '\n') {
+            cx = x;
+            cy += 12;
+            continue;
+        }
+
+        c = toupper(c) - HU_FONTSTART;
+        if (c < 0 || c >= HU_FONTSIZE) {
+            cx += 4;
+            continue;
+        }
+
+        w = font.m_textures[c].m_patch->m_width;
+        if (cx + w > 320) break;
+        // proff/nicolas 09/20/98 -- changed for hi-res
+        // CPhipps - patch drawing updated
+        drawTexture(cx, cy, font.m_textures[c], false, cm, PatchTranslation(flags));
+        cx += w;
+    }
 }

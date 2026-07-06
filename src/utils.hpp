@@ -23,5 +23,6 @@ inline BS::light_thread_pool& getThreadPool() {
 enum class AppDirectory { Config, Data };
 std::filesystem::path getAppDirectory(AppDirectory kind);
 std::filesystem::path getWadDirectory(AppDirectory kind);
+std::filesystem::path saveFilePath(std::string_view name, int idx, int page, int pageMax);
 
 }

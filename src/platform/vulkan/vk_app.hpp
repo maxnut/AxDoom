@@ -1,6 +1,6 @@
 #pragma once
 
-#include "engine/core/app.hpp"
+#include "app.hpp"
 #include "vk_context.hpp"
 
 class VulkanApp : public App {

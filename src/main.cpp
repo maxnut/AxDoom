@@ -1,7 +1,8 @@
 #include "args.hpp"
 #include "doom_layer.hpp"
-#include "engine/core/app.hpp"
+#include "app.hpp"
 #include "cxxopts.hpp"
+#include "game_session.hpp"
 #include <filesystem>
 #include <iostream>
 #include <optional>
@@ -17,8 +18,7 @@ std::optional<fs::path> findFileCaseInsensitive(const fs::path& dir, const std::
     std::string targetLower = toLower(target);
 
     for (const auto& entry : fs::directory_iterator(dir)) {
-        if (!entry.is_regular_file())
-            continue;
+        if (!entry.is_regular_file()) continue;
 
         std::string filename = entry.path().filename().string();
 
@@ -53,28 +53,25 @@ static Args parseDoomArgs(int argc, char** argv) {
 
     Args args;
 
-    if (result.count("iwad"))
-        args.iwad = result["iwad"].as<std::string>();
+    if (result.count("iwad")) args.iwad = result["iwad"].as<std::string>();
 
     if (result.count("files")) {
         auto list = result["files"].as<std::vector<std::string>>();
-        for(auto& file : list) {
-            if(file.ends_with(".wad")) args.pwads.push_back(file);
-            else if(file.ends_with(".lmp")) args.demos.push_back(file);
+        for (auto& file : list) {
+            if (file.ends_with(".wad"))
+                args.pwads.push_back(file);
+            else if (file.ends_with(".lmp"))
+                args.demos.push_back(file);
         }
     }
 
-    if (result.count("skill"))
-        args.skill = result["skill"].as<int>();
+    if (result.count("skill")) args.skill = result["skill"].as<int>();
 
-    if (result.count("warp"))
-        args.warpMap = result["warp"].as<int>();
+    if (result.count("warp")) args.warpMap = result["warp"].as<int>();
 
-    if (result.count("episode"))
-        args.warpEpisode = result["episode"].as<int>();
+    if (result.count("episode")) args.warpEpisode = result["episode"].as<int>();
 
-    if (result.count("complevel"))
-        args.complevel = result["complevel"].as<int>();
+    if (result.count("complevel")) args.complevel = result["complevel"].as<int>();
 
     return args;
 }
@@ -100,10 +97,21 @@ int main(int argc, char** argv) {
 
     App::setup(GraphicsAPI::Vulkan);
     App* app = App::get();
-    // app->setVsyncMode(VsyncMode::Mailbox);
     app->setVsyncMode(VsyncMode::Disabled);
     app->getWindow()->setTitle("dsda++");
-    app->addLayer(std::make_unique<DoomLayer>(args));
+
+    auto cmd = app->getDeviceManager()->getCommandList();
+    cmd->open();
+    GameSession gameSession(args);
+    Font::init(gameSession.getGame());
+    app->addLayer(std::make_unique<DoomLayer>(gameSession));
+    app->addLayer(std::make_unique<MenuLayer>(gameSession));
+    cmd->commitBarriers();
+    cmd->close();
+    app->getDeviceManager()->getDevice()->executeCommandList(cmd);
+    app->getDeviceManager()->getDevice()->runGarbageCollection();
+
     app->run();
+
     return 0;
 }

@@ -16,7 +16,7 @@
 //
 
 #include "stretch.hpp"
-#include "engine/core/app.hpp"
+#include "app.hpp"
 #include "engine/render/renderer.hpp"
 #include <cstring>
 

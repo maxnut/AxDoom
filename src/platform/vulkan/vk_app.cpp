@@ -1,5 +1,4 @@
 #include "platform/vulkan/vk_app.hpp"
-#include "engine/core/app.hpp"
 #include "platform/vulkan/vk_device_manager.hpp"
 #include "platform/vulkan/vk_renderer.hpp"
 #include "platform/vulkan/vk_window.hpp"

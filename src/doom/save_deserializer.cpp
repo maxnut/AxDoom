@@ -8,7 +8,7 @@
 #include "doom/play/lights.hpp"
 #include "doom/play/plat.hpp"
 #include "doom/save.hpp"
-#include "map_session.hpp"
+#include "game_session.hpp"
 #include "doom/game.hpp"
 
 #include <cstring>

@@ -1,10 +1,9 @@
 #pragma once
 
-#include "map_session.hpp"
+#include "game_session.hpp"
 #include "menu.hpp"
 #include "engine/core/layer.hpp"
 #include "gui_renderer.hpp"
-#include "settings.hpp"
 #include <array>
 #include <functional>
 
@@ -14,7 +13,7 @@ class Game;
 
 class MenuLayer : public Layer {
 public:
-    MenuLayer(doom::Game* game, SettingsManager& settingsManager, MapSession& mapSession);
+    MenuLayer(GameSession& gameSession);
 
     void onInit() override;
     void update() override;
@@ -29,21 +28,11 @@ public:
 
     MenuKind getCurrentMenu() const { return m_currentMenu ? m_currentMenu->getKind() : MenuKind::Count; }
     bool getState() const { return m_toggleState; }
-    doom::Game* getGame() { return m_game; }
-    SettingsManager& getSettingsManager() { return m_settingsManager; }
-    MapSession& getMapSession() { return m_mapSession; }
+    doom::Game* getGame() { return m_gameSession.getGame(); }
+    GameSession& getGameSession() { return m_gameSession; }
 
-    void setNewGameCallback(std::function<void(int, int)> callback) { m_newGame = callback; }
-
-    void drawString(int cx, int cy, int color, std::string_view string);
-    void drawStringCentered(int cx, int cy, int color, std::string_view string);
-    void writeText(int x, int y, std::string_view string, int cm);
     void startMessage(const std::string& message, std::function<void(MenuLayer*, int)> routine, bool input);
-    void drawTabs(const char** pages, int page, int m, int y);
-
-    int getPixelWidth(std::string_view string);
-    int getStringWidth(std::string_view string);
-    int getStringHeight(std::string_view string);
+    void clearSaveFile(int idx, int page);
 
     short getSkull() const { return m_whichSkull; }
 
@@ -61,7 +50,6 @@ private:
     void messageResponder(Key key);
 
 private:
-    Font& m_menuFont;
     std::unique_ptr<GUIRenderer> m_guiRenderer = nullptr;
     std::array<std::unique_ptr<Menu>, (size_t)MenuKind::Count> m_menus;
     Menu* m_currentMenu = nullptr;
@@ -73,9 +61,6 @@ private:
     std::string m_message;
     Menu* m_messageLastMenu = nullptr;
     std::function<void(MenuLayer*, int)> m_messageRoutine;
-    std::function<void(int, int)> m_newGame;
 
-    doom::Game* m_game = nullptr;
-    SettingsManager& m_settingsManager;
-    MapSession& m_mapSession;
+    GameSession& m_gameSession;
 };

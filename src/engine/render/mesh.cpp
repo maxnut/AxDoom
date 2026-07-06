@@ -1,5 +1,5 @@
 #include "engine/render/mesh.hpp"
-#include "engine/core/app.hpp"
+#include "app.hpp"
 #include <cassert>
 #include <cfloat>
 

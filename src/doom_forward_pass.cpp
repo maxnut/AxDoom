@@ -2,7 +2,7 @@
 #include "doom/fixed.hpp"
 #include "doom/player.hpp"
 #include "doom_vertex.hpp"
-#include "engine/core/app.hpp"
+#include "app.hpp"
 #include "engine/core/device_manager.hpp"
 #include "engine/render/mesh.hpp"
 #include "instance_group.hpp"

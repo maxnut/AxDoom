@@ -1,4 +1,4 @@
-#include "engine/core/app.hpp"
+#include "app.hpp"
 #include "engine/core/window.hpp"
 #include "GLFW/glfw3.h"
 #include "imgui.h"
@@ -6,6 +6,7 @@
 #include "spdlog/common.h"
 #include "spdlog/spdlog.h"
 #include "platform/vulkan/vk_app.hpp"
+#include "utils.hpp"
 #include <chrono>
 
 using Clock = std::chrono::steady_clock;
@@ -31,6 +32,10 @@ void App::setup(GraphicsAPI api) {
 }
 
 void App::run() {
+    m_settings.loadSettings(utils::getAppDirectory(utils::AppDirectory::Config) / "settings.json");
+    m_settings.addCallback("display.fullscreen",
+                           [&]() { m_window->setFullscreen(m_settings.get<bool>("display.fullscreen")); });
+    m_window->setFullscreen(m_settings.get<bool>("display.fullscreen", false));
     getInput().init(m_window.get());
     m_lastFrameTime = Clock::now();
     TimePoint nextFrameTime = m_lastFrameTime;
@@ -56,8 +61,7 @@ void App::run() {
                 const TimePoint current = Clock::now();
                 const auto remaining = nextFrameTime - current;
 
-                if (remaining <= std::chrono::milliseconds(2))
-                    break;
+                if (remaining <= std::chrono::milliseconds(2)) break;
 
                 std::this_thread::sleep_for(std::chrono::milliseconds(1));
             }
@@ -73,14 +77,14 @@ void App::run() {
             }
         }
     }
-    for (auto& l : m_currentLayers)
-        l->onDestroy();
+    for (auto& l : m_currentLayers) l->onDestroy();
+    m_settings.saveSettings(utils::getAppDirectory(utils::AppDirectory::Config) / "settings.json");
 }
 
 void App::update() {
     nvrhi::ICommandList* cmd = m_deviceManager->m_commandList;
     cmd->open();
-    
+
     for (auto& pending : m_pendingRemoveLayers) {
         pending->onDestroy();
         m_currentLayers.erase(std::remove_if(m_currentLayers.begin(),
@@ -99,17 +103,16 @@ void App::update() {
 
     m_window->pollEvents();
 
-    if (getInput().isKeyPressed(Key::F11)) {
-        if (m_window->isFullscreen())
-            m_window->setFullscreen(false);
-        else
-            m_window->setFullscreen(true);
+    auto& input = getInput();
+
+    if ((input.isKeyHeld(Key::Left_alt) && input.isKeyPressed(Key::Enter)) || input.isKeyPressed(Key::F11)) {
+        bool fullscreen = m_settings.get<bool>("display.fullscreen", false);
+        m_settings.set("display.fullscreen", !fullscreen);
     }
 
-    for (auto& layer : m_currentLayers)
-        layer->update();
+    for (auto& layer : m_currentLayers) layer->update();
 
-    getInput().getEvents().clear();
+    input.getEvents().clear();
 }
 
 void App::draw() {
@@ -119,13 +122,11 @@ void App::draw() {
     nvrhi::utils::ClearColorAttachment(cmd, m_renderer->getFramebuffer(), 0, nvrhi::Color(0.00f));
     nvrhi::utils::ClearDepthStencilAttachment(cmd, m_renderer->getFramebuffer(), 1.0f, 0);
 
-    for (auto& layer : m_currentLayers)
-        layer->draw();
+    for (auto& layer : m_currentLayers) layer->draw();
 
     ImGui::DockSpaceOverViewport(0, ImGui::GetMainViewport(), ImGuiDockNodeFlags_PassthruCentralNode);
 
-    for (auto& layer : m_currentLayers)
-        layer->gui();
+    for (auto& layer : m_currentLayers) layer->gui();
 
     cmd->commitBarriers();
     cmd->close();

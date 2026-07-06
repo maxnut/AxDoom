@@ -1,156 +1,39 @@
 #include "doom_layer.hpp"
-#include "doom/angle.hpp"
-#include "doom/defs.hpp"
-#include "doom/sounds.hpp"
-#include "doom/type.hpp"
-#include "engine/core/app.hpp"
+#include "app.hpp"
 #include "engine/core/input.hpp"
-#include "engine/core/window.hpp"
-#include "font.hpp"
+#include "game_session.hpp"
 #include "settings.hpp"
 #include "utils.hpp"
-#include "wad_manager.hpp"
 
 #include <ankerl/unordered_dense.h>
 #include <imgui.h>
 #include <imgui_internal.h>
 #include <misc/cpp/imgui_stdlib.h>
-#include <algorithm>
 #include <string.h>
 #include <variant>
 
 using namespace doom;
 
-void DoomLayer::onInit() {
-    WadManager::get()->getPalettesTexture();
-    WadManager::get()->getColormapTexture();
-
-    m_settingsManager.loadSettings(utils::getAppDirectory(utils::AppDirectory::Config) / "settings.json");
-    m_settingsManager.addCallback("display.fullscreen", [&]() {
-        App::get()->getWindow()->setFullscreen(m_settingsManager.get<bool>("display.fullscreen"));
-    });
-    App::get()->getWindow()->setFullscreen(m_settingsManager.get<bool>("display.fullscreen", false));
-
-    m_game = std::make_unique<DoomGame>(m_settingsManager);
-
-    Font::init(m_game.get());
-    setupCheatOverrides();
-
-    if (m_args.complevel)
-        m_game->m_compLevel = (CompLevel)m_args.complevel.value();
-    if (m_args.skill)
-        m_game->m_skillInfo = &m_game->m_skillInfos[m_args.skill.value()];
-
-    if (auto opt = WadManager::get()->getWadCompLevel()) {
-        m_game->m_compLevel = opt.value();
-    }
-    m_musicManager.emplace(std::span<MusicInfo>(m_game->m_music), m_settingsManager);
-    m_mapSession.emplace(&m_musicManager.value(), m_game.get());
-
-    setupMenuLayer();
-
-    if (!m_args.demos.empty()) {
-        m_game->m_demoManager.loadDemo(m_args.demos.back());
-        m_game->m_rng.clear();
-        m_game->m_demoPlayback = true;
-        m_game->m_skillInfo = &m_game->m_skillInfos[m_game->m_demoManager.m_skill];
-        m_mapSession->loadMap(m_game->m_demoManager.m_episode, m_game->m_demoManager.m_map);
-        return;
-    } else {
-        m_game->m_gameState = GS_DEMOSCREEN;
-        m_menuLayer->setCurrentMenu(MenuKind::MainMenu);
-        switch (WadManager::get()->getGameMode()) {
-        case shareware:
-        case registered:
-        case retail: {
-            if (m_args.warpEpisode && m_args.warpMap) {
-                m_mapSession->loadMap(m_args.warpEpisode.value(), m_args.warpMap.value());
-                return;
-            }
-            m_musicManager->playSong(MusicEnum::mus_intro);
-            break;
-        }
-        case commercial: {
-            if (m_args.warpMap) {
-                m_mapSession->loadMap(1, m_args.warpMap.value());
-                return;
-            }
-            m_musicManager->playSong(MusicEnum::mus_dm2ttl);
-            break;
-        }
-        case indetermined:
-            break;
-        }
-    }
-}
-
-void DoomLayer::setupMenuLayer() {
-    auto ml = std::make_unique<MenuLayer>(m_game.get(), m_settingsManager, m_mapSession.value());
-    m_menuLayer = ml.get();
-    m_menuLayer->setNewGameCallback([&](int episode, int skill) {
-        m_game->m_skillInfo = &m_game->m_skillInfos[skill];
-        int map;
-        if (m_game->m_episodes.empty()) {
-            episode = map = 1;
-        } else {
-            map = m_game->m_episodes[episode].m_map->getMapNumber();
-            episode = m_game->m_episodes[episode].m_map->getEpisode();
-        }
-        m_mapSession->loadMap(episode, map);
-        m_menuLayer->toggle(false);
-    });
-    App::get()->addLayer(std::move(ml));
-}
-
-void DoomLayer::onDestroy() {
-    m_settingsManager.saveSettings(utils::getAppDirectory(utils::AppDirectory::Config) / "settings.json");
-}
-
 void DoomLayer::update() {
-    double dt = std::min(App::get()->getDeltaTime(), 0.25);
-    m_doomAccumulator += dt;
-
-    while (m_doomAccumulator >= DOOM_DT) {
-        switch (m_game->m_gameState) {
-        case GameState::GS_LEVEL:
-            if (m_settings || (m_menuLayer->getState()))
-                m_game->m_input.update();
-            else
-                m_game->tick();
-            break;
-        default:
-            m_game->m_input.update();
-            break;
-        }
-
-        m_game->m_input.getEvents().clear();
-        m_doomAccumulator -= DOOM_DT;
-    }
-
-    double frac = m_doomAccumulator / DOOM_DT;
-
-    if (!m_settings && !m_menuLayer->getState()) {
-        m_mapSession->update(frac);
-        App::get()->getWindow()->setCursorMode(CursorMode::Disabled);
-    } else {
-        App::get()->getWindow()->setCursorMode(CursorMode::Visible);
-    }
+    m_gameSession.update();
 
     auto& input = App::get()->getInput();
+    auto& settings = App::get()->getSettings();
+
     if (input.isKeyPressed(Key::P)) {
         m_settings = !m_settings;
-        if (m_settings)
-            m_settingsManager.saveSettings(utils::getAppDirectory(utils::AppDirectory::Config) / "settings.json");
-    }
-
-    if (input.isKeyHeld(Key::Left_alt) && input.isKeyPressed(Key::Enter)) {
-        bool fullscreen = m_settingsManager.get<bool>("display.fullscreen", false);
-        m_settingsManager.set("display.fullscreen", !fullscreen);
+        if (!m_settings) {
+            settings.saveSettings(utils::getAppDirectory(utils::AppDirectory::Config) / "settings.json");
+            m_gameSession.unpause(PauseReason::ImGuiSettings);
+        }
+        else {
+            m_gameSession.pause(PauseReason::ImGuiSettings);
+        }
     }
 }
 
 void DoomLayer::draw() {
-    m_mapSession->draw();
+    m_gameSession.draw();
 }
 
 void DoomLayer::gui() {
@@ -166,13 +49,10 @@ void DoomLayer::gui() {
     ImGui::GetForegroundDrawList()->AddText(
         ImVec2(viewport->Pos.x + viewport->Size.x - ts.x - 10, viewport->Pos.y + 10), IM_COL32(0, 255, 0, 255), buffer);
 
-    if (m_game->m_gameState == GS_LEVEL) {
-        m_mapSession->gui();
-    }
-
     if (m_settings) {
         settingsGui();
     }
+    m_gameSession.gui();
 }
 
 inline ImVec2 operator+(const ImVec2& a, const ImVec2& b) {
@@ -305,30 +185,32 @@ void DoomLayer::settingsGui() {
 
     static int tab = 0;
 
+    auto& settings = App::get()->getSettings();
+
     if (ImGui::BeginTabBar("settings_tabs")) {
         if (ImGui::BeginTabItem("Audio")) {
-            float music = m_settingsManager.get<float>("music.volume", 8);
+            float music = settings.get<float>("music.volume", 8);
             if (ImGui::SliderFloat("Music Volume", &music, 0, 8)) {
-                m_settingsManager.set("music.volume", music);
+                settings.set("music.volume", music);
             }
 
-            int sfx = m_settingsManager.get<int>("sfx.volume", 80);
+            int sfx = settings.get<int>("sfx.volume", 80);
             if (ImGui::SliderInt("SFX Volume", &sfx, 0, 127)) {
-                m_settingsManager.set("sfx.volume", sfx);
+                settings.set("sfx.volume", sfx);
             }
 
             ImGui::EndTabItem();
         }
 
         if (ImGui::BeginTabItem("Keybinds")) {
-            auto& binds = m_settingsManager.getKeybinds();
+            auto& binds = settings.getKeybinds();
 
             ImGui::BeginChild("keybind_scroll", ImVec2(0, 0), true);
 
             for (size_t i = 0; i < binds.size(); i++) {
                 auto bind = binds[i];
-                if (hotkey(SettingsManager::getKeybindName((Keybind)i), bind, {0, 0})) {
-                    m_settingsManager.setKeyFor((Keybind)i, bind);
+                if (hotkey(Settings::getKeybindName((Keybind)i), bind, {0, 0})) {
+                    settings.setKeyFor((Keybind)i, bind);
                 }
             }
 
@@ -338,9 +220,9 @@ void DoomLayer::settingsGui() {
         }
 
         if (ImGui::BeginTabItem("Display")) {
-            bool fullscreen = m_settingsManager.get<bool>("display.fullscreen", false);
+            bool fullscreen = settings.get<bool>("display.fullscreen", false);
             if (ImGui::Checkbox("Fullscreen", &fullscreen)) {
-                m_settingsManager.set("display.fullscreen", fullscreen);
+                settings.set("display.fullscreen", fullscreen);
             }
             ImGui::EndTabItem();
         }
@@ -349,38 +231,4 @@ void DoomLayer::settingsGui() {
     }
 
     ImGui::End();
-}
-
-void DoomLayer::setupCheatOverrides() {
-    //idmus
-    m_game->m_cheatsManager.m_cheats[0].func = [&](Game* game, std::vector<int> args) {
-        if (!isdigit(args[0]) || !isdigit(args[1]))
-            return;
-        int epsd, map;
-
-        if (WadManager::get()->getGameMode() == commercial) {
-            epsd = 1; //jff was 0, but espd is 1-based
-            map = (args[0] - '0') * 10 + args[1] - '0';
-        } else {
-            epsd = args[0] - '0';
-            map = args[1] - '0';
-        }
-        m_musicManager->playSong(epsd, map);
-    };
-
-    //idclev
-    m_game->m_cheatsManager.m_cheats[16].func = [&](Game* game, std::vector<int> args) {
-        if (!isdigit(args[0]) || !isdigit(args[1]))
-            return;
-        int epsd, map;
-
-        if (WadManager::get()->getGameMode() == commercial) {
-            epsd = 1; //jff was 0, but espd is 1-based
-            map = (args[0] - '0') * 10 + args[1] - '0';
-        } else {
-            epsd = args[0] - '0';
-            map = args[1] - '0';
-        }
-        m_mapSession->loadMap(epsd, map);
-    };
 }

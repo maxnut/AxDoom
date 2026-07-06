@@ -1,19 +1,16 @@
 #include "settings.hpp"
 #include "json_fwd.hpp"
-#include "menu.hpp"
-#include "utils.hpp"
 #include <filesystem>
-#include <format>
 #include <fstream>
 #include <variant>
 
-std::array<std::string, (size_t)Keybind::Count> SettingsManager::s_keybindNames = {
+std::array<std::string, (size_t)Keybind::Count> Settings::s_keybindNames = {
     "Move Forwards", "Move Backwards", "Move Left",       "Move Right", "Turn Left", "Turn Right",
     "Strafe",        "Walk",           "Shoot",           "Use",        "Fist",      "Pistol",
     "Shotgun",       "Chaingun",       "Rocket Launcher", "Plasma",     "BFG",       "Chainsaw",
     "Super Shotgun", "Turn 180"};
 
-void SettingsManager::loadSettings(const std::filesystem::path& path) {
+void Settings::loadSettings(const std::filesystem::path& path) {
     std::ifstream file(path);
     if (!file.is_open()) return;
 
@@ -49,7 +46,7 @@ void SettingsManager::loadSettings(const std::filesystem::path& path) {
     }
 }
 
-void SettingsManager::saveSettings(const std::filesystem::path& path) {
+void Settings::saveSettings(const std::filesystem::path& path) {
     std::filesystem::create_directories(path.parent_path());
 
     std::ofstream file(path);
@@ -68,32 +65,4 @@ void SettingsManager::saveSettings(const std::filesystem::path& path) {
     }
     output["keybinds"] = keys;
     file << output;
-}
-
-std::filesystem::path SettingsManager::saveFilePath(std::string_view name, int idx, int page) {
-    std::filesystem::path path = utils::getWadDirectory(utils::AppDirectory::Data);
-    int id = idx + (page*(load_end+1));
-    std::string filename = std::format("{}_{}.dpps", id, name);
-    return path / filename;
-}
-
-void SettingsManager::clearSaveFile(int idx, int page) {
-    std::filesystem::path path = utils::getWadDirectory(utils::AppDirectory::Data);
-
-    int search = idx + (page*(load_end+1));
-
-    for (auto& file : std::filesystem::directory_iterator(path)) {
-        std::string name = file.path().filename().stem().string();
-        std::string_view sv = name;
-        auto it = sv.find_first_of('_');
-        if (it == std::string::npos) continue;
-        std::string_view num = sv.substr(0, it);
-        int index;
-        auto res = std::from_chars(num.begin(), num.end(), index);
-        if (res.ec != std::errc()) continue;
-
-        if (index == search) {
-            std::filesystem::remove(file);
-        }
-    }
 }

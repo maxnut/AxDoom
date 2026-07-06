@@ -1,5 +1,6 @@
 #pragma once
 
+#include "args.hpp"
 #include "imgui.h"
 #include "music/music_manager.hpp"
 #include "doom_camera.hpp"
@@ -8,11 +9,16 @@
 #include <filesystem>
 #include <memory>
 
-class MapSession {
-public:
-    MapSession(MusicManager* musicManager, doom::Game* m_game);
+enum class PauseReason {
+    Menu = 1<<0,
+    ImGuiSettings = 1<<1
+};
 
-    void update(double frac);
+class GameSession {
+public:
+    GameSession(const Args& args);
+
+    void update();
     void draw();
     void gui();
 
@@ -21,8 +27,16 @@ public:
     void reloadMap();
     void loadFromSave(const std::filesystem::path& path);
 
+    void pause(PauseReason reason) { m_pauseReasons |= (uint8_t)reason; }
+    void unpause(PauseReason reason) { m_pauseReasons &= ~(uint8_t)reason; }
+
+    doom::Game* getGame() { return m_game.get(); }
+    MusicManager& getMusicManager() { return m_musicManager.value(); }
+
 private:
     void reloadMapInternal();
+    void handleArgs(const Args& args);
+    void setupCheatOverrides();
 
     void updateWallHeigts();
     void updateSectorData();
@@ -31,9 +45,9 @@ private:
 private:
     wad::Map* m_map = nullptr;
     ImFont* m_bigFont = nullptr;
-    MusicManager* m_musicManager = nullptr;
     std::unique_ptr<DoomSceneRenderer> m_sceneRenderer = nullptr;
-    doom::Game* m_game = nullptr;
+    std::unique_ptr<doom::Game> m_game = nullptr;
+    std::optional<MusicManager> m_musicManager = std::nullopt;
     DoomCamera m_doomCamera;
     Buffer m_sectorBuffer;
     Buffer m_sidedefBuffer;
@@ -42,4 +56,6 @@ private:
     bool m_canMove = true;
     bool m_resizeRequested = false;
     glm::vec2 m_viewportSize = {0, 0};
+    double m_doomAccumulator = 0.0f;
+    uint8_t m_pauseReasons = 0;
 };

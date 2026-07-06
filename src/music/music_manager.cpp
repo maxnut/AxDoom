@@ -1,4 +1,5 @@
 #include "music_manager.hpp"
+#include "app.hpp"
 #include "fluidsynth_player.hpp"
 #include "memio.h"
 #include "mus2mid.h"
@@ -13,8 +14,8 @@ void MusicManager::dataCallback(ma_device* pDevice, void* pOutput, const void* p
     manager->render(pOutput, frameCount);
 }
 
-MusicManager::MusicManager(std::span<MusicInfo> musicInfo, SettingsManager& settings)
-    : m_musicInfo(musicInfo), m_settings(settings) {
+MusicManager::MusicManager(std::span<MusicInfo> musicInfo)
+    : m_musicInfo(musicInfo) {
     m_musicPlayers.push_back(std::make_unique<FluidSynthPlayer>());
     m_currentPlayer = m_musicPlayers[0].get();
     m_currentPlayer->init(44100);
@@ -26,14 +27,13 @@ MusicManager::MusicManager(std::span<MusicInfo> musicInfo, SettingsManager& sett
     config.dataCallback = &MusicManager::dataCallback;
     config.pUserData = this;
 
-    if (ma_device_init(nullptr, &config, &m_maDevice) != MA_SUCCESS)
-        return;
+    if (ma_device_init(nullptr, &config, &m_maDevice) != MA_SUCCESS) return;
 
     ma_device_start(&m_maDevice);
 
-    settings.addCallback("music.volume", [&]() {
+    App::get()->getSettings().addCallback("music.volume", [&]() {
         m_mutex.lock();
-        m_currentPlayer->setVolume(m_settings.get<float>("music.volume", 8.f));
+        m_currentPlayer->setVolume(App::get()->getSettings().get<float>("music.volume", 8.f));
         m_mutex.unlock();
     });
 }
@@ -48,8 +48,7 @@ MusicManager::~MusicManager() {
 }
 
 static inline int wrap(int i, int w) {
-    while (i < 0)
-        i += w;
+    while (i < 0) i += w;
 
     return i % w;
 }
@@ -81,8 +80,7 @@ void MusicManager::playSong(int episode, int map, bool looping, bool heretic) {
 void MusicManager::playSong(MusicEnum song, bool looping) {
     stopSong();
 
-    if (song == mus_None || song == m_playing)
-        return;
+    if (song == mus_None || song == m_playing) return;
 
     m_playing = song;
 
@@ -91,8 +89,7 @@ void MusicManager::playSong(MusicEnum song, bool looping) {
     std::string nameUpper = name;
     std::transform(name.begin(), name.end(), nameUpper.begin(), ::toupper);
     info.data = WadManager::get()->getLumpData(nameUpper);
-    if (info.data.empty())
-        return;
+    if (info.data.empty()) return;
 
     registerSong(info.data.data(), info.data.size());
     playSong(true);
@@ -101,7 +98,7 @@ void MusicManager::playSong(MusicEnum song, bool looping) {
 void MusicManager::playSong(bool looping) {
     m_mutex.lock();
     m_currentPlayer->play(looping);
-    m_currentPlayer->setVolume(m_settings.get<float>("music.volume", 8.f));
+    m_currentPlayer->setVolume(App::get()->getSettings().get<float>("music.volume", 8.f));
     m_mutex.unlock();
 }
 
@@ -234,8 +231,7 @@ void MusicManager::registerSongEx(const void* data, size_t len, bool trymus2mid)
 
             // recopy so we can free the MEMFILE
             m_mus2midData = std::malloc(outbuf_len);
-            if (m_mus2midData)
-                memcpy(m_mus2midData, outbuf, outbuf_len);
+            if (m_mus2midData) memcpy(m_mus2midData, outbuf, outbuf_len);
 
             mem_fclose(instream);
             mem_fclose(outstream);

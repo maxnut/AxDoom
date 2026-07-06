@@ -1,5 +1,5 @@
 #include "shaders.hpp"
-#include "engine/core/app.hpp"
+#include "app.hpp"
 
 static std::string s_baseShaderCode = R"(
 #ifndef BINDING_HELPERS_HLSLI

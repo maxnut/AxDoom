@@ -1,6 +1,6 @@
 #include "instance_group.hpp"
 #include "BS_thread_pool.hpp"
-#include "engine/core/app.hpp"
+#include "app.hpp"
 #include "engine/render/buffer.hpp"
 #include "engine/world/transform.hpp"
 #include "nvrhi/nvrhi.h"

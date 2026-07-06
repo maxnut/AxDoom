@@ -4,7 +4,7 @@
 #include "doom/mobj.hpp"
 #include "doom/game.hpp"
 #include "doom/play/thinker.hpp"
-#include "engine/core/app.hpp"
+#include "app.hpp"
 #include "spdlog/fmt/bundled/ranges.h"
 #include "spdlog/spdlog.h"
 #include <cctype>

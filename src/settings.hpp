@@ -6,7 +6,6 @@
 #include <filesystem>
 #include <functional>
 #include <json_fwd.hpp>
-#include <string_view>
 #include <variant>
 
 enum class Keybind {
@@ -33,7 +32,7 @@ enum class Keybind {
     Count
 };
 
-class SettingsManager {
+class Settings {
 public:
     std::variant<std::monostate, Key, MouseButton> getKeyFor(Keybind keybind) const { return m_keybinds[(size_t)keybind]; }
     void setKeyFor(Keybind keybind, std::variant<std::monostate, Key, MouseButton> key) { m_keybinds[(size_t)keybind] = key; }
@@ -61,9 +60,6 @@ public:
 
     void loadSettings(const std::filesystem::path& path);
     void saveSettings(const std::filesystem::path& path);
-
-    std::filesystem::path saveFilePath(std::string_view name, int idx, int page);
-    void clearSaveFile(int idx, int page);
     
     static const std::string& getKeybindName(Keybind key) { return s_keybindNames[(size_t)key]; }
 

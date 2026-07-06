@@ -2,7 +2,7 @@
 #include "ankerl/unordered_dense.h"
 #include "doom/map.hpp"
 #include "doom/specials.hpp"
-#include "engine/core/app.hpp"
+#include "app.hpp"
 #include "wad_manager.hpp"
 #include <filesystem>
 
@@ -164,4 +164,11 @@ std::filesystem::path utils::getWadDirectory(AppDirectory kind) {
     }
 
     return ret;
+}
+
+std::filesystem::path utils::saveFilePath(std::string_view name, int idx, int page, int pageMax) {
+    std::filesystem::path path = utils::getWadDirectory(utils::AppDirectory::Data);
+    int id = idx + (page*pageMax);
+    std::string filename = std::format("{}_{}.dpps", id, name);
+    return path / filename;
 }

@@ -7,7 +7,7 @@
 #include "doom/math.hpp"
 #include "doom/play/map.hpp"
 #include "doom/sounds.hpp"
-#include "engine/core/app.hpp"
+#include "app.hpp"
 #include "sounds.hpp"
 
 static const int g_recoilValues[] = {

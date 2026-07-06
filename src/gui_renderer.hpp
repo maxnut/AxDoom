@@ -15,6 +15,10 @@ public:
 
     void drawTexture(float x, float y, const std::string& name, bool center, int cm, doom::PatchTranslation flags);
     void drawTexture(float x, float y, const LumpTexture& texture, bool center, int cm, doom::PatchTranslation flags);
+    void drawString(int cx, int cy, int color, std::string_view string, Font& font);
+    void drawStringCentered(int cx, int cy, int color, std::string_view string, Font& font);
+    void writeText(int x, int y, std::string_view string, int cm, Font& font);
+    void drawTabs(const char** pages, int page, int m, int y, Font& font);
 
 private:
     nvrhi::GraphicsPipelineHandle m_gPipeline = nullptr;

@@ -9,7 +9,7 @@
 #include "split.hpp"
 #include "utils.hpp"
 #include "wad_manager.hpp"
-#include "engine/core/app.hpp"
+#include "app.hpp"
 #include "glm/ext/vector_float2.hpp"
 
 #include <algorithm>

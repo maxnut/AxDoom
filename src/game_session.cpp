@@ -1,15 +1,14 @@
-#include "map_session.hpp"
+#include "game_session.hpp"
 #include "doom/save_deserializer.hpp"
-#include "doom/save_serializer.hpp"
-#include "engine/core/app.hpp"
+#include "app.hpp"
 #include "mesher.hpp"
 #include "utils.hpp"
 
 using namespace doom;
 
-MapSession::MapSession(MusicManager* musicManager, Game* game)
-    : m_musicManager(musicManager)
-    , m_game(game) {
+GameSession::GameSession(const Args& args) {
+    m_game = std::make_unique<DoomGame>();
+
     Renderer* r = App::get()->getRenderer();
     auto fbi = r->getFramebuffer()->getFramebufferInfo();
     m_viewportSize = {fbi.width, fbi.height};
@@ -28,13 +27,58 @@ MapSession::MapSession(MusicManager* musicManager, Game* game)
         m_bigFont = io.Fonts->AddFontFromFileTTF("robotomono-regular.ttf", 30.0f);
         io.Fonts->Build();
     }
+    m_musicManager.emplace(std::span<MusicInfo>(m_game->m_music));
+    handleArgs(args);
+    setupCheatOverrides();
 }
 
-void MapSession::loadMap(int episode, int map) {
+void GameSession::handleArgs(const Args& args) {
+    if (args.complevel) m_game->m_compLevel = (CompLevel)args.complevel.value();
+    if (args.skill) m_game->m_skillInfo = &m_game->m_skillInfos[args.skill.value()];
+
+    if (auto opt = WadManager::get()->getWadCompLevel()) {
+        m_game->m_compLevel = opt.value();
+    }
+
+    if (!args.demos.empty()) {
+        m_game->m_demoManager.loadDemo(args.demos.back());
+        m_game->m_rng.clear();
+        m_game->m_demoPlayback = true;
+        m_game->m_skillInfo = &m_game->m_skillInfos[m_game->m_demoManager.m_skill];
+        loadMap(m_game->m_demoManager.m_episode, m_game->m_demoManager.m_map);
+        return;
+    } else {
+        m_game->m_gameState = GS_DEMOSCREEN;
+        switch (WadManager::get()->getGameMode()) {
+        case shareware:
+        case registered:
+        case retail: {
+            if (args.warpEpisode && args.warpMap) {
+                loadMap(args.warpEpisode.value(), args.warpMap.value());
+                return;
+            }
+            m_musicManager->playSong(MusicEnum::mus_intro);
+            break;
+        }
+        case commercial: {
+            if (args.warpMap) {
+                loadMap(1, args.warpMap.value());
+                return;
+            }
+            m_musicManager->playSong(MusicEnum::mus_dm2ttl);
+            break;
+        }
+        case indetermined:
+            break;
+        }
+    }
+}
+
+void GameSession::loadMap(int episode, int map) {
     loadMap(WadManager::get()->getMap(episode, map));
 }
 
-void MapSession::loadMap(wad::Map* map) {
+void GameSession::loadMap(wad::Map* map) {
     if (!map) {
         throw std::runtime_error("Cannot find map");
     }
@@ -45,17 +89,17 @@ void MapSession::loadMap(wad::Map* map) {
     if (!same) m_musicManager->playSong(m_map->getEpisode(), m_map->getMapNumber());
 }
 
-void MapSession::reloadMap() {
+void GameSession::reloadMap() {
     m_game->m_addMobjCallback = nullptr;
     m_game->m_removeMobjCallback = nullptr;
     m_game->loadMap(*m_map);
     reloadMapInternal();
 }
 
-void MapSession::loadFromSave(const std::filesystem::path& path) {
+void GameSession::loadFromSave(const std::filesystem::path& path) {
     m_game->m_addMobjCallback = nullptr;
     m_game->m_removeMobjCallback = nullptr;
-    SaveDeserializer deserializer(m_game);
+    SaveDeserializer deserializer(m_game.get());
     deserializer.deserialize(path);
     wad::Map* prev = m_map;
     m_map = WadManager::get()->getMap(m_game->m_map.m_episode, m_game->m_map.m_mapNum);
@@ -63,7 +107,7 @@ void MapSession::loadFromSave(const std::filesystem::path& path) {
     if (prev != m_map) m_musicManager->playSong(m_map->getEpisode(), m_map->getMapNumber());
 }
 
-void MapSession::reloadMapInternal() {
+void GameSession::reloadMapInternal() {
     auto deviceManager = App::get()->getDeviceManager();
     m_sectorData.clear();
     m_sectorData.reserve(m_game->m_map.m_sectors.size());
@@ -122,7 +166,7 @@ void MapSession::reloadMapInternal() {
     for (const auto& meshRes : ground) allMeshes.push_back(meshRes.m_mesh);
     for (const auto& meshRes : walls.m_walls) allMeshes.push_back(meshRes.m_mesh);
 
-    m_sceneRenderer = std::make_unique<DoomSceneRenderer>(mobjs, allMeshes, m_game, m_sectorBuffer, m_sidedefBuffer);
+    m_sceneRenderer = std::make_unique<DoomSceneRenderer>(mobjs, allMeshes, m_game.get(), m_sectorBuffer, m_sidedefBuffer);
     m_sceneRenderer->resize({m_viewportSize.x, m_viewportSize.y});
 
     for (auto& splitPair : walls.m_splits) {
@@ -130,8 +174,35 @@ void MapSession::reloadMapInternal() {
     }
 }
 
-void MapSession::update(double frac) {
-    if (m_game->m_gameState != GameState::GS_LEVEL) return;
+void GameSession::update() {
+    double dt = std::min(App::get()->getDeltaTime(), 0.25);
+    m_doomAccumulator += dt;
+
+    while (m_doomAccumulator >= DOOM_DT) {
+        switch (m_game->m_gameState) {
+        case GS_LEVEL:
+            if (m_pauseReasons != 0)
+                m_game->m_input.update();
+            else
+                m_game->tick();
+            break;
+        default:
+            m_game->m_input.update();
+            break;
+        }
+
+        m_game->m_input.getEvents().clear();
+        m_doomAccumulator -= DOOM_DT;
+    }
+
+    double frac = m_doomAccumulator / DOOM_DT;
+
+    if (m_pauseReasons == 0 && m_game->m_gameState == GS_LEVEL) {
+        App::get()->getWindow()->setCursorMode(CursorMode::Disabled);
+    } else {
+        App::get()->getWindow()->setCursorMode(CursorMode::Visible);
+        return;
+    }
 
     auto& input = App::get()->getInput();
 
@@ -184,13 +255,14 @@ void MapSession::update(double frac) {
     }
 }
 
-void MapSession::draw() {
+void GameSession::draw() {
     if (m_game->m_gameState != GameState::GS_LEVEL) return;
 
     if (m_sceneRenderer) m_sceneRenderer->draw(m_doomCamera.getCamera());
 }
 
-void MapSession::gui() {
+void GameSession::gui() {
+    if (m_game->m_gameState != GameState::GS_LEVEL) return;
     const Player* p = m_game->m_playerInfo[m_game->m_displayPlayer].m_player;
 
     if (!p) return;
@@ -265,7 +337,7 @@ void MapSession::gui() {
     if (m_bigFont) ImGui::PopFont();
 }
 
-void MapSession::updateWallHeigts() {
+void GameSession::updateWallHeigts() {
     ankerl::unordered_dense::set<DoomMesh*> resendMeshes;
     for (auto* sector : m_game->m_dirtyHeightSectors) {
         auto* heightsec = sector->heightsec == -1 ? sector : &m_game->m_map.m_sectors[sector->heightsec];
@@ -283,7 +355,7 @@ void MapSession::updateWallHeigts() {
     }
 }
 
-void MapSession::updateSectorData() {
+void GameSession::updateSectorData() {
     for (auto* sector : m_game->m_dirtyOtherSectors) {
         SectorData& data = m_sectorData[sector->m_sectorIndex];
         data.m_floorOffset = {sector->floor_xoffs.toFloat(), -sector->floor_yoffs.toFloat()};
@@ -301,7 +373,7 @@ void MapSession::updateSectorData() {
     }
 }
 
-void MapSession::updateSidedefData() {
+void GameSession::updateSidedefData() {
     for (auto* sidedef : m_game->m_dirtySidedefs) {
         SidedefData& data = m_sidedefData[sidedef->m_index];
         data.m_topTexture = sidedef->toptexture.m_textureTableIndex;
@@ -316,4 +388,36 @@ void MapSession::updateSidedefData() {
                               m_sidedefData.data(),
                               m_sidedefData.size() * sizeof(SidedefData));
     }
+}
+
+void GameSession::setupCheatOverrides() {
+    //idmus
+    m_game->m_cheatsManager.m_cheats[0].func = [&](Game* game, std::vector<int> args) {
+        if (!isdigit(args[0]) || !isdigit(args[1])) return;
+        int epsd, map;
+
+        if (WadManager::get()->getGameMode() == commercial) {
+            epsd = 1; //jff was 0, but espd is 1-based
+            map = (args[0] - '0') * 10 + args[1] - '0';
+        } else {
+            epsd = args[0] - '0';
+            map = args[1] - '0';
+        }
+        m_musicManager->playSong(epsd, map);
+    };
+
+    //idclev
+    m_game->m_cheatsManager.m_cheats[16].func = [&](Game* game, std::vector<int> args) {
+        if (!isdigit(args[0]) || !isdigit(args[1])) return;
+        int epsd, map;
+
+        if (WadManager::get()->getGameMode() == commercial) {
+            epsd = 1; //jff was 0, but espd is 1-based
+            map = (args[0] - '0') * 10 + args[1] - '0';
+        } else {
+            epsd = args[0] - '0';
+            map = args[1] - '0';
+        }
+        loadMap(epsd, map);
+    };
 }

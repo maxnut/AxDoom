@@ -1,5 +1,5 @@
 #include "platform/vulkan/vk_renderer.hpp"
-#include "engine/core/app.hpp"
+#include "app.hpp"
 #include "engine/render/renderer.hpp"
 #include "nvrhi/nvrhi.h"
 #include "nvrhi/vulkan.h"
