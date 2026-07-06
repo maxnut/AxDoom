@@ -2,8 +2,9 @@
 
 #include "engine/core/input.hpp"
 #include <cstdint>
-#include <filesystem>
 #include <functional>
+#include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -58,20 +59,57 @@ enum CRangeIdx {
     CR_LIMIT,
 };
 
-struct MenuItem {
-    short status = 0; // 0 = no cursor here, 1 = ok, 2 = arrows ok
-    char name[10];
+class MenuItem {
+public:
+    enum Kind { Action, TextInput };
 
-    // choice = menu item #.
-    // if status = 2,
-    //   choice=0:leftarrow,1:rightarrow
-    std::function<void(MenuLayer*, int)> routine = nullptr;
-    char alphaKey = 0; // hotkey in menu
-    const char* alttext = nullptr;
-    int color = 0;
+    MenuItem(Kind kind)
+        : m_kind(kind) {}
+
+    virtual bool keyCallback(Key key, bool down, short item, MenuLayer* layer) { return false; };
+
+    Kind getKind() const { return m_kind; }
+
+private:
+    Kind m_kind;
 };
 
-constexpr int MENUF_TEXTINPUT = 0x01;
+class MenuActionable : public MenuItem {
+public:
+    MenuActionable()
+        : MenuItem(Kind::Action) {}
+
+    MenuActionable(const std::string& picName, const std::string& altText, std::function<void(MenuLayer*, int)> fn)
+        : MenuItem(Kind::Action)
+        , m_picName(picName)
+        , m_altText(altText)
+        , m_routine(fn) {}
+
+    bool keyCallback(Key key, bool down, short item, MenuLayer* layer);
+
+    std::string m_picName;
+    std::string m_altText;
+    std::function<void(MenuLayer*, int)> m_routine = nullptr;
+};
+
+class MenuTextInput : public MenuItem {
+public:
+    MenuTextInput()
+        : MenuItem(Kind::TextInput) {}
+
+    MenuTextInput(const std::string& text)
+        : MenuItem(Kind::TextInput)
+        , m_text(text) {}
+
+    bool keyCallback(Key key, bool down, short item, MenuLayer* layer);
+
+    std::string m_text = "";
+    bool m_interactable = true;
+    bool m_selected = false;
+
+    std::function<void(int, std::string)> m_onSelected = nullptr;
+    std::function<void(std::optional<std::string>)> m_onStopEditing = nullptr;
+};
 
 enum class MenuKind { MainMenu, EpisodeMenu, SkillMenu, SaveMenu, LoadMenu, Count };
 enum LoadEntries { load1, load2, load3, load4, load5, load6, load7, load_end, load_count };
@@ -93,8 +131,11 @@ public:
     MenuKind getKind() const { return m_kind; }
     short getItemOn() const { return m_itemOn; }
 
+protected:
+    template <typename T> T* item(size_t i) { return cast<T>(m_menuItems[i].get()); }
+
 public:
-    std::vector<MenuItem> menuitems;
+    std::vector<std::unique_ptr<MenuItem>> m_menuItems;
     Menu* prevMenu = nullptr; // previous menu
     short x = 0;
     short y = 0; // x,y of menu
@@ -137,16 +178,8 @@ public:
     void onOpen() override;
 
 private:
-    void onSelect(MenuLayer* menuLayer, int choice);
-    void confirm();
-
-private:
-    int m_selected = -1;
     int m_currentPage = 0;
     bool m_wantsDelete = false;
-
-    std::array<std::string, load_end> m_saveStrings;
-    std::array<std::string, load_end> m_oldSaveStrings;
 };
 
 class LoadMenu : public Menu {
@@ -158,10 +191,6 @@ public:
     void onOpen() override;
 
 private:
-    void onSelect(MenuLayer* menuLayer, int choice);
-
-private:
     int m_currentPage = 0;
     bool m_wantsDelete = false;
-    std::array<std::string, load_end> m_saveStrings;
 };

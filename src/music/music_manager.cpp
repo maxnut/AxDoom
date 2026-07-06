@@ -97,8 +97,8 @@ void MusicManager::playSong(MusicEnum song, bool looping) {
 
 void MusicManager::playSong(bool looping) {
     m_mutex.lock();
-    m_currentPlayer->play(looping);
     m_currentPlayer->setVolume(App::get()->getSettings().get<float>("music.volume", 8.f));
+    m_currentPlayer->play(looping);
     m_mutex.unlock();
 }
 

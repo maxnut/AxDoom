@@ -32,10 +32,6 @@ void App::setup(GraphicsAPI api) {
 }
 
 void App::run() {
-    m_settings.loadSettings(utils::getAppDirectory(utils::AppDirectory::Config) / "settings.json");
-    m_settings.addCallback("display.fullscreen",
-                           [&]() { m_window->setFullscreen(m_settings.get<bool>("display.fullscreen")); });
-    m_window->setFullscreen(m_settings.get<bool>("display.fullscreen", false));
     getInput().init(m_window.get());
     m_lastFrameTime = Clock::now();
     TimePoint nextFrameTime = m_lastFrameTime;

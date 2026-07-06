@@ -164,48 +164,9 @@ void MenuLayer::draw() {
 
     if (!m_currentMenu) return;
 
+    drawNewItems();
+    
     m_currentMenu->draw();
-
-    int x = m_currentMenu->x;
-    int y = m_currentMenu->y;
-    size_t max = m_currentMenu->menuitems.size();
-    size_t lumps_missing = 0;
-
-    for (size_t i = 0; i < max; i++) {
-        if (m_currentMenu->menuitems[i].status != -1 &&
-            (!m_currentMenu->menuitems[i].name[0] || !WadManager::get()->lumpExists(m_currentMenu->menuitems[i].name)))
-            ++lumps_missing;
-    }
-
-    if (!lumps_missing) {
-        for (size_t i = 0; i < max; i++) {
-            if (m_currentMenu->menuitems[i].name[0])
-                m_guiRenderer->drawTexture(
-                    x, y, m_currentMenu->menuitems[i].name, m_currentMenu->menuitems[i].color, false, VPT_STRETCH);
-
-            y += LINEHEIGHT;
-        }
-    } else {
-        for (size_t i = 0; i < max; i++) {
-            const char* alttext = m_currentMenu->menuitems[i].alttext;
-
-            if (alttext)
-                m_guiRenderer->writeText(
-                    x, y + 8 - (font.getStringHeight(alttext) / 2), alttext, m_currentMenu->menuitems[i].color, font);
-
-            y += LINEHEIGHT;
-        }
-    }
-
-    // DRAW SKULL
-    if (max > 0)
-        // CPhipps - patch drawing updated
-        m_guiRenderer->drawTexture(x + SKULLXOFF,
-                                   m_currentMenu->y - 5 + m_currentMenu->getItemOn() * LINEHEIGHT,
-                                   skullName[m_whichSkull],
-                                   false,
-                                   0,
-                                   VPT_STRETCH);
 }
 
 void MenuLayer::toggle(bool state) {
@@ -282,5 +243,60 @@ void MenuLayer::clearSaveFile(int idx, int page) {
         if (index == search) {
             std::filesystem::remove(file);
         }
+    }
+}
+
+void MenuLayer::drawNewItems() {
+    int x = m_currentMenu->x;
+    int y = m_currentMenu->y;
+    size_t max = m_currentMenu->m_menuItems.size();
+    auto& font = Font::getHudFont();
+
+    for (size_t i = 0; i < max; i++) {
+        visitor(m_currentMenu->m_menuItems[i].get(), x, y, i);
+        y += LINEHEIGHT;
+    }
+
+    // DRAW SKULL
+    if (max > 0)
+        // CPhipps - patch drawing updated
+        m_guiRenderer->drawTexture(x + SKULLXOFF,
+                                   m_currentMenu->y - 5 + m_currentMenu->getItemOn() * LINEHEIGHT,
+                                   skullName[m_whichSkull],
+                                   false,
+                                   0,
+                                   VPT_STRETCH);
+}
+
+void MenuLayer::visitor(MenuItem* item, int x, int y, int i) {
+    switch (item->getKind()) {
+    case MenuItem::Action:
+        visitor(cast<MenuActionable>(item), x, y, i);
+        break;
+    case MenuItem::TextInput:
+        visitor(cast<MenuTextInput>(item), x, y, i);
+        break;
+    }
+}
+
+void MenuLayer::visitor(MenuActionable* item, int x, int y, int i) {
+    if (item->m_picName.empty()) return;
+    m_guiRenderer->drawTexture(x, y, item->m_picName, false, 0, VPT_STRETCH);
+}
+
+void MenuLayer::visitor(MenuTextInput* item, int x, int y, int i) {
+    auto& font = Font::getHudFont();
+    m_guiRenderer->drawTexture(x - 8, y + 7, "M_LSLEFT", false, CR_DEFAULT, VPT_STRETCH);
+    int boxx = x;
+    for (size_t j = 0; j < 24; j++) {
+        m_guiRenderer->drawTexture(boxx, y + 7, "M_LSCNTR", false, CR_DEFAULT, VPT_STRETCH);
+        boxx += 8;
+    }
+    m_guiRenderer->drawTexture(boxx, y + 7, "M_LSRGHT", false, CR_DEFAULT, VPT_STRETCH);
+    m_guiRenderer->writeText(x, y, item->m_text, CR_DEFAULT, font);
+
+    if (item->m_selected) {
+        int width = font.getStringWidth(item->m_text);
+        m_guiRenderer->writeText(x + width, y, "_", CR_DEFAULT, font);
     }
 }

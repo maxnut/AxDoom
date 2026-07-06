@@ -13,31 +13,77 @@
 using namespace doom;
 
 bool Menu::keyCallback(Key key, bool down) {
-    if (!down) return true;
-
     Game* game = m_menuLayer->getGame();
-    if (key == Key::Up) {
-        if (m_itemOn == 0) {
-            m_itemOn = menuitems.size() - 1;
-        } else {
-            m_itemOn--;
+
+    if (down) {
+        if (key == Key::Up) {
+            if (m_itemOn == 0) {
+                m_itemOn = m_menuItems.size() - 1;
+            } else {
+                m_itemOn--;
+            }
+            game->startVoidSound(game->m_sfxMenu);
+            return true;
+        } else if (key == Key::Down) {
+            if (m_itemOn + 1 >= m_menuItems.size()) {
+                m_itemOn = 0;
+            } else {
+                m_itemOn++;
+            }
+            game->startVoidSound(game->m_sfxMenu);
+            return true;
         }
-        game->startVoidSound(game->m_sfxMenu);
     }
-    if (key == Key::Down) {
-        if (m_itemOn + 1 >= menuitems.size()) {
-            m_itemOn = 0;
-        } else {
-            m_itemOn++;
-        }
-        game->startVoidSound(game->m_sfxMenu);
-    }
-    if (key == Key::Enter && menuitems[m_itemOn].routine) {
-        menuitems[m_itemOn].routine(m_menuLayer, m_itemOn);
-        game->startVoidSound(game->m_sfxPistol);
+
+    if (!m_menuItems[m_itemOn]->keyCallback(key, down, m_itemOn, m_menuLayer)) {
         return false;
     }
     return true;
+}
+
+bool MenuActionable::keyCallback(Key key, bool down, short item, MenuLayer* layer) {
+    if (key == Key::Enter && down) {
+        if (m_routine) m_routine(layer, item);
+        layer->getGame()->startVoidSound(layer->getGame()->m_sfxPistol);
+        return false;
+    }
+    return true;
+}
+
+bool MenuTextInput::keyCallback(Key key, bool down, short item, MenuLayer* layer) {
+    if (!down) return true;
+
+    if (key == Key::Enter) {
+        if (m_interactable) {
+            if (m_selected) {
+                m_onStopEditing(m_text);
+                m_selected = false;
+            } else {
+                m_selected = true;
+                if (m_onSelected) m_onSelected(item, m_text);
+            }
+            return false;
+        } else if (m_onSelected) {
+            m_onSelected(item, m_text);
+            return false;
+        }
+    } else if (m_selected) {
+        if (key == Key::Escape) {
+            if (m_onStopEditing) m_onStopEditing(std::nullopt);
+            m_selected = false;
+            return false;
+        } else if (key == Key::Backspace && !m_text.empty()) {
+            m_text.pop_back();
+            return false;
+        }
+    }
+
+    if (!m_selected) return true;
+
+    if (key >= Key::Zero && key <= Key::Z && m_text.length() <= 23) {
+        m_text += std::tolower((char)key);
+    }
+    return false;
 }
 
 constexpr int LOADGRAPHIC_Y = 8;
@@ -48,12 +94,13 @@ const char* saves_pages[] = {
 
 MainMenu::MainMenu(GUIRenderer* renderer, MenuLayer* menuLayer)
     : Menu(renderer, menuLayer, MenuKind::MainMenu) {
-    menuitems = {{1, "M_NGAME", MenuLayer::newGame, 'n', "NEW GAME"},
-                 {1, "M_OPTION", nullptr, 'o', "OPTIONS"},
-                 {1, "M_LOADG", MenuLayer::loadGame, 'l', "LOAD GAME"},
-                 {1, "M_SAVEG", MenuLayer::saveGame, 's', "SAVE GAME"},
-                 {1, "M_RDTHIS", nullptr, 'r', "READ THIS"},
-                 {1, "M_QUITG", MenuLayer::quitGame, 'q', "QUIT GAME"}};
+    m_menuItems.push_back(std::make_unique<MenuActionable>("M_NGAME", "NEW GAME", MenuLayer::newGame));
+    m_menuItems.push_back(std::make_unique<MenuActionable>("M_OPTION", "OPTIONS", nullptr));
+    m_menuItems.push_back(std::make_unique<MenuActionable>("M_LOADG", "LOAD GAME", MenuLayer::loadGame));
+    m_menuItems.push_back(std::make_unique<MenuActionable>("M_SAVEG", "SAVE GAME", MenuLayer::saveGame));
+    m_menuItems.push_back(std::make_unique<MenuActionable>("M_RDTHIS", "READ THIS", nullptr));
+    m_menuItems.push_back(std::make_unique<MenuActionable>("M_QUITG", "QUIT GAME", MenuLayer::quitGame));
+
     x = 97;
     y = 64;
 
@@ -63,8 +110,8 @@ MainMenu::MainMenu(GUIRenderer* renderer, MenuLayer* menuLayer)
         if (WadManager::get()->getGameMode() == commercial) {
             y += 8;
             // if (!extended_help_count) {
-            menuitems[4] = menuitems[5];
-            menuitems.resize(5);
+            m_menuItems[4] = std::move(m_menuItems[5]);
+            m_menuItems.resize(5);
             // }
         }
     }
@@ -82,22 +129,20 @@ EpisodeMenu::EpisodeMenu(GUIRenderer* renderer, MenuLayer* menuLayer)
     Game* game = menuLayer->getGame();
 
     for (auto& episode : game->m_episodes) {
-        MenuItem item;
-        item.status = 1;
+        auto item = std::make_unique<MenuActionable>();
         if (!episode.pic_name.empty()) {
-            strncpy(item.name, episode.pic_name.c_str(), 8);
+            item->m_picName = episode.pic_name;
         }
-        item.alttext = episode.name.c_str();
-        item.routine = MenuLayer::selectEpisode;
-        item.alphaKey = episode.key;
-        menuitems.push_back(item);
+        item->m_altText = episode.name;
+        item->m_routine = MenuLayer::selectEpisode;
+        m_menuItems.push_back(std::move(item));
     }
 
     if (!game->isRaven()) {
-        if (menuitems.size() <= 4) {
+        if (m_menuItems.size() <= 4) {
             y = 63;
         } else {
-            y = 63 - (menuitems.size() - 4) * (LINEHEIGHT / 2);
+            y = 63 - (m_menuItems.size() - 4) * (LINEHEIGHT / 2);
         }
     }
 }
@@ -114,18 +159,16 @@ SkillMenu::SkillMenu(GUIRenderer* renderer, MenuLayer* menuLayer)
     for (size_t i = 0; i < menuLayer->getGame()->m_skillInfos.size(); i++) {
         auto& skill = menuLayer->getGame()->m_skillInfos[i];
 
-        MenuItem item;
+        auto item = std::make_unique<MenuActionable>();
         if (skill.pic_name) {
-            strncpy(item.name, skill.pic_name, 8);
+            item->m_picName = skill.pic_name;
         }
-        item.alttext = skill.name;
-        item.color = skill.text_color;
+        item->m_altText = skill.name;
 
-        item.routine = MenuLayer::selectSkill;
-        item.alphaKey = skill.key;
+        item->m_routine = MenuLayer::selectSkill;
 
         if (skill.flags & SI_DEFAULT_SKILL) m_itemOn = i;
-        menuitems.push_back(item);
+        m_menuItems.push_back(std::move(item));
     }
 
     if (m_itemOn >= menuLayer->getGame()->m_skillInfos.size()) m_itemOn = menuLayer->getGame()->m_skillInfos.size() - 1;
@@ -136,21 +179,11 @@ void SkillMenu::draw() {
     m_renderer->drawTexture(54, 38, "M_SKILL", 0, false, VPT_STRETCH);
 }
 
-static void drawSaveLoadBorder(GUIRenderer* renderer, int x, int y) {
-    int i;
-
-    renderer->drawTexture(x - 8, y + 7, "M_LSLEFT", false, CR_DEFAULT, VPT_STRETCH);
-
-    for (i = 0; i < 24; i++) {
-        renderer->drawTexture(x, y + 7, "M_LSCNTR", false, CR_DEFAULT, VPT_STRETCH);
-        x += 8;
+static void readSaveStrings(std::vector<std::unique_ptr<MenuItem>>& items, int page) {
+    for (auto& item : items) {
+        cast<MenuTextInput>(item.get())->m_text.clear();
     }
 
-    renderer->drawTexture(x, y + 7, "M_LSRGHT", false, CR_DEFAULT, VPT_STRETCH);
-}
-
-static void readSaveStrings(std::array<std::string, load_end>& arr, int page) {
-    arr.fill("");
     std::filesystem::path path = utils::getWadDirectory(utils::AppDirectory::Data);
 
     if (!std::filesystem::exists(path)) {
@@ -172,183 +205,44 @@ static void readSaveStrings(std::array<std::string, load_end>& arr, int page) {
 
         int itemIndex = index % (load_count);
 
-        arr[itemIndex] = sv;
+        cast<MenuTextInput>(items[itemIndex].get())->m_text = sv;
     }
 }
 
 SaveMenu::SaveMenu(GUIRenderer* renderer, MenuLayer* menuLayer)
     : Menu(renderer, menuLayer, MenuKind::SaveMenu) {
-    auto fn = [&](MenuLayer* ml, int c) { onSelect(ml, c); };
+    m_currentPage = 0;
 
-    menuitems = {{1, "", fn, '1'},
-                 {1, "", fn, '2'},
-                 {1, "", fn, '3'},
-                 {1, "", fn, '4'},
-                 {1, "", fn, '5'},
-                 {1, "", fn, '6'},
-                 {1, "", fn, '7'}, //jff 3/15/98 extend number of slots
-                 {1, "", fn, '8'}};
+    for (size_t i = 0; i < load_end; i++) {
+        auto item = std::make_unique<MenuTextInput>();
+        item->m_text = "";
+        item->m_onStopEditing = [&, i](std::optional<std::string> opt) {
+            if (!opt) return;
+            m_menuLayer->clearSaveFile(i, m_currentPage);
+            std::filesystem::path path = utils::getWadDirectory(utils::AppDirectory::Data);
+            if (!std::filesystem::exists(path)) {
+                std::filesystem::create_directories(path);
+            }
+            SaveSerializer serializer(m_menuLayer->getGame());
+            serializer.serialize(utils::saveFilePath(opt.value(), i, m_currentPage, load_count));
+            m_menuLayer->toggle(false);
+        };
+        m_menuItems.push_back(std::move(item));
+    }
+
+    readSaveStrings(m_menuItems, 0);
+
     x = 80;
     y = 34;
-
-    readSaveStrings(m_saveStrings, 0);
-    m_currentPage = 0;
 }
 
 bool SaveMenu::keyCallback(Key key, bool down) {
     if (!down) return Menu::keyCallback(key, down);
 
-    if (m_selected == -1) {
-        if (m_wantsDelete) {
-            if (key == Key::Y) {
-                m_menuLayer->clearSaveFile(m_itemOn, m_currentPage);
-                m_saveStrings[m_itemOn].clear();
-                m_wantsDelete = false;
-            } else if (key == Key::N) {
-                m_wantsDelete = false;
-            }
-            return false;
-        }
-
-        if (key == Key::Delete && !m_saveStrings[m_itemOn].empty()) {
-            m_wantsDelete = true;
-            return false;
-        }
-
-        int diff = 0;
-
-        if (key == Key::Left)
-            diff = -1;
-        else if (key == Key::Right)
-            diff = 1;
-
-        if (diff != 0) {
-            m_menuLayer->getGame()->startVoidSound(m_menuLayer->getGame()->m_sfxMenu);
-
-            m_currentPage += diff;
-            if (m_currentPage < 0)
-                m_currentPage = save_page_limit - 1;
-            else if (m_currentPage >= save_page_limit)
-                m_currentPage = 0;
-
-            readSaveStrings(m_saveStrings, m_currentPage);
-        }
-        return Menu::keyCallback(key, down);
-    }
-
-    std::string& saveStr = m_saveStrings[m_selected];
-
-    if (key == Key::Enter && !saveStr.empty()) {
-        confirm();
-        return false;
-    } else if (key == Key::Escape) {
-        saveStr = m_oldSaveStrings[m_selected];
-        m_selected = -1;
-        return false;
-    } else if (key == Key::Backspace && !saveStr.empty()) {
-        saveStr.pop_back();
-        return false;
-    }
-
-    if (key >= Key::Zero && key <= Key::Z && saveStr.length() <= 23) {
-        saveStr += std::tolower((char)key);
-    }
-
-    return false;
-}
-
-constexpr int VERIFYBOXXORG = 66;
-constexpr int VERIFYBOXYORG = 88;
-
-void SaveMenu::draw() {
-    int i;
-    auto& font = Font::getHudFont();
-
-    // current_save_page = current_page;
-    // current_save_item = itemOn;
-
-    // if (raven)
-    //     return MN_DrawSave();
-
-    //jff 3/15/98 use symbolic load position
-    // CPhipps - patch drawing updated
-    m_renderer->drawTexture(72, LOADGRAPHIC_Y, "M_SAVEG", false, CR_DEFAULT, VPT_STRETCH);
-    for (i = 0; i < load_end; i++) {
-        drawSaveLoadBorder(m_renderer, x, y + LINEHEIGHT * i);
-        m_renderer->writeText(x, y + LINEHEIGHT * i, m_saveStrings[i], m_currentPage == 0 ? CR_DARKEN : CR_DEFAULT, font);
-    }
-
-    m_renderer->drawTabs(saves_pages, m_currentPage, 5, 145, font);
-
-    if (m_selected != -1) {
-        i = font.getStringWidth(m_saveStrings[m_selected]);
-        m_renderer->writeText(x + i, y + LINEHEIGHT * m_selected, "_", CR_DEFAULT, font);
-    }
-
-    if (m_wantsDelete) {
-        m_renderer->drawTexture(VERIFYBOXXORG, VERIFYBOXYORG, "M_VBOX", false, CR_DEFAULT, VPT_STRETCH);
-
-        if (m_menuLayer->getSkull()) {
-            m_renderer->drawString(VERIFYBOXXORG + 8, VERIFYBOXYORG + 8, CR_DEFAULT, "Delete savegame? (Y or N)", font);
-        }
-    }
-}
-
-void SaveMenu::onSelect(MenuLayer* menuLayer, int choice) {
-    m_selected = choice;
-    m_oldSaveStrings[choice] = m_saveStrings[choice];
-}
-
-void SaveMenu::confirm() {
-    m_menuLayer->clearSaveFile(m_selected, m_currentPage);
-    std::filesystem::path path = utils::getWadDirectory(utils::AppDirectory::Data);
-    if (!std::filesystem::exists(path)) {
-        std::filesystem::create_directories(path);
-    }
-    SaveSerializer serializer(m_menuLayer->getGame());
-    serializer.serialize(
-        utils::saveFilePath(m_saveStrings[m_selected], m_selected, m_currentPage, load_count));
-    m_selected = -1;
-    m_menuLayer->toggle(false);
-}
-
-void SaveMenu::onOpen() {
-    readSaveStrings(m_saveStrings, m_currentPage);
-}
-
-LoadMenu::LoadMenu(GUIRenderer* renderer, MenuLayer* menuLayer)
-    : Menu(renderer, menuLayer, MenuKind::LoadMenu) {
-    auto fn = [&](MenuLayer* ml, int c) { onSelect(ml, c); };
-
-    menuitems = {{1, "", fn, '1'},
-                 {1, "", fn, '2'},
-                 {1, "", fn, '3'},
-                 {1, "", fn, '4'},
-                 {1, "", fn, '5'},
-                 {1, "", fn, '6'},
-                 {1, "", fn, '7'}, //jff 3/15/98 extend number of slots
-                 {1, "", fn, '8'}};
-    x = 80;
-    y = 34;
-
-    readSaveStrings(m_saveStrings, 0);
-    m_currentPage = 0;
-}
-
-void LoadMenu::onSelect(MenuLayer* menuLayer, int choice) {
-    if (m_saveStrings[choice].empty()) return;
-    menuLayer->getGameSession().loadFromSave(
-        utils::saveFilePath(m_saveStrings[choice], choice, m_currentPage, load_count));
-    menuLayer->toggle(false);
-}
-
-bool LoadMenu::keyCallback(Key key, bool down) {
-    if (!down) return Menu::keyCallback(key, down);
-
     if (m_wantsDelete) {
         if (key == Key::Y) {
             m_menuLayer->clearSaveFile(m_itemOn, m_currentPage);
-            m_saveStrings[m_itemOn].clear();
+            item<MenuTextInput>(m_itemOn)->m_text.clear();
             m_wantsDelete = false;
         } else if (key == Key::N) {
             m_wantsDelete = false;
@@ -356,7 +250,7 @@ bool LoadMenu::keyCallback(Key key, bool down) {
         return false;
     }
 
-    if (key == Key::Delete && !m_saveStrings[m_itemOn].empty()) {
+    if (key == Key::Delete && !item<MenuTextInput>(m_itemOn)->m_text.empty()) {
         m_wantsDelete = true;
         return false;
     }
@@ -377,7 +271,104 @@ bool LoadMenu::keyCallback(Key key, bool down) {
         else if (m_currentPage >= save_page_limit)
             m_currentPage = 0;
 
-        readSaveStrings(m_saveStrings, m_currentPage);
+        readSaveStrings(m_menuItems, 0);
+    }
+
+    if (!m_menuItems[m_itemOn]->keyCallback(key, down, m_itemOn, m_menuLayer)) {
+        return false;
+    }
+
+    return Menu::keyCallback(key, down);
+}
+
+constexpr int VERIFYBOXXORG = 66;
+constexpr int VERIFYBOXYORG = 88;
+
+void SaveMenu::draw() {
+    int i;
+    auto& font = Font::getHudFont();
+
+    // current_save_page = current_page;
+    // current_save_item = itemOn;
+
+    // if (raven)
+    //     return MN_DrawSave();
+
+    //jff 3/15/98 use symbolic load position
+    // CPhipps - patch drawing updated
+    m_renderer->drawTexture(72, LOADGRAPHIC_Y, "M_SAVEG", false, CR_DEFAULT, VPT_STRETCH);
+
+    m_renderer->drawTabs(saves_pages, m_currentPage, 5, 145, font);
+
+    if (m_wantsDelete) {
+        m_renderer->drawTexture(VERIFYBOXXORG, VERIFYBOXYORG, "M_VBOX", false, CR_DEFAULT, VPT_STRETCH);
+
+        if (m_menuLayer->getSkull()) {
+            m_renderer->drawString(VERIFYBOXXORG + 8, VERIFYBOXYORG + 8, CR_DEFAULT, "Delete savegame? (Y or N)", font);
+        }
+    }
+}
+
+void SaveMenu::onOpen() {
+    readSaveStrings(m_menuItems, 0);
+}
+
+LoadMenu::LoadMenu(GUIRenderer* renderer, MenuLayer* menuLayer)
+    : Menu(renderer, menuLayer, MenuKind::LoadMenu) {
+    x = 80;
+    y = 34;
+
+    m_currentPage = 0;
+
+    for (size_t i = 0; i < load_end; i++) {
+        auto item = std::make_unique<MenuTextInput>();
+        item->m_onSelected = [&](int i, std::string str) {
+            if(str.empty()) return;
+            m_menuLayer->getGameSession().loadFromSave(utils::saveFilePath(str, i, m_currentPage, load_count));
+            m_menuLayer->toggle(false);
+        };
+        item->m_interactable = false;
+        m_menuItems.push_back(std::move(item));
+    }
+    readSaveStrings(m_menuItems, 0);
+}
+
+bool LoadMenu::keyCallback(Key key, bool down) {
+    if (!down) return Menu::keyCallback(key, down);
+
+    if (m_wantsDelete) {
+        if (key == Key::Y) {
+            m_menuLayer->clearSaveFile(m_itemOn, m_currentPage);
+            item<MenuTextInput>(m_itemOn)->m_text.clear();
+            m_wantsDelete = false;
+        } else if (key == Key::N) {
+            m_wantsDelete = false;
+        }
+        return false;
+    }
+
+    if (key == Key::Delete && !item<MenuTextInput>(m_itemOn)->m_text.empty()) {
+        m_wantsDelete = true;
+        return false;
+    }
+
+    int diff = 0;
+
+    if (key == Key::Left)
+        diff = -1;
+    else if (key == Key::Right)
+        diff = 1;
+
+    if (diff != 0) {
+        m_menuLayer->getGame()->startVoidSound(m_menuLayer->getGame()->m_sfxMenu);
+
+        m_currentPage += diff;
+        if (m_currentPage < 0)
+            m_currentPage = save_page_limit - 1;
+        else if (m_currentPage >= save_page_limit)
+            m_currentPage = 0;
+
+        readSaveStrings(m_menuItems, 0);
     }
     return Menu::keyCallback(key, down);
 }
@@ -386,10 +377,6 @@ void LoadMenu::draw() {
     auto& font = Font::getHudFont();
 
     m_renderer->drawTexture(72, LOADGRAPHIC_Y, "M_LOADG", false, CR_DEFAULT, VPT_STRETCH);
-    for (size_t i = 0; i < load_end; i++) {
-        drawSaveLoadBorder(m_renderer, x, y + LINEHEIGHT * i);
-        m_renderer->writeText(x, y + LINEHEIGHT * i, m_saveStrings[i], CR_DEFAULT, font);
-    }
 
     m_renderer->drawTabs(saves_pages, m_currentPage, 5, 145, font);
 
@@ -403,5 +390,5 @@ void LoadMenu::draw() {
 }
 
 void LoadMenu::onOpen() {
-    readSaveStrings(m_saveStrings, m_currentPage);
+    readSaveStrings(m_menuItems, 0);
 }
