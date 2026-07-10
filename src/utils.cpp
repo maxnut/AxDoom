@@ -122,14 +122,16 @@ inline std::filesystem::path utils::getAppDirectory(AppDirectory type) {
 
 #ifdef _WIN32
 
-    PWSTR path = nullptr;
+    {
+        PWSTR path = nullptr;
 
-    const KNOWNFOLDERID& folder = (type == AppDirectory::Config) ? FOLDERID_RoamingAppData : FOLDERID_LocalAppData;
+        const KNOWNFOLDERID& folder = (type == AppDirectory::Config) ? FOLDERID_RoamingAppData : FOLDERID_LocalAppData;
 
-    if (SUCCEEDED(SHGetKnownFolderPath(folder, KF_FLAG_DEFAULT, nullptr, &path))) {
-        std::filesystem::path result(path);
-        CoTaskMemFree(path);
-        return result / appName;
+        if (SUCCEEDED(SHGetKnownFolderPath(folder, KF_FLAG_DEFAULT, nullptr, &path))) {
+            std::filesystem::path result(path);
+            CoTaskMemFree(path);
+            return result / appName;
+        }
     }
 
     if (const char* appData = std::getenv(type == AppDirectory::Config ? "APPDATA" : "LOCALAPPDATA")) {
