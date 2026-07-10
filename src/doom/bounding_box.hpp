@@ -20,6 +20,14 @@ public:
         return m_box[idx];
     }
 
+    Fixed operator[](size_t idx) const {
+        return m_box[idx];
+    }
+
+    bool operator==(const BoundingBox& other) const {
+        return m_box == other.m_box;
+    }
+
     void clear() {
         m_box[BOXTOP] = m_box[BOXRIGHT] = INT_MIN;
         m_box[BOXBOTTOM] = m_box[BOXLEFT] = INT_MAX;

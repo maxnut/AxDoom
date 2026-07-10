@@ -51,6 +51,9 @@ public:
     float toFloat() const {
         return (float)m_value * (1.f / 65536.f);
     }
+    double toDouble() const {
+        return (double)m_value * (1.0 / 65536.0);
+    }
 
 public:
     int m_value;

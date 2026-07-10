@@ -103,15 +103,23 @@ int utils::icompare(std::string_view a, std::string_view b) {
         return (ca < cb) ? -1 : 1;
     }
 
-    if (a.size() < b.size())
-        return -1;
-    if (a.size() > b.size())
-        return 1;
+    if (a.size() < b.size()) return -1;
+    if (a.size() > b.size()) return 1;
     return 0;
+}
+
+static bool tryPath(const std::filesystem::path& path) {
+    std::error_code ec;
+    std::filesystem::create_directories(path, ec);
+    if (ec) {
+        return false;
+    }
+    return true;
 }
 
 inline std::filesystem::path utils::getAppDirectory(AppDirectory type) {
     constexpr std::string_view appName = "dsda++";
+
 #ifdef _WIN32
 
     PWSTR path = nullptr;
@@ -137,38 +145,46 @@ inline std::filesystem::path utils::getAppDirectory(AppDirectory type) {
 #else
 
     if (type == AppDirectory::Config) {
-        if (const char* xdg = std::getenv("XDG_CONFIG_HOME"))
-            return std::filesystem::path(xdg) / appName;
+        if (const char* xdg = std::getenv("XDG_CONFIG_HOME")) {
+            auto path = std::filesystem::path(xdg) / appName;
+            if (tryPath(path)) return path;
+        }
     } else {
-        if (const char* xdg = std::getenv("XDG_DATA_HOME"))
-            return std::filesystem::path(xdg) / appName;
+        if (const char* xdg = std::getenv("XDG_DATA_HOME")) {
+            auto path = std::filesystem::path(xdg) / appName;
+            if (tryPath(path)) return path;
+        }
     }
 
     if (const char* home = std::getenv("HOME")) {
-        return std::filesystem::path(home) / (type == AppDirectory::Config ? ".config" : ".local/share") / appName;
+        auto path = std::filesystem::path(home) / (type == AppDirectory::Config ? ".config" : ".local/share") / appName;
+        if (tryPath(path)) return path;
     }
 
 #endif
 
-    return std::filesystem::current_path() / appName;
+    auto path = std::filesystem::current_path() / appName;
+    if (tryPath(path)) return path;
+    throw std::runtime_error("Cannot access any valid path");
 }
 
 std::filesystem::path utils::getWadDirectory(AppDirectory kind) {
     std::filesystem::path ret = getAppDirectory(kind);
     auto& list = WadManager::get()->getWadList();
 
-    for(auto it = list.rbegin(); it != list.rend(); it++) {
+    for (auto it = list.rbegin(); it != list.rend(); it++) {
         wad::Wad* wad = *it;
         std::filesystem::path wadP = wad->getPath();
         ret /= wadP.filename().stem();
     }
 
-    return ret;
+    if (tryPath(ret)) return ret;
+    throw std::runtime_error("Cannot access any valid path");
 }
 
 std::filesystem::path utils::saveFilePath(std::string_view name, int idx, int page, int pageMax) {
     std::filesystem::path path = utils::getWadDirectory(utils::AppDirectory::Data);
-    int id = idx + (page*pageMax);
+    int id = idx + (page * pageMax);
     std::string filename = std::format("{}_{}.dpps", id, name);
     return path / filename;
 }

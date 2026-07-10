@@ -186,10 +186,6 @@ static void readSaveStrings(std::vector<std::unique_ptr<MenuItem>>& items, int p
 
     std::filesystem::path path = utils::getWadDirectory(utils::AppDirectory::Data);
 
-    if (!std::filesystem::exists(path)) {
-        std::filesystem::create_directories(path);
-    }
-
     int start = page * (load_count), end = start + (load_count);
     for (auto& file : std::filesystem::directory_iterator(path)) {
         std::string name = file.path().filename().stem().string();
@@ -220,9 +216,6 @@ SaveMenu::SaveMenu(GUIRenderer* renderer, MenuLayer* menuLayer)
             if (!opt) return;
             m_menuLayer->clearSaveFile(i, m_currentPage);
             std::filesystem::path path = utils::getWadDirectory(utils::AppDirectory::Data);
-            if (!std::filesystem::exists(path)) {
-                std::filesystem::create_directories(path);
-            }
             SaveSerializer serializer(m_menuLayer->getGame());
             serializer.serialize(utils::saveFilePath(opt.value(), i, m_currentPage, load_count));
             m_menuLayer->toggle(false);

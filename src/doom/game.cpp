@@ -22,7 +22,7 @@
 #ifdef _WIN32
 #define stricmp _stricmp
 #else
-#define stricmp stricmp
+#define stricmp strcasecmp
 #endif
 
 namespace doom {
