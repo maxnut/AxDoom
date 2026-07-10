@@ -110,7 +110,7 @@ Mesher::Mesher(const doom::Map& map)
     }
 }
 
-bool pointInsideAABB(const glm::vec4& aabb, const glm::vec2& point) {
+bool pointInsideAABB(const glm::dvec4& aabb, const glm::dvec2& point) {
     return point.x >= aabb.x && point.x <= aabb.z && point.y >= aabb.y && point.y <= aabb.w;
 }
 
@@ -710,9 +710,9 @@ Graph Mesher::buildGraph(uint32_t sectorIdx) {
         {
             const doom::Vertex* a = line->v1;
             const doom::Vertex* b = line->v2;
-            float dx = b->m_x.toFloat() - a->m_x.toFloat();
-            float dy = b->m_y.toFloat() - a->m_y.toFloat();
-            float angle = glm::degrees(atan2f(dy, dx));
+            double dx = b->m_x.toDouble() - a->m_x.toDouble();
+            double dy = b->m_y.toDouble() - a->m_y.toDouble();
+            double angle = glm::degrees(atan2(dy, dx));
             ha.m_angle = angle;
             ha.m_from = a->m_index;
             ha.m_to = b->m_index;
@@ -721,9 +721,9 @@ Graph Mesher::buildGraph(uint32_t sectorIdx) {
         {
             const doom::Vertex* a = line->v2;
             const doom::Vertex* b = line->v1;
-            float dx = b->m_x.toFloat() - a->m_x.toFloat();
-            float dy = b->m_y.toFloat() - a->m_y.toFloat();
-            float angle = glm::degrees(atan2f(dy, dx));
+            double dx = b->m_x.toDouble() - a->m_x.toDouble();
+            double dy = b->m_y.toDouble() - a->m_y.toDouble();
+            double angle = glm::degrees(atan2(dy, dx));
             hb.m_angle = angle;
             hb.m_from = a->m_index;
             hb.m_to = b->m_index;
@@ -784,26 +784,26 @@ std::vector<Shape> Mesher::detectShapes(int sectorIdx) {
         if (invalid)
             continue;
 
-        shape.m_aabb = {std::numeric_limits<float>::max(),
-                        std::numeric_limits<float>::max(),
-                        -std::numeric_limits<float>::max(),
-                        -std::numeric_limits<float>::max()};
-        float area = 0.0f;
+        shape.m_aabb = {std::numeric_limits<double>::max(),
+                        std::numeric_limits<double>::max(),
+                        std::numeric_limits<double>::min(),
+                        std::numeric_limits<double>::min()};
+        double area = 0.0;
 
         for (size_t i = 0; i < shape.m_vertices.size(); ++i) {
             const doom::Vertex& a = m_map.m_vertices[shape.m_vertices[i]];
             const doom::Vertex& b = m_map.m_vertices[shape.m_vertices[(i + 1) % shape.m_vertices.size()]];
 
-            area += a.m_x.toFloat() * b.m_y.toFloat() - b.m_x.toFloat() * a.m_y.toFloat();
+            area += a.m_x.toDouble() * b.m_y.toDouble() - b.m_x.toDouble() * a.m_y.toDouble();
 
-            shape.m_aabb.x = glm::min(shape.m_aabb.x, a.m_x.toFloat());
-            shape.m_aabb.y = glm::min(shape.m_aabb.y, a.m_y.toFloat());
+            shape.m_aabb.x = glm::min(shape.m_aabb.x, a.m_x.toDouble());
+            shape.m_aabb.y = glm::min(shape.m_aabb.y, a.m_y.toDouble());
 
-            shape.m_aabb.z = glm::max(shape.m_aabb.z, a.m_x.toFloat());
-            shape.m_aabb.w = glm::max(shape.m_aabb.w, a.m_y.toFloat());
+            shape.m_aabb.z = glm::max(shape.m_aabb.z, a.m_x.toDouble());
+            shape.m_aabb.w = glm::max(shape.m_aabb.w, a.m_y.toDouble());
         }
 
-        area *= 0.5f;
+        area *= 0.5;
         shape.m_area = area;
         shape.m_sectorIdx = sectorIdx;
 
@@ -913,24 +913,24 @@ bool Shape::contains(const Shape& other, const doom::Map& map) const {
 
     for (uint16_t vertex : other.m_vertices) {
         const doom::Vertex& vert = map.m_vertices[vertex];
-        if (!containsPoint({vert.m_x.toFloat(), vert.m_y.toFloat()}, map))
+        if (!containsPoint({vert.m_x.toDouble(), vert.m_y.toDouble()}, map))
             return false;
     }
     return true;
 }
 
-bool Shape::containsPoint(const glm::vec2& point, const doom::Map& map) const {
-    constexpr float EPS = 1e-6f;
+bool Shape::containsPoint(const glm::dvec2& point, const doom::Map& map) const {
+    constexpr double EPS = 1e-6f;
 
-    auto pointOnSegment = [&](float px, float py, float x0, float y0, float x1, float y1) -> bool {
-        float dx = x1 - x0;
-        float dy = y1 - y0;
+    auto pointOnSegment = [&](double px, double py, double x0, double y0, double x1, double y1) -> bool {
+        double dx = x1 - x0;
+        double dy = y1 - y0;
 
-        float cross = (px - x0) * dy - (py - y0) * dx;
+        double cross = (px - x0) * dy - (py - y0) * dx;
         if (std::abs(cross) > EPS)
             return false;
 
-        float dot = (px - x0) * (px - x1) + (py - y0) * (py - y1);
+        double dot = (px - x0) * (px - x1) + (py - y0) * (py - y1);
 
         return dot <= EPS;
     };
@@ -943,13 +943,13 @@ bool Shape::containsPoint(const glm::vec2& point, const doom::Map& map) const {
         const doom::Vertex& va = map.m_vertices[m_vertices[j]];
         const doom::Vertex& vb = map.m_vertices[m_vertices[i]];
 
-        float x0 = va.m_x.toFloat();
-        float y0 = va.m_y.toFloat();
-        float x1 = vb.m_x.toFloat();
-        float y1 = vb.m_y.toFloat();
+        double x0 = va.m_x.toDouble();
+        double y0 = va.m_y.toDouble();
+        double x1 = vb.m_x.toDouble();
+        double y1 = vb.m_y.toDouble();
 
-        float px = point.x;
-        float py = point.y;
+        double px = point.x;
+        double py = point.y;
 
         
         if (pointOnSegment(px, py, x0, y0, x1, y1))

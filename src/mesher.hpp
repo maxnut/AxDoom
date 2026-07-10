@@ -53,19 +53,19 @@ struct Shape {
     }
 
     bool contains(const Shape& other, const doom::Map& map) const;
-    bool containsPoint(const glm::vec2& point, const doom::Map& map) const;
+    bool containsPoint(const glm::dvec2& point, const doom::Map& map) const;
 
-    float aabbLeft() const { return m_aabb.x; }
-    float aabbRight() const { return m_aabb.z; }
-    float aabbBottom() const { return m_aabb.y; }
-    float aabbTop() const { return m_aabb.w; }
+    double aabbLeft() const { return m_aabb.x; }
+    double aabbRight() const { return m_aabb.z; }
+    double aabbBottom() const { return m_aabb.y; }
+    double aabbTop() const { return m_aabb.w; }
 
     std::vector<DoomVertex> getVertices(const doom::Map& map) const;
 
     std::vector<uint32_t> m_vertices;
-    glm::vec4 m_aabb{0.f};
+    glm::dvec4 m_aabb{0};
     Kind m_kind = Kind::Shape;
-    float m_area = 0.f;
+    double m_area = 0;
     uint32_t m_sectorIdx = 0;
 };
 
@@ -118,7 +118,7 @@ struct GroundResult {
 struct HalfEdge {
     uint32_t m_from, m_to;
     size_t m_twin = -1, m_next = -1;
-    float m_angle;
+    double m_angle;
     const doom::Linedef* m_linedef = nullptr;
     bool m_visited = false;
 };
