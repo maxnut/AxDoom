@@ -20,7 +20,6 @@
 #include <format>
 #include <stdlib.h>
 #include <string.h>
-#include <strings.h>
 #include <ctype.h>
 #include <assert.h>
 #include "umapinfo.hpp"
@@ -28,7 +27,12 @@
 #include "doom/game.hpp"
 #include "wad_manager.hpp"
 
+#ifdef _WIN32
+#define stricmp _stricmp
+#else
+#include <strings.h>
 #define stricmp strcasecmp
+#endif
 
 namespace doom {
 

@@ -237,7 +237,7 @@ void MenuLayer::clearSaveFile(int idx, int page) {
         if (it == std::string::npos) continue;
         std::string_view num = sv.substr(0, it);
         int index;
-        auto res = std::from_chars(num.begin(), num.end(), index);
+        auto res = std::from_chars(num.data(), num.data() + num.size(), index);
         if (res.ec != std::errc()) continue;
 
         if (index == search) {

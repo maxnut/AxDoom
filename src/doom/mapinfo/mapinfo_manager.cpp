@@ -11,9 +11,12 @@
 #include <cctype>
 #include <charconv>
 #include <format>
-#include <fstream>
-#include <iostream>
 
+#ifdef _WIN32
+#define stricmp _stricmp
+#else
+#define stricmp strcasecmp
+#endif
 namespace doom {
 
 void MapInfoManager::updateMapInfo() {
@@ -66,7 +69,7 @@ MapEntry* MapInfoManager::getUMapEntry(int episode, int map) {
     snprintf(lumpname, sizeof(lumpname), "%s", mapName.c_str());
 
     for (auto& map : m_uMaps)
-        if (!strcasecmp(lumpname, map.mapname))
+        if (!stricmp(lumpname, map.mapname))
             return &map;
 
     return nullptr;
@@ -314,11 +317,11 @@ wad::Map* MapInfoManager::legacyNameToMap(std::string_view name) {
 
         int episode, map;
         name.remove_prefix(1);
-        auto res = std::from_chars(name.begin(), name.end(), episode);
+        auto res = std::from_chars(name.data(), name.data() + name.size(), episode);
         if (res.ec != std::errc())
             return nullptr;
         name.remove_prefix(2);
-        res = std::from_chars(name.begin(), name.end(), map);
+        res = std::from_chars(name.data(), name.data() + name.size(), map);
         if (res.ec != std::errc())
             return nullptr;
 
@@ -330,7 +333,7 @@ wad::Map* MapInfoManager::legacyNameToMap(std::string_view name) {
 
     int map;
     name.remove_prefix(3);
-    auto res = std::from_chars(name.begin(), name.end(), map);
+    auto res = std::from_chars(name.data(), name.data() + name.size(), map);
     if (res.ec != std::errc())
         return nullptr;
 
@@ -490,12 +493,12 @@ wad::Map* MapInfoManager::doomPrevMap() {
         return nullptr;
 
     for (auto& map : m_doomMapInfo.m_maps)
-        if (map.secret_next.map && !strcasecmp(map.secret_next.map, m_doomCurrentMap->lump_name)) {
+        if (map.secret_next.map && !stricmp(map.secret_next.map, m_doomCurrentMap->lump_name)) {
             return WadManager::get()->getMap(1, map.level_num);
         }
 
     for (auto& map : m_doomMapInfo.m_maps)
-        if (map.next.map && !strcasecmp(map.next.map, m_doomCurrentMap->lump_name)) {
+        if (map.next.map && !stricmp(map.next.map, m_doomCurrentMap->lump_name)) {
             return WadManager::get()->getMap(1, map.level_num);
         }
 
@@ -507,11 +510,11 @@ wad::Map* MapInfoManager::uPrevMap() {
         return nullptr;
 
     for (auto& map : m_uMaps)
-        if (map.nextsecret[0] && !strcasecmp(map.nextsecret, m_uCurrentMap->mapname))
+        if (map.nextsecret[0] && !stricmp(map.nextsecret, m_uCurrentMap->mapname))
             return nameToMap(map.mapname);
 
     for (auto& map : m_uMaps)
-        if (map.nextmap[0] && !strcasecmp(map.nextmap, m_uCurrentMap->mapname))
+        if (map.nextmap[0] && !stricmp(map.nextmap, m_uCurrentMap->mapname))
             return nameToMap(map.mapname);
 
     return nameToMap(m_uCurrentMap->mapname);

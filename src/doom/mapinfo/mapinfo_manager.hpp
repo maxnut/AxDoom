@@ -4,6 +4,8 @@
 #include "doom/mapinfo/doom/parser.hpp"
 #include "doom/mapinfo/u/umapinfo.hpp"
 
+#include <string_view>
+
 namespace wad {
 class Map;
 }

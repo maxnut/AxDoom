@@ -199,7 +199,7 @@ static void readSaveStrings(std::vector<std::unique_ptr<MenuItem>>& items, int p
         std::string_view num = sv.substr(0, it);
         sv.remove_prefix(it + 1);
         int index;
-        auto res = std::from_chars(num.begin(), num.end(), index);
+        auto res = std::from_chars(num.data(), num.data() + num.size(), index);
         if (res.ec != std::errc()) continue;
         if (index < start || index > end) continue;
 

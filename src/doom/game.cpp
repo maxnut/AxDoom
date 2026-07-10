@@ -19,6 +19,12 @@
 #include <GLFW/glfw3.h>
 #include <variant>
 
+#ifdef _WIN32
+#define stricmp _stricmp
+#else
+#define stricmp stricmp
+#endif
+
 namespace doom {
 
 void Game::tick() {
@@ -2492,23 +2498,23 @@ void Game::initSkills(std::span<SkillInfo> original) {
 
     for (size_t j = 0; j < dmi.m_skills.size(); j++) {
         auto& skill = dmi.m_skills[j];
-        if (!strcasecmp(skill.unique_id, "baby")) {
+        if (!stricmp(skill.unique_id, "baby")) {
             m_mapInfoManager.copySkillInfo(0, skill);
             --i;
             --numSkills;
-        } else if (!strcasecmp(skill.unique_id, "easy")) {
+        } else if (!stricmp(skill.unique_id, "easy")) {
             m_mapInfoManager.copySkillInfo(1, skill);
             --i;
             --numSkills;
-        } else if (!strcasecmp(skill.unique_id, "normal")) {
+        } else if (!stricmp(skill.unique_id, "normal")) {
             m_mapInfoManager.copySkillInfo(2, skill);
             --i;
             --numSkills;
-        } else if (!strcasecmp(skill.unique_id, "hard")) {
+        } else if (!stricmp(skill.unique_id, "hard")) {
             m_mapInfoManager.copySkillInfo(3, skill);
             --i;
             --numSkills;
-        } else if (!strcasecmp(skill.unique_id, "nightmare")) {
+        } else if (!stricmp(skill.unique_id, "nightmare")) {
             m_mapInfoManager.copySkillInfo(4, skill);
             --i;
             --numSkills;

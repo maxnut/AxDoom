@@ -530,7 +530,7 @@ void DehManager::procThing(std::istream& stream, std::string_view line) {
     line.remove_prefix(5);
     line = trimLeft(line);
     int index;
-    auto fcres = std::from_chars(line.begin(), line.end(), index);
+    auto fcres = std::from_chars(line.data(), line.data() + line.size(), index);
     int internalIndex = translateMobjIndex(index) - 1;
 
     DehMobjInfo info = getDehMobjInfo(internalIndex);
@@ -670,7 +670,7 @@ int DehManager::getData(std::string_view in,
         }
         t = trimLeft(t);
 
-        auto fcres = std::from_chars(t.begin(), t.end(), val);
+        auto fcres = std::from_chars(t.data(), t.data() + t.size(), val);
         if (fcres.ec != std::errc{}) {
             val = 0;
             ret = 2;
@@ -938,7 +938,7 @@ void DehManager::procFrame(std::istream& stream, std::string_view line) {
     line.remove_prefix(5);
     line = trimLeft(line);
     int index;
-    auto fcres = std::from_chars(line.begin(), line.end(), index);
+    auto fcres = std::from_chars(line.data(), line.data() + line.size(), index);
 
     DehState state = getDehState(index);
 
@@ -1043,7 +1043,7 @@ void DehManager::procPointer(std::istream& stream, std::string_view line) {
     line.remove_prefix(7);
     line = trimLeft(line);
     int index;
-    auto fcres = std::from_chars(line.begin(), line.end(), index);
+    auto fcres = std::from_chars(line.data(), line.data() + line.size(), index);
     int internalIndex = translateMobjIndex(index) - 1;
 
     DehState state = getDehState(internalIndex);
@@ -1077,7 +1077,7 @@ void DehManager::procSounds(std::istream& stream, std::string_view line) {
     line.remove_prefix(6);
     line = trimLeft(line);
     int index;
-    auto fcres = std::from_chars(line.begin(), line.end(), index);
+    auto fcres = std::from_chars(line.data(), line.data() + line.size(), index);
 
     SfxInfo& sfx = m_game->m_sfx[index];
 
@@ -1123,7 +1123,7 @@ void DehManager::procAmmo(std::istream& stream, std::string_view line) {
     line.remove_prefix(4);
     line = trimLeft(line);
     int index;
-    auto fcres = std::from_chars(line.begin(), line.end(), index);
+    auto fcres = std::from_chars(line.data(), line.data() + line.size(), index);
 
     std::string lineStr;
     while (std::getline(stream, lineStr) && lineStr[0] && lineStr[0] != ' ') {
@@ -1153,7 +1153,7 @@ void DehManager::procWeapon(std::istream& stream, std::string_view line) {
     line.remove_prefix(6);
     line = trimLeft(line);
     int index;
-    auto fcres = std::from_chars(line.begin(), line.end(), index);
+    auto fcres = std::from_chars(line.data(), line.data() + line.size(), index);
 
     auto& info = m_game->m_weaponInfo[index];
 
@@ -1226,7 +1226,7 @@ void DehManager::procWeapon(std::istream& stream, std::string_view line) {
 void DehManager::procSprite(std::istream& stream, std::string_view line) {
     line.remove_prefix(6);
     int index;
-    auto fcres = std::from_chars(line.begin(), line.end(), index);
+    auto fcres = std::from_chars(line.data(), line.data() + line.size(), index);
 
     std::string lineStr;
     while (std::getline(stream, lineStr) && lineStr[0] && lineStr[0] != ' ') {
@@ -1323,9 +1323,9 @@ void DehManager::procText(std::istream& stream, std::string_view line) {
     line.remove_prefix(6);
     line = trimLeft(line);
     int fromlen, tolen;
-    auto fcres = std::from_chars(line.begin(), line.end(), fromlen);
+    auto fcres = std::from_chars(line.data(), line.data() + line.size(), fromlen);
     line.remove_prefix(line.length() - std::strlen(fcres.ptr));
-    fcres = std::from_chars(line.begin(), line.end(), tolen);
+    fcres = std::from_chars(line.data(), line.data() + line.size(), tolen);
 
     std::string inbuffer;
     inbuffer.reserve(fromlen + tolen);
@@ -1637,7 +1637,7 @@ int DehManager::getOriginalSpriteIndex(std::string_view key) {
     }
 
     int res;
-    std::from_chars(key.begin(), key.end(), res);
+    std::from_chars(key.data(), key.data() + key.size(), res);
 
     if (res >= m_game->m_spritenames.size()) {
         m_game->m_spritenames.resize(res + 1);
@@ -1666,7 +1666,7 @@ int DehManager::getOriginalSfxIndex(std::string_view key) {
     }
 
     int res;
-    std::from_chars(key.begin(), key.end(), res);
+    std::from_chars(key.data(), key.data() + key.size(), res);
 
     if (res >= m_game->m_sfx.size()) {
         m_game->m_sfx.resize(res + 1);

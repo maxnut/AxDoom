@@ -15,13 +15,19 @@
 //	DSDA MAPINFO Doom Parser
 //
 
+#include "parser.hpp"
+#include "doom/game.hpp"
+#include "wad_manager.hpp"
+
 #include <cstring>
 #include <cstdio>
 #include <string>
 
-#include "parser.hpp"
-#include "doom/game.hpp"
-#include "wad_manager.hpp"
+#ifdef _WIN32
+#define stricmp _stricmp
+#else
+#define stricmp strcasecmp
+#endif
 
 namespace doom {
 
@@ -567,8 +573,6 @@ static const char* const action_names[] = {
     /* 283 */ "Polyobj_StopSound",
 
     NULL};
-
-#define stricmp strcasecmp
 
 int MapInfoParser::actorNameToType(const char* name) {
     for (int i = 0; actor_names[i]; ++i) {
