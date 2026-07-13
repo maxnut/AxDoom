@@ -95,15 +95,12 @@ Mesher::Mesher(const doom::Map& map)
         }
 
         int type = line.special;
-        if (type == 0)
-            continue;
+        if (type == 0) continue;
         short tag = line.special_args[0];
         bool isGenDoor = !(type < doom::GenLockedBase || type >= doom::GenCeilingBase);
         if (s_moving.contains(type) || (type >= doom::GenCrusherBase) || (isGenDoor && tag != 0)) {
-            if (!tags.contains(tag))
-                continue;
-            for (auto& sec : tags.at(tag))
-                m_movingSectors.insert(sec);
+            if (!tags.contains(tag)) continue;
+            for (auto& sec : tags.at(tag)) m_movingSectors.insert(sec);
         } else if (line.sidenum[1] != -1 && (s_manualDoors.contains(type) || isGenDoor)) {
             m_movingSectors.insert(map.m_sidedefs.at(line.sidenum[1]).sector->m_sectorIndex);
         }
@@ -120,8 +117,7 @@ OptimizedWalls Mesher::generateWalls(std::vector<SidedefData>& sidedefData) {
     for (const doom::Linedef& linedef : m_map.m_linedefs) {
         auto vec = wallsFromLinedef(linedef, sidedefData);
 
-        for (const auto& mesh : vec)
-            meshes.push_back(mesh);
+        for (const auto& mesh : vec) meshes.push_back(mesh);
     }
 
     return optimizeWalls(meshes);
@@ -177,7 +173,8 @@ WallResult Mesher::wallFromHeight(float floorHeight,
             followFloor();
     } else if (type == WallType::LOWER) {
         if (unpegged) {
-            float sectorHeight = lowerUnpeggedSector->ceilingheight.toFloat() - lowerUnpeggedSector->floorheight.toFloat();
+            float sectorHeight =
+                lowerUnpeggedSector->ceilingheight.toFloat() - lowerUnpeggedSector->floorheight.toFloat();
             y1 = texRes.y + sectorHeight;
             y2 = texRes.y - height + sectorHeight;
         } else
@@ -251,8 +248,7 @@ std::vector<WallResult> Mesher::wallsFromLinedef(const doom::Linedef& linedef, s
     const bool upperUnpegged = linedef.flags & 0x0008;
     const bool lowerUnpegged = linedef.flags & 0x0010;
 
-    if (!frontSide)
-        return {};
+    if (!frontSide) return {};
 
     if (!backSide) {
         if (frontSide->midtexture.m_texture) {
@@ -283,20 +279,37 @@ std::vector<WallResult> Mesher::wallsFromLinedef(const doom::Linedef& linedef, s
 
     std::vector<WallResult> meshes;
 
-    std::shared_ptr<Texture> texture = frontSide->toptexture.m_texture;
-    bool sky = false;
-    bool invert = frontHeightSector->ceilingheight < backHeightSector->ceilingheight;
-    if (!invert && backSector && utils::isSky(backSector->ceilingpic.m_name)) {
-        auto l = utils::tryGetSkyLine(m_map, backSector, backSector->ceilingpic.m_name);
+    std::shared_ptr<Texture> texture;
+    bool sky;
+    bool invert;
+
+    auto applySky = [&](const doom::Sector* skySector, const doom::Sidedef* target, bool floor) {
+        auto l = utils::tryGetSkyLine(m_map, skySector, (floor ? skySector->floorpic : skySector->ceilingpic).m_name);
         texture = l.m_texture;
-        sidedefData[frontSide->m_index].m_topTexture = l.m_textureTableIndex;
+        sidedefData[target->m_index].m_topTexture = l.m_textureTableIndex;
         sky = true;
-    } else if (invert && frontSector && utils::isSky(frontSector->ceilingpic.m_name)) {
-        auto l = utils::tryGetSkyLine(m_map, frontSector, frontSector->ceilingpic.m_name);
-        texture = l.m_texture;
-        sidedefData[frontSide->m_index].m_topTexture = l.m_textureTableIndex;
-        sky = true;
-    }
+    };
+
+    auto getSky = [&](const doom::Sector* regular, const doom::Sector* inverted, const doom::Sidedef* target, bool floor) {
+        if (!texture) {
+            if (regular && utils::isSky((floor ? regular->floorpic : regular->ceilingpic).m_name)) {
+                applySky(regular, target, floor);
+            } else if (inverted && utils::isSky((floor ? inverted->floorpic : inverted->ceilingpic).m_name)) {
+                applySky(inverted, target, floor);
+            }
+        } else {
+            if (!invert && regular && utils::isSky((floor ? regular->floorpic : regular->ceilingpic).m_name)) {
+                applySky(regular, target, floor);
+            } else if (invert && inverted && utils::isSky((floor ? inverted->floorpic : inverted->ceilingpic).m_name)) {
+                applySky(inverted, target, floor);
+            }
+        }
+    };
+
+    texture = frontSide->toptexture.m_texture;
+    sky = false;
+    invert = frontHeightSector->ceilingheight < backHeightSector->ceilingheight;
+    getSky(frontSector, backSector, frontSide, false);
     if (texture) {
         glm::vec2 texOffset = {frontSide->textureoffset.toFloat(), frontSide->rowoffset.toFloat()};
 
@@ -329,17 +342,7 @@ std::vector<WallResult> Mesher::wallsFromLinedef(const doom::Linedef& linedef, s
     texture = backSide->toptexture.m_texture;
     sky = false;
     invert = frontHeightSector->ceilingheight > backHeightSector->ceilingheight;
-    if (!invert && frontSector && utils::isSky(frontSector->ceilingpic.m_name)) {
-        auto l = utils::tryGetSkyLine(m_map, frontSector, frontSector->ceilingpic.m_name);
-        texture = l.m_texture;
-        sidedefData[backSide->m_index].m_topTexture = l.m_textureTableIndex;
-        sky = true;
-    } else if (invert && backSector && utils::isSky(backSector->ceilingpic.m_name)) {
-        auto l = utils::tryGetSkyLine(m_map, backSector, backSector->ceilingpic.m_name);
-        texture = l.m_texture;
-        sidedefData[backSide->m_index].m_topTexture = l.m_textureTableIndex;
-        sky = true;
-    }
+    getSky(backSector, frontSector, backSide, false);
     if (texture) {
         glm::vec2 texOffset = {backSide->textureoffset.toFloat(), backSide->rowoffset.toFloat()};
 
@@ -372,17 +375,7 @@ std::vector<WallResult> Mesher::wallsFromLinedef(const doom::Linedef& linedef, s
     texture = frontSide->bottomtexture.m_texture;
     sky = false;
     invert = frontHeightSector->floorheight > backHeightSector->floorheight;
-    if (!invert && backSector && utils::isSky(backSector->floorpic.m_name)) {
-        auto l = utils::tryGetSkyLine(m_map, backSector, backSector->floorpic.m_name);
-        texture = l.m_texture;
-        sidedefData[frontSide->m_index].m_bottomTexture = l.m_textureTableIndex;
-        sky = true;
-    } else if (invert && frontSector && utils::isSky(frontSector->floorpic.m_name)) {
-        auto l = utils::tryGetSkyLine(m_map, frontSector, frontSector->floorpic.m_name);
-        texture = l.m_texture;
-        sidedefData[frontSide->m_index].m_bottomTexture = l.m_textureTableIndex;
-        sky = true;
-    }
+    getSky(frontSector, backSector, frontSide, true);
     if (texture) {
         glm::vec2 texOffset = {frontSide->textureoffset.toFloat(), frontSide->rowoffset.toFloat()};
 
@@ -416,17 +409,7 @@ std::vector<WallResult> Mesher::wallsFromLinedef(const doom::Linedef& linedef, s
     texture = backSide->bottomtexture.m_texture;
     sky = false;
     invert = frontHeightSector->floorheight < backHeightSector->floorheight;
-    if (!invert && frontSector && utils::isSky(frontSector->floorpic.m_name)) {
-        auto l = utils::tryGetSkyLine(m_map, frontSector, frontSector->floorpic.m_name);
-        texture = l.m_texture;
-        sidedefData[backSide->m_index].m_bottomTexture = l.m_textureTableIndex;
-        sky = true;
-    } else if (invert && backSector && utils::isSky(backSector->floorpic.m_name)) {
-        auto l = utils::tryGetSkyLine(m_map, backSector, backSector->floorpic.m_name);
-        texture = l.m_texture;
-        sidedefData[backSide->m_index].m_bottomTexture = l.m_textureTableIndex;
-        sky = true;
-    }
+    getSky(backSector, frontSector, backSide, true);
     if (texture) {
         glm::vec2 texOffset = {backSide->textureoffset.toFloat(), backSide->rowoffset.toFloat()}; //check this for bugs
 
@@ -578,8 +561,7 @@ OptimizedWalls Mesher::optimizeWalls(std::vector<WallResult> meshes) {
 
     for (auto& pair : materialMeshes) {
         auto& vec = pair.second;
-        if (vec.empty())
-            continue;
+        if (vec.empty()) continue;
 
         WallResult res;
         std::shared_ptr<DoomMesh> mesh = std::make_shared<DoomMesh>(vec.front().m_mesh->getKind());
@@ -754,8 +736,7 @@ std::vector<Shape> Mesher::detectShapes(int sectorIdx) {
         uint16_t vertex = he.m_to;
         auto& outgoing = graph.m_mapping[vertex];
         for (size_t i = 0; i < outgoing.size(); i++) {
-            if (outgoing[i] != he.m_twin)
-                continue;
+            if (outgoing[i] != he.m_twin) continue;
             he.m_next = outgoing[(i + 1) % outgoing.size()];
             break;
         }
@@ -764,8 +745,7 @@ std::vector<Shape> Mesher::detectShapes(int sectorIdx) {
     std::unordered_set<Shape> set;
 
     for (auto& he : graph.m_list) {
-        if (he.m_visited)
-            continue;
+        if (he.m_visited) continue;
         Shape shape;
         HalfEdge* current = &he;
 
@@ -781,8 +761,7 @@ std::vector<Shape> Mesher::detectShapes(int sectorIdx) {
             }
         } while (current != &he);
 
-        if (invalid)
-            continue;
+        if (invalid) continue;
 
         shape.m_aabb = {std::numeric_limits<double>::max(),
                         std::numeric_limits<double>::max(),
@@ -839,10 +818,8 @@ std::vector<std::shared_ptr<ShapeTreeNode>> Mesher::buildTrees(std::vector<Shape
         for (int64_t j = i - 1; j >= 0; j--) {
             auto& shape2 = shapes[j];
             auto nodeShape2 = map[&shape2];
-            if (nodeShape2->m_parent)
-                continue;
-            if (!shape1.contains(shape2, m_map))
-                continue;
+            if (nodeShape2->m_parent) continue;
+            if (!shape1.contains(shape2, m_map)) continue;
             auto nodeShape1 = map[&shape1];
 
             nodeShape1->m_children.push_back(nodeShape2);
@@ -852,8 +829,7 @@ std::vector<std::shared_ptr<ShapeTreeNode>> Mesher::buildTrees(std::vector<Shape
 
     std::vector<std::shared_ptr<ShapeTreeNode>> roots;
     for (auto& pair : map) {
-        if (pair.second->m_parent != nullptr)
-            continue;
+        if (pair.second->m_parent != nullptr) continue;
         roots.push_back(pair.second);
     }
 
@@ -901,8 +877,7 @@ void Mesher::buildShapesWithHoles(std::shared_ptr<ShapeTreeNode>& tree,
 }
 
 bool Shape::contains(const Shape& other, const doom::Map& map) const {
-    if (std::abs(other.m_area) > std::abs(m_area))
-        return false;
+    if (std::abs(other.m_area) > std::abs(m_area)) return false;
 
     if (!pointInsideAABB(m_aabb, {other.aabbLeft(), other.aabbBottom()}) ||
         !pointInsideAABB(m_aabb, {other.aabbLeft(), other.aabbTop()}) ||
@@ -913,8 +888,7 @@ bool Shape::contains(const Shape& other, const doom::Map& map) const {
 
     for (uint16_t vertex : other.m_vertices) {
         const doom::Vertex& vert = map.m_vertices[vertex];
-        if (!containsPoint({vert.m_x.toDouble(), vert.m_y.toDouble()}, map))
-            return false;
+        if (!containsPoint({vert.m_x.toDouble(), vert.m_y.toDouble()}, map)) return false;
     }
     return true;
 }
@@ -927,8 +901,7 @@ bool Shape::containsPoint(const glm::dvec2& point, const doom::Map& map) const {
         double dy = y1 - y0;
 
         double cross = (px - x0) * dy - (py - y0) * dx;
-        if (std::abs(cross) > EPS)
-            return false;
+        if (std::abs(cross) > EPS) return false;
 
         double dot = (px - x0) * (px - x1) + (py - y0) * (py - y1);
 
@@ -952,14 +925,12 @@ bool Shape::containsPoint(const glm::dvec2& point, const doom::Map& map) const {
         double py = point.y;
 
         
-        if (pointOnSegment(px, py, x0, y0, x1, y1))
-            return true;
+        if (pointOnSegment(px, py, x0, y0, x1, y1)) return true;
 
         
         bool intersects = ((y0 > py) != (y1 > py)) && (px < (x1 - x0) * (py - y0) / (y1 - y0) + x0);
 
-        if (intersects)
-            inside = !inside;
+        if (intersects) inside = !inside;
     }
 
     return inside;
@@ -984,8 +955,7 @@ std::shared_ptr<DoomMesh> Mesher::triangulateShape(const Shape* shape, const std
     }
 
     std::vector<uint32_t> indices = mapbox::earcut<uint32_t>(polygon);
-    if (indices.empty())
-        return nullptr;
+    if (indices.empty()) return nullptr;
     std::reverse(indices.begin(), indices.end());
 
     std::shared_ptr<DoomMesh> mesh = std::make_shared<DoomMesh>(DoomMesh::Kind::Floor);
@@ -995,8 +965,7 @@ std::shared_ptr<DoomMesh> Mesher::triangulateShape(const Shape* shape, const std
         mesh->getVertices().insert(mesh->getVertices().end(), poly.begin(), poly.end());
     }
 
-    for (DoomVertex& vert : mesh->getVertices())
-        vert.m_texCoord = {vert.m_position.x, vert.m_position.z};
+    for (DoomVertex& vert : mesh->getVertices()) vert.m_texCoord = {vert.m_position.x, vert.m_position.z};
 
     return mesh;
 }
@@ -1022,8 +991,7 @@ void Mesher::determineUselessShapes(std::vector<Shape>& shapes, Graph& graph, ui
         const doom::Linedef* culprit = nullptr;
         for (size_t idx : graph.m_mapping.at(from)) {
             const HalfEdge& edge = graph.m_list[idx];
-            if (edge.m_to != to)
-                continue;
+            if (edge.m_to != to) continue;
             culprit = edge.m_linedef;
             break;
         }
@@ -1045,12 +1013,10 @@ void Mesher::determineUselessShapes(std::vector<Shape>& shapes, Graph& graph, ui
 
     for (size_t i = 1; i < shapes.size(); i++) {
         auto& shape1 = shapes[i];
-        if (shape1.m_kind != Shape::Kind::Shape)
-            continue;
+        if (shape1.m_kind != Shape::Kind::Shape) continue;
         for (int64_t j = i - 1; j >= 0; j--) {
             auto& shape2 = shapes[j];
-            if (shape2.m_kind != Shape::Kind::Shape || !shape1.sharesAnyVertices(shape2))
-                continue;
+            if (shape2.m_kind != Shape::Kind::Shape || !shape1.sharesAnyVertices(shape2)) continue;
             shape2.m_kind = Shape::Kind::Useless;
         }
     }
