@@ -3,6 +3,9 @@
 #include "app.hpp"
 #include "cxxopts.hpp"
 #include "game_session.hpp"
+#include "stretch.hpp"
+#include "text_color.hpp"
+#include "utils.hpp"
 #include <filesystem>
 #include <iostream>
 #include <optional>
@@ -95,6 +98,8 @@ int main(int argc, char** argv) {
         wm->loadPWAD(pwad);
     }
 
+    Settings::loadSettings(utils::getAppDirectory(utils::AppDirectory::Config) / "settings.json");
+
     App::setup(GraphicsAPI::Vulkan);
     App* app = App::get();
     app->setVsyncMode(VsyncMode::Disabled);
@@ -104,6 +109,13 @@ int main(int argc, char** argv) {
     cmd->open();
     GameSession gameSession(args);
     Font::init(gameSession.getGame());
+    TextColor::loadTextColor();
+    doom::dsda_EvaluatePatchScale();
+    doom::dsda_SetupStretchParams();
+    App::get()->getRenderer()->addResizeCallback([](glm::vec2 size) {
+        doom::dsda_EvaluatePatchScale();
+        doom::dsda_SetupStretchParams();
+    });
     app->addLayer(std::make_unique<DoomLayer>(gameSession));
     app->addLayer(std::make_unique<MenuLayer>(gameSession));
     cmd->commitBarriers();
@@ -112,6 +124,8 @@ int main(int argc, char** argv) {
     app->getDeviceManager()->getDevice()->runGarbageCollection();
 
     app->run();
+
+    Settings::saveSettings(utils::getAppDirectory(utils::AppDirectory::Config) / "settings.json");
 
     return 0;
 }

@@ -94,11 +94,12 @@ void DoomSceneRenderer::resize(const glm::vec2& size) {
     m_set = deviceManager->getDevice()->createBindingSet(setDesc, m_gPipeline->getDesc().bindingLayouts.at(0));
 }
 
-void DoomSceneRenderer::draw(Camera& camera) {
+void DoomSceneRenderer::draw(Camera& camera, bool paused) {
     nvrhi::ICommandList* cmd = App::get()->getDeviceManager()->getCommandList();
 
     m_renderContext.m_camera = camera;
     m_renderContext.m_cmd = cmd;
+    m_renderContext.m_paused = paused;
 
     SceneConstants con;
     con.m_view = camera.m_view;
@@ -116,9 +117,11 @@ void DoomSceneRenderer::draw(Camera& camera) {
     state.pipeline = m_gPipeline;
     state.bindings = {m_set};
 
-    auto fb = App::get()->getRenderer()->getFramebuffer();
-    nvrhi::utils::ClearColorAttachment(cmd, fb, 0, nvrhi::Color(0, 0, 0, 1));
-    state.viewport.addViewportAndScissorRect(fb->getFramebufferInfo().getViewport());
+    Renderer* r = App::get()->getRenderer();
+    auto fb = r->getFramebuffer();
+
+    state.viewport.addViewport(fb->getFramebufferInfo().getViewport());
+    state.viewport.addScissorRect({0, (int)fb->getFramebufferInfo().width, 0, r->getViewHeight()});
     state.framebuffer = fb;
     utils::drawFullScreenQuad(cmd, state);
 }

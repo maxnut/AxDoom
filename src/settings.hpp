@@ -1,6 +1,5 @@
 #pragma once
 
-#include "ankerl/unordered_dense.h"
 #include "engine/core/input.hpp"
 
 #include <filesystem>
@@ -32,41 +31,33 @@ enum class Keybind {
     Count
 };
 
-class Settings {
-public:
-    std::variant<std::monostate, Key, MouseButton> getKeyFor(Keybind keybind) const { return m_keybinds[(size_t)keybind]; }
-    void setKeyFor(Keybind keybind, std::variant<std::monostate, Key, MouseButton> key) { m_keybinds[(size_t)keybind] = key; }
-    const std::array<std::variant<std::monostate, Key, MouseButton>, (size_t)Keybind::Count>& getKeybinds() const { return m_keybinds; }
+namespace Settings {
+    nlohmann::json& getStorage();
+
+    std::variant<std::monostate, Key, MouseButton> getKeyFor(Keybind keybind);
+    void setKeyFor(Keybind keybind, std::variant<std::monostate, Key, MouseButton> key);
+    const std::array<std::variant<std::monostate, Key, MouseButton>, (size_t)Keybind::Count>& getKeybinds();
+
+    void runCallbacks(const std::string& key);
 
     template <typename T> T get(const std::string& key, const T& defaultValue) {
-        if (auto it = m_settings.find(key); it != m_settings.end()) {
+        if (auto it = getStorage().find(key); it != getStorage().end()) {
             return it->get<T>();
         }
         return defaultValue;
     }
 
-    template <typename T> T get(const std::string& key) { return m_settings[key].get<T>(); }
+    template <typename T> T get(const std::string& key) { return getStorage()[key].get<T>(); }
 
     template <typename T> void set(const std::string& key, const T& value) {
-        m_settings[key] = value;
-        if (auto it = m_callbacks.find(key); it != m_callbacks.end()) {
-            for (auto& callback : it->second) {
-                callback();
-            }
-        }
+        getStorage()[key] = value;
+        runCallbacks(key);
     }
 
-    void addCallback(const std::string& key, std::function<void()> callback) { m_callbacks[key].push_back(callback); }
+    void addCallback(const std::string& key, std::function<void()> callback);
 
     void loadSettings(const std::filesystem::path& path);
     void saveSettings(const std::filesystem::path& path);
     
-    static const std::string& getKeybindName(Keybind key) { return s_keybindNames[(size_t)key]; }
-
-private:
-    std::array<std::variant<std::monostate, Key, MouseButton>, (size_t)Keybind::Count> m_keybinds{};
-    nlohmann::json m_settings;
-    ankerl::unordered_dense::map<std::string, std::vector<std::function<void()>>> m_callbacks;
-
-    static std::array<std::string, (size_t)Keybind::Count> s_keybindNames;
-};
+    const std::string& getKeybindName(Keybind key);
+}

@@ -2,6 +2,7 @@
 #include "doom/save_deserializer.hpp"
 #include "app.hpp"
 #include "mesher.hpp"
+#include "stretch.hpp"
 #include "utils.hpp"
 
 using namespace doom;
@@ -19,15 +20,10 @@ GameSession::GameSession(const Args& args) {
     });
 
     m_doomCamera.setFOV(90.f);
-    m_doomCamera.setFOVAspectRatio(1.6f);
     m_doomCamera.resize(App::get()->getWindow()->getResolution());
 
-    if (std::filesystem::exists("robotomono-regular.ttf")) {
-        auto& io = ImGui::GetIO();
-        m_bigFont = io.Fonts->AddFontFromFileTTF("robotomono-regular.ttf", 30.0f);
-        io.Fonts->Build();
-    }
     m_musicManager.emplace(std::span<MusicInfo>(m_game->m_music));
+    m_statusBar.emplace(m_guiRenderer, m_game.get());
     handleArgs(args);
     setupCheatOverrides();
 }
@@ -166,15 +162,27 @@ void GameSession::reloadMapInternal() {
     for (const auto& meshRes : ground) allMeshes.push_back(meshRes.m_mesh);
     for (const auto& meshRes : walls.m_walls) allMeshes.push_back(meshRes.m_mesh);
 
-    m_sceneRenderer = std::make_unique<DoomSceneRenderer>(mobjs, allMeshes, m_game.get(), m_sectorBuffer, m_sidedefBuffer);
+    m_sceneRenderer =
+        std::make_unique<DoomSceneRenderer>(mobjs, allMeshes, m_game.get(), m_sectorBuffer, m_sidedefBuffer);
     m_sceneRenderer->resize({m_viewportSize.x, m_viewportSize.y});
 
     for (auto& splitPair : walls.m_splits) {
         m_game->m_map.m_sectors[splitPair.first].m_split = splitPair.second;
     }
+
+    m_bgTexture = WadManager::get()->getTexture(m_game->m_mapInfoManager.getBorderTexture());
+    m_statusBar->start();
+
+    m_game->m_input.update();
 }
 
 void GameSession::update() {
+    if (m_resizeRequested) {
+        if (m_sceneRenderer) m_sceneRenderer->resize({m_viewportSize.x, m_viewportSize.y});
+        m_doomCamera.resize({m_viewportSize.x, m_viewportSize.y});
+        m_resizeRequested = false;
+    }
+
     double dt = std::min(App::get()->getDeltaTime(), 0.25);
     m_doomAccumulator += dt;
 
@@ -185,6 +193,7 @@ void GameSession::update() {
                 m_game->m_input.update();
             else
                 m_game->tick();
+            m_statusBar->update();
             break;
         default:
             m_game->m_input.update();
@@ -235,12 +244,6 @@ void GameSession::update() {
 
     m_doomCamera.update();
 
-    if (m_resizeRequested) {
-        if (m_sceneRenderer) m_sceneRenderer->resize({m_viewportSize.x, m_viewportSize.y});
-        m_doomCamera.resize({m_viewportSize.x, m_viewportSize.y});
-        m_resizeRequested = false;
-    }
-
     if (input.isMousePressed(MouseButton::Four)) {
         m_game->m_verticalMouseMovement = !m_game->m_verticalMouseMovement;
     }
@@ -252,89 +255,24 @@ void GameSession::update() {
         if (m_game->m_demoPlayback) {
             m_game->m_demoManager.restartPlayback();
         }
+    } else if (input.isKeyPressed(Key::Equal)) {
+        int cur = Settings::get("display.blocks", 10);
+        if (cur < 11) Settings::set("display.blocks", cur + 1);
+    } else if (input.isKeyPressed(Key::Minus)) {
+        int cur = Settings::get("display.blocks", 10);
+        if (cur > 10) Settings::set("display.blocks", cur - 1);
     }
 }
 
 void GameSession::draw() {
     if (m_game->m_gameState != GameState::GS_LEVEL) return;
 
-    if (m_sceneRenderer) m_sceneRenderer->draw(m_doomCamera.getCamera());
-}
+    auto& fbi = App::get()->getRenderer()->getFramebuffer()->getFramebufferInfo();
 
-void GameSession::gui() {
-    if (m_game->m_gameState != GameState::GS_LEVEL) return;
-    const Player* p = m_game->m_playerInfo[m_game->m_displayPlayer].m_player;
-
-    if (!p) return;
-    if (m_bigFont) ImGui::PushFont(m_bigFont);
-    auto* draw = ImGui::GetForegroundDrawList();
-
-    const float padding = 20.0f;
-    const float lineHeight = ImGui::GetTextLineHeight();
-
-    ImGuiViewport* viewport = ImGui::GetMainViewport();
-    float x = viewport->Pos.x + padding;
-    float y = viewport->Pos.y + viewport->Size.y - padding - lineHeight * 7;
-
-    // Health
-    {
-        char buf[32];
-        snprintf(buf, sizeof(buf), "HP %d%%", p->health);
-
-        draw->AddText(ImVec2(x, y), IM_COL32(0, 255, 0, 255), buf);
-    }
-
-    // Armor
-    {
-        char buf[32];
-        snprintf(buf, sizeof(buf), "ARM %d%%", p->armorpoints[0]);
-
-        draw->AddText(ImVec2(x + 120, y), IM_COL32(0, 180, 255, 255), buf);
-    }
-
-    y += lineHeight * 2;
-
-    // Ammo
-    {
-        char buf[64];
-
-        snprintf(buf, sizeof(buf), "Bullets %d", p->ammo[am_clip]);
-        draw->AddText(ImVec2(x, y), IM_COL32_WHITE, buf);
-        y += lineHeight;
-
-        snprintf(buf, sizeof(buf), "Shells  %d", p->ammo[am_shell]);
-        draw->AddText(ImVec2(x, y), IM_COL32_WHITE, buf);
-        y += lineHeight;
-
-        snprintf(buf, sizeof(buf), "Rockets %d", p->ammo[am_misl]);
-        draw->AddText(ImVec2(x, y), IM_COL32_WHITE, buf);
-        y += lineHeight;
-
-        snprintf(buf, sizeof(buf), "Cells   %d", p->ammo[am_cell]);
-        draw->AddText(ImVec2(x, y), IM_COL32_WHITE, buf);
-    }
-
-    y += lineHeight * 1.5f;
-
-    // Keys
-    draw->AddText(ImVec2(x, y), IM_COL32_WHITE, "Keys:");
-
-    float keyX = x + ImGui::CalcTextSize("Keys:").x + 10.0f;
-
-    if (p->cards[it_bluecard]) {
-        draw->AddText(ImVec2(keyX, y), IM_COL32(0, 0, 255, 255), "[B]");
-        keyX += ImGui::CalcTextSize("[B]").x + 5.0f;
-    }
-
-    if (p->cards[it_yellowcard]) {
-        draw->AddText(ImVec2(keyX, y), IM_COL32(255, 255, 0, 255), "[Y]");
-        keyX += ImGui::CalcTextSize("[Y]").x + 5.0f;
-    }
-
-    if (p->cards[it_redcard]) {
-        draw->AddText(ImVec2(keyX, y), IM_COL32(255, 0, 0, 255), "[R]");
-    }
-    if (m_bigFont) ImGui::PopFont();
+    if (m_bgTexture.m_texture) m_guiRenderer.fillTexture(0, 0, m_bgTexture, fbi.width, fbi.height, VPT_STRETCH);
+    m_statusBar->draw();
+    m_guiRenderer.draw();
+    if (m_sceneRenderer) m_sceneRenderer->draw(m_doomCamera.getCamera(), m_pauseReasons != 0);
 }
 
 void GameSession::updateWallHeigts() {

@@ -290,26 +290,21 @@ std::vector<WallResult> Mesher::wallsFromLinedef(const doom::Linedef& linedef, s
         sky = true;
     };
 
-    auto getSky = [&](const doom::Sector* regular, const doom::Sector* inverted, const doom::Sidedef* target, bool floor) {
-        if (!texture) {
-            if (regular && utils::isSky((floor ? regular->floorpic : regular->ceilingpic).m_name)) {
-                applySky(regular, target, floor);
-            } else if (inverted && utils::isSky((floor ? inverted->floorpic : inverted->ceilingpic).m_name)) {
-                applySky(inverted, target, floor);
-            }
-        } else {
-            if (!invert && regular && utils::isSky((floor ? regular->floorpic : regular->ceilingpic).m_name)) {
-                applySky(regular, target, floor);
-            } else if (invert && inverted && utils::isSky((floor ? inverted->floorpic : inverted->ceilingpic).m_name)) {
-                applySky(inverted, target, floor);
-            }
+    auto skyTopTexture = [&](const doom::Sidedef* target, bool back) {
+        if (!utils::isSky(frontHeightSector->ceilingpic.m_name)) {
+            return;
         }
+        if (texture && !utils::isSky(backHeightSector->ceilingpic.m_name)) {
+            return;
+        }
+        
+        applySky(frontHeightSector, target, false);
     };
 
     texture = frontSide->toptexture.m_texture;
     sky = false;
     invert = frontHeightSector->ceilingheight < backHeightSector->ceilingheight;
-    getSky(frontSector, backSector, frontSide, false);
+    skyTopTexture(frontSide, false);
     if (texture) {
         glm::vec2 texOffset = {frontSide->textureoffset.toFloat(), frontSide->rowoffset.toFloat()};
 
@@ -342,7 +337,7 @@ std::vector<WallResult> Mesher::wallsFromLinedef(const doom::Linedef& linedef, s
     texture = backSide->toptexture.m_texture;
     sky = false;
     invert = frontHeightSector->ceilingheight > backHeightSector->ceilingheight;
-    getSky(backSector, frontSector, backSide, false);
+    skyTopTexture(backSide, true);
     if (texture) {
         glm::vec2 texOffset = {backSide->textureoffset.toFloat(), backSide->rowoffset.toFloat()};
 
@@ -375,7 +370,6 @@ std::vector<WallResult> Mesher::wallsFromLinedef(const doom::Linedef& linedef, s
     texture = frontSide->bottomtexture.m_texture;
     sky = false;
     invert = frontHeightSector->floorheight > backHeightSector->floorheight;
-    getSky(frontSector, backSector, frontSide, true);
     if (texture) {
         glm::vec2 texOffset = {frontSide->textureoffset.toFloat(), frontSide->rowoffset.toFloat()};
 
@@ -409,7 +403,6 @@ std::vector<WallResult> Mesher::wallsFromLinedef(const doom::Linedef& linedef, s
     texture = backSide->bottomtexture.m_texture;
     sky = false;
     invert = frontHeightSector->floorheight < backHeightSector->floorheight;
-    getSky(backSector, frontSector, backSide, true);
     if (texture) {
         glm::vec2 texOffset = {backSide->textureoffset.toFloat(), backSide->rowoffset.toFloat()}; //check this for bugs
 

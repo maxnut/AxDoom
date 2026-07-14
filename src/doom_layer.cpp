@@ -18,15 +18,13 @@ void DoomLayer::update() {
     m_gameSession.update();
 
     auto& input = App::get()->getInput();
-    auto& settings = App::get()->getSettings();
 
     if (input.isKeyPressed(Key::P)) {
         m_settings = !m_settings;
         if (!m_settings) {
-            settings.saveSettings(utils::getAppDirectory(utils::AppDirectory::Config) / "settings.json");
+            Settings::saveSettings(utils::getAppDirectory(utils::AppDirectory::Config) / "settings.json");
             m_gameSession.unpause(PauseReason::ImGuiSettings);
-        }
-        else {
+        } else {
             m_gameSession.pause(PauseReason::ImGuiSettings);
         }
     }
@@ -52,7 +50,6 @@ void DoomLayer::gui() {
     if (m_settings) {
         settingsGui();
     }
-    m_gameSession.gui();
 }
 
 inline ImVec2 operator+(const ImVec2& a, const ImVec2& b) {
@@ -64,8 +61,7 @@ inline ImVec2 operator-(const ImVec2& a, const ImVec2& b) {
 
 bool hotkey(const std::string& name, std::variant<std::monostate, Key, MouseButton>& key, const ImVec2& size_arg) {
     ImGuiWindow* window = ImGui::GetCurrentWindow();
-    if (window->SkipItems)
-        return false;
+    if (window->SkipItems) return false;
 
     ImGuiContext& g = *GImGui;
     ImGuiIO& io = g.IO;
@@ -81,8 +77,7 @@ bool hotkey(const std::string& name, std::variant<std::monostate, Key, MouseButt
     const ImRect total_bb(window->DC.CursorPos, frame_bb.Max);
 
     ImGui::ItemSize(total_bb, style.FramePadding.y);
-    if (!ImGui::ItemAdd(total_bb, id, &frame_bb, ImGuiItemFlags_Inputable))
-        return false;
+    if (!ImGui::ItemAdd(total_bb, id, &frame_bb, ImGuiItemFlags_Inputable)) return false;
 
     const bool hovered = ImGui::ItemHoverable(frame_bb, id, 0);
 
@@ -96,8 +91,7 @@ bool hotkey(const std::string& name, std::variant<std::monostate, Key, MouseButt
     const bool first_click = user_clicked && g.ActiveId != id;
 
     if (focus_requested || user_clicked) {
-        if (g.ActiveId != id)
-            key = std::monostate();
+        if (g.ActiveId != id) key = std::monostate();
 
         ImGui::SetActiveID(id, window);
         ImGui::FocusWindow(window);
@@ -120,8 +114,7 @@ bool hotkey(const std::string& name, std::variant<std::monostate, Key, MouseButt
 
         if (!value_changed) {
             for (int i = (int)MouseButton::One; i <= (int)MouseButton::Last; i++) {
-                if (i == (int)MouseButton::One && first_click)
-                    continue;
+                if (i == (int)MouseButton::One && first_click) continue;
                 if (input.isMousePressed((MouseButton)i)) {
                     new_value = (MouseButton)i;
                     value_changed = true;
@@ -141,8 +134,7 @@ bool hotkey(const std::string& name, std::variant<std::monostate, Key, MouseButt
             ImGui::ClearActiveID();
         }
 
-        if (g.ActiveId == id)
-            ImGui::KeepAliveID(id);
+        if (g.ActiveId == id) ImGui::KeepAliveID(id);
     }
 
     if (g.ActiveId == id && io.MouseClicked[0] && !hovered) {
@@ -156,8 +148,7 @@ bool hotkey(const std::string& name, std::variant<std::monostate, Key, MouseButt
 
     if (std::holds_alternative<Key>(key) && g.ActiveId != id) {
         int displayKeyIndex = Input::keyToImGuiKey(std::get<Key>(key));
-        if (displayKeyIndex < 0)
-            displayKeyIndex = 0;
+        if (displayKeyIndex < 0) displayKeyIndex = 0;
         buf_display = ImGui::GetKeyName((ImGuiKey)displayKeyIndex);
     } else if (std::holds_alternative<MouseButton>(key) && g.ActiveId != id) {
         buf_display = "Mouse" + std::to_string((int)std::get<MouseButton>(key));
@@ -185,32 +176,30 @@ void DoomLayer::settingsGui() {
 
     static int tab = 0;
 
-    auto& settings = App::get()->getSettings();
-
     if (ImGui::BeginTabBar("settings_tabs")) {
         if (ImGui::BeginTabItem("Audio")) {
-            float music = settings.get<float>("music.volume", 8);
+            float music = Settings::get<float>("music.volume", 8);
             if (ImGui::SliderFloat("Music Volume", &music, 0, 8)) {
-                settings.set("music.volume", music);
+                Settings::set("music.volume", music);
             }
 
-            int sfx = settings.get<int>("sfx.volume", 80);
+            int sfx = Settings::get<int>("sfx.volume", 80);
             if (ImGui::SliderInt("SFX Volume", &sfx, 0, 127)) {
-                settings.set("sfx.volume", sfx);
+                Settings::set("sfx.volume", sfx);
             }
 
             ImGui::EndTabItem();
         }
 
         if (ImGui::BeginTabItem("Keybinds")) {
-            auto& binds = settings.getKeybinds();
+            auto& binds = Settings::getKeybinds();
 
             ImGui::BeginChild("keybind_scroll", ImVec2(0, 0), true);
 
             for (size_t i = 0; i < binds.size(); i++) {
                 auto bind = binds[i];
                 if (hotkey(Settings::getKeybindName((Keybind)i), bind, {0, 0})) {
-                    settings.setKeyFor((Keybind)i, bind);
+                    Settings::setKeyFor((Keybind)i, bind);
                 }
             }
 
@@ -220,9 +209,9 @@ void DoomLayer::settingsGui() {
         }
 
         if (ImGui::BeginTabItem("Display")) {
-            bool fullscreen = settings.get<bool>("display.fullscreen", false);
+            bool fullscreen = Settings::get<bool>("display.fullscreen", false);
             if (ImGui::Checkbox("Fullscreen", &fullscreen)) {
-                settings.set("display.fullscreen", fullscreen);
+                Settings::set("display.fullscreen", fullscreen);
             }
             ImGui::EndTabItem();
         }

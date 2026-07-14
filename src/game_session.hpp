@@ -1,10 +1,10 @@
 #pragma once
 
 #include "args.hpp"
-#include "imgui.h"
 #include "music/music_manager.hpp"
 #include "doom_camera.hpp"
 #include "doom_scene_renderer.hpp"
+#include "status_bar.hpp"
 
 #include <filesystem>
 #include <memory>
@@ -20,7 +20,6 @@ public:
 
     void update();
     void draw();
-    void gui();
 
     void loadMap(int episode, int map);
     void loadMap(wad::Map* map);
@@ -44,10 +43,11 @@ private:
 
 private:
     wad::Map* m_map = nullptr;
-    ImFont* m_bigFont = nullptr;
     std::unique_ptr<DoomSceneRenderer> m_sceneRenderer = nullptr;
     std::unique_ptr<doom::Game> m_game = nullptr;
     std::optional<MusicManager> m_musicManager = std::nullopt;
+    std::optional<StatusBar> m_statusBar = std::nullopt;
+    GUIRenderer m_guiRenderer;
     DoomCamera m_doomCamera;
     Buffer m_sectorBuffer;
     Buffer m_sidedefBuffer;
@@ -58,4 +58,5 @@ private:
     glm::vec2 m_viewportSize = {0, 0};
     double m_doomAccumulator = 0.0f;
     uint8_t m_pauseReasons = 0;
+    LumpTexture m_bgTexture;
 };

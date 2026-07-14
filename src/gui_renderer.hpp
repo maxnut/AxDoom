@@ -11,6 +11,14 @@
 
 class GUIRenderer {
 public:
+    struct PushConstants {
+        uint32_t index;
+        uint32_t palette;
+        uint32_t cmap;
+        float x1, x2, y1, y2;
+        float uRepeat = 1, vRepeat = 1;
+    };
+
     GUIRenderer();
 
     void drawTexture(float x, float y, const std::string& name, bool center, int cm, doom::PatchTranslation flags);
@@ -19,6 +27,10 @@ public:
     void drawStringCentered(int cx, int cy, int color, std::string_view string, Font& font);
     void writeText(int x, int y, std::string_view string, int cm, Font& font);
     void drawTabs(const char** pages, int page, int m, int y, Font& font);
+    void fillTexture(float x, float y, const std::string& name, float width, float height, doom::PatchTranslation flags);
+    void fillTexture(float x, float y, const LumpTexture& texture, float width, float height, doom::PatchTranslation flags);
+
+    void draw();
 
 private:
     nvrhi::GraphicsPipelineHandle m_gPipeline = nullptr;
@@ -26,4 +38,5 @@ private:
     std::shared_ptr<Shader> m_vs = nullptr;
     std::shared_ptr<Shader> m_ps = nullptr;
     std::shared_ptr<Mesh> m_mesh = nullptr;
+    std::vector<PushConstants> m_draws;
 };

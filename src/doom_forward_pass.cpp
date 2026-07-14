@@ -96,9 +96,15 @@ void DoomForwardPass::draw(const DoomRenderContext& ctx) {
     nvrhi::utils::ClearColorAttachment(cmd, m_framebuffer, 0, nvrhi::Color(0, 0, 0, 1));
     nvrhi::utils::ClearDepthStencilAttachment(cmd, m_framebuffer, 1.0f, 0);
 
+    auto fbi = m_framebuffer->getFramebufferInfo();
+    Renderer* r = App::get()->getRenderer();
+
     nvrhi::GraphicsState state;
-    state.viewport.addViewportAndScissorRect(m_framebuffer->getFramebufferInfo().getViewport());
     state.framebuffer = m_framebuffer;
+    auto viewport = fbi.getViewport();
+    viewport.maxY -= (fbi.height - r->getViewHeight()) / 2.f;
+    state.viewport.addViewport(viewport);
+    state.viewport.addScissorRect({0, (int)fbi.width, 0, r->getViewHeight()});
 
     for (auto& mesh : ctx.m_meshes) {
         if (mesh->getKind() <= DoomMesh::Kind::Ceiling) {
@@ -121,17 +127,20 @@ void DoomForwardPass::draw(const DoomRenderContext& ctx) {
     }
 
     state = nvrhi::GraphicsState();
-    state.viewport.addViewportAndScissorRect(m_framebuffer->getFramebufferInfo().getViewport());
+    viewport = fbi.getViewport();
+    viewport.maxY -= (fbi.height - r->getViewHeight()) / 2.f;
+    state.viewport.addViewport(viewport);
+    state.viewport.addScissorRect({0, (int)fbi.width, 0, r->getViewHeight()});
     state.framebuffer = m_framebuffer;
 
     for (auto& group : m_groups) {
         group.draw(cmd, state);
     }
 
-    drawPsprites(ctx.m_cmd);
+    drawPsprites(ctx.m_cmd, ctx.m_paused);
 }
 
-void DoomForwardPass::drawPsprites(nvrhi::ICommandList* cmd) {
+void DoomForwardPass::drawPsprites(nvrhi::ICommandList* cmd, bool paused) {
     Player* player = m_game->m_playerInfo[m_game->m_displayPlayer].m_player;
 
     if (!player)
@@ -209,12 +218,12 @@ void DoomForwardPass::drawPsprites(nvrhi::ICommandList* cmd) {
         tx -= entry.m_patch->m_leftOffset << FRACBITS;
 
         int x1 = (centerXFrac + Fixed::mul(tx, pspritexscale)) >> FRACBITS;
-        if (x1 > fbi.width)
+        if (x1 > r->getViewWidth())
             continue;
         x1 = x1 < 0 ? 0 : x1;
         Fixed textureMid = (100 << FRACBITS) - (pspSy - (entry.m_patch->m_topOffset << FRACBITS));
 
-        if (game->m_movementSmooth) {
+        if (game->m_movementSmooth && !paused) {
             if (m_realFrame) {
                 m_pspInterpolate.x1 = m_pspInterpolate.x1_prev;
                 m_pspInterpolate.texturemid = m_pspInterpolate.texturemid_prev;
@@ -235,15 +244,26 @@ void DoomForwardPass::drawPsprites(nvrhi::ICommandList* cmd) {
                 }
             }
         }
+        else if(paused) {
+            m_pspInterpolate.x1 = x1;
+            m_pspInterpolate.texturemid = textureMid;
+            m_pspInterpolate.x1_prev = x1;
+            m_pspInterpolate.texturemid_prev = textureMid;
+        }
+
+        auto viewport = fbi.getViewport();
+        viewport.maxY -= (fbi.height - r->getViewHeight()) / 2.f;
 
         float vx1 = x1;
         float vx2 = std::roundf(x1 + entry.m_texture->getWidth() * pspriteXScaleF);
-        float vy1 = std::roundf(fbi.height / 2.0 - textureMid * pspriteYScaleF / FRACUNIT);
+        float vy1 = std::roundf(r->getViewHeight() / 2.0 - textureMid * pspriteYScaleF / FRACUNIT);
         float vy2 = std::roundf(vy1 + entry.m_texture->getHeight() * pspriteYScaleF);
-        auto toNdcX = [&](float x) { return (x / fbi.width) * 2.0f - 1.0f; };
-        auto toNdcY = [&](float y) { return 1.0f - (y / fbi.height) * 2.0f; };
+        auto toNdcX = [&](float x) { return (x / viewport.width()) * 2.0f - 1.0f; };
+        auto toNdcY = [&](float y) { return 1.0f - (y / viewport.height()) * 2.0f; };
+
         nvrhi::GraphicsState state;
-        state.viewport.addViewportAndScissorRect(m_framebuffer->getFramebufferInfo().getViewport());
+        state.viewport.addViewport(viewport);
+        state.viewport.addScissorRect({0, (int)fbi.width, 0, r->getViewHeight()});
         state.framebuffer = m_framebuffer;
 
         state.pipeline = m_pspritePipeline;

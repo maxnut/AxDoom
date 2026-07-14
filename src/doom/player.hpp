@@ -230,25 +230,25 @@ public:
     // This is only used between levels,
     // mo->health is used during levels.
     int playerHealth = 0;
-    int armorpoints[NUMARMOR] = {0};
+    int armorpoints[NUMARMOR]{};
     // Armor type is 0-2.
     int armortype = 0;
 
     // Power ups. invinc and invis are tic counters.
-    int powers[NUMPOWERS] = {0};
-    bool cards[NUMCARDS] = {0};
+    int powers[NUMPOWERS]{};
+    int cards[NUMCARDS]{};
     bool backpack = 0;
 
     // Frags, kills of other players.
-    std::array<int, MAX_MAXPLAYERS> frags = {0};
+    std::array<int, MAX_MAXPLAYERS> frags{};
     WeaponType readyweapon;
 
     // Is wp_nochange if not changing.
     WeaponType pendingweapon;
 
-    bool weaponowned[NUMWEAPONS] = {0};
-    int ammo[NUMAMMO] = {0};
-    int maxammo[NUMAMMO] = {0};
+    int weaponowned[NUMWEAPONS]{};
+    int ammo[NUMAMMO]{};
+    int maxammo[NUMAMMO]{};
 
     // True if button down last tic.
     int attackdown = 0;
@@ -284,7 +284,7 @@ public:
     int colormap = 0;
 
     // Overlay view sprites (gun, etc).
-    std::array<PspDef, NUMPSPRITES> psprites;
+    std::array<PspDef, NUMPSPRITES> psprites{};
 
     // True if secret level has been done.
     bool didsecret = 0;
@@ -311,7 +311,7 @@ public:
     int flyheight = 0;
     int lookdir = 0;
     bool centering = 0;
-    std::array<Inventory, NUMINVENTORYSLOTS> inventory;
+    std::array<Inventory, NUMINVENTORYSLOTS> inventory{};
     ArtifactType readyArtifact;
     int artifactCount = 0;
     int inventorySlotNum = 0;

@@ -1,5 +1,5 @@
 #include "music_manager.hpp"
-#include "app.hpp"
+#include "settings.hpp"
 #include "fluidsynth_player.hpp"
 #include "memio.h"
 #include "mus2mid.h"
@@ -31,9 +31,9 @@ MusicManager::MusicManager(std::span<MusicInfo> musicInfo)
 
     ma_device_start(&m_maDevice);
 
-    App::get()->getSettings().addCallback("music.volume", [&]() {
+    Settings::addCallback("music.volume", [&]() {
         m_mutex.lock();
-        m_currentPlayer->setVolume(App::get()->getSettings().get<float>("music.volume", 8.f));
+        m_currentPlayer->setVolume(Settings::get<float>("music.volume", 8.f));
         m_mutex.unlock();
     });
 }
@@ -97,7 +97,7 @@ void MusicManager::playSong(MusicEnum song, bool looping) {
 
 void MusicManager::playSong(bool looping) {
     m_mutex.lock();
-    m_currentPlayer->setVolume(App::get()->getSettings().get<float>("music.volume", 8.f));
+    m_currentPlayer->setVolume(Settings::get<float>("music.volume", 8.f));
     m_currentPlayer->play(looping);
     m_mutex.unlock();
 }

@@ -7,6 +7,8 @@
 #include "stretch.hpp"
 #include "utils.hpp"
 #include "wad_manager.hpp"
+#include "color_range.hpp"
+
 #include <cstring>
 #include <format>
 #include <random>
@@ -94,13 +96,6 @@ MenuLayer::MenuLayer(GameSession& gameSession)
 void MenuLayer::onInit() {
     m_skullAnimationCounter = 8 * (1.f / 35.f);
 
-    dsda_EvaluatePatchScale();
-    dsda_SetupStretchParams();
-    App::get()->getRenderer()->addResizeCallback([](glm::vec2 size) {
-        dsda_EvaluatePatchScale();
-        dsda_SetupStretchParams();
-    });
-
     setCurrentMenu(MenuKind::MainMenu);
 }
 
@@ -138,6 +133,11 @@ void MenuLayer::update() {
 }
 
 void MenuLayer::draw() {
+    drawMenus();
+    m_guiRenderer->draw();
+}
+
+void MenuLayer::drawMenus() {
     if (m_gameSession.getGame()->m_gameState == GS_DEMOSCREEN) {
         m_guiRenderer->drawTexture(0, 0, "TITLEPIC", true, 0, VPT_STRETCH);
     }
@@ -165,7 +165,7 @@ void MenuLayer::draw() {
     if (!m_currentMenu) return;
 
     drawNewItems();
-    
+
     m_currentMenu->draw();
 }
 

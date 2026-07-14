@@ -35,7 +35,10 @@ public:
     uint32_t getRatioScale() const { return m_ratioScale; }
     int getWideWidth() const { return m_wideWidth; }
     int getWideHeight() const { return m_wideHeight; }
+    int getViewWidth() const { return m_viewWidth; }
+    int getViewHeight() const { return m_viewHeight; }
     int getPspriteOffset() const { return m_pspriteOffset; }
+    float getRenderRatio() const { return m_renderRatio; }
 
 protected:
     void resizeInternal(glm::vec2 size);
@@ -49,7 +52,9 @@ protected:
     bool m_tallScreen = false;
     uint32_t m_ratioMultiplier = 0, m_ratioScale = 0;
     int m_wideWidth = 0, m_wideHeight = 0;
+    int m_viewHeight = 0, m_viewWidth = 0;
     int m_pspriteOffset = 0;
+    float m_renderRatio = 0.f;
 
 private:
     DeviceManager* m_deviceManager = nullptr;

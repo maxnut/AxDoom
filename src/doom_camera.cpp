@@ -1,7 +1,10 @@
 #include "doom_camera.hpp"
+#include "app.hpp"
+#include "glm/gtc/type_ptr.hpp"
+#include "glm/trigonometric.hpp"
 
 DoomCamera::DoomCamera() {
-    computeProjectionMatrix({1,1});
+    setFOV(m_horizontalFov);
     computeViewMatrix();
 }
 
@@ -10,8 +13,23 @@ void DoomCamera::resize(const glm::vec2& size) {
     setFOV(m_horizontalFov);
 }
 
-void DoomCamera::computeProjectionMatrix(const glm::vec2& size) {
-    m_camera.m_proj = glm::infinitePerspectiveLH_ZO(m_fov, size.x/size.y, 0.1f);
+void DoomCamera::computeProjectionMatrix(const glm::vec2& size, float vfov, float ratio) {
+    // m_camera.m_proj = glm::infinitePerspectiveLH_ZO(vfov, size.x/size.y, 0.1f);
+    float znear = 5 / 100.f;
+
+    float* m = glm::value_ptr(m_camera.m_proj);
+
+    memset(m, 0, sizeof(float) * 16);
+
+    float f = 1.0f / tanf(glm::radians(vfov) * 0.5f);
+
+    m[0] = f / ratio;
+    m[5] = f;
+
+    m[10] = 1.0f;
+    m[11] = 1.0f;
+
+    m[14] = -znear;
     m_size = size;
 }
 
@@ -28,15 +46,13 @@ void DoomCamera::update() {
 }
 
 void DoomCamera::setFOV(float fov) {
+    Renderer* r = App::get()->getRenderer();
     m_horizontalFov = fov;
-    float horizontalFov = glm::radians(fov);
-    float aspectRatio = m_fovAspectRatio == 0 ? m_size.x / m_size.y : m_fovAspectRatio;
+    float ratio = r->getRenderRatio();
+    float mult = r->getRatioMultiplier();
 
-    m_fov = 2.0f * atan(tan(horizontalFov * 0.5f) / aspectRatio);
-    computeProjectionMatrix(m_size);
-}
+    float fovratio = r->isTallScreen() ? ratio : 1.6f;
 
-void DoomCamera::setFOVAspectRatio(float ratio) {
-    m_fovAspectRatio = ratio;
-    setFOV(m_horizontalFov);
+    float vfov = (float)(2 * glm::degrees(atan(tan(glm::radians(m_horizontalFov) / 2) / fovratio)));
+    computeProjectionMatrix(m_size, vfov, ratio);
 }

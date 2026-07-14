@@ -11,7 +11,7 @@ class DoomSceneRenderer {
 public:
     DoomSceneRenderer(const std::vector<doom::Mobj*>& mobjs, std::vector<std::shared_ptr<DoomMesh>> meshes, doom::Game* game, Buffer sectorBuffer, Buffer sidedefBuffer);
 
-    void draw(Camera& camera);
+    void draw(Camera& camera, bool paused);
     void resize(const glm::vec2& size);
 
     Buffer& getSceneConstants() { return m_sceneConstants; }

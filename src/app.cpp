@@ -3,6 +3,7 @@
 #include "GLFW/glfw3.h"
 #include "imgui.h"
 #include "nvrhi/utils.h"
+#include "settings.hpp"
 #include "spdlog/common.h"
 #include "spdlog/spdlog.h"
 #include "platform/vulkan/vk_app.hpp"
@@ -74,7 +75,6 @@ void App::run() {
         }
     }
     for (auto& l : m_currentLayers) l->onDestroy();
-    m_settings.saveSettings(utils::getAppDirectory(utils::AppDirectory::Config) / "settings.json");
 }
 
 void App::update() {
@@ -102,8 +102,8 @@ void App::update() {
     auto& input = getInput();
 
     if ((input.isKeyHeld(Key::Left_alt) && input.isKeyPressed(Key::Enter)) || input.isKeyPressed(Key::F11)) {
-        bool fullscreen = m_settings.get<bool>("display.fullscreen", false);
-        m_settings.set("display.fullscreen", !fullscreen);
+        bool fullscreen = Settings::get<bool>("display.fullscreen", false);
+        Settings::set("display.fullscreen", !fullscreen);
     }
 
     for (auto& layer : m_currentLayers) layer->update();

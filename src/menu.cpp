@@ -5,6 +5,8 @@
 #include "menu_layer.hpp"
 #include "doom/game.hpp"
 #include "utils.hpp"
+#include "color_range.hpp"
+
 #include <cctype>
 #include <charconv>
 #include <filesystem>

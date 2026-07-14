@@ -64,6 +64,8 @@ public:
     wad::Map* nextMap();
     wad::Map* prevMap();
 
+    const char* getBorderTexture();
+
 private:
     void updateDoomMapInfo();
     void updateUMapInfo();
@@ -88,6 +90,9 @@ private:
     bool doomAirControl(Fixed& airControl);
     bool uAirControl(Fixed& airControl);
     bool legacyAirControl(Fixed& airControl);
+
+    bool doomBorderTexture(const char*& out);
+    bool legacyBorderTexture(const char*& out);
 
     wad::Map* doomNameToMap(std::string_view name);
     wad::Map* legacyNameToMap(std::string_view name);

@@ -1,14 +1,23 @@
 #include "settings.hpp"
-#include "json_fwd.hpp"
+#include "ankerl/unordered_dense.h"
+#include "json.hpp"
+
 #include <filesystem>
 #include <fstream>
 #include <variant>
 
-std::array<std::string, (size_t)Keybind::Count> Settings::s_keybindNames = {
+static std::array<std::variant<std::monostate, Key, MouseButton>, (size_t)Keybind::Count> s_keybinds{};
+static nlohmann::json s_settings;
+static ankerl::unordered_dense::map<std::string, std::vector<std::function<void()>>> s_callbacks;
+static std::array<std::string, (size_t)Keybind::Count> s_keybindNames = {
     "Move Forwards", "Move Backwards", "Move Left",       "Move Right", "Turn Left", "Turn Right",
     "Strafe",        "Walk",           "Shoot",           "Use",        "Fist",      "Pistol",
     "Shotgun",       "Chaingun",       "Rocket Launcher", "Plasma",     "BFG",       "Chainsaw",
     "Super Shotgun", "Turn 180"};
+
+nlohmann::json& Settings::getStorage() {
+    return s_settings;
+}
 
 void Settings::loadSettings(const std::filesystem::path& path) {
     std::ifstream file(path);
@@ -18,13 +27,13 @@ void Settings::loadSettings(const std::filesystem::path& path) {
     file >> input;
 
     if (input.contains("settings")) {
-        m_settings = input["settings"];
+        s_settings = input["settings"];
     }
 
     if (input.contains("keybinds") && input["keybinds"].is_object()) {
         const auto& keys = input["keybinds"];
 
-        for (size_t i = 0; i < m_keybinds.size(); i++) {
+        for (size_t i = 0; i < s_keybinds.size(); i++) {
             auto it = keys.find(s_keybindNames[i]);
             if (it == keys.end() || !it->is_object()) continue;
 
@@ -36,11 +45,11 @@ void Settings::loadSettings(const std::filesystem::path& path) {
             int value = bj["value"].get<int>();
 
             if (kind == 1) {
-                m_keybinds[i] = static_cast<Key>(value);
+                s_keybinds[i] = static_cast<Key>(value);
             } else if (kind == 2) {
-                m_keybinds[i] = static_cast<MouseButton>(value);
+                s_keybinds[i] = static_cast<MouseButton>(value);
             } else {
-                m_keybinds[i] = std::monostate{};
+                s_keybinds[i] = std::monostate{};
             }
         }
     }
@@ -53,10 +62,10 @@ void Settings::saveSettings(const std::filesystem::path& path) {
     if (!file.is_open()) return;
 
     nlohmann::json output;
-    output["settings"] = m_settings;
+    output["settings"] = s_settings;
     nlohmann::json keys;
-    for (size_t i = 0; i < m_keybinds.size(); i++) {
-        auto& bind = m_keybinds[i];
+    for (size_t i = 0; i < s_keybinds.size(); i++) {
+        auto& bind = s_keybinds[i];
         if (std::holds_alternative<std::monostate>(bind)) continue;
         nlohmann::json bj;
         bj["kind"] = bind.index();
@@ -65,4 +74,32 @@ void Settings::saveSettings(const std::filesystem::path& path) {
     }
     output["keybinds"] = keys;
     file << output;
+}
+
+std::variant<std::monostate, Key, MouseButton> Settings::getKeyFor(Keybind keybind) {
+    return s_keybinds[(size_t)keybind];
+}
+
+void Settings::setKeyFor(Keybind keybind, std::variant<std::monostate, Key, MouseButton> key) {
+    s_keybinds[(size_t)keybind] = key;
+}
+
+const std::array<std::variant<std::monostate, Key, MouseButton>, (size_t)Keybind::Count>& Settings::getKeybinds() {
+    return s_keybinds;
+}
+
+void Settings::addCallback(const std::string& key, std::function<void()> callback) {
+    s_callbacks[key].push_back(callback);
+}
+
+const std::string& Settings::getKeybindName(Keybind key) {
+    return s_keybindNames[(size_t)key];
+}
+
+void Settings::runCallbacks(const std::string& key) {
+    if (auto it = s_callbacks.find(key); it != s_callbacks.end()) {
+        for (auto& callback : it->second) {
+            callback();
+        }
+    }
 }

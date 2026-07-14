@@ -1,6 +1,8 @@
 #include "engine/render/renderer.hpp"
+#include "settings.hpp"
 #include "imgui.h"
 #include "nvrhi/nvrhi.h"
+#include "stretch.hpp"
 
 Renderer::Renderer(DeviceManager* deviceManager, AssetManager* assetManager)
     : m_deviceManager(deviceManager) {
@@ -77,6 +79,40 @@ void Renderer::resizeInternal(glm::vec2 res) {
         reduceFraction(m_ratioMultiplier, m_ratioScale);
     }
 
+    {
+        unsigned int new_multiplier = m_ratioMultiplier;
+        unsigned int new_scale = m_ratioScale;
+        int render_aspect = Settings::get("display.aspect", 0);
+
+        // Hardcoded to match render_aspects_list
+        switch (render_aspect) {
+        default:
+            break;
+        case 1:
+            new_multiplier = 16;
+            new_scale = 9;
+            break;
+        case 2:
+            new_multiplier = 16;
+            new_scale = 10;
+            break;
+        case 3:
+            new_multiplier = 4;
+            new_scale = 3;
+            break;
+        case 4:
+            new_multiplier = 5;
+            new_scale = 4;
+            break;
+        }
+
+        if (m_ratioMultiplier != new_multiplier || m_ratioScale != new_scale) {
+            m_ratioMultiplier = new_multiplier;
+            m_ratioScale = new_scale;
+        }
+    }
+
+    m_renderRatio = (1.6f/1.333333f) * m_ratioMultiplier / m_ratioScale;
     std::swap(m_ratioMultiplier, m_ratioScale);
     m_ratioMultiplier *= 4;
     m_ratioScale *= 3;
@@ -107,7 +143,18 @@ void Renderer::resizeInternal(glm::vec2 res) {
     m_wideWidth = std::max(1, m_wideWidth);
     m_wideHeight = std::max(1, m_wideHeight);
 
-    for (auto& resize : m_onResizeCallbacks)
-        resize(res);
+    for (auto& resize : m_onResizeCallbacks) resize(res);
     m_imgui.backbufferResizing();
+
+    auto changeViewHeight = [&, res]() {
+        int blocks = Settings::get<int>("display.blocks", 10);
+        if (blocks == 11) {
+            m_viewHeight = res.y;
+        } else {
+            m_viewHeight = res.y - doom::ST_SCALED_HEIGHT;
+        }
+    };
+    changeViewHeight();
+    Settings::addCallback("display.blocks", changeViewHeight);
+    m_viewWidth = res.x;
 }

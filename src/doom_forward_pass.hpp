@@ -16,6 +16,7 @@ struct DoomRenderContext {
     nvrhi::ICommandList* m_cmd = nullptr;
     std::vector<std::shared_ptr<DoomMesh>> m_meshes;
     Camera m_camera;
+    bool m_paused = false;
 };
 
 class DoomForwardPass {
@@ -34,7 +35,7 @@ private:
     void createBindingSets();
     void createPipelines();
     void createInstanceGroups(const std::vector<doom::Mobj*>& mobjs, doom::Game* game);
-    void drawPsprites(nvrhi::ICommandList* cmd);
+    void drawPsprites(nvrhi::ICommandList* cmd, bool paused);
 
 private:
     nvrhi::TextureHandle m_out = nullptr;

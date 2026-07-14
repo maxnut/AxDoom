@@ -2392,7 +2392,7 @@ Mobj* Game::getSoundListener() {
 }
 
 void Game::startSound(SoundOrigin* origin, int sfxId) {
-    startSoundAtVolume(origin, sfxId, isRaven() ? 127 : App::get()->getSettings().get<int>("sfx.volume", 80));
+    startSoundAtVolume(origin, sfxId, isRaven() ? 127 : Settings::get<int>("sfx.volume", 80));
 }
 
 void Game::startLineSound(Linedef* line, SoundOrigin* origin, int sfxId) {
@@ -2411,7 +2411,7 @@ void Game::startSectorSound(Sector* sector, int sfxId) {
 }
 
 void Game::startVoidSound(int sfxId) {
-    startSoundAtVolume(nullptr, sfxId, isRaven() ? 127 : App::get()->getSettings().get<int>("sfx.volume", 80));
+    startSoundAtVolume(nullptr, sfxId, isRaven() ? 127 : Settings::get<int>("sfx.volume", 80));
 }
 
 void Game::startSoundAtVolume(SoundOrigin* origin, int sfxId, int volume) {

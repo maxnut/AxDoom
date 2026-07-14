@@ -190,3 +190,7 @@ std::filesystem::path utils::saveFilePath(std::string_view name, int idx, int pa
     std::string filename = std::format("{}_{}.dpps", id, name);
     return path / filename;
 }
+
+bool utils::partialView() {
+    return App::get()->getRenderer()->getViewHeight() != App::get()->getRenderer()->getFramebuffer()->getFramebufferInfo().height;
+}

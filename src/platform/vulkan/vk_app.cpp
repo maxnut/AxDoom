@@ -14,9 +14,4 @@ VulkanApp::VulkanApp() : m_context(false) {
     m_deviceManager = std::make_unique<VulkanDeviceManager>(m_context, (VulkanWindow&)*m_window);
     m_assetManager = std::make_unique<AssetManager>(m_deviceManager.get());
     m_renderer = std::make_unique<VulkanRenderer>((VulkanDeviceManager*)m_deviceManager.get(), (VulkanWindow*)m_window.get(), m_assetManager.get());
-    
-    m_settings.loadSettings(utils::getAppDirectory(utils::AppDirectory::Config) / "settings.json");
-    m_settings.addCallback("display.fullscreen",
-                           [&]() { m_window->setFullscreen(m_settings.get<bool>("display.fullscreen")); });
-    m_window->setFullscreen(m_settings.get<bool>("display.fullscreen", false));
 }

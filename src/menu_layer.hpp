@@ -54,6 +54,8 @@ private:
     void visitor(MenuActionable* item, int x, int y, int i);
     void visitor(MenuTextInput* item, int x, int y, int i);
 
+    void drawMenus();
+
 private:
     std::unique_ptr<GUIRenderer> m_guiRenderer = nullptr;
     std::array<std::unique_ptr<Menu>, (size_t)MenuKind::Count> m_menus;

@@ -76,6 +76,8 @@ struct PushConstants {
     float x2;
     float y1;
     float y2;
+    float uR;
+    float vR;
 };
 
 DECLARE_PUSH_CONSTANTS(PushConstants, g_obj, 0, 0);
@@ -88,26 +90,31 @@ void VSMain(
 	out float2 o_uv : TEXCOORD0
 ) {
     float2 pos;
+    float2 uv;
     switch(vertexID)
     {
         case 0:
             pos = float2(g_obj.x1, g_obj.y2);
+            uv = float2(i_uv.x, g_obj.vR);
             break;
 
         case 1:
             pos = float2(g_obj.x2, g_obj.y2);
+            uv = float2(g_obj.uR, g_obj.vR);
             break;
 
         case 2:
             pos = float2(g_obj.x2, g_obj.y1);
+            uv = float2(g_obj.uR, i_uv.y);
             break;
 
         default:
             pos = float2(g_obj.x1, g_obj.y1);
+            uv = i_uv;
             break;
     }
     o_pos = float4(pos, 0, 1);
-    o_uv = i_uv;
+    o_uv = uv;
 }
 
 Texture2D<uint> g_textures[] : register(t0, space1);
@@ -139,13 +146,6 @@ void PSMain(
     o_col = indexRGB(colormapIndex);
 }
 )";
-
-struct PushConstants {
-    uint32_t index;
-    uint32_t palette;
-    uint32_t cmap;
-    float x1, x2, y1, y2;
-};
 
 static uint32_t gcd(uint32_t n, uint32_t d) {
     return (d ? gcd(d, n % d) : n);
@@ -217,8 +217,7 @@ void GUIRenderer::drawTexture(
 
     cmap = ((flags & VPT_TRANS) ? cm : 0);
 
-    if (!texture.m_patch)
-        return;
+    if (!texture.m_patch) return;
     if (flags & VPT_NOOFFSET) {
         leftoffset = 0;
         topoffset = 0;
@@ -229,8 +228,7 @@ void GUIRenderer::drawTexture(
 
     // [FG] automatically center wide patches without horizontal offset
     if (center) {
-        if (texture.m_patch->m_width > 320 && leftoffset == 0)
-            x -= (float)(texture.m_patch->m_width - 320) / 2;
+        if (texture.m_patch->m_width > 320 && leftoffset == 0) x -= (float)(texture.m_patch->m_width - 320) / 2;
     }
 
     auto fb = App::get()->getRenderer()->getFramebuffer();
@@ -253,28 +251,17 @@ void GUIRenderer::drawTexture(
         height = (float)(texture.m_texture->getHeight());
     }
 
-    nvrhi::ICommandList* cmd = App::get()->getDeviceManager()->getCommandList();
-
-    nvrhi::GraphicsState state;
-    state.pipeline = m_gPipeline;
-    state.bindings = {m_set, WadManager::get()->getTextureTable()};
-
-    state.viewport.addViewportAndScissorRect(fb->getFramebufferInfo().getViewport());
-    state.framebuffer = fb;
-    state.vertexBuffers = {{m_mesh->getVertexBuffer(), 0, 0}};
-    state.indexBuffer = {m_mesh->getIndexBuffer(), nvrhi::Format::R32_UINT, 0};
-    cmd->setGraphicsState(state);
-
     auto toNdcX = [&](float x) { return (x / fbi.width) * 2.0f - 1.0f; };
     auto toNdcY = [&](float y) { return 1.0f - (y / fbi.height) * 2.0f; };
 
-    PushConstants pc{
-        texture.m_textureTableIndex, 0, (uint32_t)cmap, toNdcX(xpos), toNdcX(xpos + width), toNdcY(ypos), toNdcY(ypos + height)};
-    cmd->setPushConstants(&pc, sizeof(PushConstants));
-
-    nvrhi::DrawArguments args;
-    args.setVertexCount(6);
-    cmd->drawIndexed(args);
+    PushConstants pc{texture.m_textureTableIndex,
+                     0,
+                     (uint32_t)cmap,
+                     toNdcX(xpos),
+                     toNdcX(xpos + width),
+                     toNdcY(ypos),
+                     toNdcY(ypos + height)};
+    m_draws.push_back(pc);
 }
 
 void GUIRenderer::drawTabs(const char** pages, int page, int m, int y, Font& font) {
@@ -337,8 +324,7 @@ void GUIRenderer::drawString(int cx, int cy, int color, std::string_view string,
         // desired color, colrngs[color]
 
         // CPhipps - patch drawing updated
-        drawTexture(
-            cx, cy, font.m_textures[c], false, color, PatchTranslation(VPT_STRETCH | VPT_TRANS));
+        drawTexture(cx, cy, font.m_textures[c], false, color, PatchTranslation(VPT_STRETCH | VPT_TRANS));
         // The screen is cramped, so trim one unit from each
         // character so they butt up against each other.
         // cx += w + g_menu_font_spacing;
@@ -382,4 +368,74 @@ void GUIRenderer::writeText(int x, int y, std::string_view string, int cm, Font&
         drawTexture(cx, cy, font.m_textures[c], false, cm, PatchTranslation(flags));
         cx += w;
     }
+}
+
+void GUIRenderer::fillTexture(
+    float x, float y, const std::string& name, float width, float height, doom::PatchTranslation flags) {
+    fillTexture(x, y, WadManager::get()->getTexture(name), width, height, flags);
+}
+
+void GUIRenderer::fillTexture(
+    float x, float y, const LumpTexture& texture, float width, float height, doom::PatchTranslation flags) {
+    float fU2, fV2;
+
+    if (!texture.m_texture) return;
+    Texture* t = texture.m_texture.get();
+
+    // [XA] ...this flag means "stretch". welp.
+    if (flags & VPT_STRETCH_REAL) {
+        fU2 = 1.0f;
+        fV2 = 1.0f;
+    } else if (flags & VPT_STRETCH) {
+        stretch_param_t* params = dsda_StretchParams(flags);
+
+        fU2 = (float)width / (float)t->getWidth() / (params->video->width / 320.f);
+        fV2 = (float)height / (float)t->getHeight() / (params->video->height / 200.f);
+    } else {
+        fU2 = (float)width / (float)t->getWidth();
+        fV2 = (float)height / (float)t->getHeight();
+    }
+
+    auto fb = App::get()->getRenderer()->getFramebuffer();
+    auto fbi = fb->getFramebufferInfo();
+
+    auto toNdcX = [&](float x) { return (x / fbi.width) * 2.0f - 1.0f; };
+    auto toNdcY = [&](float y) { return 1.0f - (y / fbi.height) * 2.0f; };
+
+    PushConstants pc{texture.m_textureTableIndex,
+                     0,
+                     (uint32_t)0,
+                     toNdcX(x),
+                     toNdcX(x + width),
+                     toNdcY(y),
+                     toNdcY(y + height),
+                     fU2,
+                     fV2};
+    m_draws.push_back(pc);
+}
+
+void GUIRenderer::draw() {
+    nvrhi::ICommandList* cmd = App::get()->getDeviceManager()->getCommandList();
+
+    auto fb = App::get()->getRenderer()->getFramebuffer();
+    auto fbi = fb->getFramebufferInfo();
+
+    nvrhi::GraphicsState state;
+    state.pipeline = m_gPipeline;
+    state.bindings = {m_set, WadManager::get()->getTextureTable()};
+
+    state.viewport.addViewportAndScissorRect(fb->getFramebufferInfo().getViewport());
+    state.framebuffer = fb;
+    state.vertexBuffers = {{m_mesh->getVertexBuffer(), 0, 0}};
+    state.indexBuffer = {m_mesh->getIndexBuffer(), nvrhi::Format::R32_UINT, 0};
+    cmd->setGraphicsState(state);
+    nvrhi::DrawArguments args;
+    args.setVertexCount(6);
+
+    for (auto& pc : m_draws) {
+        cmd->setPushConstants(&pc, sizeof(PushConstants));
+        cmd->drawIndexed(args);
+    }
+
+    m_draws.clear();
 }
