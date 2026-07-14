@@ -1,9 +1,11 @@
 #pragma once
 
+#include "engine/render/buffer.hpp"
 #include "engine/render/mesh.hpp"
 #include "engine/render/shader.hpp"
 #include "font.hpp"
 #include "nvrhi/nvrhi.h"
+#include "shaders.hpp"
 #include "stretch.hpp"
 #include "wad_manager.hpp"
 
@@ -11,7 +13,7 @@
 
 class GUIRenderer {
 public:
-    struct PushConstants {
+    struct InstanceData {
         uint32_t index;
         uint32_t palette;
         uint32_t cmap;
@@ -38,5 +40,6 @@ private:
     std::shared_ptr<Shader> m_vs = nullptr;
     std::shared_ptr<Shader> m_ps = nullptr;
     std::shared_ptr<Mesh> m_mesh = nullptr;
-    std::vector<PushConstants> m_draws;
+    std::vector<InstanceData> m_draws;
+    Buffer m_instanceBuffer;
 };

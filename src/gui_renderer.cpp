@@ -68,7 +68,7 @@ static std::string s_shader = R"(
 
 #endif // BINDING_HELPERS_HLSLI
 
-struct PushConstants {
+struct InstanceData {
     uint texture;
     uint palette;
     uint cmap;
@@ -80,41 +80,46 @@ struct PushConstants {
     float vR;
 };
 
-DECLARE_PUSH_CONSTANTS(PushConstants, g_obj, 0, 0);
+StructuredBuffer<InstanceData> g_buf : register(t3);
 
 void VSMain(
     uint vertexID : SV_VertexID,
+    uint instanceID : SV_InstanceID,
 	float3 i_pos : POSITION,
     float2 i_uv : TEXCOORD0,
 	out float4 o_pos : SV_Position,
-	out float2 o_uv : TEXCOORD0
+	out float2 o_uv : TEXCOORD0,
+    nointerpolation out uint o_index : TEXCOORD1
 ) {
+    InstanceData obj = g_buf[instanceID];
+
     float2 pos;
     float2 uv;
     switch(vertexID)
     {
         case 0:
-            pos = float2(g_obj.x1, g_obj.y2);
-            uv = float2(i_uv.x, g_obj.vR);
+            pos = float2(obj.x1, obj.y2);
+            uv = float2(i_uv.x, obj.vR);
             break;
 
         case 1:
-            pos = float2(g_obj.x2, g_obj.y2);
-            uv = float2(g_obj.uR, g_obj.vR);
+            pos = float2(obj.x2, obj.y2);
+            uv = float2(obj.uR, obj.vR);
             break;
 
         case 2:
-            pos = float2(g_obj.x2, g_obj.y1);
-            uv = float2(g_obj.uR, i_uv.y);
+            pos = float2(obj.x2, obj.y1);
+            uv = float2(obj.uR, i_uv.y);
             break;
 
         default:
-            pos = float2(g_obj.x1, g_obj.y1);
+            pos = float2(obj.x1, obj.y1);
             uv = i_uv;
             break;
     }
     o_pos = float4(pos, 0, 1);
     o_uv = uv;
+    o_index = instanceID;
 }
 
 Texture2D<uint> g_textures[] : register(t0, space1);
@@ -131,19 +136,21 @@ uint indexColor(float2 uv, uint index) {
     return colormapValue & 0xFF;
 }
 
-float4 indexRGB(uint colorIndex) {
-    uint paletteIndex = g_colormaps.Load(int3(colorIndex, g_obj.cmap, 0));
-    return g_palettes.Load(int3(paletteIndex, g_obj.palette, 0));
+float4 indexRGB(uint colorIndex, uint cmap, uint palette) {
+    uint paletteIndex = g_colormaps.Load(int3(colorIndex, cmap, 0));
+    return g_palettes.Load(int3(paletteIndex, palette, 0));
 }
 
 void PSMain(
 	in float4 i_pos : SV_Position,
 	in float2 i_uv : TEXCOORD0,
+    nointerpolation in uint i_index : TEXCOORD1,
 	out float4 o_col : SV_Target0
 ) {
+    InstanceData obj = g_buf[i_index];
     float2 uvs = i_uv;
-    uint colormapIndex = indexColor(frac(uvs), g_obj.texture);
-    o_col = indexRGB(colormapIndex);
+    uint colormapIndex = indexColor(frac(uvs), obj.texture);
+    o_col = indexRGB(colormapIndex, obj.cmap, obj.palette);
 }
 )";
 
@@ -164,16 +171,18 @@ GUIRenderer::GUIRenderer() {
     m_vs = assetManager->getShaderFromCode(s_shader, "VSMain", ShaderType::Vertex, ShaderLanguage::HLSL);
     m_ps = assetManager->getShaderFromCode(s_shader, "PSMain", ShaderType::Pixel, ShaderLanguage::HLSL);
 
+    m_instanceBuffer = App::get()->getDeviceManager()->getStructuredBuffer(sizeof(InstanceData), 1 << 15);
+
     nvrhi::BindingLayoutDesc layoutDesc;
     layoutDesc.setVisibility(nvrhi::ShaderType::All);
-    layoutDesc.addItem(nvrhi::BindingLayoutItem::PushConstants(0, sizeof(PushConstants)));
-    layoutDesc.addItem(nvrhi::BindingLayoutItem::Texture_SRV(1));
-    layoutDesc.addItem(nvrhi::BindingLayoutItem::Texture_SRV(2));
+    layoutDesc.addItem(nvrhi::BindingLayoutItem::StructuredBuffer_SRV(3))
+        .addItem(nvrhi::BindingLayoutItem::Texture_SRV(1))
+        .addItem(nvrhi::BindingLayoutItem::Texture_SRV(2));
     auto layout = deviceManager->getDevice()->createBindingLayout(layoutDesc);
 
     auto setDesc =
         nvrhi::BindingSetDesc()
-            .addItem(nvrhi::BindingSetItem::PushConstants(0, sizeof(PushConstants)))
+            .addItem(nvrhi::BindingSetItem::StructuredBuffer_SRV(3, m_instanceBuffer.getHandle()))
             .addItem(nvrhi::BindingSetItem::Texture_SRV(1, WadManager::get()->getPalettesTexture()->getHandle()))
             .addItem(nvrhi::BindingSetItem::Texture_SRV(2, WadManager::get()->getColormapTexture()->getHandle()));
     m_set = deviceManager->getDevice()->createBindingSet(setDesc, layout);
@@ -254,14 +263,14 @@ void GUIRenderer::drawTexture(
     auto toNdcX = [&](float x) { return (x / fbi.width) * 2.0f - 1.0f; };
     auto toNdcY = [&](float y) { return 1.0f - (y / fbi.height) * 2.0f; };
 
-    PushConstants pc{texture.m_textureTableIndex,
-                     0,
-                     (uint32_t)cmap,
-                     toNdcX(xpos),
-                     toNdcX(xpos + width),
-                     toNdcY(ypos),
-                     toNdcY(ypos + height)};
-    m_draws.push_back(pc);
+    InstanceData data{texture.m_textureTableIndex,
+                      0,
+                      (uint32_t)cmap,
+                      toNdcX(xpos),
+                      toNdcX(xpos + width),
+                      toNdcY(ypos),
+                      toNdcY(ypos + height)};
+    m_draws.push_back(data);
 }
 
 void GUIRenderer::drawTabs(const char** pages, int page, int m, int y, Font& font) {
@@ -402,20 +411,24 @@ void GUIRenderer::fillTexture(
     auto toNdcX = [&](float x) { return (x / fbi.width) * 2.0f - 1.0f; };
     auto toNdcY = [&](float y) { return 1.0f - (y / fbi.height) * 2.0f; };
 
-    PushConstants pc{texture.m_textureTableIndex,
-                     0,
-                     (uint32_t)0,
-                     toNdcX(x),
-                     toNdcX(x + width),
-                     toNdcY(y),
-                     toNdcY(y + height),
-                     fU2,
-                     fV2};
-    m_draws.push_back(pc);
+    InstanceData data{texture.m_textureTableIndex,
+                      0,
+                      (uint32_t)0,
+                      toNdcX(x),
+                      toNdcX(x + width),
+                      toNdcY(y),
+                      toNdcY(y + height),
+                      fU2,
+                      fV2};
+    m_draws.push_back(data);
 }
 
 void GUIRenderer::draw() {
+    if (m_draws.empty()) return;
+
     nvrhi::ICommandList* cmd = App::get()->getDeviceManager()->getCommandList();
+
+    m_instanceBuffer.write(cmd, m_draws.data(), sizeof(InstanceData) * m_draws.size());
 
     auto fb = App::get()->getRenderer()->getFramebuffer();
     auto fbi = fb->getFramebufferInfo();
@@ -429,13 +442,11 @@ void GUIRenderer::draw() {
     state.vertexBuffers = {{m_mesh->getVertexBuffer(), 0, 0}};
     state.indexBuffer = {m_mesh->getIndexBuffer(), nvrhi::Format::R32_UINT, 0};
     cmd->setGraphicsState(state);
+
     nvrhi::DrawArguments args;
     args.setVertexCount(6);
-
-    for (auto& pc : m_draws) {
-        cmd->setPushConstants(&pc, sizeof(PushConstants));
-        cmd->drawIndexed(args);
-    }
+    args.setInstanceCount(m_draws.size());
+    cmd->drawIndexed(args);
 
     m_draws.clear();
 }

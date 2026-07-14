@@ -291,14 +291,20 @@ std::vector<WallResult> Mesher::wallsFromLinedef(const doom::Linedef& linedef, s
     };
 
     auto skyTopTexture = [&](const doom::Sidedef* target, bool back) {
-        if (!utils::isSky(frontHeightSector->ceilingpic.m_name)) {
+        if ((!utils::isSky(frontHeightSector->ceilingpic.m_name)) ||
+            (texture && !utils::isSky(backHeightSector->ceilingpic.m_name))) {
             return;
         }
-        if (texture && !utils::isSky(backHeightSector->ceilingpic.m_name)) {
-            return;
-        }
-        
+
         applySky(frontHeightSector, target, false);
+    };
+    auto skyBottomTexture = [&](const doom::Sidedef* target, bool back) {
+        if ((!utils::isSky(frontHeightSector->floorpic.m_name)) ||
+            (texture && !utils::isSky(backHeightSector->floorpic.m_name))) {
+            return;
+        }
+
+        applySky(frontHeightSector, target, true);
     };
 
     texture = frontSide->toptexture.m_texture;
@@ -370,6 +376,7 @@ std::vector<WallResult> Mesher::wallsFromLinedef(const doom::Linedef& linedef, s
     texture = frontSide->bottomtexture.m_texture;
     sky = false;
     invert = frontHeightSector->floorheight > backHeightSector->floorheight;
+    skyBottomTexture(frontSide, false);
     if (texture) {
         glm::vec2 texOffset = {frontSide->textureoffset.toFloat(), frontSide->rowoffset.toFloat()};
 
@@ -403,6 +410,7 @@ std::vector<WallResult> Mesher::wallsFromLinedef(const doom::Linedef& linedef, s
     texture = backSide->bottomtexture.m_texture;
     sky = false;
     invert = frontHeightSector->floorheight < backHeightSector->floorheight;
+    skyBottomTexture(backSide, true);
     if (texture) {
         glm::vec2 texOffset = {backSide->textureoffset.toFloat(), backSide->rowoffset.toFloat()}; //check this for bugs
 

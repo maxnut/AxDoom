@@ -33,6 +33,7 @@ void Window::setFullscreen(bool fullscreen) {
         return;
     }
     auto res = getResolution();
+    glfwSetWindowAttrib(m_handle, GLFW_DECORATED, GLFW_TRUE);
     glfwSetWindowMonitor(m_handle, nullptr, 0, 0, res.x, res.y, 0);
 }
 

@@ -114,7 +114,7 @@ void InstanceGroup::draw(nvrhi::ICommandList* cmd, nvrhi::GraphicsState& state) 
         }
     }
 
-    m_instanceBuffer.write(cmd, m_instances.data(), sizeof(InstanceData) * m_mobjs.size());
+    m_instanceBuffer.write(cmd, m_instances.data(), sizeof(InstanceData) * m_instances.size());
 
     state.pipeline = m_pipeline;
     state.vertexBuffers = {{s_mesh->getVertexBuffer(), 0, 0}};
@@ -124,7 +124,7 @@ void InstanceGroup::draw(nvrhi::ICommandList* cmd, nvrhi::GraphicsState& state) 
 
     nvrhi::DrawArguments args;
     args.setVertexCount(6);
-    args.setInstanceCount(m_mobjs.size());
+    args.setInstanceCount(m_instances.size());
     cmd->drawIndexed(args);
 }
 
