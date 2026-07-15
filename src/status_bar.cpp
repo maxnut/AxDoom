@@ -260,7 +260,7 @@ void StatusBar::createWidgets() {
                        &m_statusBarOn,
                        ST_AMMOWIDTH);
     m_ready.data = m_player->readyweapon;
-    m_health = StPercent(ST_HEALTHX, ST_HEALTHY, m_tallnum, &m_player->health, &m_statusBarOn, &m_tallPercent);
+    m_health = StPercent(ST_HEALTHX, ST_HEALTHY, m_tallnum, &m_player->playerHealth, &m_statusBarOn, &m_tallPercent);
 
     // weapons owned
     for (size_t i = 0; i < 6; i++) {
@@ -306,7 +306,7 @@ void StatusBar::createWidgets() {
 }
 
 int StatusBar::calcPainOffset() {
-    int health = m_player->health > 100 ? 100 : m_player->health;
+    int health = m_player->playerHealth > 100 ? 100 : m_player->playerHealth;
 
     if (health != m_oldHealth) {
         m_lastCalc = ST_FACESTRIDE * (((100 - health) * ST_NUMPAINFACES) / 101);
@@ -323,7 +323,7 @@ void StatusBar::updateFaceWidget() {
 
     if (m_priority < 10) {
         // dead
-        if (!m_player->health) {
+        if (!m_player->playerHealth) {
             m_priority = 9;
             painoffset = 0;
             m_faceIndex = ST_DEADFACE;
@@ -358,10 +358,10 @@ void StatusBar::updateFaceWidget() {
 
             // haleyjd 10/12/03: classic DOOM problem of missing OUCH face
             // was due to inversion of this test:
-            // if(m_player->health - st_oldhealth > ST_MUCHPAIN)
+            // if(m_player->playerHealth - st_oldhealth > ST_MUCHPAIN)
             // e6y: compatibility optioned
-            if ((m_game->m_comp[comp_ouchface] ? (m_player->health - m_stOldHealth)
-                                               : (m_stOldHealth - m_player->health)) > ST_MUCHPAIN) {
+            if ((m_game->m_comp[comp_ouchface] ? (m_player->playerHealth - m_stOldHealth)
+                                               : (m_stOldHealth - m_player->playerHealth)) > ST_MUCHPAIN) {
                 // e6y
                 // There are TWO bugs in the ouch face code.
                 // Not only was the condition reversed, but the m_priority system is
@@ -406,10 +406,10 @@ void StatusBar::updateFaceWidget() {
         if (m_player->damagecount) {
             // haleyjd 10/12/03: classic DOOM problem of missing OUCH face
             // was due to inversion of this test:
-            // if(m_player->health - st_oldhealth > ST_MUCHPAIN)
+            // if(m_player->playerHealth - st_oldhealth > ST_MUCHPAIN)
             // e6y: compatibility optioned
-            if ((m_game->m_comp[comp_ouchface] ? (m_player->health - m_stOldHealth)
-                                               : (m_stOldHealth - m_player->health)) > ST_MUCHPAIN) {
+            if ((m_game->m_comp[comp_ouchface] ? (m_player->playerHealth - m_stOldHealth)
+                                               : (m_stOldHealth - m_player->playerHealth)) > ST_MUCHPAIN) {
                 m_priority = 7;
                 m_faceCount = ST_TURNCOUNT;
                 m_faceIndex = ST_OUCHOFFSET;
@@ -620,7 +620,7 @@ void StatusBar::update() {
     m_clock++;
     m_randomNumber = m_game->m_rng.mrandom();
     updateWidgets();
-    m_stOldHealth = m_player->health;
+    m_stOldHealth = m_player->playerHealth;
 }
 
 void StatusBar::draw() {

@@ -79,8 +79,6 @@ void Game::loadMap(const wad::Map& map) {
     m_map = Map(this, map);
     m_mapInfoManager.updateMapInfo();
 
-    m_map.spawnSpecials();
-
     m_mobjList.reserve(m_map.m_things.size());
 
     for (auto& thing : m_map.m_things) {
@@ -96,6 +94,8 @@ void Game::loadMap(const wad::Map& map) {
     spawnBrainTargets();
 
     m_playManager.buildMobjThingIDList();
+
+    m_map.spawnSpecials();
 
     m_map.mapEnd();
 

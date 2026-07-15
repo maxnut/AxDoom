@@ -2908,10 +2908,6 @@ void Mobj::explodeMissile() {
 
     momx = momy = momz = 0;
 
-    if (m_game->m_playManager.m_levelTime == 5574) {
-        int i = 1 + 1;
-    }
-
     setState((Statenum)m_game->m_mobjInfo[type].m_deathstate);
 
     if (!m_game->isRaven()) {

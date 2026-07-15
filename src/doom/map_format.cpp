@@ -56,18 +56,15 @@ int MapFormat::boxOnLineSide(BoundingBox& bbox, const Linedef& ld) {
 }
 
 int DoomMapFormat::pointOnSide(Fixed x, Fixed y, const Node& node) {
-    if (!node.dx)
-        return x <= node.x ? node.dy > 0 : node.dy < 0;
+    if (!node.dx) return x <= node.x ? node.dy > 0 : node.dy < 0;
 
-    if (!node.dy)
-        return y <= node.y ? node.dx < 0 : node.dx > 0;
+    if (!node.dy) return y <= node.y ? node.dx < 0 : node.dx > 0;
 
     x -= node.x;
     y -= node.y;
 
     // Try to quickly decide by looking at sign bits.
-    if ((node.dy ^ node.dx ^ x ^ y) < 0)
-        return (node.dy ^ x) < 0; // (left is negative)
+    if ((node.dy ^ node.dx ^ x ^ y) < 0) return (node.dy ^ x) < 0; // (left is negative)
     return Fixed::mul(y, node.dx >> FRACBITS) >= Fixed::mul(node.dy >> FRACBITS, x);
 }
 
@@ -80,9 +77,11 @@ int DoomMapFormat::pointOnLineSide(Fixed x, Fixed y, const Linedef& line) {
 
 void DoomMapFormat::iterateSpechit(Mobj* thing, Fixed oldx, Fixed oldy) {
     auto& map = m_game->m_map;
-    for (size_t i = 0; i < map.m_specHits.size(); i++) {
-        auto* line = map.m_specHits[i];
-        if (line->special) { // see if the line was crossed
+    while (!map.m_specHits.empty()) {
+        auto* line = map.m_specHits.back();
+        map.m_specHits.pop_back();
+        if (line->special) // see if the line was crossed
+        {
             int oldside = pointOnLineSide(oldx, oldy, *line);
             if (oldside != pointOnLineSide(thing->x, thing->y, *line)) {
                 crossSpecialLine(line, oldside, thing, false);
@@ -151,8 +150,7 @@ void DoomMapFormat::crossSpecialLine(Linedef* line, int side, Mobj* thing, bool 
             linefunc = [&](Linedef* line) { return p.doGenCeiling(line); };
         } else if ((unsigned)line->special >= GenDoorBase) {
             if (!thingPlayer && !bossaction) {
-                if (!(line->special & DoorMonster))
-                    return; // monsters disallowed from this door
+                if (!(line->special & DoorMonster)) return; // monsters disallowed from this door
                 if (line->flags & ML_SECRET) // they can't open secret doors either
                     return;
             }
@@ -165,22 +163,19 @@ void DoomMapFormat::crossSpecialLine(Linedef* line, int side, Mobj* thing, bool 
             if (((line->special & TriggerType) == WalkOnce) ||
                 ((line->special & TriggerType) ==
                  WalkMany)) { //jff 4/1/98 check for being a walk type before reporting door type
-                if (!p.canUnlockGenDoor(line, thingPlayer))
-                    return;
+                if (!p.canUnlockGenDoor(line, thingPlayer)) return;
             } else
                 return;
             linefunc = [&](Linedef* line) { return p.doGenLockedDoor(line); };
         } else if ((unsigned)line->special >= GenLiftBase) {
             if (!thingPlayer && !bossaction)
-                if (!(line->special & LiftMonster))
-                    return; // monsters disallowed
+                if (!(line->special & LiftMonster)) return; // monsters disallowed
             if (!line->special_args[0]) //jff 2/27/98 all walk generalized types require tag
                 return;
             linefunc = [&](Linedef* line) { return p.doGenLift(line); };
         } else if ((unsigned)line->special >= GenStairsBase) {
             if (!thingPlayer && !bossaction)
-                if (!(line->special & StairMonster))
-                    return; // monsters disallowed
+                if (!(line->special & StairMonster)) return; // monsters disallowed
             if (!line->special_args[0]) //jff 2/27/98 all walk generalized types require tag
                 return;
             linefunc = [&](Linedef* line) { return p.doGenStairs(line); };
@@ -188,8 +183,7 @@ void DoomMapFormat::crossSpecialLine(Linedef* line, int side, Mobj* thing, bool 
             // haleyjd 06/09/09: This was completely forgotten in BOOM, disabling
             // all generalized walk-over crusher types!
             if (!thingPlayer && !bossaction)
-                if (!(line->special & StairMonster))
-                    return; // monsters disallowed
+                if (!(line->special & StairMonster)) return; // monsters disallowed
             if (!line->special_args[0]) //jff 2/27/98 all walk generalized types require tag
                 return;
             linefunc = [&](Linedef* line) { return p.doGenCrusher(line); };
@@ -198,8 +192,7 @@ void DoomMapFormat::crossSpecialLine(Linedef* line, int side, Mobj* thing, bool 
         if (linefunc) // if it was a valid generalized type
             switch ((line->special & TriggerType) >> TriggerTypeShift) {
             case WalkOnce:
-                if (linefunc(line))
-                    line->special = 0; // clear special if a walk once type
+                if (linefunc(line)) line->special = 0; // clear special if a walk once type
                 return;
             case WalkMany:
                 linefunc(line);
@@ -230,8 +223,7 @@ void DoomMapFormat::crossSpecialLine(Linedef* line, int side, Mobj* thing, bool 
         case 267:
         case 268:
         case 269:
-            if (bossaction)
-                return;
+            if (bossaction) return;
 
         case 4: // raise door
         case 10: // plat down-wait-up-stay trigger
@@ -239,8 +231,7 @@ void DoomMapFormat::crossSpecialLine(Linedef* line, int side, Mobj* thing, bool 
             ok = 1;
             break;
         }
-        if (!ok)
-            return;
+        if (!ok) return;
     }
 
     if (!p.checkTag(line)) //jff 2/27/98 disallow zero tag on some types
@@ -254,117 +245,98 @@ void DoomMapFormat::crossSpecialLine(Linedef* line, int side, Mobj* thing, bool 
 
     case 2:
         // Open Door
-        if (p.doDoor(line, openDoor) || m_game->hasDemoCompatibility())
-            line->special = 0;
+        if (p.doDoor(line, openDoor) || m_game->hasDemoCompatibility()) line->special = 0;
         break;
 
     case 3:
         // Close Door
-        if (p.doDoor(line, closeDoor) || m_game->hasDemoCompatibility())
-            line->special = 0;
+        if (p.doDoor(line, closeDoor) || m_game->hasDemoCompatibility()) line->special = 0;
         break;
 
     case 4:
         // Raise Door
-        if (p.doDoor(line, normal) || m_game->hasDemoCompatibility())
-            line->special = 0;
+        if (p.doDoor(line, normal) || m_game->hasDemoCompatibility()) line->special = 0;
         break;
 
     case 5:
         // Raise Floor
-        if (p.doFloor(line, raiseFloor) || m_game->hasDemoCompatibility())
-            line->special = 0;
+        if (p.doFloor(line, raiseFloor) || m_game->hasDemoCompatibility()) line->special = 0;
         break;
 
     case 6:
         // Fast Ceiling Crush & Raise
-        if (p.doCeiling(line, fastCrushAndRaise) || m_game->hasDemoCompatibility())
-            line->special = 0;
+        if (p.doCeiling(line, fastCrushAndRaise) || m_game->hasDemoCompatibility()) line->special = 0;
         break;
 
     case 8:
         // Build Stairs
-        if (p.buildStairs(line, build8) || m_game->hasDemoCompatibility())
-            line->special = 0;
+        if (p.buildStairs(line, build8) || m_game->hasDemoCompatibility()) line->special = 0;
         break;
 
     case 10:
         // PlatDownWaitUp
-        if (p.doPlat(line, downWaitUpStay, 0) || m_game->hasDemoCompatibility())
-            line->special = 0;
+        if (p.doPlat(line, downWaitUpStay, 0) || m_game->hasDemoCompatibility()) line->special = 0;
         break;
 
     case 12:
         // Light Turn On - brightest near
-        if (p.lightTurnOn(line, 0) || m_game->hasDemoCompatibility())
-            line->special = 0;
+        if (p.lightTurnOn(line, 0) || m_game->hasDemoCompatibility()) line->special = 0;
         break;
 
     case 13:
         // Light Turn On 255
-        if (p.lightTurnOn(line, 255) || m_game->hasDemoCompatibility())
-            line->special = 0;
+        if (p.lightTurnOn(line, 255) || m_game->hasDemoCompatibility()) line->special = 0;
         break;
 
     case 16:
         // Close Door 30
-        if (p.doDoor(line, close30ThenOpen) || m_game->hasDemoCompatibility())
-            line->special = 0;
+        if (p.doDoor(line, close30ThenOpen) || m_game->hasDemoCompatibility()) line->special = 0;
         break;
 
     case 17:
         // Start Light Strobing
-        if (p.startLightStrobing(line) || m_game->hasDemoCompatibility())
-            line->special = 0;
+        if (p.startLightStrobing(line) || m_game->hasDemoCompatibility()) line->special = 0;
         break;
 
     case 19:
         // Lower Floor
-        if (p.doFloor(line, lowerFloor) || m_game->hasDemoCompatibility())
-            line->special = 0;
+        if (p.doFloor(line, lowerFloor) || m_game->hasDemoCompatibility()) line->special = 0;
         break;
 
     case 22:
         // Raise floor to nearest height and change texture
-        if (p.doPlat(line, raiseToNearestAndChange, 0) || m_game->hasDemoCompatibility())
-            line->special = 0;
+        if (p.doPlat(line, raiseToNearestAndChange, 0) || m_game->hasDemoCompatibility()) line->special = 0;
         break;
 
     case 25:
         // Ceiling Crush and Raise
-        if (p.doCeiling(line, crushAndRaise) || m_game->hasDemoCompatibility())
-            line->special = 0;
+        if (p.doCeiling(line, crushAndRaise) || m_game->hasDemoCompatibility()) line->special = 0;
         break;
 
     case 30:
         // Raise floor to shortest texture height
         //  on either side of lines.
-        if (p.doFloor(line, raiseToTexture) || m_game->hasDemoCompatibility())
-            line->special = 0;
+        if (p.doFloor(line, raiseToTexture) || m_game->hasDemoCompatibility()) line->special = 0;
         break;
 
     case 35:
         // Lights Very Dark
-        if (p.lightTurnOn(line, 35) || m_game->hasDemoCompatibility())
-            line->special = 0;
+        if (p.lightTurnOn(line, 35) || m_game->hasDemoCompatibility()) line->special = 0;
         break;
 
     case 36:
         // Lower Floor (TURBO)
-        if (p.doFloor(line, turboLower) || m_game->hasDemoCompatibility())
-            line->special = 0;
+        if (p.doFloor(line, turboLower) || m_game->hasDemoCompatibility()) line->special = 0;
         break;
 
     case 37:
         // LowerAndChange
-        if (p.doFloor(line, lowerAndChange) || m_game->hasDemoCompatibility())
-            line->special = 0;
+        if (p.doFloor(line, lowerAndChange) || m_game->hasDemoCompatibility()) line->special = 0;
         break;
 
     case 38:
         // Lower Floor To Lowest
-        if (p.doFloor(line, lowerFloorToLowest) || m_game->hasDemoCompatibility())
-            line->special = 0;
+        if (p.doFloor(line, lowerFloorToLowest) || m_game->hasDemoCompatibility()) line->special = 0;
         break;
 
     case 39:
@@ -386,8 +358,7 @@ void DoomMapFormat::crossSpecialLine(Linedef* line, int side, Mobj* thing, bool 
 
     case 44:
         // Ceiling Crush
-        if (p.doCeiling(line, lowerAndCrush) || m_game->hasDemoCompatibility())
-            line->special = 0;
+        if (p.doCeiling(line, lowerAndCrush) || m_game->hasDemoCompatibility()) line->special = 0;
         break;
 
     case 52:
@@ -399,80 +370,67 @@ void DoomMapFormat::crossSpecialLine(Linedef* line, int side, Mobj* thing, bool 
 
     case 53:
         // Perpetual Platform Raise
-        if (p.doPlat(line, perpetualRaise, 0) || m_game->hasDemoCompatibility())
-            line->special = 0;
+        if (p.doPlat(line, perpetualRaise, 0) || m_game->hasDemoCompatibility()) line->special = 0;
         break;
 
     case 54:
         // Platform Stop
-        if (p.stopPlat(line) || m_game->hasDemoCompatibility())
-            line->special = 0;
+        if (p.stopPlat(line) || m_game->hasDemoCompatibility()) line->special = 0;
         break;
 
     case 56:
         // Raise Floor Crush
-        if (p.doFloor(line, raiseFloorCrush) || m_game->hasDemoCompatibility())
-            line->special = 0;
+        if (p.doFloor(line, raiseFloorCrush) || m_game->hasDemoCompatibility()) line->special = 0;
         break;
 
     case 57:
         // Ceiling Crush Stop
-        if (p.ceilingCrushStop(line) || m_game->hasDemoCompatibility())
-            line->special = 0;
+        if (p.ceilingCrushStop(line) || m_game->hasDemoCompatibility()) line->special = 0;
         break;
 
     case 58:
         // Raise Floor 24
-        if (p.doFloor(line, raiseFloor24) || m_game->hasDemoCompatibility())
-            line->special = 0;
+        if (p.doFloor(line, raiseFloor24) || m_game->hasDemoCompatibility()) line->special = 0;
         break;
 
     case 59:
         // Raise Floor 24 And Change
-        if (p.doFloor(line, raiseFloor24AndChange) || m_game->hasDemoCompatibility())
-            line->special = 0;
+        if (p.doFloor(line, raiseFloor24AndChange) || m_game->hasDemoCompatibility()) line->special = 0;
         break;
 
     case 100:
         // Build Stairs Turbo 16
-        if (p.buildStairs(line, turbo16) || m_game->hasDemoCompatibility())
-            line->special = 0;
+        if (p.buildStairs(line, turbo16) || m_game->hasDemoCompatibility()) line->special = 0;
         break;
 
     case 104:
         // Turn lights off in sector(tag)
-        if (p.turnTagLightsOff(line) || m_game->hasDemoCompatibility())
-            line->special = 0;
+        if (p.turnTagLightsOff(line) || m_game->hasDemoCompatibility()) line->special = 0;
         break;
 
     case 108:
         // Blazing Door Raise (faster than TURBO!)
-        if (p.doDoor(line, blazeRaise) || m_game->hasDemoCompatibility())
-            line->special = 0;
+        if (p.doDoor(line, blazeRaise) || m_game->hasDemoCompatibility()) line->special = 0;
         break;
 
     case 109:
         // Blazing Door Open (faster than TURBO!)
-        if (p.doDoor(line, blazeOpen) || m_game->hasDemoCompatibility())
-            line->special = 0;
+        if (p.doDoor(line, blazeOpen) || m_game->hasDemoCompatibility()) line->special = 0;
         break;
 
     case 110:
         // Blazing Door Close (faster than TURBO!)
-        if (p.doDoor(line, blazeClose) || m_game->hasDemoCompatibility())
-            line->special = 0;
+        if (p.doDoor(line, blazeClose) || m_game->hasDemoCompatibility()) line->special = 0;
         break;
 
     case 119:
         // Raise floor to nearest surr. floor
-        if (p.doFloor(line, raiseFloorToNearest) || m_game->hasDemoCompatibility())
-            line->special = 0;
+        if (p.doFloor(line, raiseFloorToNearest) || m_game->hasDemoCompatibility()) line->special = 0;
         break;
 
     case 121:
         // Blazing PlatDownWaitUpStay
-        if (p.doPlat(line, blazeDWUS, 0) || m_game->hasDemoCompatibility())
-            line->special = 0;
+        if (p.doPlat(line, blazeDWUS, 0) || m_game->hasDemoCompatibility()) line->special = 0;
         break;
 
     case 124:
@@ -493,14 +451,12 @@ void DoomMapFormat::crossSpecialLine(Linedef* line, int side, Mobj* thing, bool 
 
     case 130:
         // Raise Floor Turbo
-        if (p.doFloor(line, raiseFloorTurbo) || m_game->hasDemoCompatibility())
-            line->special = 0;
+        if (p.doFloor(line, raiseFloorTurbo) || m_game->hasDemoCompatibility()) line->special = 0;
         break;
 
     case 141:
         // Silent Ceiling Crush & Raise
-        if (p.doCeiling(line, silentCrushAndRaise) || m_game->hasDemoCompatibility())
-            line->special = 0;
+        if (p.doCeiling(line, silentCrushAndRaise) || m_game->hasDemoCompatibility()) line->special = 0;
         break;
 
         // Regular walk many retriggerable
@@ -654,8 +610,7 @@ void DoomMapFormat::crossSpecialLine(Linedef* line, int side, Mobj* thing, bool 
 
     case 126:
         // TELEPORT MonsterONLY.
-        if (!thingPlayer)
-            m_game->m_mapFormat->evTeleport(0, line->special_args[0], line, side, thing, TELF_VANILLA);
+        if (!thingPlayer) m_game->m_mapFormat->evTeleport(0, line->special_args[0], line, side, thing, TELF_VANILLA);
         break;
 
     case 128:
@@ -680,57 +635,49 @@ void DoomMapFormat::crossSpecialLine(Linedef* line, int side, Mobj* thing, bool 
         // killough 2/16/98: Fix problems with W1 types being cleared too early
 
     default:
-        if (!m_game->hasDemoCompatibility())
-            switch (line->special) {
+        if (!m_game->hasDemoCompatibility()) switch (line->special) {
                 // Extended walk once triggers
 
             case 142:
                 // Raise Floor 512
                 // 142 W1  p.doFloor(raiseFloor512)
-                if (p.doFloor(line, raiseFloor512))
-                    line->special = 0;
+                if (p.doFloor(line, raiseFloor512)) line->special = 0;
                 break;
 
             case 143:
                 // Raise Floor 24 and change
                 // 143 W1  p.doPlat(raiseAndChange,24)
-                if (p.doPlat(line, raiseAndChange, 24))
-                    line->special = 0;
+                if (p.doPlat(line, raiseAndChange, 24)) line->special = 0;
                 break;
 
             case 144:
                 // Raise Floor 32 and change
                 // 144 W1  p.doPlat(raiseAndChange,32)
-                if (p.doPlat(line, raiseAndChange, 32))
-                    line->special = 0;
+                if (p.doPlat(line, raiseAndChange, 32)) line->special = 0;
                 break;
 
             case 145:
                 // Lower Ceiling to Floor
                 // 145 W1  p.doCeiling(lowerToFloor)
-                if (p.doCeiling(line, lowerToFloor))
-                    line->special = 0;
+                if (p.doCeiling(line, lowerToFloor)) line->special = 0;
                 break;
 
             case 146:
                 // Lower Pillar, Raise Donut
                 // 146 W1  DoDonut()
-                if (p.doDonut(line))
-                    line->special = 0;
+                if (p.doDonut(line)) line->special = 0;
                 break;
 
             case 199:
                 // Lower ceiling to lowest surrounding ceiling
                 // 199 W1 p.doCeiling(lowerToLowest)
-                if (p.doCeiling(line, lowerToLowest))
-                    line->special = 0;
+                if (p.doCeiling(line, lowerToLowest)) line->special = 0;
                 break;
 
             case 200:
                 // Lower ceiling to highest surrounding floor
                 // 200 W1 p.doCeiling(lowerToMaxFloor)
-                if (p.doCeiling(line, lowerToMaxFloor))
-                    line->special = 0;
+                if (p.doCeiling(line, lowerToMaxFloor)) line->special = 0;
                 break;
 
             case 207:
@@ -743,54 +690,46 @@ void DoomMapFormat::crossSpecialLine(Linedef* line, int side, Mobj* thing, bool 
             case 153: //jff 3/15/98 create texture change no motion type
                 // Texture/Type Change Only (Trig)
                 // 153 W1 Change Texture/Type Only
-                if (p.doChange(line, trigChangeOnly, line->special_args[0]))
-                    line->special = 0;
+                if (p.doChange(line, trigChangeOnly, line->special_args[0])) line->special = 0;
                 break;
 
             case 239: //jff 3/15/98 create texture change no motion type
                 // Texture/Type Change Only (Numeric)
                 // 239 W1 Change Texture/Type Only
-                if (p.doChange(line, numChangeOnly, line->special_args[0]))
-                    line->special = 0;
+                if (p.doChange(line, numChangeOnly, line->special_args[0])) line->special = 0;
                 break;
 
             case 219:
                 // Lower floor to next lower neighbor
                 // 219 W1 Lower Floor Next Lower Neighbor
-                if (p.doFloor(line, lowerFloorToNearest))
-                    line->special = 0;
+                if (p.doFloor(line, lowerFloorToNearest)) line->special = 0;
                 break;
 
             case 227:
                 // Raise elevator next floor
                 // 227 W1 Raise Elevator next floor
-                if (p.doElevator(line, elevateUp))
-                    line->special = 0;
+                if (p.doElevator(line, elevateUp)) line->special = 0;
                 break;
 
             case 231:
                 // Lower elevator next floor
                 // 231 W1 Lower Elevator next floor
-                if (p.doElevator(line, elevateDown))
-                    line->special = 0;
+                if (p.doElevator(line, elevateDown)) line->special = 0;
                 break;
 
             case 235:
                 // Elevator to current floor
                 // 235 W1 Elevator to current floor
-                if (p.doElevator(line, elevateCurrent))
-                    line->special = 0;
+                if (p.doElevator(line, elevateCurrent)) line->special = 0;
                 break;
 
             case 243: //jff 3/6/98 make fit within DCK's 256 linedef types
                 // killough 2/16/98: W1 silent teleporter (linedef-linedef kind)
-                if (p.silentLineTeleport(line, side, thing, line->special_args[0], false))
-                    line->special = 0;
+                if (p.silentLineTeleport(line, side, thing, line->special_args[0], false)) line->special = 0;
                 break;
 
             case 262: //jff 4/14/98 add silent line-line reversed
-                if (p.silentLineTeleport(line, side, thing, line->special_args[0], true))
-                    line->special = 0;
+                if (p.silentLineTeleport(line, side, thing, line->special_args[0], true)) line->special = 0;
                 break;
 
             case 264: //jff 4/14/98 add monster-only silent line-line reversed
@@ -1006,8 +945,7 @@ void DoomMapFormat::shootSpecialLine(Mobj* thing, Linedef* line) {
             linefunc = [&](Linedef* line) { return p.doGenCeiling(line); };
         } else if ((unsigned)line->special >= GenDoorBase) {
             if (!thingPlayer) {
-                if (!(line->special & DoorMonster))
-                    return; // monsters disallowed from this door
+                if (!(line->special & DoorMonster)) return; // monsters disallowed from this door
                 if (line->flags & ML_SECRET) // they can't open secret doors either
                     return;
             }
@@ -1015,13 +953,11 @@ void DoomMapFormat::shootSpecialLine(Mobj* thing, Linedef* line) {
                 return;
             linefunc = [&](Linedef* line) { return p.doGenDoor(line); };
         } else if ((unsigned)line->special >= GenLockedBase) {
-            if (!thingPlayer)
-                return; // monsters disallowed from unlocking doors
+            if (!thingPlayer) return; // monsters disallowed from unlocking doors
             if (((line->special & TriggerType) == GunOnce) ||
                 ((line->special & TriggerType) ==
                  GunMany)) { //jff 4/1/98 check for being a gun type before reporting door type
-                if (!p.canUnlockGenDoor(line, thingPlayer))
-                    return;
+                if (!p.canUnlockGenDoor(line, thingPlayer)) return;
             } else
                 return;
             if (!line->special_args[0]) //jff 2/27/98 all gun generalized types require tag
@@ -1030,34 +966,28 @@ void DoomMapFormat::shootSpecialLine(Mobj* thing, Linedef* line) {
             linefunc = [&](Linedef* line) { return p.doGenLockedDoor(line); };
         } else if ((unsigned)line->special >= GenLiftBase) {
             if (!thingPlayer)
-                if (!(line->special & LiftMonster))
-                    return; // monsters disallowed
+                if (!(line->special & LiftMonster)) return; // monsters disallowed
             linefunc = [&](Linedef* line) { return p.doGenLift(line); };
         } else if ((unsigned)line->special >= GenStairsBase) {
             if (!thingPlayer)
-                if (!(line->special & StairMonster))
-                    return; // monsters disallowed
+                if (!(line->special & StairMonster)) return; // monsters disallowed
             if (!line->special_args[0]) //jff 2/27/98 all gun generalized types require tag
                 return;
             linefunc = [&](Linedef* line) { return p.doGenStairs(line); };
         } else if ((unsigned)line->special >= GenCrusherBase) {
             if (!thingPlayer)
-                if (!(line->special & StairMonster))
-                    return; // monsters disallowed
+                if (!(line->special & StairMonster)) return; // monsters disallowed
             if (!line->special_args[0]) //jff 2/27/98 all gun generalized types require tag
                 return;
             linefunc = [&](Linedef* line) { return p.doGenStairs(line); };
         }
 
-        if (linefunc)
-            switch ((line->special & TriggerType) >> TriggerTypeShift) {
+        if (linefunc) switch ((line->special & TriggerType) >> TriggerTypeShift) {
             case GunOnce:
-                if (linefunc(line))
-                    p.changeSwitchTexture(line, 0);
+                if (linefunc(line)) p.changeSwitchTexture(line, 0);
                 return;
             case GunMany:
-                if (linefunc(line))
-                    p.changeSwitchTexture(line, 1);
+                if (linefunc(line)) p.changeSwitchTexture(line, 1);
                 return;
             default: // if not a gun type, do nothing here
                 return;
@@ -1073,8 +1003,7 @@ void DoomMapFormat::shootSpecialLine(Mobj* thing, Linedef* line) {
             ok = 1;
             break;
         }
-        if (!ok)
-            return;
+        if (!ok) return;
     }
 
     if (!p.checkTag(line)) //jff 2/27/98 disallow zero tag on some types
@@ -1083,8 +1012,7 @@ void DoomMapFormat::shootSpecialLine(Mobj* thing, Linedef* line) {
     switch (line->special) {
     case 24:
         // 24 G1 raise floor to highest adjacent
-        if (p.doFloor(line, raiseFloor) || m_game->hasDemoCompatibility())
-            p.changeSwitchTexture(line, 0);
+        if (p.doFloor(line, raiseFloor) || m_game->hasDemoCompatibility()) p.changeSwitchTexture(line, 0);
         break;
 
     case 46:
@@ -1103,13 +1031,11 @@ void DoomMapFormat::shootSpecialLine(Mobj* thing, Linedef* line) {
         // killough 1/31/98: added m_game->hasDemoCompatibility() check, added inner switch
 
     default:
-        if (!m_game->hasDemoCompatibility())
-            switch (line->special) {
+        if (!m_game->hasDemoCompatibility()) switch (line->special) {
             case 197:
                 // Exit to next level
                 // killough 10/98: prevent zombies from exiting levels
-                if (thingPlayer && thingPlayer->health <= 0 && !m_game->m_comp[comp_zombie])
-                    break;
+                if (thingPlayer && thingPlayer->health <= 0 && !m_game->m_comp[comp_zombie]) break;
                 p.changeSwitchTexture(line, 0);
                 // G_ExitLevel(0);
                 break;
@@ -1117,8 +1043,7 @@ void DoomMapFormat::shootSpecialLine(Mobj* thing, Linedef* line) {
             case 198:
                 // Exit to secret level
                 // killough 10/98: prevent zombies from exiting levels
-                if (thingPlayer && thingPlayer->health <= 0 && !m_game->m_comp[comp_zombie])
-                    break;
+                if (thingPlayer && thingPlayer->health <= 0 && !m_game->m_comp[comp_zombie]) break;
                 p.changeSwitchTexture(line, 0);
                 // G_SecretExitLevel(0);
                 break;
@@ -1146,8 +1071,7 @@ bool DoomMapFormat::mobjInSpecialSector(Mobj* mobj) {
             mobj->dealDamage(nullptr, nullptr, 10000);
 
             // must have been removed
-            if (mobj->isMarkedForDeletion())
-                return true;
+            if (mobj->isMarkedForDeletion()) return true;
         }
     }
 
@@ -1246,8 +1170,7 @@ void DoomMapFormat::verticalDoor(Door* door) {
                 door->sector->m_ceilingdata = nullptr; //jff 2/22/98
                 m_game->m_playManager.removeThinker(door->shared_from_this());
                 // killough 4/15/98: remove double-closing sound of blazing doors
-                if (m_game->m_comp[comp_blazing])
-                    m_game->startSectorSound(door->sector, sfx_bdcls);
+                if (m_game->m_comp[comp_blazing]) m_game->startSectorSound(door->sector, sfx_bdcls);
                 break;
 
             case normal:
@@ -1439,8 +1362,7 @@ void DoomMapFormat::platRaise(Plat* plat) {
                 case raiseAndChange:
                 case raiseToNearestAndChange:
                 case genLift:
-                    if (m_game->isHeretic() && plat->type == raiseToNearestAndChange)
-                        break;
+                    if (m_game->isHeretic() && plat->type == raiseToNearestAndChange) break;
                     p.removeActivePlat(plat); // killough
                 default:
                     break;
@@ -1524,8 +1446,7 @@ void DoomMapFormat::moveFloor(Floor* floor) {
             return;
         }
 
-        if (floor->type == floorWaitStair)
-            return;
+        if (floor->type == floorWaitStair) return;
     }
 
     res = p.moveFloorPlane(
@@ -1548,8 +1469,7 @@ void DoomMapFormat::moveFloor(Floor* floor) {
             m_game->startSectorSound(floor->sector, heretic_sfx_pstop);
         }
 
-        if (floor->type == floorBuildStair)
-            floor->type = floorWaitStair;
+        if (floor->type == floorBuildStair) floor->type = floorWaitStair;
 
         if (floor->type != floorWaitStair || !floor->resetDelayCount) {
             if (floor->direction == 1) // going up
@@ -1617,8 +1537,7 @@ void DoomMapFormat::moveFloor(Floor* floor) {
 
             // Moving floors (but not plats) in versions <= v1.2 did not
             // make floor stop sound
-            if (m_game->m_compLevel > doom_12_compatibility)
-                m_game->startSectorSound(floor->sector, sfx_pstop);
+            if (m_game->m_compLevel > doom_12_compatibility) m_game->startSectorSound(floor->sector, sfx_pstop);
         }
     }
 }
@@ -1675,13 +1594,11 @@ void DoomMapFormat::moveCeiling(Ceiling* ceiling) {
             case ceilCrushAndRaise:
                 ceiling->direction = -1;
                 ceiling->speed = ceiling->oldspeed;
-                if (ceiling->silent == 1)
-                    m_game->startSectorSound(ceiling->sector, sfx_pstop);
+                if (ceiling->silent == 1) m_game->startSectorSound(ceiling->sector, sfx_pstop);
                 break;
 
             default:
-                if (m_game->m_mapFormat->zdoom)
-                    p.removeActiveCeiling(ceiling);
+                if (m_game->m_mapFormat->zdoom) p.removeActiveCeiling(ceiling);
                 break;
             }
         }
@@ -1707,8 +1624,7 @@ void DoomMapFormat::moveCeiling(Ceiling* ceiling) {
             // start back up
             case genSilentCrusher:
             case genCrusher:
-                if (ceiling->oldspeed < CEILSPEED * 3)
-                    ceiling->speed = ceiling->oldspeed;
+                if (ceiling->oldspeed < CEILSPEED * 3) ceiling->speed = ceiling->oldspeed;
                 ceiling->direction = 1; //jff 2/22/98 make it go back up!
                 break;
 
@@ -1748,13 +1664,11 @@ void DoomMapFormat::moveCeiling(Ceiling* ceiling) {
             case ceilCrushRaiseAndStay:
                 ceiling->speed = ceiling->speed2;
                 ceiling->direction = 1;
-                if (ceiling->silent == 1)
-                    m_game->startSectorSound(ceiling->sector, sfx_pstop);
+                if (ceiling->silent == 1) m_game->startSectorSound(ceiling->sector, sfx_pstop);
                 break;
 
             default:
-                if (m_game->m_mapFormat->zdoom)
-                    p.removeActiveCeiling(ceiling);
+                if (m_game->m_mapFormat->zdoom) p.removeActiveCeiling(ceiling);
                 break;
             }
         } else // ( res != pastdest )
@@ -1765,8 +1679,7 @@ void DoomMapFormat::moveCeiling(Ceiling* ceiling) {
                 //jff 02/08/98 slow down slow crushers on obstacle
                 case genCrusher:
                 case genSilentCrusher:
-                    if (ceiling->oldspeed < CEILSPEED * 3)
-                        ceiling->speed = CEILSPEED / 8;
+                    if (ceiling->oldspeed < CEILSPEED * 3) ceiling->speed = CEILSPEED / 8;
                     break;
                 case silentCrushAndRaise:
                 case crushAndRaise:
@@ -1776,8 +1689,7 @@ void DoomMapFormat::moveCeiling(Ceiling* ceiling) {
 
                 case ceilCrushAndRaise:
                 case ceilLowerAndCrush:
-                    if (ceiling->crushmode == crushSlowdown)
-                        ceiling->speed = FRACUNIT / 8;
+                    if (ceiling->crushmode == crushSlowdown) ceiling->speed = FRACUNIT / 8;
                     break;
 
                 default:
@@ -1801,8 +1713,7 @@ void DoomMapFormat::spawnScroller(Linedef* l, int i) {
     int control = -1, accel = 0; // no control sector or acceleration
     int special = l->special;
 
-    if (m_game->hasDemoCompatibility() && special != 48)
-        return; //e6y
+    if (m_game->hasDemoCompatibility() && special != 48) return; //e6y
 
     // killough 3/7/98: Types 245-249 are same as 250-254 except that the
     // first side's sector's heights cause scrolling when they change, and
@@ -1837,8 +1748,7 @@ void DoomMapFormat::spawnScroller(Linedef* l, int i) {
         for (Sector* sector : map.getSectorsForTag(l->special_args[0])) {
             p.addControlFloorScroller(-dx, dy, control, sector->m_sectorIndex, accel, 0);
         }
-        if (special != 253)
-            break;
+        if (special != 253) break;
         // fallthrough
 
     case 252: // carry objects on floor
@@ -1853,8 +1763,7 @@ void DoomMapFormat::spawnScroller(Linedef* l, int i) {
         // (same direction and speed as scrolling floors)
     case 254:
         for (Linedef* line : map.getLinesForTag(l->special_args[0])) {
-            if (line != l)
-                p.addWallScroller(dx, dy, line, control, accel);
+            if (line != l) p.addWallScroller(dx, dy, line, control, accel);
         }
         break;
 
@@ -1871,18 +1780,15 @@ void DoomMapFormat::spawnScroller(Linedef* l, int i) {
             abort();
         }
 
-        if (special > 1024)
-            control = map.m_sidedefs[l->sidenum[0]].sector->m_sectorIndex;
+        if (special > 1024) control = map.m_sidedefs[l->sidenum[0]].sector->m_sectorIndex;
 
-        if (special == 1026)
-            accel = 1;
+        if (special == 1026) accel = 1;
 
         side = map.m_linedefs[i].sidenum[0];
         dx = -map.m_sidedefs[side].textureoffset / 8;
         dy = map.m_sidedefs[side].rowoffset / 8;
         for (Linedef* line : map.getLinesForTag(l->special_args[0])) {
-            if (line != l)
-                p.addControlSideScroller(dx, dy, control, line->sidenum[0], accel, 0);
+            if (line != l) p.addControlSideScroller(dx, dy, control, line->sidenum[0], accel, 0);
         }
 
         break;
@@ -1898,8 +1804,7 @@ void DoomMapFormat::spawnScroller(Linedef* l, int i) {
 }
 
 int DoomMapFormat::evTeleport(short tid, int tag, Linedef* line, int side, Mobj* thing, int flags) {
-    if (side || thing->flags & MF_MISSILE)
-        return 0;
+    if (side || thing->flags & MF_MISSILE) return 0;
 
     Mobj* m;
     if ((m = m_game->m_playManager.teleportDestination(tid, tag)) != nullptr) {
@@ -1918,24 +1823,21 @@ void DoomMapFormat::spawnExtra(Linedef* l, int i) {
     // support for drawn heights coming from different sector
     case 242:
         sec = map.m_sidedefs[l->sidenum[0]].sector->m_sectorIndex;
-        for (Sector* s : map.getSectorsForTag(map.m_linedefs[i].special_args[0]))
-            s->heightsec = sec;
+        for (Sector* s : map.getSectorsForTag(map.m_linedefs[i].special_args[0])) s->heightsec = sec;
         break;
 
     // killough 3/16/98: Add support for setting
     // floor lighting independently (e.g. lava)
     case 213:
         sec = map.m_sidedefs[l->sidenum[0]].sector->m_sectorIndex;
-        for (Sector* s : map.getSectorsForTag(map.m_linedefs[i].special_args[0]))
-            s->floorlightsec = sec;
+        for (Sector* s : map.getSectorsForTag(map.m_linedefs[i].special_args[0])) s->floorlightsec = sec;
         break;
 
     // killough 4/11/98: Add support for setting
     // ceiling lighting independently
     case 261:
         sec = map.m_sidedefs[l->sidenum[0]].sector->m_sectorIndex;
-        for (Sector* s : map.getSectorsForTag(map.m_linedefs[i].special_args[0]))
-            s->ceilinglightsec = sec;
+        for (Sector* s : map.getSectorsForTag(map.m_linedefs[i].special_args[0])) s->ceilinglightsec = sec;
         break;
 
         // killough 10/98:
@@ -1963,11 +1865,9 @@ void DoomMapFormat::initSectorSpecial(Sector* sector, int i) {
     if (sector->special & SECRET_MASK) //jff 3/15/98 count extended
         p.addSectorSecret(sector);
 
-    if (sector->special & FRICTION_MASK)
-        sector->flags |= SECF_FRICTION;
+    if (sector->special & FRICTION_MASK) sector->flags |= SECF_FRICTION;
 
-    if (sector->special & PUSH_MASK)
-        sector->flags |= SECF_PUSH;
+    if (sector->special & PUSH_MASK) sector->flags |= SECF_PUSH;
 
     switch ((m_game->hasDemoCompatibility() && !m_game->m_prboomComp[PC_TRUNCATED_SECTOR_SPECIALS].state)
                 ? sector->special
@@ -2088,14 +1988,12 @@ void DoomMapFormat::playerInSpecialSector(Player* player, Sector* sector) {
                 break;
             case 2:
                 for (auto& info : m_game->m_playerInfo)
-                    if (info.m_inGame)
-                        player->dealDamage(nullptr, nullptr, 10000);
+                    if (info.m_inGame) player->dealDamage(nullptr, nullptr, 10000);
                 // G_ExitLevel(0);
                 break;
             case 3:
                 for (auto& info : m_game->m_playerInfo)
-                    if (info.m_inGame)
-                        player->dealDamage(nullptr, nullptr, 10000);
+                    if (info.m_inGame) player->dealDamage(nullptr, nullptr, 10000);
                 // G_SecretExitLevel(0);
                 break;
             }
@@ -2108,5 +2006,4 @@ void DoomMapFormat::playerInSpecialSector(Player* player, Sector* sector) {
         sector->collectSecretBoom(player);
     }
 }
-
 }
