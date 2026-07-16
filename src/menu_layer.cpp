@@ -47,7 +47,7 @@ void MenuLayer::quitGame(MenuLayer* menuLayer, int choice) {
 }
 
 void MenuLayer::quitResponse(MenuLayer* menuLayer, int choice) {
-    if (choice) exit(0);
+    if (choice) App::get()->exit();
 }
 
 void MenuLayer::selectSkill(MenuLayer* menuLayer, int choice) {

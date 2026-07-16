@@ -42,6 +42,7 @@ void Game::tick() {
         m_demoManager.tryPlaybackOneTick(cmd);
     } else {
         m_ticCmdBuilder.buildTicCmd(cmd);
+        if (m_demoRecording) m_demoManager.writeTicCmd(cmd);
     }
 
     m_input.update();

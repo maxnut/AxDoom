@@ -35,13 +35,22 @@ void GameSession::handleArgs(const Args& args) {
     if (auto opt = WadManager::get()->getWadCompLevel()) {
         m_game->m_compLevel = opt.value();
     }
-
     if (!args.demos.empty()) {
         m_game->m_demoManager.loadDemo(args.demos.back());
         m_game->m_rng.clear();
         m_game->m_demoPlayback = true;
         m_game->m_skillInfo = &m_game->m_skillInfos[m_game->m_demoManager.m_skill];
         loadMap(m_game->m_demoManager.m_episode, m_game->m_demoManager.m_map);
+        return;
+    } else if (args.demoRecord) {
+        if(!args.skill) throw std::runtime_error("Missing --skill arg!");
+        if(!args.warpEpisode) throw std::runtime_error("Missing --episode arg!");
+        if(!args.warpMap) throw std::runtime_error("Missing --warp arg!");
+        if(!args.complevel) throw std::runtime_error("Missing --complevel arg!");
+
+        m_game->m_demoManager.beginRecording();
+        m_game->m_demoRecording = true;
+        loadMap(args.warpEpisode.value(), args.warpEpisode.value());
         return;
     } else {
         m_game->m_gameState = GS_DEMOSCREEN;

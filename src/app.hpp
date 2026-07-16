@@ -24,6 +24,7 @@ public:
     ~App();
 
     void run();
+    void exit();
 
     Window* getWindow() { return m_window.get(); }
     Input& getInput() { return m_window->getInput(); }

@@ -141,3 +141,7 @@ App::~App() {
 void App::setTargetFPS(int fps) {
     m_targetFPS = fps;
 }
+
+void App::exit() {
+    glfwSetWindowShouldClose(m_window->getHandle(), true);
+}

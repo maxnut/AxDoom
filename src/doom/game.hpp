@@ -290,6 +290,8 @@ public:
     bool m_monsterFriction = false;
     bool m_helpFriends = false;
     bool m_monkeys = false;
+    bool m_respawnParam = false;
+    bool m_fastParam = false;
     std::array<int, MBF_COMP_TOTAL> m_comp{};
     std::array<int, COMPERR_NUM> m_comperr{};
     std::array<int, NUMAMMO> m_maxAmmo = {200, 50, 300, 50, 0, 0};

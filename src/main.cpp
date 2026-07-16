@@ -7,6 +7,7 @@
 #include "text_color.hpp"
 #include "utils.hpp"
 #include <filesystem>
+#include <functional>
 #include <iostream>
 #include <optional>
 
@@ -41,7 +42,8 @@ static Args parseDoomArgs(int argc, char** argv) {
         "skill", "Skill (1-5)", cxxopts::value<int>()->default_value("3"))
 
         ("warp", "Warp to map (e.g. 1 or 01)", cxxopts::value<int>())(
-            "episode", "Episode warp (Doom1)", cxxopts::value<int>())
+            "episode", "Episode warp (Doom1)", cxxopts::value<int>())(
+            "record", "Demo recording file", cxxopts::value<std::string>())
 
             ("complevel", "Compatibility level (Boom, MBF, etc.)", cxxopts::value<int>())("h,help", "Print help");
     options.add_options("positional")("files", "file list", cxxopts::value<std::vector<std::string>>());
@@ -75,6 +77,8 @@ static Args parseDoomArgs(int argc, char** argv) {
     if (result.count("episode")) args.warpEpisode = result["episode"].as<int>();
 
     if (result.count("complevel")) args.complevel = result["complevel"].as<int>();
+
+    if (result.count("record")) args.demoRecord = result["record"].as<std::string>();
 
     return args;
 }
@@ -125,6 +129,9 @@ int main(int argc, char** argv) {
 
     app->run();
 
+    if (args.demoRecord) {
+        gameSession.getGame()->m_demoManager.endRecording(args.demoRecord.value());
+    }
     Settings::saveSettings(utils::getAppDirectory(utils::AppDirectory::Config) / "settings.json");
 
     return 0;
