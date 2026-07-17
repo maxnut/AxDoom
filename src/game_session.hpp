@@ -21,8 +21,8 @@ public:
     void update();
     void draw();
 
-    void loadMap(int episode, int map);
-    void loadMap(wad::Map* map);
+    void loadMap(int episode, int map, bool newGame);
+    void loadMap(wad::Map* map, bool newGame);
     void reloadMap();
     void loadFromSave(const std::filesystem::path& path);
 

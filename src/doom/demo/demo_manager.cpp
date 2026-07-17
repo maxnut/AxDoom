@@ -611,7 +611,7 @@ void DemoManager::beginRecording() {
             *ptr++ = 0;
         }
 
-        *ptr++ = m_game->m_skillInfos.data() - m_game->m_skillInfo;
+        *ptr++ = m_game->m_skillInfo - m_game->m_skillInfos.data();
         *ptr++ = m_game->m_map.m_episode;
         *ptr++ = m_game->m_map.m_mapNum;
         *ptr++ = m_game->m_deathmatch;
@@ -656,7 +656,7 @@ void DemoManager::beginRecording() {
         /* CPhipps - save compatibility level in demos */
         *ptr++ = c;
 
-        *ptr++ = m_game->m_skillInfos.data() - m_game->m_skillInfo;
+        *ptr++ = m_game->m_skillInfo - m_game->m_skillInfos.data();
         *ptr++ = m_game->m_map.m_episode;
         *ptr++ = m_game->m_map.m_mapNum;
         *ptr++ = m_game->m_deathmatch;
@@ -690,7 +690,7 @@ void DemoManager::beginRecording() {
             }
         }
         *ptr++ = v;
-        *ptr++ = m_game->m_skillInfos.data() - m_game->m_skillInfo;
+        *ptr++ = m_game->m_skillInfo - m_game->m_skillInfos.data();
         *ptr++ = m_game->m_map.m_episode;
         *ptr++ = m_game->m_map.m_mapNum;
         *ptr++ = m_game->m_deathmatch;
@@ -701,7 +701,7 @@ void DemoManager::beginRecording() {
         for (size_t i = 0; i < 4; i++) // intentionally hard-coded 4 -- killough
             *ptr++ = m_game->m_playerInfo[i].m_inGame;
     } else { // versionless raven
-        *ptr++ = m_game->m_skillInfos.data() - m_game->m_skillInfo;
+        *ptr++ = m_game->m_skillInfo - m_game->m_skillInfos.data();
         *ptr++ = m_game->m_map.m_episode;
         *ptr++ = m_game->m_map.m_mapNum;
 

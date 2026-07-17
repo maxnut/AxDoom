@@ -37,10 +37,9 @@ void GameSession::handleArgs(const Args& args) {
     }
     if (!args.demos.empty()) {
         m_game->m_demoManager.loadDemo(args.demos.back());
-        m_game->m_rng.clear();
         m_game->m_demoPlayback = true;
         m_game->m_skillInfo = &m_game->m_skillInfos[m_game->m_demoManager.m_skill];
-        loadMap(m_game->m_demoManager.m_episode, m_game->m_demoManager.m_map);
+        loadMap(m_game->m_demoManager.m_episode, m_game->m_demoManager.m_map, true);
         return;
     } else if (args.demoRecord) {
         if(!args.skill) throw std::runtime_error("Missing --skill arg!");
@@ -48,9 +47,9 @@ void GameSession::handleArgs(const Args& args) {
         if(!args.warpMap) throw std::runtime_error("Missing --warp arg!");
         if(!args.complevel) throw std::runtime_error("Missing --complevel arg!");
 
-        m_game->m_demoManager.beginRecording();
         m_game->m_demoRecording = true;
-        loadMap(args.warpEpisode.value(), args.warpEpisode.value());
+        loadMap(args.warpEpisode.value(), args.warpEpisode.value(), true);
+        m_game->m_demoManager.beginRecording();
         return;
     } else {
         m_game->m_gameState = GS_DEMOSCREEN;
@@ -59,7 +58,7 @@ void GameSession::handleArgs(const Args& args) {
         case registered:
         case retail: {
             if (args.warpEpisode && args.warpMap) {
-                loadMap(args.warpEpisode.value(), args.warpMap.value());
+                loadMap(args.warpEpisode.value(), args.warpMap.value(), true);
                 return;
             }
             m_musicManager->playSong(MusicEnum::mus_intro);
@@ -67,7 +66,7 @@ void GameSession::handleArgs(const Args& args) {
         }
         case commercial: {
             if (args.warpMap) {
-                loadMap(1, args.warpMap.value());
+                loadMap(1, args.warpMap.value(), true);
                 return;
             }
             m_musicManager->playSong(MusicEnum::mus_dm2ttl);
@@ -79,15 +78,16 @@ void GameSession::handleArgs(const Args& args) {
     }
 }
 
-void GameSession::loadMap(int episode, int map) {
-    loadMap(WadManager::get()->getMap(episode, map));
+void GameSession::loadMap(int episode, int map, bool newGame) {
+    loadMap(WadManager::get()->getMap(episode, map), newGame);
 }
 
-void GameSession::loadMap(wad::Map* map) {
+void GameSession::loadMap(wad::Map* map, bool newGame) {
     if (!map) {
         throw std::runtime_error("Cannot find map");
     }
     if (!map->isLoaded()) WadManager::get()->loadMap(*map);
+    if(newGame) m_game->m_rng.clear();
     bool same = m_map == map;
     m_map = map;
     reloadMap();
@@ -226,11 +226,11 @@ void GameSession::update() {
 
     if (input.isKeyPressed(Key::Page_down)) {
         if (wad::Map* map = m_game->m_mapInfoManager.nextMap()) {
-            loadMap(map);
+            loadMap(map, false);
         }
     } else if (input.isKeyPressed(Key::Page_up)) {
         if (wad::Map* map = m_game->m_mapInfoManager.prevMap()) {
-            loadMap(map);
+            loadMap(map, false);
         }
     }
 
@@ -260,10 +260,10 @@ void GameSession::update() {
     if (input.isKeyPressed(Key::Backslash)) {
         m_game->m_freeAim = !m_game->m_freeAim;
     } else if (input.isKeyPressed(Key::Kp_add)) {
-        reloadMap();
         if (m_game->m_demoPlayback) {
             m_game->m_demoManager.restartPlayback();
         }
+        reloadMap();
     } else if (input.isKeyPressed(Key::Equal)) {
         int cur = Settings::get("display.blocks", 10);
         if (cur < 11) Settings::set("display.blocks", cur + 1);
@@ -365,6 +365,6 @@ void GameSession::setupCheatOverrides() {
             epsd = args[0] - '0';
             map = args[1] - '0';
         }
-        loadMap(epsd, map);
+        loadMap(epsd, map, false);
     };
 }

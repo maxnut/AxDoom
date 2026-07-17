@@ -51,7 +51,9 @@ void PlayManager::tick() {
     //     }
     // }
 
-    m_game->m_rng.m_callsThisFrame = 0;
+    if(m_game->m_rng.m_callsThisFrame > 0) {
+        m_game->m_rng.m_callsThisFrame = 0;
+    }
 
     m_levelTime++;
 }
