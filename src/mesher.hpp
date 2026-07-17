@@ -1,17 +1,13 @@
 #pragma once
 
-#include "ankerl/unordered_dense.h"
 #include "doom/map.hpp"
 #include "doom_vertex.hpp"
 #include "engine/render/buffer.hpp"
 #include "engine/render/texture.hpp"
-#include "glm/ext/vector_float4.hpp"
 #include "shaders.hpp"
 #include "split.hpp"
 
-#include <algorithm>
 #include <earcut/earcut.hpp>
-#include <memory>
 
 namespace mapbox {
 namespace util {

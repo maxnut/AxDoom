@@ -1,11 +1,7 @@
 #include "demo_manager.hpp"
 #include "doom/defs.hpp"
 #include "doom/game.hpp"
-#include "glm/ext/vector_int3.hpp"
-#include "spdlog/spdlog.h"
-
-#include <fstream>
-#include <stdexcept>
+#include "wad_manager.hpp"
 
 namespace doom {
 

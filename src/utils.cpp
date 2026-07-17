@@ -1,10 +1,8 @@
 #include "utils.hpp"
-#include "ankerl/unordered_dense.h"
 #include "doom/map.hpp"
 #include "doom/specials.hpp"
 #include "app.hpp"
 #include "wad_manager.hpp"
-#include <filesystem>
 
 #ifdef _WIN32
 #include <windows.h>

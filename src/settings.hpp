@@ -2,8 +2,6 @@
 
 #include "engine/core/input.hpp"
 
-#include <filesystem>
-#include <functional>
 #include <json_fwd.hpp>
 #include <variant>
 

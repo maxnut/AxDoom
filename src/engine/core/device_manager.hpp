@@ -1,7 +1,6 @@
 #pragma once
 
 #include "engine/render/buffer.hpp"
-#include "nvrhi/nvrhi.h"
 
 class NvrhiMessageCallback : public nvrhi::IMessageCallback {
 public:

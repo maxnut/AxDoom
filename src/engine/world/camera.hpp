@@ -1,7 +1,5 @@
 #pragma once
 
-#include <glm/mat4x4.hpp>
-
 class Camera {
 public:
     glm::mat4x4 m_view{1.f};

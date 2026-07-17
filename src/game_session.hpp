@@ -5,9 +5,7 @@
 #include "doom_camera.hpp"
 #include "doom_scene_renderer.hpp"
 #include "status_bar.hpp"
-
-#include <filesystem>
-#include <memory>
+#include "doom/game.hpp"
 
 enum class PauseReason {
     Menu = 1<<0,

@@ -1,6 +1,6 @@
 #pragma once
 
-#include "wad_manager.hpp"
+#include "wm_types.hpp"
 
 constexpr int HU_FONTSTART = '!'; /* the first font characters */
 constexpr int HU_FONTEND = (0x7f); /*jff 2/16/98 '_' the last font characters */

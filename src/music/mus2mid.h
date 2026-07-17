@@ -33,8 +33,6 @@
 
 #include "memio.h"
 
-#include <cstdint>
-
 // Structure to hold MUS file header
 struct musheader
 {

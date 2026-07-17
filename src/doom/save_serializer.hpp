@@ -1,10 +1,6 @@
 #pragma once
 
-#include "ankerl/unordered_dense.h"
 #include "doom/mobj.hpp"
-#include <cstdint>
-#include <filesystem>
-#include <vector>
 
 class SaveSerializer {
 public:

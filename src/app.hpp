@@ -7,7 +7,6 @@
 #include "engine/core/window.hpp"
 #include "engine/core/layer.hpp"
 
-#include <memory>
 #include <chrono>
 
 // only vulkan for now

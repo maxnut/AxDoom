@@ -5,7 +5,6 @@
 #include "doom/mobj.hpp"
 #include "doom/save.hpp"
 #include "doom/ticcmd.hpp"
-#include <memory>
 
 namespace doom {
 

@@ -1,15 +1,14 @@
 #pragma once
 
-#include "game_session.hpp"
 #include "menu.hpp"
 #include "engine/core/layer.hpp"
 #include "gui_renderer.hpp"
-#include <array>
-#include <functional>
 
 namespace doom {
 class Game;
 }
+
+class GameSession;
 
 class MenuLayer : public Layer {
 public:
@@ -28,7 +27,7 @@ public:
 
     MenuKind getCurrentMenu() const { return m_currentMenu ? m_currentMenu->getKind() : MenuKind::Count; }
     bool getState() const { return m_toggleState; }
-    doom::Game* getGame() { return m_gameSession.getGame(); }
+    doom::Game* getGame();
     GameSession& getGameSession() { return m_gameSession; }
 
     void startMessage(const std::string& message, std::function<void(MenuLayer*, int)> routine, bool input);

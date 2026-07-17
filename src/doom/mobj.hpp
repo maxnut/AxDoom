@@ -6,8 +6,6 @@
 #include "doom/play/thinker.hpp"
 #include "doom/save.hpp"
 #include "sounds.hpp"
-#include <cstddef>
-#include <memory>
 #include <variant>
 
 namespace doom {

@@ -1,6 +1,4 @@
 #include "engine/core/device_manager.hpp"
-#include "nvrhi/nvrhi.h"
-#include "spdlog/spdlog.h"
 
 void NvrhiMessageCallback::message(nvrhi::MessageSeverity severity, const char* messageText) {
     switch(severity) {

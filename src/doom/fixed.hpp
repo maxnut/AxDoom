@@ -1,7 +1,6 @@
 #pragma once
 
 #include <climits>
-#include <cstdint>
 #include <cstdlib>
 
 namespace doom {

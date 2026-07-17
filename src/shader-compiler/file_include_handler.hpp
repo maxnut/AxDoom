@@ -2,9 +2,6 @@
 
 #include "include_handler.hpp"
 
-#include <filesystem>
-#include <vector>
-
 class FileIncludeHandler : public IIncludeHandler {
 public:
     FileIncludeHandler(const std::vector<std::filesystem::path>& paths) : m_paths(paths) {}

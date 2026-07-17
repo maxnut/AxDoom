@@ -9,6 +9,7 @@
 #include "doom/sounds.hpp"
 #include "app.hpp"
 #include "sounds.hpp"
+#include "wad_manager.hpp"
 
 static const int g_recoilValues[] = {
     // phares

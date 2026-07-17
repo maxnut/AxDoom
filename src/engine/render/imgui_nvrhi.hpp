@@ -47,13 +47,7 @@ SOFTWARE.
 #pragma once
 
 #include "engine/core/asset_manager.hpp"
-#include <vector>
-#include <unordered_map>
 #include <stdint.h>
-
-#include <nvrhi/nvrhi.h>
-
-#include <imgui.h>
 
 struct ImGuiNVRHI
 {

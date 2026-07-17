@@ -47,7 +47,6 @@ SOFTWARE.
 #include <stddef.h>
 
 #include "engine/render/imgui_nvrhi.hpp"
-#include "GLFW/glfw3.h"
 #include "app.hpp"
 
 extern unsigned char imgui_vs_bin[];

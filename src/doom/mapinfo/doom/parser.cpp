@@ -20,8 +20,6 @@
 #include "wad_manager.hpp"
 
 #include <cstring>
-#include <cstdio>
-#include <string>
 
 #ifdef _WIN32
 #define stricmp _stricmp

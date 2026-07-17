@@ -1,20 +1,11 @@
 #include "wad_manager.hpp"
-#include "ankerl/unordered_dense.h"
 #include "doom/defs.hpp"
 #include "doom/type.hpp"
 #include "app.hpp"
-#include "nvrhi/nvrhi.h"
 #include "wad/types.hpp"
 
-#include <algorithm>
-#include <filesystem>
 #include <iterator>
-#include <optional>
-#include <stdexcept>
-#include <string>
 #include <ranges>
-#include <string_view>
-#include <vector>
 
 void WadManager::loadIWAD(const std::string& path) {
     if (!std::filesystem::exists(path))

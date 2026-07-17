@@ -26,9 +26,6 @@
 #ifndef MIDIFILE_H
 #define MIDIFILE_H
 
-#include <cstddef>
-#include <cstdint>
-
 using byte = uint8_t;
 
 typedef struct midi_file_s midi_file_t;

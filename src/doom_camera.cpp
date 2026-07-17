@@ -1,7 +1,5 @@
 #include "doom_camera.hpp"
 #include "app.hpp"
-#include "glm/gtc/type_ptr.hpp"
-#include "glm/trigonometric.hpp"
 
 DoomCamera::DoomCamera() {
     setFOV(m_horizontalFov);

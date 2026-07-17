@@ -1,21 +1,10 @@
 #include "mesher.hpp"
-#include "ankerl/unordered_dense.h"
 #include "doom/specials.hpp"
-#include "glm/common.hpp"
-#include "glm/geometric.hpp"
-#include "glm/trigonometric.hpp"
-#include "nvrhi/nvrhi.h"
 #include "shaders.hpp"
 #include "split.hpp"
 #include "utils.hpp"
 #include "wad_manager.hpp"
 #include "app.hpp"
-#include "glm/ext/vector_float2.hpp"
-
-#include <algorithm>
-#include <cstdint>
-#include <ostream>
-#include <unordered_set>
 
 struct SplitPrepare {
     struct Entry {

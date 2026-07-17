@@ -13,9 +13,6 @@
 #include "doom/sounds.hpp"
 #include "doom/specials.hpp"
 #include "wad_manager.hpp"
-#include <algorithm>
-#include <memory>
-#include <unordered_set>
 
 namespace doom {
 

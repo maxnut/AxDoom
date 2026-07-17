@@ -3,10 +3,6 @@
 #include "map_types.hpp"
 #include "wad/wad.hpp"
 
-#include <functional>
-#include <unordered_map>
-#include <vector>
-
 namespace doom {
 
 class Player;

@@ -1,7 +1,6 @@
 #pragma once
 
 #include "doom/fixed.hpp"
-#include <array>
 
 namespace doom {
 

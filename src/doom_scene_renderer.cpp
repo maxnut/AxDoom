@@ -3,7 +3,7 @@
 #include "app.hpp"
 #include "engine/render/vertex.hpp"
 #include "utils.hpp"
-#include "nvrhi/utils.h"
+#include "doom/game.hpp"
 
 static std::string s_shader = R"(
 void VSMain(

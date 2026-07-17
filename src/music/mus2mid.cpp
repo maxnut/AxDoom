@@ -27,8 +27,6 @@
 // All tabs are replaced with spaces.
 // Fixed eol style of files.
 
-#include <cstdint>
-
 #include "doom/unchanged/m_swap.hpp"
 
 #include "memio.h"

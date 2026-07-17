@@ -6,10 +6,9 @@
 #include "engine/core/device_manager.hpp"
 #include "engine/render/mesh.hpp"
 #include "instance_group.hpp"
-#include "nvrhi/nvrhi.h"
-#include "nvrhi/utils.h"
 #include "shaders.hpp"
-#include <algorithm>
+#include "doom/game.hpp"
+#include "wad_manager.hpp"
 
 using namespace doom;
 

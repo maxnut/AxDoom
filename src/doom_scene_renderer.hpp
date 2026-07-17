@@ -1,8 +1,6 @@
 #pragma once
 
 #include "doom_forward_pass.hpp"
-#include "glm/vec2.hpp"
-#include "nvrhi/nvrhi.h"
 
 class Scene;
 class MeshRenderer;

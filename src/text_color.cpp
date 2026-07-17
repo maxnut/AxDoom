@@ -4,7 +4,6 @@
 #include <cstdio>
 #include <cstring>
 #include <format>
-#include <string_view>
 #include <ranges>
 
 #ifdef _WIN32

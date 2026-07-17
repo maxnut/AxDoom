@@ -4,12 +4,9 @@
 #include "engine/render/mesh.hpp"
 #include "engine/render/shader.hpp"
 #include "font.hpp"
-#include "nvrhi/nvrhi.h"
 #include "shaders.hpp"
 #include "stretch.hpp"
-#include "wad_manager.hpp"
-
-#include <string_view>
+#include "wm_types.hpp"
 
 class GUIRenderer {
 public:

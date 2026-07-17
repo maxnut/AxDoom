@@ -2,9 +2,6 @@
 
 #include "doom/map_format.hpp"
 #include "doom/play/map.hpp"
-#include <array>
-#include <cstddef>
-#include <cstdint>
 
 namespace doom {
 

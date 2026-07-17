@@ -1,8 +1,5 @@
 #pragma once
 
-#include "nvrhi/nvrhi.h"
-#include <cstddef>
-
 class DeviceManager;
 
 class Buffer {

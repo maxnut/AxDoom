@@ -2,9 +2,7 @@
 
 #include "doom/defs.hpp"
 #include "gui_renderer.hpp"
-#include "wad_manager.hpp"
-
-#include <span>
+#include "wm_types.hpp"
 
 namespace doom {
 class Player;

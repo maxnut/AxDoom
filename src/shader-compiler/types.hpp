@@ -2,10 +2,6 @@
 
 #include "spirv-reflect/spirv_reflect.h"
 
-#include <filesystem>
-#include <string>
-#include <vector>
-
 enum class ShaderType {
     Vertex = 0,
     Pixel = 1,

@@ -1,11 +1,6 @@
 #pragma once
 
-#include "ankerl/unordered_dense.h"
 #include "doom/info.hpp"
-#include <functional>
-#include <istream>
-#include <string>
-#include <vector>
 
 namespace doom {
 

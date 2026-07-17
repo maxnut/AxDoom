@@ -1,12 +1,7 @@
 #pragma once
 
 #include "engine/core/input.hpp"
-#include <array>
-#include <cstddef>
-#include <cstdint>
-#include <functional>
-#include <string>
-#include <vector>
+
 namespace doom {
 
 class Game;

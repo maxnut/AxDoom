@@ -10,10 +10,9 @@
 #include "doom/save.hpp"
 #include "game_session.hpp"
 #include "doom/game.hpp"
+#include "wad_manager.hpp"
 
 #include <cstring>
-#include <fstream>
-#include <stdexcept>
 
 #pragma GCC diagnostic push
 #pragma GCC diagnostic ignored "-Winvalid-offsetof"

@@ -1,7 +1,6 @@
 #pragma once
 
 #include "input.hpp"
-#include <glm/ext/vector_float2.hpp>
 
 enum CursorMode {
     Visible = 0x00034001,

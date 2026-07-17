@@ -277,6 +277,8 @@ void dsda_EvaluatePatchScale(void) {
 
     if (fbi.width < 320 || r->getWideWidth() < 320 || fbi.height < 200 || r->getWideHeight() < 200)
         render_stretch_hud = patch_stretch_fit_to_width;
+    else
+        render_stretch_hud = patch_stretch_doom_format;
 
     switch (render_stretch_hud) {
     case patch_stretch_not_adjusted:

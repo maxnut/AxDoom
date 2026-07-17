@@ -3,9 +3,9 @@
 #include "fluidsynth_player.hpp"
 #include "memio.h"
 #include "mus2mid.h"
-#include <array>
+#include "wad_manager.hpp"
+
 #include <cstring>
-#include <memory>
 
 using namespace doom;
 

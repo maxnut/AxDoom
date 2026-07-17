@@ -1,7 +1,6 @@
 #include "gui_renderer.hpp"
 #include "app.hpp"
 #include "engine/render/vertex.hpp"
-#include "nvrhi/nvrhi.h"
 #include "stretch.hpp"
 #include "wad_manager.hpp"
 

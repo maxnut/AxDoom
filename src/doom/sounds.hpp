@@ -1,7 +1,8 @@
 #pragma once
 
 #include "doom/fixed.hpp"
-#include "wad_manager.hpp"
+#include "wm_types.hpp"
+
 namespace doom {
 
 enum MusicEnum {

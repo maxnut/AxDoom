@@ -2,9 +2,6 @@
 
 #include "doom/fixed.hpp"
 
-#include <array>
-#include <cstdint>
-
 namespace doom {
 
 constexpr uint16_t SI_SPAWN_MULTI =      0x0001;

@@ -4,6 +4,8 @@
 #include "doom/ticcmd.hpp"
 #include "engine/core/input.hpp"
 #include "game.hpp"
+#include "wad_manager.hpp"
+
 #include <variant>
 
 namespace doom {

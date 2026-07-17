@@ -1,10 +1,5 @@
 #include "platform/vulkan/vk_context.hpp"
-#include "GLFW/glfw3.h"
-#include "spdlog/spdlog.h"
 #include "spdlog/fmt/bundled/ranges.h"
-#include "vulkan/vulkan_hpp_macros.hpp"
-#include "vulkan/vulkan.hpp"
-#include <vulkan/vulkan_core.h>
 
 VULKAN_HPP_DEFAULT_DISPATCH_LOADER_DYNAMIC_STORAGE;
 

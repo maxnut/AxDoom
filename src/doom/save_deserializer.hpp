@@ -1,10 +1,7 @@
 #pragma once
 
 #include "doom/play/thinker.hpp"
-#include "wad_manager.hpp"
-#include <cstdint>
-#include <filesystem>
-#include <vector>
+#include "wm_types.hpp"
 
 namespace doom {
 class Game;

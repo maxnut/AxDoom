@@ -4,6 +4,7 @@
 #include "mesher.hpp"
 #include "stretch.hpp"
 #include "utils.hpp"
+#include "wad_manager.hpp"
 
 using namespace doom;
 

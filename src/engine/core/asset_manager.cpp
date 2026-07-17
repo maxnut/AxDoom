@@ -1,11 +1,7 @@
 #include "engine/core/asset_manager.hpp"
-#include "nvrhi/nvrhi.h"
-#include <filesystem>
-#include <iostream>
 #include <iterator>
 #define STB_IMAGE_IMPLEMENTATION
 #include "stb/stb_image.h"
-#include <fstream>
 
 static std::stringstream readEntireFile(const std::filesystem::path& path) {
     std::ifstream t(path);

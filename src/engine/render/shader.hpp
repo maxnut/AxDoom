@@ -2,8 +2,6 @@
 
 #include "shader-compiler/types.hpp"
 
-#include "nvrhi/nvrhi.h"
-
 class Shader {
 public:
     nvrhi::ShaderHandle getHandle() const { return m_handle; }

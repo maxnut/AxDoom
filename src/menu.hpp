@@ -1,12 +1,6 @@
 #pragma once
 
 #include "engine/core/input.hpp"
-#include <cstdint>
-#include <functional>
-#include <memory>
-#include <optional>
-#include <string>
-#include <vector>
 
 class GUIRenderer;
 class MenuLayer;

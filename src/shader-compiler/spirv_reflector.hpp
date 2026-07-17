@@ -2,10 +2,7 @@
 
 #include "shader-compiler/types.hpp"
 
-#include <span>
 #include <spirv-reflect/spirv_reflect.h>
-
-#include <cstdint>
 
 
 class SPIRVReflector {

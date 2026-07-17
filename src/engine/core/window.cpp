@@ -1,7 +1,5 @@
 #include "engine/core/window.hpp"
 
-#include "GLFW/glfw3.h"
-
 Window::~Window() { if (m_handle) glfwDestroyWindow(m_handle); }
 
 GLFWwindow* Window::getHandle() { return m_handle; }

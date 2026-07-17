@@ -1,9 +1,5 @@
 #pragma once
 
-#include <optional>
-#include <string>
-#include <vector>
-
 struct Args {
     std::optional<std::string> iwad;
     std::vector<std::string> pwads;

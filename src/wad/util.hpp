@@ -1,8 +1,5 @@
 #pragma once
 
-#include <array>
-#include <string>
-
 namespace wad {
 
     template<std::size_t N>

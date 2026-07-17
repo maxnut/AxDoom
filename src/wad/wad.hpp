@@ -3,9 +3,6 @@
 #include "reader.hpp"
 #include "types.hpp"
 
-#include <functional>
-#include <unordered_map>
-
 namespace wad {
 enum class NodeVersion {
     Unknown = -1,

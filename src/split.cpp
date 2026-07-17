@@ -1,6 +1,5 @@
 #include "split.hpp"
 #include "doom/map_types.hpp"
-#include <algorithm>
 
 void Split::recalculate() {
     for (auto& entry : m_affectedLinedefs)

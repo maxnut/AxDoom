@@ -2,11 +2,7 @@
 #include "wad/types.hpp"
 #include "zlib/zlib.h"
 
-#include <algorithm>
-#include <cassert>
 #include <cstring>
-#include <iostream>
-#include <optional>
 #include <sstream>
 
 namespace wad {

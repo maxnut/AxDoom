@@ -5,7 +5,6 @@
 #include "doom/mapinfo/doom/parser.hpp"
 #include "doom/skill_info.hpp"
 #include "doom/type.hpp"
-#include "spdlog/spdlog.h"
 #include "utils.hpp"
 #include "wad_manager.hpp"
 #include <cctype>

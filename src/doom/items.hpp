@@ -2,8 +2,6 @@
 
 #include "doom/defs.hpp"
 
-#include <array>
-
 namespace doom {
 
 constexpr int WIF_ENABLEAPS = 0x00000001; // [XA] enable "ammo per shot" field for native Doom weapon codepointers

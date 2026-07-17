@@ -3,7 +3,6 @@
 #include "engine/core/device_manager.hpp"
 #include "vk_context.hpp"
 #include "vk_window.hpp"
-#include "vulkan/vulkan.hpp"
 
 class VulkanDeviceManager : public DeviceManager {
 public:

@@ -114,6 +114,10 @@ target_include_directories(dsda++ PRIVATE include src ${imgui_SOURCE_DIR} ${glm_
 
 target_link_libraries(dsda++ nvrhi_vk nvrhi spdlog::spdlog glfw unordered_dense::unordered_dense vk-bootstrap::vk-bootstrap Vulkan::Vulkan ${DXC_LIB} ZLIB::ZLIB FluidSynth::libfluidsynth)
 
+target_precompile_headers(dsda++ PRIVATE
+    "$<$<COMPILE_LANGUAGE:CXX>:${CMAKE_SOURCE_DIR}/src/pch.hpp>"
+)
+
 target_compile_definitions(dsda++
     PRIVATE $<$<CONFIG:Debug>:DSDAPP_DEBUG>
 )

@@ -1,7 +1,5 @@
 #include "engine/render/mesh.hpp"
 #include "app.hpp"
-#include <cassert>
-#include <cfloat>
 
 void MeshBase::build(void* vertexData, size_t vertexByteSize, void* indexData, size_t indexByteSize) {
     DeviceManager* deviceManager = App::get()->getDeviceManager();

@@ -1,12 +1,13 @@
 #pragma once
 
-#include "doom/game.hpp"
 #include "engine/render/buffer.hpp"
 #include "engine/render/mesh.hpp"
-#include "nvrhi/nvrhi.h"
 #include "shaders.hpp"
 
-#include <memory>
+namespace doom {
+class Game;
+class Mobj;
+};
 
 struct MobjData {
     void updateTexture(InstanceData& instance);

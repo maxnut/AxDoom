@@ -3,8 +3,6 @@
 // Game mode handling - identify IWAD version
 //  to handle IWAD dependend animations etc.
 #include "doom/fixed.hpp"
-#include <array>
-#include <vector>
 
 namespace doom {
 

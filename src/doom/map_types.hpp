@@ -7,7 +7,7 @@
 #include "doom/sounds.hpp"
 #include "split.hpp"
 #include "wad/types.hpp"
-#include "wad_manager.hpp"
+#include "wm_types.hpp"
 
 namespace doom {
 

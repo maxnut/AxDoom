@@ -2,10 +2,7 @@
 
 #include "engine/core/device_manager.hpp"
 #include "engine/core/asset_manager.hpp"
-#include "glm/vec2.hpp"
 #include "imgui_nvrhi.hpp"
-#include "nvrhi/nvrhi.h"
-#include <functional>
 
 enum class VsyncMode {
     Enabled,

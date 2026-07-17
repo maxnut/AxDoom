@@ -1,10 +1,5 @@
 #pragma once
 
-#include <array>
-#include <glm/vec3.hpp>
-#include <glm/vec4.hpp>
-#include <glm/mat4x4.hpp>
-
 struct AABB {
     bool testFrustum(const std::array<glm::vec4, 6>& frustumPlanes) const;
     void transform(const glm::mat4x4& model);

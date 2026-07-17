@@ -8,6 +8,7 @@
 #include "utils.hpp"
 #include "wad_manager.hpp"
 #include "color_range.hpp"
+#include "game_session.hpp"
 
 #include <cstring>
 #include <format>
@@ -300,3 +301,5 @@ void MenuLayer::visitor(MenuTextInput* item, int x, int y, int i) {
         m_guiRenderer->writeText(x + width, y, "_", CR_DEFAULT, font);
     }
 }
+
+doom::Game* MenuLayer::getGame() { return m_gameSession.getGame(); }

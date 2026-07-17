@@ -1,9 +1,6 @@
 #include "settings.hpp"
-#include "ankerl/unordered_dense.h"
 #include "json.hpp"
 
-#include <filesystem>
-#include <fstream>
 #include <variant>
 
 static std::array<std::variant<std::monostate, Key, MouseButton>, (size_t)Keybind::Count> s_keybinds{};

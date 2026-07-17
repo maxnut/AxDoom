@@ -20,8 +20,6 @@
 #include "../scanner.hpp"
 
 #include <inttypes.h>
-#include <memory>
-#include <vector>
 
 namespace doom {
 

@@ -2,7 +2,6 @@
 
 #include "engine/world/camera.hpp"
 #include "engine/world/transform.hpp"
-#include "glm/vec2.hpp"
 
 class DoomCamera {
 public:

@@ -11,9 +11,6 @@
 #include "doom/unchanged/m_swap.hpp"
 #include "wad/wad.hpp"
 
-#include <algorithm>
-#include <stdexcept>
-
 namespace doom {
 
 //

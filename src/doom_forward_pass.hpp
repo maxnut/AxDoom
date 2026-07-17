@@ -1,8 +1,8 @@
 #pragma once
 
+#include "doom_vertex.hpp"
 #include "engine/world/camera.hpp"
 #include "instance_group.hpp"
-#include "nvrhi/nvrhi.h"
 
 struct PspInterpolate {
     int x1 = 0;

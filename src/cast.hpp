@@ -1,7 +1,5 @@
 #pragma once
 
-#include <memory>
-
 template<typename T, typename U>
 std::shared_ptr<T> cast(std::shared_ptr<U> ptr) {
     return std::static_pointer_cast<T>(ptr);

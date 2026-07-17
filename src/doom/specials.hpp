@@ -3,7 +3,7 @@
 #include "doom/defs.hpp"
 #include "doom/fixed.hpp"
 #include "doom/map_types.hpp"
-#include "wad_manager.hpp"
+#include "wm_types.hpp"
 
 namespace doom {
 

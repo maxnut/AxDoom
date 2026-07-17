@@ -2,7 +2,6 @@
 
 #include "audio.hpp"
 #include "raudio/raudio.h"
-#include <stdexcept>
 
 Audio::Audio() {
     InitAudioDevice();

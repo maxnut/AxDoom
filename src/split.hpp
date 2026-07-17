@@ -2,9 +2,6 @@
 
 #include "doom/fixed.hpp"
 #include "doom_vertex.hpp"
-#include <array>
-#include <memory>
-#include <vector>
 
 namespace doom {
 class Sector;

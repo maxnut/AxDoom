@@ -2,8 +2,7 @@
 
 #include "BS_thread_pool.hpp"
 #include "doom/map_types.hpp"
-#include "wad_manager.hpp"
-#include <filesystem>
+#include "wm_types.hpp"
 
 namespace utils {
 

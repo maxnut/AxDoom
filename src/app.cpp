@@ -1,11 +1,6 @@
 #include "app.hpp"
 #include "engine/core/window.hpp"
-#include "GLFW/glfw3.h"
-#include "imgui.h"
-#include "nvrhi/utils.h"
 #include "settings.hpp"
-#include "spdlog/common.h"
-#include "spdlog/spdlog.h"
 #include "platform/vulkan/vk_app.hpp"
 #include "utils.hpp"
 #include <chrono>

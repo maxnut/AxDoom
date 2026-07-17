@@ -1,5 +1,4 @@
 #include "save_serializer.hpp"
-#include "ankerl/unordered_dense.h"
 #include "cast.hpp"
 #include "doom/game.hpp"
 #include "doom/play/ceiling.hpp"
@@ -10,10 +9,6 @@
 #include "doom/play/lights.hpp"
 #include "doom/play/plat.hpp"
 #include "doom/save.hpp"
-#include "spdlog/spdlog.h"
-
-#include <filesystem>
-#include <fstream>
 
 #pragma GCC diagnostic push
 #pragma GCC diagnostic ignored "-Winvalid-offsetof"

@@ -1,19 +1,8 @@
 #pragma once
 
-#include "args.hpp"
-#include "doom/game.hpp"
-#include "game_session.hpp"
-#include "menu_layer.hpp"
-#include "music/music_manager.hpp"
-#include "engine/render/buffer.hpp"
 #include "engine/core/layer.hpp"
-#include "settings.hpp"
 
-namespace wad {
-class Map;
-}
-
-class ImFont;
+class GameSession;
 
 class DoomLayer : public Layer {
 public:

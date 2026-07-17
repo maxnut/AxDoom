@@ -1,9 +1,6 @@
 #pragma once
 
 #include "engine/render/mesh.hpp"
-#include "glm/vec2.hpp"
-#include "glm/vec3.hpp"
-#include "nvrhi/nvrhi.h"
 
 class DoomVertex {
 public:

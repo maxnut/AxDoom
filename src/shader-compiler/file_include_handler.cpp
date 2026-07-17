@@ -1,7 +1,5 @@
 #include "shader-compiler/file_include_handler.hpp"
 
-#include <fstream>
-
 std::optional<std::string> FileIncludeHandler::load(const std::string& requested, const std::string& from) {
     for (const auto& base : m_paths) {
         auto full = base / requested;

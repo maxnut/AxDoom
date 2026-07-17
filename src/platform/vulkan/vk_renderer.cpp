@@ -1,27 +1,17 @@
 #include "platform/vulkan/vk_renderer.hpp"
 #include "app.hpp"
 #include "engine/render/renderer.hpp"
-#include "nvrhi/nvrhi.h"
-#include "nvrhi/vulkan.h"
-#include "vulkan/vulkan.hpp"
-#include "GLFW/glfw3.h"
-
-#include <spdlog/spdlog.h>
-#include <stdexcept>
-#include <vulkan/vulkan_core.h>
 
 VulkanRenderer::VulkanRenderer(VulkanDeviceManager* deviceManager, VulkanWindow* window, AssetManager* assetManager)
     : Renderer(deviceManager, assetManager)
     , m_vkDeviceManager(deviceManager)
     , m_vkWindow(window) {
-    void* prev = glfwGetWindowUserPointer(window->getHandle());
     glfwSetWindowUserPointer(window->getHandle(), this);
     glfwSetFramebufferSizeCallback(window->getHandle(), [](GLFWwindow* window, int w, int h) {
         // i hate this
         VulkanRenderer* thiz = (VulkanRenderer*)glfwGetWindowUserPointer(window);
         thiz->m_recreateSwapchain = true;
     });
-    glfwSetWindowUserPointer(window->getHandle(), prev);
     createSwapchain();
 }
 

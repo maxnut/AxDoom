@@ -4,7 +4,6 @@
 #include "engine/render/renderer.hpp"
 #include "engine/core/asset_manager.hpp"
 #include "vk_device_manager.hpp"
-#include "vulkan/vulkan_core.h"
 #include <queue>
 
 class VulkanWindow;

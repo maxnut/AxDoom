@@ -1,7 +1,5 @@
 #include "engine/render/renderer.hpp"
 #include "settings.hpp"
-#include "imgui.h"
-#include "nvrhi/nvrhi.h"
 #include "stretch.hpp"
 
 Renderer::Renderer(DeviceManager* deviceManager, AssetManager* assetManager)

@@ -16,10 +16,6 @@
 #include "doom/type.hpp"
 #include "wad_manager.hpp"
 
-#include <array>
-#include <functional>
-#include <memory>
-
 namespace doom {
 
 void PlayManager::tick() {

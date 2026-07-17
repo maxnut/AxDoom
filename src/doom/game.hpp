@@ -23,14 +23,6 @@
 #include "stat.hpp"
 #include "wad/wad.hpp"
 
-#include <ankerl/unordered_dense.h>
-
-#include <memory>
-#include <span>
-#include <string>
-#include <unordered_map>
-#include <vector>
-
 namespace doom {
 
 static constexpr double DOOM_DT = 1.0 / 35.0;

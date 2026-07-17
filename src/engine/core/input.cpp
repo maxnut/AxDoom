@@ -1,9 +1,6 @@
 #include "engine/core/input.hpp"
 #include "engine/core/window.hpp"
 
-#include <GLFW/glfw3.h>
-#include <imgui.h>
-
 ImGuiKey Input::keyToImGuiKey(Key key) {
     switch (key){
         case Key::Tab: return ImGuiKey_Tab;

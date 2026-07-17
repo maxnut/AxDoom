@@ -1,11 +1,5 @@
 #pragma once
 
-#include <cstdint>
-#include <fstream>
-#include <memory>
-#include <string>
-#include <vector>
-
 namespace wad {
 
 class Reader {

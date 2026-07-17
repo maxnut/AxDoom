@@ -3,8 +3,6 @@
 #include "doom/ticcmd.hpp"
 #include "doom/type.hpp"
 #include "wad/reader.hpp"
-#include <filesystem>
-#include <span>
 #include <sstream>
 
 namespace doom {

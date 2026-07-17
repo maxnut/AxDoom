@@ -12,11 +12,7 @@
 #include "options.hpp"
 #include "wad_manager.hpp"
 #include <format>
-#include <fstream>
-#include <iostream>
 #include <sstream>
-#include <stdexcept>
-#include <GLFW/glfw3.h>
 #include <variant>
 
 #ifdef _WIN32

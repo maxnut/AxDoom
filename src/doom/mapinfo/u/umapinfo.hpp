@@ -22,9 +22,6 @@
 
 #include "../scanner.hpp"
 
-#include <memory>
-#include <vector>
-
 namespace doom {
 
 class Game;

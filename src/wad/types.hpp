@@ -1,12 +1,5 @@
 #pragma once
 
-#include "ankerl/unordered_dense.h"
-#include <array>
-#include <cstdint>
-#include <string>
-#include <unordered_map>
-#include <vector>
-
 namespace wad {
 
 class Reader;

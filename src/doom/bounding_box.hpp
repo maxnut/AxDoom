@@ -2,7 +2,6 @@
 
 #include "doom/fixed.hpp"
 
-#include <array>
 #include <climits>
 
 namespace doom {

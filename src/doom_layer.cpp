@@ -5,10 +5,6 @@
 #include "settings.hpp"
 #include "utils.hpp"
 
-#include <ankerl/unordered_dense.h>
-#include <imgui.h>
-#include <imgui_internal.h>
-#include <misc/cpp/imgui_stdlib.h>
 #include <string.h>
 #include <variant>
 
@@ -50,13 +46,6 @@ void DoomLayer::gui() {
     if (m_settings) {
         settingsGui();
     }
-}
-
-inline ImVec2 operator+(const ImVec2& a, const ImVec2& b) {
-    return {a.x + b.x, a.y + b.y};
-}
-inline ImVec2 operator-(const ImVec2& a, const ImVec2& b) {
-    return {a.x - b.x, a.y - b.y};
 }
 
 bool hotkey(const std::string& name, std::variant<std::monostate, Key, MouseButton>& key, const ImVec2& size_arg) {

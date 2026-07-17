@@ -6,7 +6,7 @@
 #include "doom/play/thinker.hpp"
 #include "app.hpp"
 #include "spdlog/fmt/bundled/ranges.h"
-#include "spdlog/spdlog.h"
+#include "wad_manager.hpp"
 #include <cctype>
 
 #define PLAYER Player* plyr = game->m_playerInfo[game->m_consolePlayer].m_player

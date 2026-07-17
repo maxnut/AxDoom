@@ -3,13 +3,13 @@
 #include "doom/save_serializer.hpp"
 #include "engine/core/input.hpp"
 #include "menu_layer.hpp"
-#include "doom/game.hpp"
+#include "game_session.hpp"
 #include "utils.hpp"
 #include "color_range.hpp"
+#include "wad_manager.hpp"
 
 #include <cctype>
 #include <charconv>
-#include <filesystem>
 #include <system_error>
 
 using namespace doom;

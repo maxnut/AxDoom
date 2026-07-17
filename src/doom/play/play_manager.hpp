@@ -1,14 +1,9 @@
 #pragma once
 
-#include "ankerl/unordered_dense.h"
 #include "cast.hpp"
 #include "doom/mobj.hpp"
 #include "doom/specials.hpp"
 #include "thinker.hpp"
-
-#include <array>
-#include <memory>
-#include <vector>
 
 namespace doom {
 

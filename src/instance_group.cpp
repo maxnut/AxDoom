@@ -3,10 +3,10 @@
 #include "app.hpp"
 #include "engine/render/buffer.hpp"
 #include "engine/world/transform.hpp"
-#include "nvrhi/nvrhi.h"
 #include "shaders.hpp"
 #include "utils.hpp"
 #include "wad_manager.hpp"
+#include "doom/game.hpp"
 
 std::shared_ptr<Mesh> InstanceGroup::s_mesh = nullptr;
 nvrhi::BindingLayoutHandle InstanceGroup::s_bindingLayout = nullptr;

@@ -1,9 +1,6 @@
 #include "platform/vulkan/vk_window.hpp"
 #include "settings.hpp"
 
-#define GLFW_INCLUDE_VULKAN
-#include "GLFW/glfw3.h"
-
 VulkanWindow::VulkanWindow(int width, int height, const char* title) {
     glfwWindowHint(GLFW_CLIENT_API, GLFW_NO_API);
     glfwWindowHint(GLFW_DECORATED, GLFW_TRUE);

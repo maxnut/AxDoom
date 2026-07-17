@@ -1,8 +1,5 @@
 #include "engine/world/aabb.hpp"
 
-#include <cfloat>
-#include <glm/geometric.hpp>
-
 bool AABB::testFrustum(const std::array<glm::vec4, 6>& frustumPlanes) const {
     for (int i = 0; i < 6; ++i) {
         const glm::vec4& plane = frustumPlanes[i];

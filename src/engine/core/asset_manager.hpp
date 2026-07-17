@@ -7,10 +7,6 @@
 #include "shader-compiler/shader_compiler.hpp"
 #include "shader-compiler/spirv_reflector.hpp"
 
-#include <filesystem>
-#include <memory>
-#include <span>
-
 class AssetManager {
 public:
     AssetManager(DeviceManager* deviceManager) : m_deviceManager(deviceManager) {}

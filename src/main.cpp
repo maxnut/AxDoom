@@ -1,15 +1,13 @@
 #include "args.hpp"
 #include "doom_layer.hpp"
+#include "menu_layer.hpp"
 #include "app.hpp"
 #include "cxxopts.hpp"
 #include "game_session.hpp"
 #include "stretch.hpp"
 #include "text_color.hpp"
 #include "utils.hpp"
-#include <filesystem>
-#include <functional>
-#include <iostream>
-#include <optional>
+#include "wad_manager.hpp"
 
 namespace fs = std::filesystem;
 
@@ -106,7 +104,7 @@ int main(int argc, char** argv) {
 
     App::setup(GraphicsAPI::Vulkan);
     App* app = App::get();
-    app->setVsyncMode(VsyncMode::Disabled);
+    app->setVsyncMode(VsyncMode::Mailbox);
     app->getWindow()->setTitle("dsda++");
 
     auto cmd = app->getDeviceManager()->getCommandList();

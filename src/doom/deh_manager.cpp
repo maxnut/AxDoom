@@ -4,15 +4,8 @@
 #include "doom/strings.hpp"
 #include "../utils.hpp"
 
-#include <array>
 #include <charconv>
-#include <cstring>
-#include <filesystem>
 #include <format>
-#include <fstream>
-#include <stdexcept>
-#include <string>
-#include <string_view>
 #include <system_error>
 
 namespace doom {

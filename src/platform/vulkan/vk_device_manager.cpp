@@ -1,13 +1,6 @@
 #include "platform/vulkan/vk_device_manager.hpp"
-#include "nvrhi/nvrhi.h"
 #include "nvrhi/validation.h"
-#include "spdlog/spdlog.h"
 #include "spdlog/fmt/bundled/ranges.h"
-#include <string>
-
-#define GLFW_INCLUDE_VULKAN
-#include "GLFW/glfw3.h"
-#include "nvrhi/vulkan.h"
 
 VulkanDeviceManager::VulkanDeviceManager(VulkanContext& context, VulkanWindow& window) {
     VkSurfaceKHR surface;
