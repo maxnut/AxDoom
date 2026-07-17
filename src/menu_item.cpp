@@ -1,0 +1,141 @@
+#include "menu_item.hpp"
+#include "menu_layer.hpp"
+#include "doom/game.hpp"
+
+bool MenuActionable::keyCallback(Key key, bool down, short item, MenuLayer* layer) {
+    if (key == Key::Enter && down) {
+        if (m_routine) m_routine(layer, item);
+        layer->getGame()->startVoidSound(layer->getGame()->m_sfxPistol);
+        return false;
+    }
+    return true;
+}
+
+bool MenuTextInput::keyCallback(Key key, bool down, short item, MenuLayer* layer) {
+    if (!down) return true;
+
+    if (key == Key::Enter) {
+        if (m_interactable) {
+            if (m_selected) {
+                m_onStopEditing(m_text);
+                m_selected = false;
+            } else {
+                m_selected = true;
+                if (m_onSelected) m_onSelected(item, m_text);
+            }
+            return false;
+        } else if (m_onSelected) {
+            m_onSelected(item, m_text);
+            return false;
+        }
+    } else if (m_selected) {
+        if (key == Key::Escape) {
+            if (m_onStopEditing) m_onStopEditing(std::nullopt);
+            m_selected = false;
+            return false;
+        } else if (key == Key::Backspace && !m_text.empty()) {
+            m_text.pop_back();
+            return false;
+        }
+    }
+
+    if (!m_selected) return true;
+
+    if (m_inputMode == InputMode::Numeric) {
+        if (key >= Key::Zero && key <= Key::Nine) {
+            if (m_text.length() < m_maxLength) m_text += char(key);
+        } else if (m_allowDecimal && key == Key::Period) {
+            if (m_text.length() < m_maxLength) m_text += char(key);
+        } else if (m_allowNegative && key == Key::Minus) {
+            if (m_text.empty() && m_text.length() < m_maxLength) m_text += char(key);
+        }
+    } else {
+        if (key >= Key::Zero && key <= Key::Z) {
+            if (m_text.length() < m_maxLength) m_text += std::tolower((char)key);
+        }
+    }
+    return false;
+}
+
+bool MenuSlider::keyCallback(Key key, bool down, short item, MenuLayer* layer) {
+    if (!down) return true;
+
+    int old = m_value;
+
+    if (key == Key::Left) m_value = std::max(m_min, m_value - m_step);
+    if (key == Key::Right) m_value = std::min(m_max, m_value + m_step);
+
+    if (old != m_value) {
+        if (m_onChanged) m_onChanged(m_value);
+
+        layer->getGame()->startVoidSound(layer->getGame()->m_sfxStnmov);
+
+        return false;
+    }
+
+    return true;
+}
+
+bool MenuKeybind::keyCallback(Key key, bool down, short item, MenuLayer* layer) {
+    if (!down) return true;
+
+    if (!m_waitingForInput) {
+        if (key == Key::Enter) {
+            m_waitingForInput = true;
+            layer->getGame()->startVoidSound(layer->getGame()->m_sfxPistol);
+            return false;
+        }
+
+        return true;
+    }
+
+    if (key == Key::Escape) {
+        m_waitingForInput = false;
+        return false;
+    }
+
+    if (key == Key::Delete) {
+        m_binding = std::monostate{};
+
+        if (m_onChanged) m_onChanged(m_binding);
+
+        m_waitingForInput = false;
+        return false;
+    }
+
+    m_binding = key;
+
+    if (m_onChanged) m_onChanged(m_binding);
+    layer->getGame()->startVoidSound(layer->getGame()->m_sfxPistol);
+
+    m_waitingForInput = false;
+
+    return false;
+}
+
+bool MenuKeybind::mouseCallback(MouseButton button, bool down, short, MenuLayer* layer) {
+    if (!m_waitingForInput || !down) return true;
+
+    m_binding = button;
+
+    if (m_onChanged) m_onChanged(m_binding);
+    layer->getGame()->startVoidSound(layer->getGame()->m_sfxPistol);
+
+    m_waitingForInput = false;
+
+    return false;
+}
+
+bool MenuToggle::keyCallback(Key key, bool down, short, MenuLayer* layer) {
+    if (!down) return true;
+
+    if (key != Key::Enter && key != Key::Left && key != Key::Right) return true;
+
+    m_value = !m_value;
+
+    if (m_onChanged) m_onChanged(m_value);
+
+    layer->getGame()->startVoidSound(layer->getGame()->m_sfxStnmov);
+
+    return false;
+}

@@ -12,11 +12,6 @@ public:
     void draw() override;
     void gui() override;
 
-private:
-    void settingsGui();
-
 public:
     GameSession& m_gameSession;
-
-    bool m_settings = false;
 };

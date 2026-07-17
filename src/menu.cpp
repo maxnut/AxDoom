@@ -2,20 +2,27 @@
 #include "doom/save_deserializer.hpp"
 #include "doom/save_serializer.hpp"
 #include "engine/core/input.hpp"
+#include "menu_item.hpp"
 #include "menu_layer.hpp"
 #include "game_session.hpp"
+#include "settings.hpp"
 #include "utils.hpp"
 #include "color_range.hpp"
 #include "wad_manager.hpp"
 
 #include <cctype>
 #include <charconv>
+#include <memory>
 #include <system_error>
 
 using namespace doom;
 
 bool Menu::keyCallback(Key key, bool down) {
     Game* game = m_menuLayer->getGame();
+
+    if (!m_menuItems[m_itemOn]->keyCallback(key, down, m_itemOn, m_menuLayer)) {
+        return false;
+    }
 
     if (down) {
         if (key == Key::Up) {
@@ -25,6 +32,7 @@ bool Menu::keyCallback(Key key, bool down) {
                 m_itemOn--;
             }
             game->startVoidSound(game->m_sfxMenu);
+            ensureVisible();
             return true;
         } else if (key == Key::Down) {
             if (m_itemOn + 1 >= m_menuItems.size()) {
@@ -33,59 +41,28 @@ bool Menu::keyCallback(Key key, bool down) {
                 m_itemOn++;
             }
             game->startVoidSound(game->m_sfxMenu);
+            ensureVisible();
             return true;
         }
     }
+    return true;
+}
 
-    if (!m_menuItems[m_itemOn]->keyCallback(key, down, m_itemOn, m_menuLayer)) {
+bool Menu::mouseCallback(MouseButton button, bool down) {
+    if (!m_menuItems[m_itemOn]->mouseCallback(button, down, m_itemOn, m_menuLayer)) {
         return false;
     }
     return true;
 }
 
-bool MenuActionable::keyCallback(Key key, bool down, short item, MenuLayer* layer) {
-    if (key == Key::Enter && down) {
-        if (m_routine) m_routine(layer, item);
-        layer->getGame()->startVoidSound(layer->getGame()->m_sfxPistol);
-        return false;
-    }
-    return true;
-}
+void Menu::ensureVisible() {
+    if (m_visibleItems <= 0) return;
 
-bool MenuTextInput::keyCallback(Key key, bool down, short item, MenuLayer* layer) {
-    if (!down) return true;
+    int desired = m_itemOn - m_visibleItems / 2;
 
-    if (key == Key::Enter) {
-        if (m_interactable) {
-            if (m_selected) {
-                m_onStopEditing(m_text);
-                m_selected = false;
-            } else {
-                m_selected = true;
-                if (m_onSelected) m_onSelected(item, m_text);
-            }
-            return false;
-        } else if (m_onSelected) {
-            m_onSelected(item, m_text);
-            return false;
-        }
-    } else if (m_selected) {
-        if (key == Key::Escape) {
-            if (m_onStopEditing) m_onStopEditing(std::nullopt);
-            m_selected = false;
-            return false;
-        } else if (key == Key::Backspace && !m_text.empty()) {
-            m_text.pop_back();
-            return false;
-        }
-    }
+    desired = std::clamp(desired, 0, std::max(0, (int)m_menuItems.size() - m_visibleItems));
 
-    if (!m_selected) return true;
-
-    if (key >= Key::Zero && key <= Key::Z && m_text.length() <= 23) {
-        m_text += std::tolower((char)key);
-    }
-    return false;
+    m_scrollOffset = desired;
 }
 
 constexpr int LOADGRAPHIC_Y = 8;
@@ -97,7 +74,8 @@ const char* saves_pages[] = {
 MainMenu::MainMenu(GUIRenderer* renderer, MenuLayer* menuLayer)
     : Menu(renderer, menuLayer, MenuKind::MainMenu) {
     m_menuItems.push_back(std::make_unique<MenuActionable>("M_NGAME", "NEW GAME", MenuLayer::newGame));
-    m_menuItems.push_back(std::make_unique<MenuActionable>("M_OPTION", "OPTIONS", nullptr));
+    m_menuItems.push_back(std::make_unique<MenuActionable>(
+        "M_OPTION", "OPTIONS", [](MenuLayer* ml, int) { ml->setCurrentMenu(MenuKind::OptionsMenu); }));
     m_menuItems.push_back(std::make_unique<MenuActionable>("M_LOADG", "LOAD GAME", MenuLayer::loadGame));
     m_menuItems.push_back(std::make_unique<MenuActionable>("M_SAVEG", "SAVE GAME", MenuLayer::saveGame));
     m_menuItems.push_back(std::make_unique<MenuActionable>("M_RDTHIS", "READ THIS", nullptr));
@@ -112,8 +90,7 @@ MainMenu::MainMenu(GUIRenderer* renderer, MenuLayer* menuLayer)
         if (WadManager::get()->getGameMode() == commercial) {
             y += 8;
             // if (!extended_help_count) {
-            m_menuItems[4] = std::move(m_menuItems[5]);
-            m_menuItems.resize(5);
+            m_menuItems.erase(m_menuItems.begin() + 4);
             // }
         }
     }
@@ -318,7 +295,7 @@ LoadMenu::LoadMenu(GUIRenderer* renderer, MenuLayer* menuLayer)
     for (size_t i = 0; i < load_end; i++) {
         auto item = std::make_unique<MenuTextInput>();
         item->m_onSelected = [&](int i, std::string str) {
-            if(str.empty()) return;
+            if (str.empty()) return;
             m_menuLayer->getGameSession().loadFromSave(utils::saveFilePath(str, i, m_currentPage, load_count));
             m_menuLayer->toggle(false);
         };
@@ -386,4 +363,74 @@ void LoadMenu::draw() {
 
 void LoadMenu::onOpen() {
     readSaveStrings(m_menuItems, 0);
+}
+
+OptionsMenu::OptionsMenu(GUIRenderer* renderer, MenuLayer* menuLayer)
+    : Menu(renderer, menuLayer, MenuKind::MainMenu) {
+    m_menuItems.push_back(std::make_unique<MenuActionable>(
+        "", "Keybinds", [](MenuLayer* ml, short) { ml->setCurrentMenu(MenuKind::KeybindsMenu); }));
+    m_menuItems.push_back(std::make_unique<MenuActionable>(
+        "", "Sound", [](MenuLayer* ml, short) { ml->setCurrentMenu(MenuKind::SoundMenu); }));
+    m_menuItems.push_back(std::make_unique<MenuActionable>(
+        "", "Display", [](MenuLayer* ml, short) { ml->setCurrentMenu(MenuKind::DisplayMenu); }));
+
+    x = 80;
+    y = 38;
+}
+
+void OptionsMenu::draw() {
+    m_renderer->drawTexture(72, LOADGRAPHIC_Y, "M_OPTION", false, CR_DEFAULT, VPT_STRETCH);
+}
+
+KeybindsMenu::KeybindsMenu(GUIRenderer* renderer, MenuLayer* menuLayer)
+    : Menu(renderer, menuLayer, MenuKind::MainMenu) {
+    for (size_t i = 0; i < Settings::getKeybinds().size(); i++) {
+        auto& bind = Settings::getKeybinds()[i];
+        auto k = std::make_unique<MenuKeybind>();
+        k->m_binding = bind;
+        k->m_prefix = Settings::getKeybindName((Keybind)i) + ": ";
+        k->m_onChanged = [i](std::variant<std::monostate, Key, MouseButton> bind) {
+            Settings::setKeyFor((Keybind)i, bind);
+        };
+        m_menuItems.push_back(std::move(k));
+    }
+
+    x = 80;
+    y = 25;
+    m_visibleItems = 10;
+}
+
+SoundMenu::SoundMenu(GUIRenderer* renderer, MenuLayer* menuLayer)
+    : Menu(renderer, menuLayer, MenuKind::MainMenu) {
+    {
+        auto s = std::make_unique<MenuSlider>();
+        s->m_prefix = "Music Volume: ";
+        s->m_value = Settings::get<float>("music.volume", 8);
+        s->m_onChanged = [](int v) { Settings::set("music.volume", (float)v); };
+        m_menuItems.push_back(std::move(s));
+    }
+    {
+        auto s = std::make_unique<MenuSlider>();
+        s->m_prefix = "Sound Volume: ";
+        s->m_value = Settings::get<int>("sfx.volume", 80);
+        s->m_max = 127;
+        s->m_step = 127 / 10;
+        s->m_onChanged = [](int v) { Settings::set("sfx.volume", v); };
+        m_menuItems.push_back(std::move(s));
+    }
+
+    x = 80;
+    y = 80;
+}
+
+DisplayMenu::DisplayMenu(GUIRenderer* renderer, MenuLayer* menuLayer)
+    : Menu(renderer, menuLayer, MenuKind::MainMenu) {
+    auto t = std::make_unique<MenuToggle>();
+    t->m_prefix = "Fullscreen: ";
+    t->m_value = Settings::get("display.fullscreen", false);
+    t->m_onChanged = [](bool v) { Settings::set("display.fullscreen", v); };
+    m_menuItems.push_back(std::move(t));
+
+    x = 80;
+    y = 80;
 }

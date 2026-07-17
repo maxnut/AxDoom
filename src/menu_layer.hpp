@@ -49,9 +49,13 @@ private:
     void messageResponder(Key key);
 
     void drawNewItems();
+    void drawScrollIndicators();
     void visitor(MenuItem* item, int x, int y, int i);
     void visitor(MenuActionable* item, int x, int y, int i);
     void visitor(MenuTextInput* item, int x, int y, int i);
+    void visitor(MenuSlider* item, int x, int y, int i);
+    void visitor(MenuKeybind* item, int x, int y, int);
+    void visitor(MenuToggle* item, int x, int y, int);
 
     void drawMenus();
 

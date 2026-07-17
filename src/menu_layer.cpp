@@ -4,6 +4,7 @@
 #include "doom/strings.hpp"
 #include "app.hpp"
 #include "menu.hpp"
+#include "menu_item.hpp"
 #include "stretch.hpp"
 #include "utils.hpp"
 #include "wad_manager.hpp"
@@ -92,6 +93,10 @@ MenuLayer::MenuLayer(GameSession& gameSession)
     m_menus[(size_t)MenuKind::SkillMenu] = std::make_unique<SkillMenu>(m_guiRenderer.get(), this);
     m_menus[(size_t)MenuKind::SaveMenu] = std::make_unique<SaveMenu>(m_guiRenderer.get(), this);
     m_menus[(size_t)MenuKind::LoadMenu] = std::make_unique<LoadMenu>(m_guiRenderer.get(), this);
+    m_menus[(size_t)MenuKind::OptionsMenu] = std::make_unique<OptionsMenu>(m_guiRenderer.get(), this);
+    m_menus[(size_t)MenuKind::KeybindsMenu] = std::make_unique<KeybindsMenu>(m_guiRenderer.get(), this);
+    m_menus[(size_t)MenuKind::SoundMenu] = std::make_unique<SoundMenu>(m_guiRenderer.get(), this);
+    m_menus[(size_t)MenuKind::DisplayMenu] = std::make_unique<DisplayMenu>(m_guiRenderer.get(), this);
 }
 
 void MenuLayer::onInit() {
@@ -102,11 +107,20 @@ void MenuLayer::onInit() {
 
 void MenuLayer::update() {
     for (auto& event : App::get()->getInput().getEvents()) {
+        if (!std::holds_alternative<MouseButton>(event.m_button)) continue;
+        MouseButton mouseButton = std::get<MouseButton>(event.m_button);
+
+        if (m_toggleState && m_currentMenu && !m_currentMenu->mouseCallback(mouseButton, event.m_down)) {
+            break;
+        }
+    }
+
+    for (auto& event : App::get()->getInput().getEvents()) {
         if (!std::holds_alternative<Key>(event.m_button)) continue;
         Key key = std::get<Key>(event.m_button);
 
         if (m_toggleState && m_currentMenu && !m_currentMenu->keyCallback(key, event.m_down)) {
-            return;
+            break;
         }
 
         if (event.m_down) {
@@ -250,26 +264,47 @@ void MenuLayer::clearSaveFile(int idx, int page) {
 void MenuLayer::drawNewItems() {
     int x = m_currentMenu->x;
     int y = m_currentMenu->y;
-    size_t max = m_currentMenu->m_menuItems.size();
-    auto& font = Font::getHudFont();
 
-    for (size_t i = 0; i < max; i++) {
-        visitor(m_currentMenu->m_menuItems[i].get(), x, y, i);
+    auto& items = m_currentMenu->m_menuItems;
+
+    int first = m_currentMenu->m_scrollOffset;
+    int last = m_currentMenu->m_visibleItems == 0 ? items.size()
+                                                  : std::min<int>(first + m_currentMenu->m_visibleItems, items.size());
+
+    for (int i = first; i < last; i++) {
+        visitor(items[i].get(), x, y, i);
         y += LINEHEIGHT;
     }
 
-    // DRAW SKULL
-    if (max > 0)
-        // CPhipps - patch drawing updated
-        m_guiRenderer->drawTexture(x + SKULLXOFF,
-                                   m_currentMenu->y - 5 + m_currentMenu->getItemOn() * LINEHEIGHT,
-                                   skullName[m_whichSkull],
-                                   false,
-                                   0,
-                                   VPT_STRETCH);
+    if (!items.empty()) {
+        int skullY = m_currentMenu->y + (m_currentMenu->getItemOn() - first) * LINEHEIGHT;
+
+        m_guiRenderer->drawTexture(x + SKULLXOFF, skullY - 5, skullName[m_whichSkull], false, 0, VPT_STRETCH);
+    }
+
+    if (m_currentMenu->m_visibleItems > 0) drawScrollIndicators();
+}
+
+void MenuLayer::drawScrollIndicators() {
+    auto* menu = m_currentMenu;
+
+    if (menu->m_visibleItems <= 0) return;
+
+    if (menu->m_scrollOffset > 0) {
+        m_guiRenderer->writeText(menu->x, menu->y - LINEHEIGHT - m_whichSkull, "^", CR_DEFAULT, Font::getHudFont());
+    }
+
+    if (menu->m_scrollOffset + menu->m_visibleItems < (int)menu->m_menuItems.size()) {
+        m_guiRenderer->writeText(
+            menu->x, menu->y + menu->m_visibleItems * LINEHEIGHT + m_whichSkull, "v", CR_DEFAULT, Font::getHudFont());
+    }
 }
 
 void MenuLayer::visitor(MenuItem* item, int x, int y, int i) {
+    if (!item->m_prefix.empty()) {
+        m_guiRenderer->writeText(x, y, item->m_prefix, CR_DEFAULT, Font::getHudFont());
+        x += Font::getHudFont().getPixelWidth(item->m_prefix) + 20;
+    }
     switch (item->getKind()) {
     case MenuItem::Action:
         visitor(cast<MenuActionable>(item), x, y, i);
@@ -277,23 +312,37 @@ void MenuLayer::visitor(MenuItem* item, int x, int y, int i) {
     case MenuItem::TextInput:
         visitor(cast<MenuTextInput>(item), x, y, i);
         break;
+    case MenuItem::Slider:
+        visitor(cast<MenuSlider>(item), x, y, i);
+        break;
+    case MenuItem::Keybind:
+        visitor(cast<MenuKeybind>(item), x, y, i);
+        break;
+    case MenuItem::Toggle:
+        visitor(cast<MenuToggle>(item), x, y, i);
+        break;
     }
 }
 
 void MenuLayer::visitor(MenuActionable* item, int x, int y, int i) {
-    if (item->m_picName.empty()) return;
+    if (item->m_picName.empty()) {
+        m_guiRenderer->writeText(x, y, item->m_altText, CR_DEFAULT, Font::getHudFont());
+        return;
+    }
     m_guiRenderer->drawTexture(x, y, item->m_picName, false, 0, VPT_STRETCH);
 }
 
 void MenuLayer::visitor(MenuTextInput* item, int x, int y, int i) {
     auto& font = Font::getHudFont();
-    m_guiRenderer->drawTexture(x - 8, y + 7, "M_LSLEFT", false, CR_DEFAULT, VPT_STRETCH);
-    int boxx = x;
-    for (size_t j = 0; j < 24; j++) {
-        m_guiRenderer->drawTexture(boxx, y + 7, "M_LSCNTR", false, CR_DEFAULT, VPT_STRETCH);
-        boxx += 8;
+    if (item->m_drawBackground) {
+        m_guiRenderer->drawTexture(x - 8, y + 7, "M_LSLEFT", false, CR_DEFAULT, VPT_STRETCH);
+        int boxx = x;
+        for (size_t j = 0; j < 24; j++) {
+            m_guiRenderer->drawTexture(boxx, y + 7, "M_LSCNTR", false, CR_DEFAULT, VPT_STRETCH);
+            boxx += 8;
+        }
+        m_guiRenderer->drawTexture(boxx, y + 7, "M_LSRGHT", false, CR_DEFAULT, VPT_STRETCH);
     }
-    m_guiRenderer->drawTexture(boxx, y + 7, "M_LSRGHT", false, CR_DEFAULT, VPT_STRETCH);
     m_guiRenderer->writeText(x, y, item->m_text, CR_DEFAULT, font);
 
     if (item->m_selected) {
@@ -302,4 +351,57 @@ void MenuLayer::visitor(MenuTextInput* item, int x, int y, int i) {
     }
 }
 
-doom::Game* MenuLayer::getGame() { return m_gameSession.getGame(); }
+void MenuLayer::visitor(MenuSlider* item, int x, int y, int) {
+    auto& font = Font::getHudFont();
+
+    constexpr int NUM_TICKS = 10;
+
+    int range = item->m_max - item->m_min;
+    int value = std::clamp(item->m_value - item->m_min, 0, range);
+
+    int filled = (value * NUM_TICKS) / range;
+
+    if (value != 0 && filled == 0) filled = 1;
+
+    std::string bar;
+
+    for (int i = 0; i < NUM_TICKS; i++) bar += i < filled ? '#' : '-';
+
+    m_guiRenderer->writeText(x, y, "< " + bar + " >", CR_DEFAULT, font);
+}
+
+void MenuLayer::visitor(MenuKeybind* item, int x, int y, int) {
+    auto& font = Font::getHudFont();
+
+    std::string text;
+
+    if (item->m_waitingForInput) {
+        text = "<PRESS KEY>";
+    } else if (std::holds_alternative<Key>(item->m_binding)) {
+        int displayKeyIndex = Input::keyToImGuiKey(std::get<Key>(item->m_binding));
+        if (displayKeyIndex < 0) displayKeyIndex = 0;
+        text = ImGui::GetKeyName((ImGuiKey)displayKeyIndex);
+    } else if (std::holds_alternative<MouseButton>(item->m_binding)) {
+        text = "Mouse" + std::to_string((int)std::get<MouseButton>(item->m_binding));
+    } else {
+        text = "None";
+    }
+
+    int cr = CR_DEFAULT;
+    if (item->m_waitingForInput) {
+        cr = m_whichSkull ? 10 : CR_DEFAULT;
+    }
+
+    m_guiRenderer->writeText(x, y, text, cr, font);
+}
+
+void MenuLayer::visitor(MenuToggle* item, int x, int y, int) {
+    auto& font = Font::getHudFont();
+
+    m_guiRenderer->writeText(
+        x, y, item->m_value ? item->m_trueText : item->m_falseText, item->m_value ? CR_DEFAULT : 10, font);
+}
+
+doom::Game* MenuLayer::getGame() {
+    return m_gameSession.getGame();
+}

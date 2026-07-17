@@ -104,7 +104,7 @@ int main(int argc, char** argv) {
 
     App::setup(GraphicsAPI::Vulkan);
     App* app = App::get();
-    app->setVsyncMode(VsyncMode::Mailbox);
+    app->setVsyncMode(VsyncMode::Disabled);
     app->getWindow()->setTitle("dsda++");
 
     auto cmd = app->getDeviceManager()->getCommandList();

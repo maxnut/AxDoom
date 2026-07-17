@@ -9,7 +9,7 @@
 
 enum class PauseReason {
     Menu = 1<<0,
-    ImGuiSettings = 1<<1
+    ImGui = 1<<1
 };
 
 class GameSession {

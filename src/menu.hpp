@@ -1,5 +1,6 @@
 #pragma once
 
+#include "menu_item.hpp"
 #include "engine/core/input.hpp"
 
 class GUIRenderer;
@@ -9,59 +10,7 @@ constexpr int SKULLXOFF = -32;
 constexpr int LINEHEIGHT = 16;
 static const char skullName[2][9] = {"M_SKULL1", "M_SKULL2"};
 
-class MenuItem {
-public:
-    enum Kind { Action, TextInput };
-
-    MenuItem(Kind kind)
-        : m_kind(kind) {}
-
-    virtual bool keyCallback(Key key, bool down, short item, MenuLayer* layer) { return false; };
-
-    Kind getKind() const { return m_kind; }
-
-private:
-    Kind m_kind;
-};
-
-class MenuActionable : public MenuItem {
-public:
-    MenuActionable()
-        : MenuItem(Kind::Action) {}
-
-    MenuActionable(const std::string& picName, const std::string& altText, std::function<void(MenuLayer*, int)> fn)
-        : MenuItem(Kind::Action)
-        , m_picName(picName)
-        , m_altText(altText)
-        , m_routine(fn) {}
-
-    bool keyCallback(Key key, bool down, short item, MenuLayer* layer);
-
-    std::string m_picName;
-    std::string m_altText;
-    std::function<void(MenuLayer*, int)> m_routine = nullptr;
-};
-
-class MenuTextInput : public MenuItem {
-public:
-    MenuTextInput()
-        : MenuItem(Kind::TextInput) {}
-
-    MenuTextInput(const std::string& text)
-        : MenuItem(Kind::TextInput)
-        , m_text(text) {}
-
-    bool keyCallback(Key key, bool down, short item, MenuLayer* layer);
-
-    std::string m_text = "";
-    bool m_interactable = true;
-    bool m_selected = false;
-
-    std::function<void(int, std::string)> m_onSelected = nullptr;
-    std::function<void(std::optional<std::string>)> m_onStopEditing = nullptr;
-};
-
-enum class MenuKind { MainMenu, EpisodeMenu, SkillMenu, SaveMenu, LoadMenu, Count };
+enum class MenuKind { MainMenu, EpisodeMenu, SkillMenu, SaveMenu, LoadMenu, OptionsMenu, KeybindsMenu, SoundMenu, DisplayMenu, Count };
 enum LoadEntries { load1, load2, load3, load4, load5, load6, load7, load_end, load_count };
 
 class Menu {
@@ -76,7 +25,10 @@ public:
     virtual void onOpen() {}
     virtual void update() {}
     virtual bool keyCallback(Key key, bool down);
-    virtual void draw() = 0;
+    virtual bool mouseCallback(MouseButton button, bool down);
+    virtual void draw() {};
+
+    void ensureVisible();
 
     MenuKind getKind() const { return m_kind; }
     short getItemOn() const { return m_itemOn; }
@@ -90,6 +42,9 @@ public:
     short x = 0;
     short y = 0; // x,y of menu
     uint8_t flags = 0;
+
+    int m_scrollOffset = 0;
+    int m_visibleItems = 0; // 0 = unlimited
 
 protected:
     short m_itemOn = 0;
@@ -143,4 +98,26 @@ public:
 private:
     int m_currentPage = 0;
     bool m_wantsDelete = false;
+};
+
+class OptionsMenu : public Menu {
+public:
+    OptionsMenu(GUIRenderer* renderer, MenuLayer* menuLayer);
+
+    void draw() override;
+};
+
+class KeybindsMenu : public Menu {
+public:
+    KeybindsMenu(GUIRenderer* renderer, MenuLayer* menuLayer);
+};
+
+class SoundMenu : public Menu {
+public:
+    SoundMenu(GUIRenderer* renderer, MenuLayer* menuLayer);
+};
+
+class DisplayMenu : public Menu {
+public:
+    DisplayMenu(GUIRenderer* renderer, MenuLayer* menuLayer);
 };
