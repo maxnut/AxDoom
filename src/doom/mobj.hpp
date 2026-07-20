@@ -90,6 +90,7 @@ public:
     void explodeMissile();
     void painShootSkull(Angle angle);
     void startSound(int sfxId);
+    void nightmareRespawn();
 
     std::shared_ptr<Mobj> spawnMissile(Mobj* dest, MobjType type);
 

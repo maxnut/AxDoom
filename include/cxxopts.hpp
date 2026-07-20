@@ -723,7 +723,7 @@ inline ArguDesc ParseArgument(const char *arg, bool &matched)
   ArguDesc argu_desc;
   const char *pdata = arg;
   matched = false;
-  if (strncmp(pdata, "--", 2) == 0)
+  if (strncmp(pdata, "-", 2) == 0)
   {
     pdata += 2;
     if (isalnum(*pdata, std::locale::classic()))
@@ -782,7 +782,7 @@ const char* const falsy_pattern =
   "(f|F)(alse)?|0";
 CXXOPTS_LINKONCE
 const char* const option_pattern =
-  "--([[:alnum:]][-_[:alnum:]\\.]+)(=(.*))?|-([[:alnum:]].*)";
+  "-([[:alnum:]][-_[:alnum:]\\.]+)(=(.*))?|-([[:alnum:]].*)";
 CXXOPTS_LINKONCE
 const char* const option_specifier_pattern =
   "([[:alnum:]][-_[:alnum:]\\.]*)(,[ ]*[[:alnum:]][-_[:alnum:]]*)*";
@@ -2152,7 +2152,7 @@ format_option
 
   if (!l.empty())
   {
-    result += " --" + toLocalString(l);
+    result += " -" + toLocalString(l);
   }
 
   auto arg = !o.arg_help.empty() ? toLocalString(o.arg_help) : "arg";
@@ -2521,7 +2521,7 @@ OptionParser::parse(int argc, const char* const* argv)
 
   while (current != argc)
   {
-    if (strcmp(argv[current], "--") == 0)
+    if (strcmp(argv[current], "-") == 0)
     {
       consume_remaining = true;
       ++current;

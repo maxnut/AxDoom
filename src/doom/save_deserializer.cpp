@@ -39,7 +39,7 @@ bool SaveDeserializer::deserialize(const std::filesystem::path& path) {
 void SaveDeserializer::deserializeContext() {
     m_game->m_compLevel = (CompLevel)readByte();
     uint8_t skill = readByte();
-    m_game->m_skillInfo = &m_game->m_skillInfos[skill];
+    m_game->setGameSkill(skill);
     uint8_t episode = readByte(), mapNum = readByte();
 
     int boomLogicTic = read<int>(), trueLogicTic = read<int>();

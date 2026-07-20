@@ -41,12 +41,6 @@ struct TicVars {
     Fixed frac = 0;
 };
 
-enum class GameType {
-    Doom,
-    Heretic,
-    Hexen,
-};
-
 struct PrBoomComp {
     unsigned int minver = 0;
     unsigned int maxver = 0;
@@ -112,6 +106,7 @@ public:
                     char key,
                     bool vanilla);
     void addOriginalEpisodes();
+    void setGameSkill(int skill);
 
     Subsector* pointInSubsector(Fixed x, Fixed y);
     Sector* pointInSector(Fixed x, Fixed y) { return pointInSubsector(x, y)->sector; };
@@ -235,6 +230,7 @@ public:
     int m_bloodSplatterShift;
     int m_bloodSplatterWeight;
     int m_jump;
+    int m_telefogHeight = 0;
     Fixed m_viewX = 0, m_viewY = 0, m_viewZ = 0;
     Angle m_viewAngle = 0, m_viewPitch = 0;
     WeaponType m_wpPistol;
@@ -284,6 +280,7 @@ public:
     bool m_monkeys = false;
     bool m_respawnParam = false;
     bool m_fastParam = false;
+    bool m_wasFast = false;
     std::array<int, MBF_COMP_TOTAL> m_comp{};
     std::array<int, COMPERR_NUM> m_comperr{};
     std::array<int, NUMAMMO> m_maxAmmo = {200, 50, 300, 50, 0, 0};

@@ -54,7 +54,7 @@ void MenuLayer::quitResponse(MenuLayer* menuLayer, int choice) {
 
 void MenuLayer::selectSkill(MenuLayer* menuLayer, int choice) {
     Game* game = menuLayer->getGame();
-    game->m_skillInfo = &game->m_skillInfos[choice];
+    game->setGameSkill(choice);
     int map;
     int episode = menuLayer->m_chosenEpisode;
     if (game->m_episodes.empty()) {

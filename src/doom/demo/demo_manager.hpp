@@ -2,14 +2,27 @@
 
 #include "doom/ticcmd.hpp"
 #include "doom/type.hpp"
-#include "wad/reader.hpp"
-#include <sstream>
 
 namespace doom {
 
+struct FileLump {
+    int filepos;
+    int size;
+    char name[8];
+};
+
+struct WadInfo {
+    const FileLump* lumpForName(const char* name);
+
+    char identification[4]; // Should be "IWAD" or "PWAD".
+    int numlumps;
+    int infotableofs;
+};
+
 class DemoManager {
 public:
-    DemoManager(Game* game) : m_game(game) {}
+    DemoManager(Game* game)
+        : m_game(game) {}
 
     void loadDemo(const std::filesystem::path& path);
     void tryPlaybackOneTick(TicCmd& cmd);
@@ -18,6 +31,9 @@ public:
     void beginRecording();
     void writeTicCmd(TicCmd& cmd);
     int endRecording(const std::filesystem::path& path);
+
+    static std::vector<uint8_t> getExDemoFooter(const std::filesystem::path& path, GameType type);
+    static WadInfo* readPWADTable(std::span<uint8_t> data);
 
 private:
     const uint8_t* loadDemoHeader(const uint8_t* demoP, unsigned int params);
@@ -29,10 +45,14 @@ private:
 
     void writeToDemo(std::span<uint8_t> data);
     void writeExCmd(uint8_t** demoP, TicCmd& cmd);
+    void writeFooter();
     uint8_t* writeOptions21(uint8_t* demoP);
     uint8_t* writeOptions(uint8_t* demoP);
 
     size_t optionsSize();
+
+    static const uint8_t* skipDemoHeader(const uint8_t* demoP, int& bytesPerTic, GameType type);
+    static const uint8_t* demoMarkerPosition(std::span<uint8_t> data, GameType type);
 
 public:
     int m_skill, m_episode = 1, m_map = 0;

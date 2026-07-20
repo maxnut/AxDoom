@@ -1,0 +1,7 @@
+#pragma once
+
+namespace project {
+    inline constexpr char NAME[] = "@PROJECT_NAME@";
+    inline constexpr char VERSION[] = "@PROJECT_VERSION@";
+    inline constexpr char STRING[] = "@PROJECT_NAME@ @PROJECT_VERSION@";
+}

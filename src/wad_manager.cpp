@@ -8,8 +8,7 @@
 #include <ranges>
 
 void WadManager::loadIWAD(const std::string& path) {
-    if (!std::filesystem::exists(path))
-        return;
+    if (!std::filesystem::exists(path)) return;
     m_iwad.emplace(path);
 
     m_gameMode = doom::indetermined;
@@ -17,28 +16,24 @@ void WadManager::loadIWAD(const std::string& path) {
 }
 
 void WadManager::loadPWAD(const std::string& path) {
-    if (!std::filesystem::exists(path))
-        return;
+    if (!std::filesystem::exists(path)) return;
     m_pwads.emplace_back(path);
 
     clearInternal();
 }
 
 bool WadManager::hasMaps() {
-    if (m_iwad && m_iwad->getMaps().size() > 0)
-        return true;
+    if (m_iwad && m_iwad->getMaps().size() > 0) return true;
 
     for (auto& wad : m_pwads) {
-        if (wad.getMaps().size() > 0)
-            return true;
+        if (wad.getMaps().size() > 0) return true;
     }
 
     return false;
 }
 
 std::vector<wad::Map*>& WadManager::getMaps() {
-    if (!m_mapList.empty())
-        return m_mapList;
+    if (!m_mapList.empty()) return m_mapList;
 
     for (wad::Wad* wad : getWadList()) {
         for (auto& map : wad->getMaps()) {
@@ -52,15 +47,13 @@ std::vector<wad::Map*>& WadManager::getMaps() {
 void WadManager::loadMap(wad::Map& map) {
     for (wad::Wad* wad : getWadList()) {
         for (auto& map2 : wad->getMaps()) {
-            if (&map == &map2)
-                wad->loadMap(map);
+            if (&map == &map2) wad->loadMap(map);
         }
     }
 }
 
 const std::vector<SpriteEntry>& WadManager::getSprites() {
-    if (!m_cachedSprites.empty())
-        return m_cachedSprites;
+    if (!m_cachedSprites.empty()) return m_cachedSprites;
 
     ankerl::unordered_dense::map<std::string, SpriteEntry> sprites;
     for (auto it = getWadList().rbegin(); it != getWadList().rend(); it++) {
@@ -92,19 +85,16 @@ const std::vector<SpriteEntry>& WadManager::getSprites() {
 LumpTexture WadManager::getTexture(const std::string& name) {
     assert(m_iwad);
 
-    if (m_cachedTextures.count(name) > 0)
-        return m_cachedTextures.at(name);
+    if (m_cachedTextures.count(name) > 0) return m_cachedTextures.at(name);
 
     size_t width, height;
     std::string outname;
     const wad::Patch* outpatch;
     std::vector<uint16_t> data = getTextureAsIndices(name, &width, &height, &outname, &outpatch);
 
-    if (data.empty())
-        return {};
+    if (data.empty()) return {};
 
-    if (!m_textureTable)
-        getTextureTable();
+    if (!m_textureTable) getTextureTable();
     size_t index = m_cachedTextures.size();
 
     if (index > UINT16_MAX) {
@@ -178,12 +168,9 @@ std::vector<uint16_t> WadManager::getTextureAsIndices(
         }
     }
 
-    if (outWidth)
-        *outWidth = width;
-    if (outHeight)
-        *outHeight = height;
-    if (outName)
-        *outName = foundName;
+    if (outWidth) *outWidth = width;
+    if (outHeight) *outHeight = height;
+    if (outName) *outName = foundName;
     if (outPatch) {
         *outPatch = foundPatch;
     }
@@ -192,10 +179,8 @@ std::vector<uint16_t> WadManager::getTextureAsIndices(
 
 void WadManager::clear() {
     clearInternal();
-    if (m_iwad)
-        m_iwad.reset();
-    if (m_pwads.size() > 0)
-        m_pwads.clear();
+    if (m_iwad) m_iwad.reset();
+    if (m_pwads.size() > 0) m_pwads.clear();
     m_gameMode = doom::indetermined;
 }
 
@@ -275,8 +260,7 @@ std::array<wad::AnimDef, 22> s_defaultAnimList{
 };
 
 const std::vector<wad::Switch>& WadManager::getSwitchList() {
-    if (!m_switchList.empty())
-        return m_switchList;
+    if (!m_switchList.empty()) return m_switchList;
 
     for (auto& wad : getWadList()) {
         for (auto& sw : wad->getSwitches()) {
@@ -316,16 +300,14 @@ std::vector<uint16_t> WadManager::getTextureAsIndices(wad::Wad& source, wad::Map
                     int pixelX = mappatch.m_xOrigin + x;
                     int pixelY = mappatch.m_yOrigin + y;
 
-                    if (pixelX < 0 || pixelX >= texture.m_width || pixelY < 0 || pixelY >= texture.m_height)
-                        continue;
+                    if (pixelX < 0 || pixelX >= texture.m_width || pixelY < 0 || pixelY >= texture.m_height) continue;
 
                     int textureIndex = (pixelY * texture.m_width + pixelX);
 
                     int patchIndex = (y * patch.m_width + x);
 
                     uint16_t pixel = patchPixels.at(patchIndex);
-                    if (pixel & 0x100)
-                        pixels[textureIndex] = pixel;
+                    if (pixel & 0x100) pixels[textureIndex] = pixel;
                 }
             }
 
@@ -337,8 +319,7 @@ std::vector<uint16_t> WadManager::getTextureAsIndices(wad::Wad& source, wad::Map
 }
 
 std::shared_ptr<Texture> WadManager::getPalettesTexture() {
-    if (m_palettesTexture)
-        return m_palettesTexture;
+    if (m_palettesTexture) return m_palettesTexture;
 
     const wad::Wad* selected = nullptr;
     for (wad::Wad* wad : getWadList()) {
@@ -347,8 +328,7 @@ std::shared_ptr<Texture> WadManager::getPalettesTexture() {
             break;
         }
     }
-    if (!selected)
-        return nullptr;
+    if (!selected) return nullptr;
 
     std::vector<uint8_t> pixels;
     pixels.reserve(256 * selected->getPalettes().size() * 4);
@@ -368,8 +348,7 @@ std::shared_ptr<Texture> WadManager::getPalettesTexture() {
 }
 
 std::shared_ptr<Texture> WadManager::getColormapTexture() {
-    if (m_colormapTexture)
-        return m_colormapTexture;
+    if (m_colormapTexture) return m_colormapTexture;
 
     const wad::Wad* selected = nullptr;
     for (wad::Wad* wad : getWadList()) {
@@ -378,8 +357,7 @@ std::shared_ptr<Texture> WadManager::getColormapTexture() {
             break;
         }
     }
-    if (!selected)
-        return nullptr;
+    if (!selected) return nullptr;
 
     std::vector<uint8_t> pixels;
     pixels.reserve(256 * selected->getColormaps().size());
@@ -394,8 +372,7 @@ std::shared_ptr<Texture> WadManager::getColormapTexture() {
 }
 
 nvrhi::DescriptorTableHandle WadManager::getSpriteTable() {
-    if (m_spriteTable)
-        return m_spriteTable;
+    if (m_spriteTable) return m_spriteTable;
 
     auto device = App::get()->getDeviceManager()->getDevice();
     auto& sprites = getSprites();
@@ -416,8 +393,7 @@ nvrhi::DescriptorTableHandle WadManager::getSpriteTable() {
 }
 
 nvrhi::DescriptorTableHandle WadManager::getTextureTable() {
-    if (m_textureTable)
-        return m_textureTable;
+    if (m_textureTable) return m_textureTable;
     auto device = App::get()->getDeviceManager()->getDevice();
 
     size_t maxCapacity = m_iwad->getTexture1().m_textures.size() + m_iwad->getTexture2().m_textures.size();
@@ -466,8 +442,7 @@ std::vector<AnimationEntry>& WadManager::getAnimationList() {
 
     for (auto& animation : animations) {
         std::optional<AnimationEntry> optAnim = getAnimation(animation, allTextures, allFlats);
-        if (!optAnim)
-            continue;
+        if (!optAnim) continue;
         m_cachedAnimations.push_back(std::move(*optAnim));
     }
 
@@ -517,21 +492,19 @@ WadManager::getAnimation(const wad::AnimDef& anim,
 }
 
 std::vector<wad::Wad*>& WadManager::getWadList() {
-    if (!m_wadList.empty() || !m_iwad) {
+    if (!m_wadList.empty()) {
         return m_wadList;
     }
 
-    m_wadList.push_back(&m_iwad.value());
-    for (auto& wad : m_pwads)
-        m_wadList.push_back(&wad);
+    if (m_iwad) m_wadList.push_back(&m_iwad.value());
+    for (auto& wad : m_pwads) m_wadList.push_back(&wad);
     std::reverse(m_wadList.begin(), m_wadList.end());
 
     return m_wadList;
 }
 
 std::optional<SoundEntry> WadManager::getSound(const std::string& name) {
-    if (m_cachedSounds.count(name) > 0)
-        return m_cachedSounds.at(name);
+    if (m_cachedSounds.count(name) > 0) return m_cachedSounds.at(name);
 
     std::string nameUpper = name;
     std::transform(name.begin(), name.end(), nameUpper.begin(), ::toupper);
@@ -579,16 +552,14 @@ SoundEntry::SoundEntry(const wad::Sound& sound) {
 std::vector<char> WadManager::getLumpData(const std::string& name) {
     for (wad::Wad* wad : getWadList()) {
         auto opt = wad->getLump(name);
-        if (!opt)
-            continue;
+        if (!opt) continue;
         return wad->getLumpData(*opt);
     }
     return {};
 }
 
 doom::GameMode WadManager::getGameMode() {
-    if (m_gameMode != doom::indetermined)
-        return m_gameMode;
+    if (m_gameMode != doom::indetermined) return m_gameMode;
 
     size_t ud = 0, rg = 0, sw = 0, cm = 0, sc = 0;
 
@@ -627,8 +598,7 @@ doom::GameMode WadManager::getGameMode() {
 
 std::optional<doom::CompLevel> WadManager::getWadCompLevel() {
     auto data = getLumpData("COMPLVL");
-    if (data.empty())
-        return std::nullopt;
+    if (data.empty()) return std::nullopt;
 
     std::string_view sv(data.data(), data.size());
 
@@ -653,8 +623,7 @@ wad::Map* WadManager::getMap(int episode, int map) {
         getGameMode() == doom::commercial ? std::format("MAP{:02d}", map) : std::format("E{}M{}", episode, map);
 
     for (auto& map : getMaps()) {
-        if (map->getId() == mapName)
-            return map;
+        if (map->getId() == mapName) return map;
     }
 
     return nullptr;
@@ -694,16 +663,14 @@ Preferences WadManager::getWadPreferences() {
 
 bool WadManager::lumpExists(const std::string& name) {
     for (auto& wad : getWadList()) {
-        if (wad->getLump(name))
-            return true;
+        if (wad->getLump(name)) return true;
     }
     return false;
 }
 
 bool WadManager::pwadLumpExists(const std::string& name) {
     for (auto& wad : m_pwads) {
-        if (wad.getLump(name))
-            return true;
+        if (wad.getLump(name)) return true;
     }
     return false;
 }

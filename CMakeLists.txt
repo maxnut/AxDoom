@@ -1,7 +1,10 @@
 cmake_minimum_required(VERSION 3.28)
 set(CMAKE_CXX_STANDARD 23)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
-project(dsda++)
+project(
+    dsda++
+    VERSION 0.1.0
+)
 
 option(NVRHI_WITH_VULKAN "Enable Vulkan backend" ON)
 option(NVRHI_WITH_UTILS "" ON)
@@ -110,7 +113,13 @@ else()
     set(DXC_LIB "$ENV{VULKAN_SDK}/Lib/dxcompiler.lib")
 endif()
 
-target_include_directories(dsda++ PRIVATE include src ${imgui_SOURCE_DIR} ${glm_SOURCE_DIR} ${Vulkan_INCLUDE_DIRS})
+configure_file(
+    ${CMAKE_SOURCE_DIR}/project_info.hpp.in
+    ${CMAKE_BINARY_DIR}/generated/project_info.hpp
+    @ONLY
+)
+
+target_include_directories(dsda++ PRIVATE include src ${imgui_SOURCE_DIR} ${glm_SOURCE_DIR} ${Vulkan_INCLUDE_DIRS} ${CMAKE_BINARY_DIR}/generated)
 
 target_link_libraries(dsda++ nvrhi_vk nvrhi spdlog::spdlog glfw unordered_dense::unordered_dense vk-bootstrap::vk-bootstrap Vulkan::Vulkan ${DXC_LIB} ZLIB::ZLIB FluidSynth::libfluidsynth)
 

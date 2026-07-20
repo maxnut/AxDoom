@@ -2552,4 +2552,41 @@ void Game::addOriginalEpisodes() {
     }
 }
 
+void Game::setGameSkill(int skill) {
+    m_skillInfo = &m_skillInfos[skill];
+    if (m_respawnParam && !m_skillInfo->respawn_time) m_skillInfo->respawn_time = 12;
+
+    if (m_fastParam) m_skillInfo->flags |= SI_FAST_MONSTERS;
+
+    bool fast_pending = !!(m_skillInfo->flags & SI_FAST_MONSTERS);
+
+    if (isHexen()) {
+        return;
+    }
+
+    // if (isHeretic()) {
+    //     for (i = 0; MonsterMissileInfo[i].type != -1; i++) {
+    //         mobjinfo[MonsterMissileInfo[i].type].speed = MonsterMissileInfo[i].speed[fast_pending] << FRACBITS;
+    //     }
+
+    //     return;
+    // }
+
+    if (m_wasFast != fast_pending) { /* only change if necessary */
+        for (auto& info : m_mobjInfo)
+            if (info.m_altspeed != NO_ALTSPEED) {
+                std::swap(info.m_speed, info.m_altspeed);
+            }
+
+        if ((m_wasFast = fast_pending)) {
+            for (auto& state : m_states)
+                if (state.m_flags & STATEF_SKILL5FAST && (state.m_tics != 1 || hasDemoCompatibility()))
+                    state.m_tics >>= 1; // don't change 1->0 since it causes cycles
+        } else {
+            for (auto& state : m_states)
+                if (state.m_flags & STATEF_SKILL5FAST) state.m_tics <<= 2;
+        }
+    }
+}
+
 }

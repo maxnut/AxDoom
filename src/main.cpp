@@ -1,4 +1,5 @@
 #include "args.hpp"
+#include "doom/demo/demo_manager.hpp"
 #include "doom_layer.hpp"
 #include "menu_layer.hpp"
 #include "app.hpp"
@@ -11,12 +12,12 @@
 
 namespace fs = std::filesystem;
 
-std::string toLower(std::string s) {
+static std::string toLower(std::string s) {
     std::transform(s.begin(), s.end(), s.begin(), [](unsigned char c) { return std::tolower(c); });
     return s;
 }
 
-std::optional<fs::path> findFileCaseInsensitive(const fs::path& dir, const std::string& target) {
+static std::optional<fs::path> findFileCaseInsensitive(const fs::path& dir, const std::string& target) {
     std::string targetLower = toLower(target);
 
     for (const auto& entry : fs::directory_iterator(dir)) {
@@ -31,19 +32,77 @@ std::optional<fs::path> findFileCaseInsensitive(const fs::path& dir, const std::
 
     return std::nullopt;
 }
-namespace fs = std::filesystem;
+
+static std::vector<std::string> parseCmdLine(std::string_view cmdline) {
+    auto isSpace = [](char c) { return c == ' ' || (c >= '\t' && c <= '\r'); };
+
+    std::vector<std::string> args;
+
+    const char* p = cmdline.data();
+    const char* end = p + cmdline.size();
+
+    bool inQuote = false;
+
+    while (true) {
+        while (p < end && isSpace(*p)) ++p;
+
+        if (p >= end || *p == '\0') break;
+
+        std::string arg;
+
+        while (true) {
+            bool copyChar = true;
+
+            unsigned numSlash = 0;
+            while (p < end && *p == '\\') {
+                ++p;
+                ++numSlash;
+            }
+
+            if (p < end && *p == '"') {
+                if ((numSlash & 1) == 0) {
+                    if (inQuote) {
+                        if (p + 1 < end && p[1] == '"') {
+                            ++p;
+                        } else {
+                            copyChar = false;
+                        }
+                    } else {
+                        copyChar = false;
+                    }
+
+                    inQuote = !inQuote;
+                }
+
+                numSlash >>= 1;
+            }
+
+            arg.append(numSlash, '\\');
+
+            if (p >= end || *p == '\0' || (!inQuote && isSpace(*p))) break;
+
+            if (copyChar) arg.push_back(*p);
+
+            ++p;
+        }
+
+        args.emplace_back(std::move(arg));
+    }
+
+    return args;
+}
 
 static Args parseDoomArgs(int argc, char** argv) {
     cxxopts::Options options("dsda++");
 
     options.add_options()("iwad", "IWAD file", cxxopts::value<std::string>())(
-        "skill", "Skill (1-5)", cxxopts::value<int>()->default_value("3"))
+        "skill", "Skill (1-5)", cxxopts::value<int>())
 
-        ("warp", "Warp to map (e.g. 1 or 01)", cxxopts::value<int>())(
-            "episode", "Episode warp (Doom1)", cxxopts::value<int>())(
+        ("warp", "Warp to map (e.g. 1 or 01)", cxxopts::value<int>())("episode", "Episode warp", cxxopts::value<int>())(
             "record", "Demo recording file", cxxopts::value<std::string>())
 
-            ("complevel", "Compatibility level (Boom, MBF, etc.)", cxxopts::value<int>())("h,help", "Print help");
+            ("complevel", "Compatibility level (9, 21...)", cxxopts::value<int>())("respawn", "Monster respawning")(
+                "fast", "Fast monsters")("nomonsters", "Don't spawn monsters")("h,help", "Print help");
     options.add_options("positional")("files", "file list", cxxopts::value<std::vector<std::string>>());
 
     options.parse_positional({"files"});
@@ -63,8 +122,10 @@ static Args parseDoomArgs(int argc, char** argv) {
         for (auto& file : list) {
             if (file.ends_with(".wad"))
                 args.pwads.push_back(file);
-            else if (file.ends_with(".lmp"))
-                args.demos.push_back(file);
+            else if (file.ends_with(".lmp")) {
+                if (args.demo) throw std::runtime_error("Cannot play more than 1 demo!");
+                args.demo = file;
+            }
         }
     }
 
@@ -78,26 +139,82 @@ static Args parseDoomArgs(int argc, char** argv) {
 
     if (result.count("record")) args.demoRecord = result["record"].as<std::string>();
 
+    if (result.count("fast")) args.fastMonsters = true;
+
+    if (result.count("respawn")) args.monstersRespawn = true;
+
+    if (result.count("nomonsters")) args.noMonsters = true;
+
+    if (args.demo) {
+        auto footer = doom::DemoManager::getExDemoFooter(args.demo.value(), doom::GameType::Doom);
+        if (!footer.empty()) {
+            auto header = doom::DemoManager::readPWADTable(footer);
+            if (!header) throw std::runtime_error("Demo footer is corrupted!");
+
+            const doom::FileLump* params = header->lumpForName("CMDLINE");
+            if (params) {
+                const char* buffer = (const char*)header;
+                std::string_view str = {buffer + params->filepos, (size_t)params->size};
+                auto cmd = parseCmdLine(str);
+                for (size_t i = 0; i < cmd.size(); i++) {
+                    if (cmd[i] == "-iwad" && !args.iwad) {
+                        args.iwad = cmd[++i];
+                    } else if (cmd[i] == "-file") {
+                        args.pwads.push_back(cmd[++i]);
+                    } else if (cmd[i] == "-complevel" && !args.complevel) {
+                        args.complevel = std::stoi(cmd[++i]);
+                    }
+                }
+            }
+        }
+    }
+
     return args;
 }
+
+static const std::vector<std::string> s_searchIwads{
+    "doom2f.wad",    "doom2.wad",     "plutonia.wad", "tnt.wad",     "doom.wad",   "doom1.wad",   "doomu.wad",
+    "freedoom2.wad", "freedoom1.wad", "freedm.wad",   "chex.wad",    "chex3v.wad", "chex3d2.wad", "hacx.wad",
+    "rekkrsa.wad",   "bfgdoom2.wad",  "bfgdoom.wad",  "heretic.wad", "hexen.wad",  "heretic1.wad"};
+
+static const std::vector<std::string> s_searchIwadsEpisode{
+    "doom.wad", "doom1.wad", "doomu.wad", "freedoom1.wad", "chex.wad", "rekkrsa.wad", "heretic.wad", "heretic1.wad"};
 
 int main(int argc, char** argv) {
     WadManager* wm = WadManager::get();
     Args args = parseDoomArgs(argc, argv);
 
-    if (args.iwad) {
-        wm->loadIWAD(*args.iwad);
-    } else {
-        auto doom2 = findFileCaseInsensitive(fs::current_path(), "doom2.wad");
-        if (doom2) {
-            wm->loadIWAD(doom2->string());
-        } else {
-            throw std::runtime_error("No IWAD specified or found.");
-        }
-    }
-
     for (const auto& pwad : args.pwads) {
         wm->loadPWAD(pwad);
+    }
+
+    bool episodicFormat = false;
+    for (size_t i = 0; i < wm->getMaps().size(); i++) {
+        auto* map = wm->getMaps()[i];
+        if (i == 0) {
+            episodicFormat = !map->getId().empty() && map->getId()[0] == 'E' && map->getId()[2] == 'M';
+            continue;
+        }
+        bool format = !map->getId().empty() && map->getId()[0] == 'E' && map->getId()[2] == 'M';
+        if (format != episodicFormat) throw std::runtime_error("Cannot combine episodic and non-episodic PWADS!");
+    }
+
+    if (args.iwad) {
+        if (!std::filesystem::exists(args.iwad.value())) {
+            throw std::runtime_error("Cannot find specified IWAD: " + args.iwad.value());
+        }
+        wm->loadIWAD(args.iwad.value());
+    } else {
+        const std::vector<std::string>& target = episodicFormat ? s_searchIwadsEpisode : s_searchIwads;
+        std::optional<fs::path> path;
+        for (auto& str : target) {
+            path = findFileCaseInsensitive(fs::current_path(), str);
+            if (path) break;
+        }
+        if (!path) {
+            throw std::runtime_error("No IWAD specified or found.");
+        }
+        wm->loadIWAD(path->string());
     }
 
     Settings::loadSettings(utils::getAppDirectory(utils::AppDirectory::Config) / "settings.json");

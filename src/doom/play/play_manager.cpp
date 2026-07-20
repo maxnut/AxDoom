@@ -21,8 +21,7 @@ namespace doom {
 void PlayManager::tick() {
     m_game->m_map.mapStart();
     for (auto& pinfo : m_game->m_playerInfo) {
-        if (!pinfo.m_player || !pinfo.m_inGame)
-            continue;
+        if (!pinfo.m_player || !pinfo.m_inGame) continue;
         pinfo.m_player->playerThink();
     }
 
@@ -47,7 +46,7 @@ void PlayManager::tick() {
     //     }
     // }
 
-    if(m_game->m_rng.m_callsThisFrame > 0) {
+    if (m_game->m_rng.m_callsThisFrame > 0) {
         m_game->m_rng.m_callsThisFrame = 0;
     }
 
@@ -115,8 +114,7 @@ void PlayManager::spawnMobj(std::shared_ptr<Mobj> mobj, Fixed x, Fixed y, Fixed 
     if (info->m_flags2 != 0) {
         int a = 1 + 1;
     }
-    if (m_game->isRaven())
-        mobj->damage = info->m_damage;
+    if (m_game->isRaven()) mobj->damage = info->m_damage;
 
     /* killough 8/23/98: no friends, bouncers, or touchy things in old demos */
     if (!m_game->hasMBFFeatures())
@@ -125,16 +123,13 @@ void PlayManager::spawnMobj(std::shared_ptr<Mobj> mobj, Fixed x, Fixed y, Fixed 
         mobj->flags |= MF_FRIEND; // are always friends.
     }
 
-    if (m_game->m_mapInfoManager.flags & MI_PASSOVER && mobj->flags & MF_SOLID)
-        mobj->flags2 |= MF2_PASSMOBJ;
+    if (m_game->m_mapInfoManager.flags & MI_PASSOVER && mobj->flags & MF_SOLID) mobj->flags2 |= MF2_PASSMOBJ;
 
     mobj->health = mobj->getSpawnHealth();
 
-    if (!(m_game->m_skillInfo->flags & SI_INSTANT_REACTION))
-        mobj->reactiontime = info->m_reactiontime;
+    if (!(m_game->m_skillInfo->flags & SI_INSTANT_REACTION)) mobj->reactiontime = info->m_reactiontime;
 
-    if (type != m_game->m_zmtAmbientSound)
-        mobj->lastlook = m_game->m_rng.random(pr_lastlook) % m_game->m_maxPlayers;
+    if (type != m_game->m_zmtAmbientSound) mobj->lastlook = m_game->m_rng.random(pr_lastlook) % m_game->m_maxPlayers;
 
     // do not set the state with P_SetMobjState,
     // because action routines can not be called yet
@@ -231,15 +226,13 @@ void PlayManager::spawnMobj(std::shared_ptr<Mobj> mobj, Fixed x, Fixed y, Fixed 
 
     if (type != m_game->m_mtPlayer) {
         // we do this in spawn player function otherwise
-        if (m_game->m_addMobjCallback)
-            m_game->m_addMobjCallback(mobj.get());
+        if (m_game->m_addMobjCallback) m_game->m_addMobjCallback(mobj.get());
     }
     m_game->m_mobjList.push_back(mobj);
 }
 
 static int typeToPlayer(short type) {
-    if (type <= 4 && type > 0)
-        return type - 1;
+    if (type <= 4 && type > 0) return type - 1;
     // if (map_format.hexen && type >= 9100 && type <= 9103) return 4 + type - 9100;
     return -1;
 }
@@ -288,28 +281,23 @@ bool PlayManager::shouldSpawnMapThing(int options) {
         // Check current game type with spawn flags
         if (m_game->m_netGame == false) {
             spawnMask = MTF_GSINGLE;
-            if (spawnMulti)
-                spawnMask |= MTF_GCOOP;
+            if (spawnMulti) spawnMask |= MTF_GCOOP;
         } else if (m_game->m_deathmatch) {
             spawnMask = MTF_GDEATHMATCH;
         } else {
             spawnMask = MTF_GCOOP;
         }
 
-        if (!(options & spawnMask))
-            return false;
+        if (!(options & spawnMask)) return false;
     } else {
         /* jff "not single" thing flag */
-        if (!spawnMulti && !m_game->m_netGame && options & MTF_NOTSINGLE)
-            return false;
+        if (!spawnMulti && !m_game->m_netGame && options & MTF_NOTSINGLE) return false;
 
         //jff 3/30/98 implement "not deathmatch" thing flag
-        if (m_game->m_netGame && m_game->m_deathmatch && options & MTF_NOTDM)
-            return false;
+        if (m_game->m_netGame && m_game->m_deathmatch && options & MTF_NOTDM) return false;
 
         //jff 3/30/98 implement "not cooperative" thing flag
-        if ((spawnMulti || m_game->m_netGame) && !m_game->m_deathmatch && options & MTF_NOTCOOP)
-            return false;
+        if ((spawnMulti || m_game->m_netGame) && !m_game->m_deathmatch && options & MTF_NOTCOOP) return false;
     }
 
     // check for appropriate skill level
@@ -317,7 +305,7 @@ bool PlayManager::shouldSpawnMapThing(int options) {
             : m_game->m_skillInfo->spawn_filter == 2 ? !(options & MTF_SKILL2)
             : m_game->m_skillInfo->spawn_filter == 3 ? !(options & MTF_SKILL3)
             : m_game->m_skillInfo->spawn_filter == 4 ? !(options & MTF_SKILL4)
-                                                    : !(options & MTF_SKILL5)) {
+                                                     : !(options & MTF_SKILL5)) {
         return false;
     }
 
@@ -385,8 +373,7 @@ void PlayManager::spawnPlayer(const Thing& mthing, int player) {
 
     // not playing?
 
-    if (!m_game->m_playerInfo[player].m_inGame)
-        return;
+    if (!m_game->m_playerInfo[player].m_inGame) return;
 
     /* cph 2001/08/14 - use the options field of memorised player starts to
     * indicate whether the start really exists in the level.
@@ -441,8 +428,7 @@ void PlayManager::spawnPlayer(const Thing& mthing, int player) {
 
     m_game->playerReborn(player);
 
-    if (m_game->m_mapInfoManager.flags & MI_USE_PLAYER_START_Z)
-        pptr->z += mthing.height;
+    if (m_game->m_mapInfoManager.flags & MI_USE_PLAYER_START_Z) pptr->z += mthing.height;
 
     // if (map_format.zdoom)
     //     P_AdjustZLimits(mobj);
@@ -496,8 +482,7 @@ void PlayManager::spawnPlayer(const Thing& mthing, int player) {
         pptr->ravenkeys = 0;
     }
 
-    if (m_game->m_addMobjCallback)
-        m_game->m_addMobjCallback(pptr.get());
+    if (m_game->m_addMobjCallback) m_game->m_addMobjCallback(pptr.get());
 
     // R_SmoothPlaying_Reset(p); // e6y
 }
@@ -523,8 +508,7 @@ void PlayManager::removeMobj(std::shared_ptr<Mobj> mobj) {
 
         // S_StopSound(mobj);
         removeThinker(mobj);
-        if (m_game->m_removeMobjCallback)
-            m_game->m_removeMobjCallback(mobj.get());
+        if (m_game->m_removeMobjCallback) m_game->m_removeMobjCallback(mobj.get());
         std::erase(m_game->m_mobjList, mobj);
         return;
     }
@@ -583,8 +567,7 @@ void PlayManager::removeMobj(std::shared_ptr<Mobj> mobj) {
     }
 
     removeThinker(mobj);
-    if (m_game->m_removeMobjCallback)
-        m_game->m_removeMobjCallback(mobj.get());
+    if (m_game->m_removeMobjCallback) m_game->m_removeMobjCallback(mobj.get());
     std::erase(m_game->m_mobjList, mobj);
 }
 
@@ -608,11 +591,9 @@ std::shared_ptr<Mobj> PlayManager::spawnMapThing(const Thing& mthing) {
             z = ONCEILINGZ;
         } else if (m_game->m_mobjInfo[type].m_flags2 & MF2_SPAWNFLOAT) {
             z = FLOATRANDZ;
-        }
-        // else if (hexen && m_game->m_mobjInfo[type].m_flags2 & MF2_FLOATBOB) {
-        //     z = mthing.height;
-        // }
-        else {
+        } else if (m_game->isHexen() && m_game->m_mobjInfo[type].m_flags2 & MF2_FLOATBOB) {
+            z = mthing.height;
+        } else {
             z = ONFLOORZ;
         }
 
@@ -681,8 +662,7 @@ std::shared_ptr<Mobj> PlayManager::spawnMapThing(const Thing& mthing) {
         if (mobj->flags2 & MF2_FLOATBOB) {
             // Seed random starting index for bobbing motion
             mobj->health = m_game->m_rng.random(pr_heretic);
-            if (m_game->isHexen())
-                mobj->special1.i = mthing.height;
+            if (m_game->isHexen()) mobj->special1.i = mthing.height;
         }
 
         if (mobj->tics > 0) {
@@ -795,8 +775,7 @@ std::shared_ptr<Mobj> PlayManager::spawnMapThing(const Thing& mthing) {
     int player = typeToPlayer(thingtype);
     if (player >= 0) {
         if (m_game->m_mapInfoManager.flags & MI_FILTER_STARTS)
-            if (!shouldSpawnMapThing(options))
-                return NULL;
+            if (!shouldSpawnMapThing(options)) return NULL;
 
         Player* pptr = m_game->m_playerInfo[player].m_player;
         // killough 7/19/98: Marine's best friend :)
@@ -942,8 +921,7 @@ void PlayManager::startButton(Linedef* linedef, ButtonWhere where, LumpTexture* 
     if (!m_game->isRaven()) {
         // See if button is already pressed
         for (size_t i = 0; i < MAXBUTTONS; i++) {
-            if (m_buttonList[i].m_timer && m_buttonList[i].m_line == linedef)
-                return;
+            if (m_buttonList[i].m_timer && m_buttonList[i].m_line == linedef) return;
         }
     }
 
@@ -1036,8 +1014,7 @@ PlayManager::moveFloorPlane(Sector* sector, Fixed speed, Fixed dest, int crush, 
                     //             compatibility_level);
                     // }
 
-                    if (crush >= 0)
-                        return crushed;
+                    if (crush >= 0) return crushed;
                 }
                 sector->floorheight = lastpos;
                 map.checkSector(sector, crush); //jff 3/19/98 use faster chk
@@ -1080,8 +1057,7 @@ PlayManager::moveCeilingPlane(Sector* sector, Fixed speed, Fixed dest, int crush
             bool flag = m_game->m_map.checkSector(sector, crush); //jff 3/19/98 use faster chk
 
             if (flag == true) {
-                if (!hexencrush && crush >= 0)
-                    return crushed;
+                if (!hexencrush && crush >= 0) return crushed;
                 sector->ceilingheight = lastpos;
                 m_game->m_map.checkSector(sector, crush); //jff 3/19/98 use faster chk
                 return crushed;
@@ -1192,8 +1168,7 @@ int PlayManager::verticalDoor(Linedef* line, Mobj* thing) {
     switch (line->special) {
     case 26: // Blue Lock
     case 32:
-        if (!player)
-            return 0;
+        if (!player) return 0;
         if (!player->cards[it_bluecard] && !player->cards[it_blueskull]) {
             // dsda_AddPlayerMessage(s_PD_BLUEK, player); TODO message sound
             player->startSound(sfx_oof);
@@ -1203,8 +1178,7 @@ int PlayManager::verticalDoor(Linedef* line, Mobj* thing) {
 
     case 27: // Yellow Lock
     case 34:
-        if (!player)
-            return 0;
+        if (!player) return 0;
         if (!player->cards[it_yellowcard] && !player->cards[it_yellowskull]) {
             // dsda_AddPlayerMessage(s_PD_YELLOWK, player);
             player->startSound(sfx_oof);
@@ -1214,8 +1188,7 @@ int PlayManager::verticalDoor(Linedef* line, Mobj* thing) {
 
     case 28: // Red Lock
     case 33:
-        if (!player)
-            return 0;
+        if (!player) return 0;
         if (!player->cards[it_redcard] && !player->cards[it_redskull]) {
             // dsda_AddPlayerMessage(s_PD_REDK, player);
             player->startSound(sfx_oof);
@@ -1248,8 +1221,7 @@ int PlayManager::verticalDoor(Linedef* line, Mobj* thing) {
     Thinker* door = sec->m_ceilingdata;
     auto ddoor = dyn_cast<Door>(door);
     if (m_game->hasDemoCompatibility()) {
-        if (!door)
-            door = sec->m_floordata;
+        if (!door) door = sec->m_floordata;
     }
     /* If this is a repeatable line, and the door is already moving, then we can just reverse the current action. Note that in prboom 2.3.0 I erroneously removed the if-this-is-repeatable check, hence the prboom_4_compatibility clause below (foolishly assumed that already moving implies repeatable - but it could be moving due to another switch, e.g. lv19-509) */
     if (door &&
@@ -1411,8 +1383,7 @@ int PlayManager::doDoor(Linedef* line, DoorType type) {
             door->topheight = findLowestCeilingSurrounding(sec);
             door->topheight -= 4 * FRACUNIT;
             door->speed = VDOORSPEED * 4;
-            if (door->topheight != sec->ceilingheight)
-                m_game->startSectorSound(door->sector, sfx_bdopn);
+            if (door->topheight != sec->ceilingheight) m_game->startSectorSound(door->sector, sfx_bdopn);
             break;
 
         case vld_normal_turbo:
@@ -1427,8 +1398,7 @@ int PlayManager::doDoor(Linedef* line, DoorType type) {
             door->direction = 1;
             door->topheight = findLowestCeilingSurrounding(sec);
             door->topheight -= 4 * FRACUNIT;
-            if (door->topheight != sec->ceilingheight)
-                m_game->startSectorSound(door->sector, m_game->m_sfxDoropn);
+            if (door->topheight != sec->ceilingheight) m_game->startSectorSound(door->sector, m_game->m_sfxDoropn);
             break;
 
         default:
@@ -1442,17 +1412,14 @@ Fixed PlayManager::findLowestCeilingSurrounding(Sector* sec) {
     Fixed height = INT_MAX;
 
     /* jff 3/12/98 avoid ovf in height calculations */
-    if (!m_game->m_comp[comp_model])
-        height = 32000 * FRACUNIT;
+    if (!m_game->m_comp[comp_model]) height = 32000 * FRACUNIT;
 
     for (size_t i = 0; i < sec->m_lines.size(); i++) {
         Sector* other = getNextSector(sec->m_lines[i], sec);
 
-        if (!other)
-            continue;
+        if (!other) continue;
 
-        if (other->ceilingheight < height)
-            height = other->ceilingheight;
+        if (other->ceilingheight < height) height = other->ceilingheight;
     }
     return height;
 }
@@ -1463,11 +1430,9 @@ Fixed PlayManager::findLowestFloorSurrounding(Sector* sec) {
     for (Linedef* check : sec->m_lines) {
         Sector* other = getNextSector(check, sec);
 
-        if (!other)
-            continue;
+        if (!other) continue;
 
-        if (other->floorheight < floor)
-            floor = other->floorheight;
+        if (other->floorheight < floor) floor = other->floorheight;
     }
     return floor;
 }
@@ -1483,11 +1448,9 @@ Fixed PlayManager::findHighestFloorSurrounding(Sector* sec) {
     for (Linedef* check : sec->m_lines) {
         Sector* other = getNextSector(check, sec);
 
-        if (!other)
-            continue;
+        if (!other) continue;
 
-        if (other->floorheight > floor)
-            floor = other->floorheight;
+        if (other->floorheight > floor) floor = other->floorheight;
     }
     return floor;
 }
@@ -1498,18 +1461,15 @@ Fixed PlayManager::findHighestCeilingSurrounding(Sector* sec) {
     /* jff 1/26/98 Fix initial value for floor to not act differently
    * in sections of wad that are below 0 units
    * jff 3/12/98 avoid ovf in height calculations */
-    if (!m_game->m_comp[comp_model])
-        height = -32000 * FRACUNIT;
+    if (!m_game->m_comp[comp_model]) height = -32000 * FRACUNIT;
 
     for (size_t i = 0; i < sec->m_lines.size(); i++) {
         Linedef* check = sec->m_lines[i];
         Sector* other = getNextSector(check, sec);
 
-        if (!other)
-            continue;
+        if (!other) continue;
 
-        if (other->ceilingheight > height)
-            height = other->ceilingheight;
+        if (other->ceilingheight > height) height = other->ceilingheight;
     }
     return height;
 }
@@ -1532,8 +1492,7 @@ Fixed PlayManager::findNextHighestFloor(Sector* sec, int currentheight) {
         static Fixed last_height_0 = 0;
 
         // 20 adjoining sectors max!
-        if (!MAX_ADJOINING_SECTORS)
-            MAX_ADJOINING_SECTORS = 20;
+        if (!MAX_ADJOINING_SECTORS) MAX_ADJOINING_SECTORS = 20;
         // MAX_ADJOINING_SECTORS = dsda_Flag(dsda_arg_doom95) ? 500 : 20; TODO dsda_Flag
 
         if (sec->m_lines.size() > heightlist.size()) {
@@ -1548,8 +1507,7 @@ Fixed PlayManager::findNextHighestFloor(Sector* sec, int currentheight) {
             check = sec->m_lines[i];
             other = getNextSector(check, sec);
 
-            if (!other)
-                continue;
+            if (!other) continue;
 
             if (other->floorheight > height) {
                 // e6y
@@ -1559,8 +1517,7 @@ Fixed PlayManager::findNextHighestFloor(Sector* sec, int currentheight) {
                 // 22..26: overflow affects saved registers - unpredictable behaviour, can crash;
                 // 27: overflow affects return address - crash with high probability;
                 if (m_game->m_compLevel < dosdoom_compatibility && h >= MAX_ADJOINING_SECTORS) {
-                    if (h == MAX_ADJOINING_SECTORS + 1)
-                        height = other->floorheight;
+                    if (h == MAX_ADJOINING_SECTORS + 1) height = other->floorheight;
 
                     // 20 & 21 are common and not "warning" worthy
                     // if (h > MAX_ADJOINING_SECTORS + 1) {
@@ -1608,8 +1565,7 @@ Fixed PlayManager::findNextHighestFloor(Sector* sec, int currentheight) {
 
         // Range checking?
         for (i = 1; i < h; i++) {
-            if (heightlist[i] < min)
-                min = heightlist[i];
+            if (heightlist[i] < min) min = heightlist[i];
         }
 
         return min;
@@ -1680,8 +1636,7 @@ Fixed PlayManager::findShortestTextureAround(Sector* sec) {
     int minsize = INT_MAX;
     int i;
 
-    if (!m_game->m_comp[comp_model])
-        minsize = 32000 << FRACBITS; //jff 3/13/98 prevent overflow in height calcs
+    if (!m_game->m_comp[comp_model]) minsize = 32000 << FRACBITS; //jff 3/13/98 prevent overflow in height calcs
 
     for (Linedef* line : sec->m_lines) {
         if (isTwoSided(line)) {
@@ -1701,20 +1656,17 @@ Fixed PlayManager::findShortestTextureAround(Sector* sec) {
 
 Fixed PlayManager::findShortestUpperAround(Sector* sec) {
     int minsize = INT_MAX;
-    if (!m_game->m_comp[comp_model])
-        minsize = 32000 << FRACBITS; //jff 3/13/98 prevent overflow
+    if (!m_game->m_comp[comp_model]) minsize = 32000 << FRACBITS; //jff 3/13/98 prevent overflow
     // in height calcs
     for (Linedef* line : sec->m_lines) {
         if (isTwoSided(line)) {
             Sidedef* side = getSide(line, 0);
             // TODO
             // if (side->toptexture > 0) //jff 8/14/98 texture 0 is a placeholder
-            if (side->toptexture.m_texture->getHeight() < minsize)
-                minsize = side->toptexture.m_texture->getHeight();
+            if (side->toptexture.m_texture->getHeight() < minsize) minsize = side->toptexture.m_texture->getHeight();
             side = getSide(line, 1);
             // if (side->toptexture > 0) //jff 8/14/98 texture 0 is a placeholder
-            if (side->toptexture.m_texture->getHeight() < minsize)
-                minsize = side->toptexture.m_texture->getHeight();
+            if (side->toptexture.m_texture->getHeight() < minsize) minsize = side->toptexture.m_texture->getHeight();
         }
     }
     return minsize;
@@ -1726,8 +1678,7 @@ Sector* PlayManager::getNextSector(Linedef* line, Sector* sec) {
     //the actual two-sidedness of the line, rather than its 2S flag
 
     if (m_game->m_comp[comp_model]) {
-        if (!(line->flags & ML_TWOSIDED))
-            return NULL;
+        if (!(line->flags & ML_TWOSIDED)) return NULL;
     }
 
     if (line->frontsector == sec) {
@@ -1753,8 +1704,7 @@ Sector* PlayManager::findModelFloorSector(Fixed floordestheight, Sector* sec) {
             else
                 sec = getSide(line, 0)->sector;
 
-            if (m_game->isHeretic() || sec->floorheight == floordestheight)
-                return sec;
+            if (m_game->isHeretic() || sec->floorheight == floordestheight) return sec;
         }
     }
     return nullptr;
@@ -1774,8 +1724,7 @@ Sector* PlayManager::findModelCeilingSector(Fixed ceildeshheight, Sector* sec) {
             else
                 sec = getSide(line, 0)->sector;
 
-            if (sec->ceilingheight == ceildeshheight)
-                return sec;
+            if (sec->ceilingheight == ceildeshheight) return sec;
         }
     }
     return nullptr;
@@ -1784,8 +1733,7 @@ Sector* PlayManager::findModelCeilingSector(Fixed ceildeshheight, Sector* sec) {
 std::vector<Sector*> PlayManager::findGenLinSectors(TriggerKind trig, Linedef* line) {
     if (trig == PushOnce || trig == PushMany) {
         Sector* sec = line->backsector;
-        if (!sec)
-            return {};
+        if (!sec) return {};
 
         return {sec};
     }
@@ -1803,8 +1751,7 @@ void PlayManager::changeSwitchTexture(Linedef* line, int useAgain) {
     tbot = &side.bottomtexture;
 
     /* don't zero line->special until after exit switch test */
-    if (!m_game->isHexen() && !useAgain)
-        line->special = 0;
+    if (!m_game->isHexen() && !useAgain) line->special = 0;
 
     /* search for a texture to change */
     texture = nullptr;
@@ -1825,8 +1772,7 @@ void PlayManager::changeSwitchTexture(Linedef* line, int useAgain) {
             break;
         }
     }
-    if (texture == nullptr)
-        return; /* no switch texture was found to change */
+    if (texture == nullptr) return; /* no switch texture was found to change */
     *texture = m_game->m_switchList[i ^ 1];
 
     m_game->m_dirtySidedefs.insert(&side);
@@ -1854,8 +1800,7 @@ void PlayManager::changeSwitchTexture(Linedef* line, int useAgain) {
 
     m_game->startLineSound(line, soundorg, sound);
 
-    if (useAgain)
-        startButton(line, position, &m_game->m_switchList[i], BUTTONTIME);
+    if (useAgain) startButton(line, position, &m_game->m_switchList[i], BUTTONTIME);
 }
 
 bool PlayManager::useSpecialLine(Mobj* thing, Linedef* line, int side, bool bossaction) {
@@ -1909,8 +1854,7 @@ bool PlayManager::useSpecialLine(Mobj* thing, Linedef* line, int side, bool boss
             linefunc = [&](Linedef* line) { return doGenCeiling(line); };
         } else if ((unsigned)line->special >= GenDoorBase) {
             if (!thingPlayer && !bossaction) {
-                if (!(line->special & DoorMonster))
-                    return false; // monsters disallowed from this door
+                if (!(line->special & DoorMonster)) return false; // monsters disallowed from this door
                 if (line->flags & ML_SECRET) // they can't open secret doors either
                     return false;
             }
@@ -1918,55 +1862,45 @@ bool PlayManager::useSpecialLine(Mobj* thing, Linedef* line, int side, bool boss
                 return false; // generalized types require tag
             linefunc = [&](Linedef* line) { return doGenDoor(line); };
         } else if ((unsigned)line->special >= GenLockedBase) {
-            if (!thingPlayer || bossaction)
-                return false; // monsters disallowed from unlocking doors
-            if (!canUnlockGenDoor(line, thingPlayer))
-                return false;
+            if (!thingPlayer || bossaction) return false; // monsters disallowed from unlocking doors
+            if (!canUnlockGenDoor(line, thingPlayer)) return false;
             if (!line->special_args[0] && ((line->special & 6) != 6)) //jff 2/27/98 all non-manual
                 return false; // generalized types require tag
 
             linefunc = [&](Linedef* line) { return doGenLockedDoor(line); };
         } else if ((unsigned)line->special >= GenLiftBase) {
             if (!thingPlayer && !bossaction)
-                if (!(line->special & LiftMonster))
-                    return false; // monsters disallowed
+                if (!(line->special & LiftMonster)) return false; // monsters disallowed
             if (!line->special_args[0] && ((line->special & 6) != 6)) //jff 2/27/98 all non-manual
                 return false; // generalized types require tag
             linefunc = [&](Linedef* line) { return doGenLift(line); };
         } else if ((unsigned)line->special >= GenStairsBase) {
             if (!thingPlayer && !bossaction)
-                if (!(line->special & StairMonster))
-                    return false; // monsters disallowed
+                if (!(line->special & StairMonster)) return false; // monsters disallowed
             if (!line->special_args[0] && ((line->special & 6) != 6)) //jff 2/27/98 all non-manual
                 return false; // generalized types require tag
             linefunc = [&](Linedef* line) { return doGenStairs(line); };
         } else if ((unsigned)line->special >= GenCrusherBase) {
             if (!thingPlayer && !bossaction)
-                if (!(line->special & CrusherMonster))
-                    return false; // monsters disallowed
+                if (!(line->special & CrusherMonster)) return false; // monsters disallowed
             if (!line->special_args[0] && ((line->special & 6) != 6)) //jff 2/27/98 all non-manual
                 return false; // generalized types require tag
             linefunc = [&](Linedef* line) { return doGenCrusher(line); };
         }
 
-        if (linefunc)
-            switch ((line->special & TriggerType) >> TriggerTypeShift) {
+        if (linefunc) switch ((line->special & TriggerType) >> TriggerTypeShift) {
             case PushOnce:
                 if (!side)
-                    if (linefunc(line))
-                        line->special = 0;
+                    if (linefunc(line)) line->special = 0;
                 return true;
             case PushMany:
-                if (!side)
-                    linefunc(line);
+                if (!side) linefunc(line);
                 return true;
             case SwitchOnce:
-                if (linefunc(line))
-                    changeSwitchTexture(line, 0);
+                if (linefunc(line)) changeSwitchTexture(line, 0);
                 return true;
             case SwitchMany:
-                if (linefunc(line))
-                    changeSwitchTexture(line, 1);
+                if (linefunc(line)) changeSwitchTexture(line, 1);
                 return true;
             default: // if not a switch/push type, do nothing here
                 return false;
@@ -1976,8 +1910,7 @@ bool PlayManager::useSpecialLine(Mobj* thing, Linedef* line, int side, bool boss
     // Switches that other things can activate.
     if (!thingPlayer && !bossaction) {
         // never open secret doors
-        if (line->flags & ML_SECRET)
-            return false;
+        if (line->flags & ML_SECRET) return false;
 
         switch (line->special) {
         case 1: // MANUAL DOOR RAISE
@@ -2048,14 +1981,12 @@ bool PlayManager::useSpecialLine(Mobj* thing, Linedef* line, int side, bool boss
     // Switches (non-retriggerable)
     case 7:
         // Build Stairs
-        if (buildStairs(line, build8))
-            changeSwitchTexture(line, 0);
+        if (buildStairs(line, build8)) changeSwitchTexture(line, 0);
         return true;
 
     case 9:
         // Change Donut
-        if (doDonut(line))
-            changeSwitchTexture(line, 0);
+        if (doDonut(line)) changeSwitchTexture(line, 0);
         return true;
 
     case 11:
@@ -2073,68 +2004,57 @@ bool PlayManager::useSpecialLine(Mobj* thing, Linedef* line, int side, bool boss
 
     case 14:
         // Raise Floor 32 and change texture
-        if (doPlat(line, raiseAndChange, 32))
-            changeSwitchTexture(line, 0);
+        if (doPlat(line, raiseAndChange, 32)) changeSwitchTexture(line, 0);
         return true;
 
     case 15:
         // Raise Floor 24 and change texture
-        if (doPlat(line, raiseAndChange, 24))
-            changeSwitchTexture(line, 0);
+        if (doPlat(line, raiseAndChange, 24)) changeSwitchTexture(line, 0);
         return true;
 
     case 18:
         // Raise Floor to next highest floor
-        if (doFloor(line, raiseFloorToNearest))
-            changeSwitchTexture(line, 0);
+        if (doFloor(line, raiseFloorToNearest)) changeSwitchTexture(line, 0);
         return true;
 
     case 20:
         // Raise Plat next highest floor and change texture
-        if (doPlat(line, raiseToNearestAndChange, 0))
-            changeSwitchTexture(line, 0);
+        if (doPlat(line, raiseToNearestAndChange, 0)) changeSwitchTexture(line, 0);
         return true;
 
     case 21:
         // PlatDownWaitUpStay
-        if (doPlat(line, downWaitUpStay, 0))
-            changeSwitchTexture(line, 0);
+        if (doPlat(line, downWaitUpStay, 0)) changeSwitchTexture(line, 0);
         return true;
 
     case 23:
         // Lower Floor to Lowest
-        if (doFloor(line, lowerFloorToLowest))
-            changeSwitchTexture(line, 0);
+        if (doFloor(line, lowerFloorToLowest)) changeSwitchTexture(line, 0);
         return true;
 
     case 29:
         // Raise Door
-        if (doDoor(line, normal))
-            changeSwitchTexture(line, 0);
+        if (doDoor(line, normal)) changeSwitchTexture(line, 0);
         return true;
 
     case 41:
         // Lower Ceiling to Floor
-        if (doCeiling(line, lowerToFloor))
-            changeSwitchTexture(line, 0);
+        if (doCeiling(line, lowerToFloor)) changeSwitchTexture(line, 0);
         return true;
 
     case 71:
         // Turbo Lower Floor
-        if (doFloor(line, turboLower))
-            changeSwitchTexture(line, 0);
+        if (doFloor(line, turboLower)) changeSwitchTexture(line, 0);
         return true;
 
     case 49:
         // Ceiling Crush And Raise
-        if (doCeiling(line, crushAndRaise))
-            changeSwitchTexture(line, 0);
+        if (doCeiling(line, crushAndRaise)) changeSwitchTexture(line, 0);
         return true;
 
     case 50:
         // Close Door
-        if (doDoor(line, closeDoor))
-            changeSwitchTexture(line, 0);
+        if (doDoor(line, closeDoor)) changeSwitchTexture(line, 0);
         return true;
 
     case 51:
@@ -2152,62 +2072,52 @@ bool PlayManager::useSpecialLine(Mobj* thing, Linedef* line, int side, bool boss
 
     case 55:
         // Raise Floor Crush
-        if (doFloor(line, raiseFloorCrush))
-            changeSwitchTexture(line, 0);
+        if (doFloor(line, raiseFloorCrush)) changeSwitchTexture(line, 0);
         return true;
 
     case 101:
         // Raise Floor
-        if (doFloor(line, raiseFloor))
-            changeSwitchTexture(line, 0);
+        if (doFloor(line, raiseFloor)) changeSwitchTexture(line, 0);
         return true;
 
     case 102:
         // Lower Floor to Surrounding floor height
-        if (doFloor(line, lowerFloor))
-            changeSwitchTexture(line, 0);
+        if (doFloor(line, lowerFloor)) changeSwitchTexture(line, 0);
         return true;
 
     case 103:
         // Open Door
-        if (doDoor(line, openDoor))
-            changeSwitchTexture(line, 0);
+        if (doDoor(line, openDoor)) changeSwitchTexture(line, 0);
         return true;
 
     case 111:
         // Blazing Door Raise (faster than TURBO!)
-        if (doDoor(line, blazeRaise))
-            changeSwitchTexture(line, 0);
+        if (doDoor(line, blazeRaise)) changeSwitchTexture(line, 0);
         return true;
 
     case 112:
         // Blazing Door Open (faster than TURBO!)
-        if (doDoor(line, blazeOpen))
-            changeSwitchTexture(line, 0);
+        if (doDoor(line, blazeOpen)) changeSwitchTexture(line, 0);
         return true;
 
     case 113:
         // Blazing Door Close (faster than TURBO!)
-        if (doDoor(line, blazeClose))
-            changeSwitchTexture(line, 0);
+        if (doDoor(line, blazeClose)) changeSwitchTexture(line, 0);
         return true;
 
     case 122:
         // Blazing PlatDownWaitUpStay
-        if (doPlat(line, blazeDWUS, 0))
-            changeSwitchTexture(line, 0);
+        if (doPlat(line, blazeDWUS, 0)) changeSwitchTexture(line, 0);
         return true;
 
     case 127:
         // Build Stairs Turbo 16
-        if (buildStairs(line, turbo16))
-            changeSwitchTexture(line, 0);
+        if (buildStairs(line, turbo16)) changeSwitchTexture(line, 0);
         return true;
 
     case 131:
         // Raise Floor Turbo
-        if (doFloor(line, raiseFloorTurbo))
-            changeSwitchTexture(line, 0);
+        if (doFloor(line, raiseFloorTurbo)) changeSwitchTexture(line, 0);
         return true;
 
     case 133:
@@ -2216,58 +2126,50 @@ bool PlayManager::useSpecialLine(Mobj* thing, Linedef* line, int side, bool boss
         // BlzOpenDoor RED
     case 137:
         // BlzOpenDoor YELLOW
-        if (doLockedDoor(line, blazeOpen, thing))
-            changeSwitchTexture(line, 0);
+        if (doLockedDoor(line, blazeOpen, thing)) changeSwitchTexture(line, 0);
         return true;
 
     case 140:
         // Raise Floor 512
-        if (doFloor(line, raiseFloor512))
-            changeSwitchTexture(line, 0);
+        if (doFloor(line, raiseFloor512)) changeSwitchTexture(line, 0);
         return true;
 
         // killough 1/31/98: factored out compatibility check;
         // added inner switch, relaxed check to demo_compatibility
 
     default:
-        if (!m_game->hasDemoCompatibility())
-            switch (line->special) {
+        if (!m_game->hasDemoCompatibility()) switch (line->special) {
                 //jff 1/29/98 added linedef types to fill all functions out so that
                 // all possess SR, S1, WR, W1 types
 
             case 158:
                 // Raise Floor to shortest lower texture
                 // 158 S1  DoFloor(raiseToTexture), CSW(0)
-                if (doFloor(line, raiseToTexture))
-                    changeSwitchTexture(line, 0);
+                if (doFloor(line, raiseToTexture)) changeSwitchTexture(line, 0);
                 return true;
 
             case 159:
                 // Raise Floor to shortest lower texture
                 // 159 S1  DoFloor(lowerAndChange)
-                if (doFloor(line, lowerAndChange))
-                    changeSwitchTexture(line, 0);
+                if (doFloor(line, lowerAndChange)) changeSwitchTexture(line, 0);
                 return true;
 
             case 160:
                 // Raise Floor 24 and change
                 // 160 S1  DoFloor(raiseFloor24AndChange)
-                if (doFloor(line, raiseFloor24AndChange))
-                    changeSwitchTexture(line, 0);
+                if (doFloor(line, raiseFloor24AndChange)) changeSwitchTexture(line, 0);
                 return true;
 
             case 161:
                 // Raise Floor 24
                 // 161 S1  DoFloor(raiseFloor24)
-                if (doFloor(line, raiseFloor24))
-                    changeSwitchTexture(line, 0);
+                if (doFloor(line, raiseFloor24)) changeSwitchTexture(line, 0);
                 return true;
 
             case 162:
                 // Moving floor min n to max n
                 // 162 S1  DoPlat(perpetualRaise,0)
-                if (doPlat(line, perpetualRaise, 0))
-                    changeSwitchTexture(line, 0);
+                if (doPlat(line, perpetualRaise, 0)) changeSwitchTexture(line, 0);
                 return true;
 
             case 163:
@@ -2280,36 +2182,31 @@ bool PlayManager::useSpecialLine(Mobj* thing, Linedef* line, int side, bool boss
             case 164:
                 // Start fast crusher
                 // 164 S1  DoCeiling(fastCrushAndRaise)
-                if (doCeiling(line, fastCrushAndRaise))
-                    changeSwitchTexture(line, 0);
+                if (doCeiling(line, fastCrushAndRaise)) changeSwitchTexture(line, 0);
                 return true;
 
             case 165:
                 // Start slow silent crusher
                 // 165 S1  DoCeiling(silentCrushAndRaise)
-                if (doCeiling(line, silentCrushAndRaise))
-                    changeSwitchTexture(line, 0);
+                if (doCeiling(line, silentCrushAndRaise)) changeSwitchTexture(line, 0);
                 return true;
 
             case 166:
                 // Raise ceiling, Lower floor
                 // 166 S1 DoCeiling(raiseToHighest), DoFloor(lowerFloortoLowest)
-                if (doCeiling(line, raiseToHighest) || doFloor(line, lowerFloorToLowest))
-                    changeSwitchTexture(line, 0);
+                if (doCeiling(line, raiseToHighest) || doFloor(line, lowerFloorToLowest)) changeSwitchTexture(line, 0);
                 return true;
 
             case 167:
                 // Lower floor and Crush
                 // 167 S1 DoCeiling(lowerAndCrush)
-                if (doCeiling(line, lowerAndCrush))
-                    changeSwitchTexture(line, 0);
+                if (doCeiling(line, lowerAndCrush)) changeSwitchTexture(line, 0);
                 return true;
 
             case 168:
                 // Stop crusher
                 // 168 S1 CeilingCrushStop()
-                if (ceilingCrushStop(line))
-                    changeSwitchTexture(line, 0);
+                if (ceilingCrushStop(line)) changeSwitchTexture(line, 0);
                 return true;
 
             case 169:
@@ -2357,29 +2254,25 @@ bool PlayManager::useSpecialLine(Mobj* thing, Linedef* line, int side, bool boss
             case 175:
                 // Close Door, Open in 30 secs
                 // 175 S1  DoDoor(close30ThenOpen)
-                if (doDoor(line, close30ThenOpen))
-                    changeSwitchTexture(line, 0);
+                if (doDoor(line, close30ThenOpen)) changeSwitchTexture(line, 0);
                 return true;
 
             case 189: //jff 3/15/98 create texture change no motion type
                 // Texture Change Only (Trigger)
                 // 189 S1 Change Texture/Type Only
-                if (doChange(line, trigChangeOnly, line->special_args[0]))
-                    changeSwitchTexture(line, 0);
+                if (doChange(line, trigChangeOnly, line->special_args[0])) changeSwitchTexture(line, 0);
                 return true;
 
             case 203:
                 // Lower ceiling to lowest surrounding ceiling
                 // 203 S1 DoCeiling(lowerToLowest)
-                if (doCeiling(line, lowerToLowest))
-                    changeSwitchTexture(line, 0);
+                if (doCeiling(line, lowerToLowest)) changeSwitchTexture(line, 0);
                 return true;
 
             case 204:
                 // Lower ceiling to highest surrounding floor
                 // 204 S1 DoCeiling(lowerToMaxFloor)
-                if (doCeiling(line, lowerToMaxFloor))
-                    changeSwitchTexture(line, 0);
+                if (doCeiling(line, lowerToMaxFloor)) changeSwitchTexture(line, 0);
                 return true;
 
             case 209:
@@ -2392,36 +2285,31 @@ bool PlayManager::useSpecialLine(Mobj* thing, Linedef* line, int side, bool boss
             case 241: //jff 3/15/98 create texture change no motion type
                 // Texture Change Only (Numeric)
                 // 241 S1 Change Texture/Type Only
-                if (doChange(line, numChangeOnly, line->special_args[0]))
-                    changeSwitchTexture(line, 0);
+                if (doChange(line, numChangeOnly, line->special_args[0])) changeSwitchTexture(line, 0);
                 return true;
 
             case 221:
                 // Lower floor to next lowest floor
                 // 221 S1 Lower Floor To Nearest Floor
-                if (doFloor(line, lowerFloorToNearest))
-                    changeSwitchTexture(line, 0);
+                if (doFloor(line, lowerFloorToNearest)) changeSwitchTexture(line, 0);
                 return true;
 
             case 229:
                 // Raise elevator next floor
                 // 229 S1 Raise Elevator next floor
-                if (doElevator(line, elevateUp))
-                    changeSwitchTexture(line, 0);
+                if (doElevator(line, elevateUp)) changeSwitchTexture(line, 0);
                 return true;
 
             case 233:
                 // Lower elevator next floor
                 // 233 S1 Lower Elevator next floor
-                if (doElevator(line, elevateDown))
-                    changeSwitchTexture(line, 0);
+                if (doElevator(line, elevateDown)) changeSwitchTexture(line, 0);
                 return true;
 
             case 237:
                 // Elevator to current floor
                 // 237 S1 Elevator to current floor
-                if (doElevator(line, elevateCurrent))
-                    changeSwitchTexture(line, 0);
+                if (doElevator(line, elevateCurrent)) changeSwitchTexture(line, 0);
                 return true;
 
                 // jff 1/29/98 end of added S1 linedef types
@@ -2432,43 +2320,37 @@ bool PlayManager::useSpecialLine(Mobj* thing, Linedef* line, int side, bool boss
             case 78: //jff 3/15/98 create texture change no motion type
                 // Texture Change Only (Numeric)
                 // 78 SR Change Texture/Type Only
-                if (doChange(line, numChangeOnly, line->special_args[0]))
-                    changeSwitchTexture(line, 1);
+                if (doChange(line, numChangeOnly, line->special_args[0])) changeSwitchTexture(line, 1);
                 return true;
 
             case 176:
                 // Raise Floor to shortest lower texture
                 // 176 SR  DoFloor(raiseToTexture), CSW(1)
-                if (doFloor(line, raiseToTexture))
-                    changeSwitchTexture(line, 1);
+                if (doFloor(line, raiseToTexture)) changeSwitchTexture(line, 1);
                 return true;
 
             case 177:
                 // Raise Floor to shortest lower texture
                 // 177 SR  DoFloor(lowerAndChange)
-                if (doFloor(line, lowerAndChange))
-                    changeSwitchTexture(line, 1);
+                if (doFloor(line, lowerAndChange)) changeSwitchTexture(line, 1);
                 return true;
 
             case 178:
                 // Raise Floor 512
                 // 178 SR  DoFloor(raiseFloor512)
-                if (doFloor(line, raiseFloor512))
-                    changeSwitchTexture(line, 1);
+                if (doFloor(line, raiseFloor512)) changeSwitchTexture(line, 1);
                 return true;
 
             case 179:
                 // Raise Floor 24 and change
                 // 179 SR  DoFloor(raiseFloor24AndChange)
-                if (doFloor(line, raiseFloor24AndChange))
-                    changeSwitchTexture(line, 1);
+                if (doFloor(line, raiseFloor24AndChange)) changeSwitchTexture(line, 1);
                 return true;
 
             case 180:
                 // Raise Floor 24
                 // 180 SR  DoFloor(raiseFloor24)
-                if (doFloor(line, raiseFloor24))
-                    changeSwitchTexture(line, 1);
+                if (doFloor(line, raiseFloor24)) changeSwitchTexture(line, 1);
                 return true;
 
             case 181:
@@ -2489,57 +2371,49 @@ bool PlayManager::useSpecialLine(Mobj* thing, Linedef* line, int side, bool boss
             case 183:
                 // Start fast crusher
                 // 183 SR  DoCeiling(fastCrushAndRaise)
-                if (doCeiling(line, fastCrushAndRaise))
-                    changeSwitchTexture(line, 1);
+                if (doCeiling(line, fastCrushAndRaise)) changeSwitchTexture(line, 1);
                 return true;
 
             case 184:
                 // Start slow crusher
                 // 184 SR  DoCeiling(crushAndRaise)
-                if (doCeiling(line, crushAndRaise))
-                    changeSwitchTexture(line, 1);
+                if (doCeiling(line, crushAndRaise)) changeSwitchTexture(line, 1);
                 return true;
 
             case 185:
                 // Start slow silent crusher
                 // 185 SR  DoCeiling(silentCrushAndRaise)
-                if (doCeiling(line, silentCrushAndRaise))
-                    changeSwitchTexture(line, 1);
+                if (doCeiling(line, silentCrushAndRaise)) changeSwitchTexture(line, 1);
                 return true;
 
             case 186:
                 // Raise ceiling, Lower floor
                 // 186 SR DoCeiling(raiseToHighest), DoFloor(lowerFloortoLowest)
-                if (doCeiling(line, raiseToHighest) || doFloor(line, lowerFloorToLowest))
-                    changeSwitchTexture(line, 1);
+                if (doCeiling(line, raiseToHighest) || doFloor(line, lowerFloorToLowest)) changeSwitchTexture(line, 1);
                 return true;
 
             case 187:
                 // Lower floor and Crush
                 // 187 SR DoCeiling(lowerAndCrush)
-                if (doCeiling(line, lowerAndCrush))
-                    changeSwitchTexture(line, 1);
+                if (doCeiling(line, lowerAndCrush)) changeSwitchTexture(line, 1);
                 return true;
 
             case 188:
                 // Stop crusher
                 // 188 SR CeilingCrushStop()
-                if (ceilingCrushStop(line))
-                    changeSwitchTexture(line, 1);
+                if (ceilingCrushStop(line)) changeSwitchTexture(line, 1);
                 return true;
 
             case 190: //jff 3/15/98 create texture change no motion type
                 // Texture Change Only (Trigger)
                 // 190 SR Change Texture/Type Only
-                if (doChange(line, trigChangeOnly, line->special_args[0]))
-                    changeSwitchTexture(line, 1);
+                if (doChange(line, trigChangeOnly, line->special_args[0])) changeSwitchTexture(line, 1);
                 return true;
 
             case 191:
                 // Lower Pillar, Raise Donut
                 // 191 SR  DoDonut()
-                if (doDonut(line))
-                    changeSwitchTexture(line, 1);
+                if (doDonut(line)) changeSwitchTexture(line, 1);
                 return true;
 
             case 192:
@@ -2573,22 +2447,19 @@ bool PlayManager::useSpecialLine(Mobj* thing, Linedef* line, int side, bool boss
             case 196:
                 // Close Door, Open in 30 secs
                 // 196 SR  DoDoor(close30ThenOpen)
-                if (doDoor(line, close30ThenOpen))
-                    changeSwitchTexture(line, 1);
+                if (doDoor(line, close30ThenOpen)) changeSwitchTexture(line, 1);
                 return true;
 
             case 205:
                 // Lower ceiling to lowest surrounding ceiling
                 // 205 SR DoCeiling(lowerToLowest)
-                if (doCeiling(line, lowerToLowest))
-                    changeSwitchTexture(line, 1);
+                if (doCeiling(line, lowerToLowest)) changeSwitchTexture(line, 1);
                 return true;
 
             case 206:
                 // Lower ceiling to highest surrounding floor
                 // 206 SR DoCeiling(lowerToMaxFloor)
-                if (doCeiling(line, lowerToMaxFloor))
-                    changeSwitchTexture(line, 1);
+                if (doCeiling(line, lowerToMaxFloor)) changeSwitchTexture(line, 1);
                 return true;
 
             case 210:
@@ -2601,50 +2472,43 @@ bool PlayManager::useSpecialLine(Mobj* thing, Linedef* line, int side, bool boss
             case 211: //jff 3/14/98 create instant toggle floor type
                 // Toggle Floor Between C and F Instantly
                 // 211 SR Toggle Floor Instant
-                if (doPlat(line, toggleUpDn, 0))
-                    changeSwitchTexture(line, 1);
+                if (doPlat(line, toggleUpDn, 0)) changeSwitchTexture(line, 1);
                 return true;
 
             case 222:
                 // Lower floor to next lowest floor
                 // 222 SR Lower Floor To Nearest Floor
-                if (doFloor(line, lowerFloorToNearest))
-                    changeSwitchTexture(line, 1);
+                if (doFloor(line, lowerFloorToNearest)) changeSwitchTexture(line, 1);
                 return true;
 
             case 230:
                 // Raise elevator next floor
                 // 230 SR Raise Elevator next floor
-                if (doElevator(line, elevateUp))
-                    changeSwitchTexture(line, 1);
+                if (doElevator(line, elevateUp)) changeSwitchTexture(line, 1);
                 return true;
 
             case 234:
                 // Lower elevator next floor
                 // 234 SR Lower Elevator next floor
-                if (doElevator(line, elevateDown))
-                    changeSwitchTexture(line, 1);
+                if (doElevator(line, elevateDown)) changeSwitchTexture(line, 1);
                 return true;
 
             case 238:
                 // Elevator to current floor
                 // 238 SR Elevator to current floor
-                if (doElevator(line, elevateCurrent))
-                    changeSwitchTexture(line, 1);
+                if (doElevator(line, elevateCurrent)) changeSwitchTexture(line, 1);
                 return true;
 
             case 258:
                 // Build stairs, step 8
                 // 258 SR BuildStairs(build8)
-                if (buildStairs(line, build8))
-                    changeSwitchTexture(line, 1);
+                if (buildStairs(line, build8)) changeSwitchTexture(line, 1);
                 return true;
 
             case 259:
                 // Build stairs, step 16
                 // 259 SR BuildStairs(turbo16)
-                if (buildStairs(line, turbo16))
-                    changeSwitchTexture(line, 1);
+                if (buildStairs(line, turbo16)) changeSwitchTexture(line, 1);
                 return true;
 
                 // 1/29/98 jff end of added SR linedef types
@@ -2654,116 +2518,97 @@ bool PlayManager::useSpecialLine(Mobj* thing, Linedef* line, int side, bool boss
     // Buttons (retriggerable switches)
     case 42:
         // Close Door
-        if (doDoor(line, closeDoor))
-            changeSwitchTexture(line, 1);
+        if (doDoor(line, closeDoor)) changeSwitchTexture(line, 1);
         return true;
 
     case 43:
         // Lower Ceiling to Floor
-        if (doCeiling(line, lowerToFloor))
-            changeSwitchTexture(line, 1);
+        if (doCeiling(line, lowerToFloor)) changeSwitchTexture(line, 1);
         return true;
 
     case 45:
         // Lower Floor to Surrounding floor height
-        if (doFloor(line, lowerFloor))
-            changeSwitchTexture(line, 1);
+        if (doFloor(line, lowerFloor)) changeSwitchTexture(line, 1);
         return true;
 
     case 60:
         // Lower Floor to Lowest
-        if (doFloor(line, lowerFloorToLowest))
-            changeSwitchTexture(line, 1);
+        if (doFloor(line, lowerFloorToLowest)) changeSwitchTexture(line, 1);
         return true;
 
     case 61:
         // Open Door
-        if (doDoor(line, openDoor))
-            changeSwitchTexture(line, 1);
+        if (doDoor(line, openDoor)) changeSwitchTexture(line, 1);
         return true;
 
     case 62:
         // PlatDownWaitUpStay
-        if (doPlat(line, downWaitUpStay, 1))
-            changeSwitchTexture(line, 1);
+        if (doPlat(line, downWaitUpStay, 1)) changeSwitchTexture(line, 1);
         return true;
 
     case 63:
         // Raise Door
-        if (doDoor(line, normal))
-            changeSwitchTexture(line, 1);
+        if (doDoor(line, normal)) changeSwitchTexture(line, 1);
         return true;
 
     case 64:
         // Raise Floor to ceiling
-        if (doFloor(line, raiseFloor))
-            changeSwitchTexture(line, 1);
+        if (doFloor(line, raiseFloor)) changeSwitchTexture(line, 1);
         return true;
 
     case 66:
         // Raise Floor 24 and change texture
-        if (doPlat(line, raiseAndChange, 24))
-            changeSwitchTexture(line, 1);
+        if (doPlat(line, raiseAndChange, 24)) changeSwitchTexture(line, 1);
         return true;
 
     case 67:
         // Raise Floor 32 and change texture
-        if (doPlat(line, raiseAndChange, 32))
-            changeSwitchTexture(line, 1);
+        if (doPlat(line, raiseAndChange, 32)) changeSwitchTexture(line, 1);
         return true;
 
     case 65:
         // Raise Floor Crush
-        if (doFloor(line, raiseFloorCrush))
-            changeSwitchTexture(line, 1);
+        if (doFloor(line, raiseFloorCrush)) changeSwitchTexture(line, 1);
         return true;
 
     case 68:
         // Raise Plat to next highest floor and change texture
-        if (doPlat(line, raiseToNearestAndChange, 0))
-            changeSwitchTexture(line, 1);
+        if (doPlat(line, raiseToNearestAndChange, 0)) changeSwitchTexture(line, 1);
         return true;
 
     case 69:
         // Raise Floor to next highest floor
-        if (doFloor(line, raiseFloorToNearest))
-            changeSwitchTexture(line, 1);
+        if (doFloor(line, raiseFloorToNearest)) changeSwitchTexture(line, 1);
         return true;
 
     case 70:
         // Turbo Lower Floor
-        if (doFloor(line, turboLower))
-            changeSwitchTexture(line, 1);
+        if (doFloor(line, turboLower)) changeSwitchTexture(line, 1);
         return true;
 
     case 114:
         // Blazing Door Raise (faster than TURBO!)
-        if (doDoor(line, blazeRaise))
-            changeSwitchTexture(line, 1);
+        if (doDoor(line, blazeRaise)) changeSwitchTexture(line, 1);
         return true;
 
     case 115:
         // Blazing Door Open (faster than TURBO!)
-        if (doDoor(line, blazeOpen))
-            changeSwitchTexture(line, 1);
+        if (doDoor(line, blazeOpen)) changeSwitchTexture(line, 1);
         return true;
 
     case 116:
         // Blazing Door Close (faster than TURBO!)
-        if (doDoor(line, blazeClose))
-            changeSwitchTexture(line, 1);
+        if (doDoor(line, blazeClose)) changeSwitchTexture(line, 1);
         return true;
 
     case 123:
         // Blazing PlatDownWaitUpStay
-        if (doPlat(line, blazeDWUS, 0))
-            changeSwitchTexture(line, 1);
+        if (doPlat(line, blazeDWUS, 0)) changeSwitchTexture(line, 1);
         return true;
 
     case 132:
         // Raise Floor Turbo
-        if (doFloor(line, raiseFloorTurbo))
-            changeSwitchTexture(line, 1);
+        if (doFloor(line, raiseFloorTurbo)) changeSwitchTexture(line, 1);
         return true;
 
     case 99:
@@ -2772,8 +2617,7 @@ bool PlayManager::useSpecialLine(Mobj* thing, Linedef* line, int side, bool boss
         // BlzOpenDoor RED
     case 136:
         // BlzOpenDoor YELLOW
-        if (doLockedDoor(line, blazeOpen, thing))
-            changeSwitchTexture(line, 1);
+        if (doLockedDoor(line, blazeOpen, thing)) changeSwitchTexture(line, 1);
         return true;
 
     case 138:
@@ -2896,13 +2740,11 @@ void PlayManager::spawnPuff(Fixed x, Fixed y, Fixed z) {
     th->momz = FRACUNIT;
     th->tics -= m_game->m_rng.random(pr_spawnpuff) & 3;
 
-    if (th->tics < 1)
-        th->tics = 1;
+    if (th->tics < 1) th->tics = 1;
 
     // don't make punches spark on the wall
 
-    if (m_game->m_map.m_attackRange == MELEERANGE)
-        th->setState(S_PUFF3);
+    if (m_game->m_map.m_attackRange == MELEERANGE) th->setState(S_PUFF3);
 }
 
 void PlayManager::removeActivePlat(Plat* plat) {
@@ -2921,8 +2763,7 @@ void PlayManager::removeActiveCeiling(Ceiling* ceiling) {
 
 int PlayManager::stopPlat(Linedef* line) {
     for (Plat* plat : m_activePlats) {
-        if (!(plat->status != in_stasis && plat->tag == line->special_args[0]))
-            continue;
+        if (!(plat->status != in_stasis && plat->tag == line->special_args[0])) continue;
         plat->oldstatus = plat->status;
         plat->status = in_stasis;
     }
@@ -2931,8 +2772,7 @@ int PlayManager::stopPlat(Linedef* line) {
 
 void PlayManager::activateInStasis(int tag) {
     for (Plat* plat : m_activePlats) {
-        if (!(plat->tag == tag && plat->status == in_stasis))
-            continue;
+        if (!(plat->tag == tag && plat->status == in_stasis)) continue;
         if (plat->type == toggleUpDn)
             plat->status = plat->oldstatus == up ? down : up;
         else
@@ -3019,8 +2859,7 @@ int PlayManager::doPlat(Linedef* line, PlatType type, int amount) {
             plat->speed = PLATSPEED * 4;
             plat->low = findLowestFloorSurrounding(sec);
 
-            if (plat->low > sec->floorheight)
-                plat->low = sec->floorheight;
+            if (plat->low > sec->floorheight) plat->low = sec->floorheight;
 
             plat->high = sec->floorheight;
             plat->wait = 35 * PLATWAIT;
@@ -3032,8 +2871,7 @@ int PlayManager::doPlat(Linedef* line, PlatType type, int amount) {
             plat->speed = PLATSPEED * 8;
             plat->low = findLowestFloorSurrounding(sec);
 
-            if (plat->low > sec->floorheight)
-                plat->low = sec->floorheight;
+            if (plat->low > sec->floorheight) plat->low = sec->floorheight;
 
             plat->high = sec->floorheight;
             plat->wait = 35 * PLATWAIT;
@@ -3045,13 +2883,11 @@ int PlayManager::doPlat(Linedef* line, PlatType type, int amount) {
             plat->speed = PLATSPEED;
             plat->low = findLowestFloorSurrounding(sec);
 
-            if (plat->low > sec->floorheight)
-                plat->low = sec->floorheight;
+            if (plat->low > sec->floorheight) plat->low = sec->floorheight;
 
             plat->high = findHighestFloorSurrounding(sec);
 
-            if (plat->high < sec->floorheight)
-                plat->high = sec->floorheight;
+            if (plat->high < sec->floorheight) plat->high = sec->floorheight;
 
             plat->wait = 35 * PLATWAIT;
             plat->status = PlatStatus(m_game->m_rng.random(pr_plats) & 1);
@@ -3090,8 +2926,7 @@ int PlayManager::doFloor(Linedef* line, FloorMoveType floortype) {
     int rtn = 0;
 
     for (Sector* sec : m_game->m_map.getSectorsForTag(line->special_args[0])) {
-        if (floorActive(sec))
-            continue;
+        if (floorActive(sec)) continue;
         rtn = 1;
         auto floor = std::make_shared<Floor>(m_game);
         addThinker(floor);
@@ -3156,8 +2991,7 @@ int PlayManager::doFloor(Linedef* line, FloorMoveType floortype) {
             floor->sector = sec;
             floor->speed = FLOORSPEED;
             floor->floordestheight = findLowestCeilingSurrounding(sec);
-            if (floor->floordestheight > sec->ceilingheight)
-                floor->floordestheight = sec->ceilingheight;
+            if (floor->floordestheight > sec->ceilingheight) floor->floordestheight = sec->ceilingheight;
             floor->floordestheight -= (8 * FRACUNIT) * (floortype == raiseFloorCrush);
             break;
 
@@ -3211,8 +3045,7 @@ int PlayManager::doFloor(Linedef* line, FloorMoveType floortype) {
             Sidedef* side;
 
             /* jff 3/13/98 no ovf */
-            if (!m_game->m_comp[comp_model])
-                minsize = 32000 << FRACBITS;
+            if (!m_game->m_comp[comp_model]) minsize = 32000 << FRACBITS;
             floor->direction = 1;
             floor->sector = sec;
             floor->speed = FLOORSPEED;
@@ -3224,8 +3057,7 @@ int PlayManager::doFloor(Linedef* line, FloorMoveType floortype) {
                         (m_game->m_comp[comp_model] && !side->bottomtexture.m_texture)) {
                         uint32_t height =
                             side->bottomtexture.m_texture ? side->bottomtexture.m_texture->getHeight() : 0;
-                        if ((height << FRACBITS) < minsize)
-                            minsize = height << FRACBITS;
+                        if ((height << FRACBITS) < minsize) minsize = height << FRACBITS;
                     }
                     side = getSide(line, 1);
                     // jff 8/14/98 don't scan texture 0, its not real
@@ -3233,8 +3065,7 @@ int PlayManager::doFloor(Linedef* line, FloorMoveType floortype) {
                         (m_game->m_comp[comp_model] && !side->bottomtexture.m_texture)) {
                         uint32_t height =
                             side->bottomtexture.m_texture ? side->bottomtexture.m_texture->getHeight() : 0;
-                        if ((height << FRACBITS) < minsize)
-                            minsize = height << FRACBITS;
+                        if ((height << FRACBITS) < minsize) minsize = height << FRACBITS;
                     }
                 }
             }
@@ -3242,8 +3073,7 @@ int PlayManager::doFloor(Linedef* line, FloorMoveType floortype) {
                 floor->floordestheight = floor->sector->floorheight + minsize;
             else {
                 floor->floordestheight = (floor->sector->floorheight >> FRACBITS) + (minsize >> FRACBITS);
-                if (floor->floordestheight > 32000)
-                    floor->floordestheight = 32000; //jff 3/13/98 do not
+                if (floor->floordestheight > 32000) floor->floordestheight = 32000; //jff 3/13/98 do not
                 floor->floordestheight.m_value <<= FRACBITS; // allow height overflow
             }
         } break;
@@ -3319,8 +3149,7 @@ int PlayManager::doCeiling(Linedef* line, CeilingType type) {
         case lowerAndCrush:
         case lowerToFloor:
             ceiling->bottomheight = sec->floorheight;
-            if (type != lowerToFloor)
-                ceiling->bottomheight += 8 * FRACUNIT;
+            if (type != lowerToFloor) ceiling->bottomheight += 8 * FRACUNIT;
             ceiling->direction = -1;
             ceiling->speed = CEILSPEED;
             break;
@@ -3377,8 +3206,7 @@ int PlayManager::doGenFloor(Linedef* line) {
 
     for (Sector* sec : findGenLinSectors((TriggerKind)Trig, line)) {
         // Do not start another function if floor already moving
-        if (floorActive(sec))
-            continue;
+        if (floorActive(sec)) continue;
 
         // new floor thinker
         rtn = 1;
@@ -3433,8 +3261,7 @@ int PlayManager::doGenFloor(Linedef* line) {
                 floor->direction * (findShortestTextureAround(sec) >> FRACBITS);
             if (floor->floordestheight > 32000) //jff 3/13/98 prevent overflow
                 floor->floordestheight = 32000; // wraparound in floor height
-            if (floor->floordestheight < -32000)
-                floor->floordestheight = -32000;
+            if (floor->floordestheight < -32000) floor->floordestheight = -32000;
             floor->floordestheight.m_value <<= FRACBITS;
             break;
         case Fby24:
@@ -3576,8 +3403,7 @@ int PlayManager::doGenCeiling(Linedef* line) {
                 ceiling->direction * (findShortestUpperAround(sec) >> FRACBITS);
             if (targheight > 32000) //jff 3/13/98 prevent overflow
                 targheight = 32000; // wraparound in ceiling height
-            if (targheight < -32000)
-                targheight = -32000;
+            if (targheight < -32000) targheight = -32000;
             targheight.m_value <<= FRACBITS;
             break;
         case Cby24:
@@ -3784,8 +3610,7 @@ int PlayManager::doGenLift(Linedef* line) {
 
     // Activate all <type> plats that are in_stasis
 
-    if (Targ == LnF2HnF)
-        activateInStasis(line->special_args[0]);
+    if (Targ == LnF2HnF) activateInStasis(line->special_args[0]);
 
     if ((Trig == PushOnce || Trig == PushMany) && !(line->backsector)) {
         return rtn;
@@ -3793,8 +3618,7 @@ int PlayManager::doGenLift(Linedef* line) {
 
     for (Sector* sec : findGenLinSectors((TriggerKind)Trig, line)) {
         // Do not start another function if floor already moving
-        if (floorActive(sec))
-            continue;
+        if (floorActive(sec)) continue;
 
         // Setup the plat thinker
         rtn = 1;
@@ -3814,25 +3638,21 @@ int PlayManager::doGenLift(Linedef* line) {
         switch (Targ) {
         case F2LnF:
             plat->low = findLowestFloorSurrounding(sec);
-            if (plat->low > sec->floorheight)
-                plat->low = sec->floorheight;
+            if (plat->low > sec->floorheight) plat->low = sec->floorheight;
             break;
         case F2NnF:
             plat->low = findNextLowestFloor(sec, sec->floorheight);
             break;
         case F2LnC:
             plat->low = findLowestCeilingSurrounding(sec);
-            if (plat->low > sec->floorheight)
-                plat->low = sec->floorheight;
+            if (plat->low > sec->floorheight) plat->low = sec->floorheight;
             break;
         case LnF2HnF:
             plat->type = genPerpetual;
             plat->low = findLowestFloorSurrounding(sec);
-            if (plat->low > sec->floorheight)
-                plat->low = sec->floorheight;
+            if (plat->low > sec->floorheight) plat->low = sec->floorheight;
             plat->high = findHighestFloorSurrounding(sec);
-            if (plat->high < sec->floorheight)
-                plat->high = sec->floorheight;
+            if (plat->high < sec->floorheight) plat->high = sec->floorheight;
             plat->status = PlatStatus(m_game->m_rng.random(pr_genlift) & 1);
             break;
         default:
@@ -3882,8 +3702,7 @@ int PlayManager::doGenLift(Linedef* line) {
 int PlayManager::doLockedDoor(Linedef* line, DoorType type, Mobj* thing) {
     // only players can open locked doors
     Player* p = thing->player;
-    if (!p)
-        return 0;
+    if (!p) return 0;
 
     // check type of linedef, and if key is possessed to open it
     switch (line->special) {
@@ -4023,8 +3842,7 @@ int PlayManager::buildStairs(Linedef* line, StairType type) {
             case build8:
                 speed = FLOORSPEED / 4;
                 stairsize = 8 * FRACUNIT;
-                if (!m_game->hasDemoCompatibility())
-                    crush = NO_CRUSH; //jff 2/27/98 fix uninitialized crush field
+                if (!m_game->hasDemoCompatibility()) crush = NO_CRUSH; //jff 2/27/98 fix uninitialized crush field
                 // e6y
                 // Uninitialized crush field will not be equal to 0 or 1 (true)
                 // with high probability. So, initialize it with any other value
@@ -4040,8 +3858,7 @@ int PlayManager::buildStairs(Linedef* line, StairType type) {
             case turbo16:
                 speed = FLOORSPEED * 4;
                 stairsize = 16 * FRACUNIT;
-                if (!m_game->hasDemoCompatibility())
-                    crush = DOOM_CRUSH; //jff 2/27/98 fix uninitialized crush field
+                if (!m_game->hasDemoCompatibility()) crush = DOOM_CRUSH; //jff 2/27/98 fix uninitialized crush field
                 // e6y
                 // Uninitialized crush field will not be equal to 0 or 1 (true)
                 // with high probability. So, initialize it with any other value
@@ -4082,22 +3899,18 @@ int PlayManager::buildStairs(Linedef* line, StairType type) {
                 for (i = 0; i < sec->m_lines.size(); i++) {
                     Sector* tsec = (sec->m_lines[i])->frontsector;
                     int newsecnum;
-                    if (!((sec->m_lines[i])->flags & ML_TWOSIDED))
-                        continue;
+                    if (!((sec->m_lines[i])->flags & ML_TWOSIDED)) continue;
 
                     newsecnum = tsec->m_sectorIndex;
 
-                    if (oldsecnum != newsecnum)
-                        continue;
+                    if (oldsecnum != newsecnum) continue;
 
                     tsec = (sec->m_lines[i])->backsector;
-                    if (!tsec)
-                        continue; //jff 5/7/98 if no backside, continue
+                    if (!tsec) continue; //jff 5/7/98 if no backside, continue
                     newsecnum = tsec->m_sectorIndex;
 
                     // if sector's floor is different texture, look for another
-                    if (tsec->floorpic.m_name != texture.m_name)
-                        continue;
+                    if (tsec->floorpic.m_name != texture.m_name) continue;
 
                     /* jff 6/19/98 prevent double stepsize
                     * killough 10/98: intentionally left this way [MBF comment]
@@ -4112,8 +3925,7 @@ int PlayManager::buildStairs(Linedef* line, StairType type) {
                         continue;
 
                     /* cph - see comment above - do this iff we didn't do so above */
-                    if (!m_game->m_comp[comp_stairs] && m_game->m_compLevel != mbf_compatibility)
-                        height += stairsize;
+                    if (!m_game->m_comp[comp_stairs] && m_game->m_compLevel != mbf_compatibility) height += stairsize;
 
                     sec = tsec;
                     oldsecnum = newsecnum;
@@ -4146,8 +3958,7 @@ int PlayManager::buildStairs(Linedef* line, StairType type) {
             if (m_game->m_compLevel >= mbf_compatibility && m_game->m_compLevel < prboom_3_compatibility) {
                 // Trash outer loop index
                 for (size_t i = 0; i < secList.size(); i++) {
-                    if (secList[i]->m_sectorIndex == oldsecnum || i + 1 >= secList.size())
-                        break;
+                    if (secList[i]->m_sectorIndex == oldsecnum || i + 1 >= secList.size()) break;
                 }
             } else {
                 /* cph 2001/09/22 - now the correct comp_stairs - Doom used a linear
@@ -4155,8 +3966,7 @@ int PlayManager::buildStairs(Linedef* line, StairType type) {
             * a fresh tag search
             */
                 for (size_t i = 0; i < secList.size(); i++)
-                    if (i + 1 >= secList.size() || secList[i]->m_sectorIndex > oldsecnum)
-                        break;
+                    if (i + 1 >= secList.size() || secList[i]->m_sectorIndex > oldsecnum) break;
             }
         }
     }
@@ -4217,8 +4027,7 @@ void PlayManager::spawnElevator(Sector* sec, Linedef* line, ElevatorType type, F
 
 int PlayManager::spawnDonut(Sector* s1, Linedef* line, Fixed pillarspeed, Fixed slimespeed) {
     // do not start the donut if the pillar is already moving
-    if (floorActive(s1))
-        return 0;
+    if (floorActive(s1)) return 0;
 
     int rtn = 0;
 
@@ -4244,8 +4053,7 @@ int PlayManager::spawnDonut(Sector* s1, Linedef* line, Fixed pillarspeed, Fixed 
 
     /* do not start the donut if the pool is already moving
    * cph - DEMOSYNC - was !compatibility */
-    if (m_game->m_comp[comp_floors] && floorActive(s2))
-        return 0;
+    if (m_game->m_comp[comp_floors] && floorActive(s2)) return 0;
 
     // find a two sided line around the pool whose other side isn't the pillar
     for (size_t i = 0; i < s2->m_lines.size(); i++) {
@@ -4255,8 +4063,7 @@ int PlayManager::spawnDonut(Sector* s1, Linedef* line, Fixed pillarspeed, Fixed 
             // original code:   !s2->lines[i]->flags & ML_TWOSIDED
             // equivalent to:   (!s2->lines[i]->flags) & ML_TWOSIDED , i.e. 0
             // should be:       !(s2->lines[i]->flags & ML_TWOSIDED)
-            if (((!s2->m_lines[i]->flags) & ML_TWOSIDED) || (s2->m_lines[i]->backsector == s1))
-                continue;
+            if (((!s2->m_lines[i]->flags) & ML_TWOSIDED) || (s2->m_lines[i]->backsector == s1)) continue;
         } else if (!s2->m_lines[i]->backsector || s2->m_lines[i]->backsector == s1)
             continue;
 
@@ -4348,8 +4155,7 @@ int PlayManager::doGenStairs(Linedef* line) {
         //Do not start another function if floor already moving
         //jff 2/26/98 add special lockout condition to wait for entire
         //staircase to build before retriggering
-        if (floorActive(sec) || sec->stairlock)
-            continue;
+        if (floorActive(sec) || sec->stairlock) continue;
 
         // new floor thinker
         rtn = 1;
@@ -4413,32 +4219,26 @@ int PlayManager::doGenStairs(Linedef* line) {
         do {
             int ok = 0;
             for (size_t i = 0; i < sec->m_lines.size(); i++) {
-                if (!((sec->m_lines[i])->backsector))
-                    continue;
+                if (!((sec->m_lines[i])->backsector)) continue;
 
                 Sector* tsec = (sec->m_lines[i])->frontsector;
                 int newsecnum = tsec->m_sectorIndex;
 
-                if (oldsecnum != newsecnum)
-                    continue;
+                if (oldsecnum != newsecnum) continue;
 
                 tsec = (sec->m_lines[i])->backsector;
                 newsecnum = tsec->m_sectorIndex;
 
-                if (!Igno && tsec->floorpic.m_name != texture.m_name)
-                    continue;
+                if (!Igno && tsec->floorpic.m_name != texture.m_name) continue;
 
                 /* jff 6/19/98 prevent double stepsize */
-                if (m_game->m_compLevel < boom_202_compatibility)
-                    height += floor->direction * stairsize;
+                if (m_game->m_compLevel < boom_202_compatibility) height += floor->direction * stairsize;
 
                 //jff 2/26/98 special lockout condition for retriggering
-                if (floorActive(tsec) || tsec->stairlock)
-                    continue;
+                if (floorActive(tsec) || tsec->stairlock) continue;
 
                 /* jff 6/19/98 increase height AFTER continue */
-                if (m_game->m_compLevel >= boom_202_compatibility)
-                    height += floor->direction * stairsize;
+                if (m_game->m_compLevel >= boom_202_compatibility) height += floor->direction * stairsize;
 
                 // jff 2/26/98
                 // link the stair chain in both directions
@@ -4468,8 +4268,7 @@ int PlayManager::doGenStairs(Linedef* line) {
         } while (ok);
     }
     // retriggerable generalized stairs build up or down alternately
-    if (rtn)
-        line->special ^= StairDirection; // alternate dir on succ activations
+    if (rtn) line->special ^= StairDirection; // alternate dir on succ activations
     return rtn;
 }
 
@@ -4595,8 +4394,7 @@ void PlayManager::addControlFloorCarryScroller(Fixed dx, Fixed dy, int control, 
 void PlayManager::buildMobjThingIDList() {
     for (auto& thinker : m_thinkers[th_all]) {
         if (auto mobj = dyn_cast<Mobj>(thinker)) {
-            if (mobj->tid == 0)
-                continue;
+            if (mobj->tid == 0) continue;
             m_thingIdMobjs[mobj->tid].push_back(mobj.get());
         }
     }
@@ -4690,16 +4488,14 @@ int PlayManager::teleportToDestination(Mobj* destination, Linedef* line, Mobj* t
     if (flags & (TELF_ROTATEBOOM | TELF_ROTATEBOOMINVERSE) && line) {
         angle = m_game->pointToAngle2(0, 0, line->dx, line->dy) - destination->angle + ANG90;
 
-        if (flags & TELF_ROTATEBOOMINVERSE)
-            angle = angle + ANG180;
+        if (flags & TELF_ROTATEBOOMINVERSE) angle = angle + ANG180;
 
         s = m_game->m_fineSine[angle >> ANGLETOFINESHIFT];
         c = m_game->m_fineCosine[angle >> ANGLETOFINESHIFT];
     }
 
     // killough 5/12/98: exclude voodoo dolls:
-    if (player && m_game->getPlayerID(player) == -1)
-        player = nullptr;
+    if (player && m_game->getPlayerID(player) == -1) player = nullptr;
 
     if (!m_game->m_map.teleportMove(thing, destination->x, destination->y, false)) /* killough 8/9/98 */
         return 0;
@@ -4750,8 +4546,7 @@ int PlayManager::teleportToDestination(Mobj* destination, Linedef* line, Mobj* t
         thing->momx = thing->momy = thing->momz = 0;
 
         /* killough 10/98: kill all bobbing momentum too */
-        if (player)
-            player->playerMomx = player->playerMomy = 0;
+        if (player) player->playerMomx = player->playerMomy = 0;
     }
 
     if (player) {
@@ -4890,8 +4685,7 @@ int PlayManager::lightTurnOn(Linedef* line, int bright) {
 
         //jff 5/17/98 unless compatibility optioned
         //then maximum near ANY tagged sector
-        if (m_game->m_comp[comp_model])
-            bright = tbright;
+        if (m_game->m_comp[comp_model]) bright = tbright;
     }
     return 1;
 }
@@ -4907,11 +4701,9 @@ int PlayManager::findMinSurroundingLight(Sector* sector, int max) {
         Linedef* line = sector->m_lines[i];
         Sector* check = getNextSector(line, sector);
 
-        if (!check)
-            continue;
+        if (!check) continue;
 
-        if (check->lightlevel < min)
-            min = check->lightlevel;
+        if (check->lightlevel < min) min = check->lightlevel;
     }
     return min;
 }
@@ -4956,8 +4748,7 @@ void PlayManager::spawnStrobeFlash(Sector* sector, int fastOrSlow, int inSync) {
     flash->maxlight = sector->lightlevel;
     flash->minlight = findMinSurroundingLight(sector, sector->lightlevel);
 
-    if (flash->minlight == flash->maxlight)
-        flash->minlight = 0;
+    if (flash->minlight == flash->maxlight) flash->minlight = 0;
 
     clearNonGeneralizedSectorSpecial(sector);
 
@@ -4985,8 +4776,7 @@ int PlayManager::startLightStrobing(Linedef* line) {
         // Original code never stored lighting data,
         //   so this only stops a light appearing in old complevels,
         //   and only when there is a floor or ceiling thinker.
-        if (m_game->hasDemoCompatibility() && planeActive(sec))
-            continue;
+        if (m_game->hasDemoCompatibility() && planeActive(sec)) continue;
 
         spawnStrobeFlash(sec, SLOWDARK, 0);
     }
@@ -4999,8 +4789,7 @@ int PlayManager::turnTagLightsOff(Linedef* line) {
         int min = sector->lightlevel;
         // find min neighbor light level
         for (size_t i = 0; i < sector->m_lines.size(); i++)
-            if ((tsec = getNextSector(sector->m_lines[i], sector)) && tsec->lightlevel < min)
-                min = tsec->lightlevel;
+            if ((tsec = getNextSector(sector->m_lines[i], sector)) && tsec->lightlevel < min) min = tsec->lightlevel;
         sector->lightlevel = min;
         m_game->m_dirtyOtherSectors.insert(sector);
     }
@@ -5088,8 +4877,7 @@ void PlayManager::spawnDoorRaiseIn5Mins(Sector* sec) {
 #define FUDGEFACTOR 10
 
 int PlayManager::silentLineTeleport(Linedef* line, int side, Mobj* thing, int tag, bool reverse) {
-    if (side || thing->flags & MF_MISSILE)
-        return 0;
+    if (side || thing->flags & MF_MISSILE) return 0;
 
     for (Linedef* l : m_game->m_map.getLinesForTag(tag))
         if (l->backsector) {
@@ -5164,8 +4952,7 @@ int PlayManager::silentLineTeleport(Linedef* line, int side, Mobj* thing, int ta
                 return 0;
 
             // e6y
-            if (player && player == thing)
-                player->resetAfterTeleport();
+            if (player && player == thing) player->resetAfterTeleport();
 
             // Adjust z position to be same height above ground as before.
             // Ground level at the exit is measured as the higher of the
@@ -5200,8 +4987,7 @@ int PlayManager::silentLineTeleport(Linedef* line, int side, Mobj* thing, int ta
             }
 
             // e6y
-            if (player && player == thing)
-                player->resetAfterTeleport();
+            if (player && player == thing) player->resetAfterTeleport();
 
             return 1;
         }
@@ -5241,8 +5027,7 @@ void PlayManager::addWallScroller(Fixed dx, Fixed dy, const Linedef* l, int cont
     Fixed y = std::abs(l->dy);
     Fixed d;
 
-    if (y > x)
-        d = x, x = y, y = d;
+    if (y > x) d = x, x = y, y = d;
 
     d = Fixed::div(x,
                    m_game->m_fineSine[(m_game->m_tanToAngle[Fixed::div(y, x) >> DBITS] + ANG90) >> ANGLETOFINESHIFT]);
@@ -5262,8 +5047,7 @@ void PlayManager::addWallScroller(Fixed dx, Fixed dy, const Linedef* l, int cont
 int PlayManager::lightTurnOnPartway(Linedef* line, Fixed level) {
     if (level < 0) // clip at extremes
         level = 0;
-    if (level > FRACUNIT)
-        level = FRACUNIT;
+    if (level > FRACUNIT) level = FRACUNIT;
 
     // search all sectors for ones with same tag as activating line
     for (Sector* sector : m_game->m_map.getSectorsForTag(line->special_args[0])) {
@@ -5272,10 +5056,8 @@ int PlayManager::lightTurnOnPartway(Linedef* line, Fixed level) {
 
         for (j = 0; j < sector->m_lines.size(); j++)
             if ((temp = getNextSector(sector->m_lines[j], sector))) {
-                if (temp->lightlevel > bright)
-                    bright = temp->lightlevel;
-                if (temp->lightlevel < min)
-                    min = temp->lightlevel;
+                if (temp->lightlevel > bright) bright = temp->lightlevel;
+                if (temp->lightlevel < min) min = temp->lightlevel;
             }
 
         sector->lightlevel = // Set level in-between extremes

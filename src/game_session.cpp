@@ -31,22 +31,22 @@ GameSession::GameSession(const Args& args) {
 
 void GameSession::handleArgs(const Args& args) {
     if (args.complevel) m_game->m_compLevel = (CompLevel)args.complevel.value();
-    if (args.skill) m_game->m_skillInfo = &m_game->m_skillInfos[args.skill.value()];
+    if (args.skill) m_game->setGameSkill(args.skill.value());
 
     if (auto opt = WadManager::get()->getWadCompLevel()) {
         m_game->m_compLevel = opt.value();
     }
-    if (!args.demos.empty()) {
-        m_game->m_demoManager.loadDemo(args.demos.back());
+    if (args.demo) {
+        m_game->m_demoManager.loadDemo(args.demo.value());
         m_game->m_demoPlayback = true;
-        m_game->m_skillInfo = &m_game->m_skillInfos[m_game->m_demoManager.m_skill];
+        m_game->setGameSkill(m_game->m_demoManager.m_skill);
         loadMap(m_game->m_demoManager.m_episode, m_game->m_demoManager.m_map, true);
         return;
     } else if (args.demoRecord) {
-        if(!args.skill) throw std::runtime_error("Missing --skill arg!");
-        if(!args.warpEpisode) throw std::runtime_error("Missing --episode arg!");
-        if(!args.warpMap) throw std::runtime_error("Missing --warp arg!");
-        if(!args.complevel) throw std::runtime_error("Missing --complevel arg!");
+        if (!args.skill) throw std::runtime_error("Missing --skill arg!");
+        if (!args.warpEpisode) throw std::runtime_error("Missing --episode arg!");
+        if (!args.warpMap) throw std::runtime_error("Missing --warp arg!");
+        if (!args.complevel) throw std::runtime_error("Missing --complevel arg!");
 
         m_game->m_demoRecording = true;
         loadMap(args.warpEpisode.value(), args.warpEpisode.value(), true);
@@ -77,6 +77,10 @@ void GameSession::handleArgs(const Args& args) {
             break;
         }
     }
+
+    m_game->m_fastParam = args.fastMonsters;
+    m_game->m_respawnParam = args.monstersRespawn;
+    m_game->m_nomonsters = args.noMonsters;
 }
 
 void GameSession::loadMap(int episode, int map, bool newGame) {
@@ -88,7 +92,7 @@ void GameSession::loadMap(wad::Map* map, bool newGame) {
         throw std::runtime_error("Cannot find map");
     }
     if (!map->isLoaded()) WadManager::get()->loadMap(*map);
-    if(newGame) m_game->m_rng.clear();
+    if (newGame) m_game->m_rng.clear();
     bool same = m_map == map;
     m_map = map;
     reloadMap();

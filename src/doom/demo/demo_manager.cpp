@@ -1,6 +1,8 @@
 #include "demo_manager.hpp"
 #include "doom/defs.hpp"
 #include "doom/game.hpp"
+#include "doom/unchanged/m_swap.hpp"
+#include "project_info.hpp"
 #include "wad_manager.hpp"
 
 namespace doom {
@@ -419,6 +421,10 @@ const uint8_t* DemoManager::loadDemoHeader(const uint8_t* demoP, unsigned int pa
     // for (size_t i = 0; i < m_game->m_maxPlayers; i++) // killough 4/24/98
     //     m_game->m_playerInfo[i].m_player->cheats = 0;
 
+    m_bytesPerTic = m_game->m_longTics ? 5 : 4;
+    if (m_game->isRaven()) m_bytesPerTic += 2;
+    if (m_exCmdEnabled) m_bytesPerTic += 1;
+
     // e6y
     // additional params
     // {
@@ -537,8 +543,7 @@ void DemoManager::playbackOneTick(TicCmd& cmd, const uint8_t** dataP) {
 void DemoManager::readExCmd(TicCmd& cmd, const uint8_t** dataP) {
     const byte* demo_p = *dataP;
 
-    // if (!dsda_AllowExCmd()) TODO ex cmd
-    return;
+    if (!m_exCmdEnabled) return;
 
     cmd.ex.actions = *demo_p++;
     if (cmd.ex.actions & XC_SAVE) cmd.ex.save_slot = *demo_p++;
@@ -905,12 +910,277 @@ int DemoManager::endRecording(const std::filesystem::path& path) {
     writeToDemo({&end_marker, 1});
 
     // dsda_WriteExtraDemoHeaderData(end_marker_location);
-    // dsda_WriteExDemoFooter();
+    writeFooter();
 
     std::ofstream of(path, std::ios::binary);
     of.write((char*)m_recordData.data(), m_recordData.size());
 
     return endMarkerLocation;
+}
+
+const uint8_t* DemoManager::demoMarkerPosition(std::span<uint8_t> data, GameType type) {
+    int bpt;
+    const uint8_t* p = skipDemoHeader(data.data(), bpt, type);
+
+    while (p < data.data() + data.size() && *p != 0x80) {
+        p += bpt;
+    }
+
+    if (*p != 0x80) return nullptr;
+
+    return p;
+}
+
+std::vector<uint8_t> DemoManager::getExDemoFooter(const std::filesystem::path& path, GameType type) {
+    std::ifstream file(path, std::ios::binary);
+    auto data = std::vector<uint8_t>(std::istreambuf_iterator<char>{file}, {});
+    const uint8_t* p = demoMarkerPosition(data, type);
+
+    std::vector<uint8_t> ret;
+
+    if (p) {
+        //skip DEMOMARKER
+        p++;
+
+        int64_t res = p - data.data();
+        //seach for the "PWAD" signature after ENDDEMOMARKER
+        while (res + sizeof(WadInfo) < data.size()) {
+            if (!memcmp(p, "PWAD", 4)) {
+                size_t off = p - data.data();
+                ret.insert(ret.begin(), data.begin() + off, data.end());
+                break;
+            }
+            p++;
+        }
+    }
+
+    return ret;
+}
+
+const uint8_t* DemoManager::skipDemoHeader(const uint8_t* demoP, int& bpt, GameType type) {
+    const uint8_t* headerP = demoP;
+
+    int demoVersion = *demoP++;
+    bool mbf21 = false;
+    bool longTics = false;
+
+    if (demoVersion == 255) {
+        throw std::runtime_error("TODO");
+    }
+
+    // e6y
+    // Handling of unrecognized demo formats
+    // Versions up to 1.2 use a 7-byte header - first byte is a skill level.
+    // Versions after 1.2 use a 13-byte header - first byte is a demoversion.
+    // BOOM's demoversion starts from 200
+    if (!((demoVersion >= 0 && demoVersion <= 4) || (demoVersion >= 104 && demoVersion <= 111) ||
+          (demoVersion >= 200 && demoVersion <= 214) || (demoVersion == 221))) {
+        throw std::runtime_error("Unknown demo format: " + std::to_string(demoVersion));
+    }
+
+    if (demoVersion < 200) // Autodetect old demos
+    {
+        if (demoVersion >= 111) longTics = true;
+
+        if (demoVersion >= 100) // For demos from versions >= 1.4
+        {
+            demoP += 8;
+        } else {
+            demoP += 2;
+            constexpr int DEMOHEADER_LONGTICS = 0x10;
+
+            if (type == GameType::Heretic || type == GameType::Hexen) {
+                // if (current & DEMOHEADER_RESPAWN) respawnparm = true;
+                if (*demoP & DEMOHEADER_LONGTICS /* || dsda_Flag(dsda_arg_longtics)*/) longTics = true;
+            }
+        }
+    } else // new versions of demos
+    {
+        demoP += 6;
+        switch (demoVersion) {
+        case 200: /* BOOM */
+        case 201:
+        case 202:
+        case 210:
+        case 211:
+        case 212:
+        case 213:
+            demoP++;
+            break;
+        case 203:
+            /* LxDoom or MBF - determine from signature
+         * cph - load compatibility level */
+            switch (*(headerP + 2)) {
+            case 'B': /* LxDoom */
+                break;
+            case 'M':
+                demoP++;
+                break;
+            }
+            break;
+        case 214:
+            demoP++;
+            longTics = true;
+            break;
+        case 221:
+            mbf21 = true;
+            longTics = true;
+            break;
+        }
+        demoP += 5;
+
+        size_t optSize = mbf21 ? MBF21_GAME_OPTION_SIZE : MBF_GAME_OPTION_SIZE;
+        demoP += optSize;
+
+        if (demoVersion == 200) // killough 6/3/98: partially fix v2.00 demos
+            demoP += 256 - optSize;
+    }
+
+    if (demoVersion < 200) //e6y  // only 4 players can exist in old demos
+    {
+        if (type == GameType::Hexen) {
+            demoP += 16;
+        } else {
+            demoP += 4;
+        }
+    } else {
+        demoP += 4;
+        demoP += FUTURE_MAXPLAYERS - 4;
+    }
+
+    bpt = longTics ? 5 : 4;
+    if (type == GameType::Heretic || type == GameType::Hexen) bpt += 2;
+    // if (m_exCmdEnabled) bpt += 1;
+
+    return demoP;
+}
+
+WadInfo* DemoManager::readPWADTable(std::span<uint8_t> data) {
+    if (!data.empty() && data.size() > sizeof(WadInfo)) {
+        WadInfo* header = (WadInfo*)data.data();
+        if (strncmp(header->identification, "IWAD", 4) == 0 || strncmp(header->identification, "PWAD", 4) == 0) {
+            header->numlumps = LittleLong(header->numlumps);
+            header->infotableofs = LittleLong(header->infotableofs);
+            size_t length = header->numlumps * sizeof(FileLump);
+
+            if (header->infotableofs + length <= data.size()) {
+                const FileLump* fileinfo = (const FileLump*)(data.data() + header->infotableofs);
+                int i;
+                for (i = 0; i < header->numlumps; i++, fileinfo++) {
+                    if (fileinfo->filepos < 0 || fileinfo->filepos > header->infotableofs ||
+                        fileinfo->filepos + fileinfo->size > header->infotableofs) {
+                        break;
+                    }
+                }
+                if (i == header->numlumps) return header;
+            }
+        }
+    }
+
+    return nullptr;
+}
+
+const FileLump* WadInfo::lumpForName(const char* name) {
+    const uint8_t* buffer = (const uint8_t*)this;
+    const FileLump* f = (const FileLump*)(buffer + infotableofs);
+    for (size_t i = 0; i < numlumps; i++, f++)
+        if (!strncmp(f->name, name, 8)) return f;
+
+    return nullptr;
+}
+
+struct WadTable {
+    WadTable(const char* identifier) {
+        std::memcpy(header.identification, identifier, 4);
+        header.infotableofs = sizeof(header);
+        header.numlumps = 0;
+    }
+
+    void addPWADTableLump(std::string_view name, std::span<uint8_t> data) {
+        int lumpnum;
+
+        if (name.length() > 8) {
+            throw std::runtime_error("W_AddLump: wrong parameters.");
+            return;
+        }
+
+        lumpnum = header.numlumps;
+
+        if (!name.empty()) {
+            auto& lump = lumps.emplace_back();
+            std::memcpy(lump.name, name.data(), 8);
+            lump.size = data.size();
+            lump.filepos = header.infotableofs;
+
+            header.numlumps++;
+        }
+
+        if (!data.empty()) {
+            this->data.insert(this->data.end(), data.begin(), data.end());
+            header.infotableofs += data.size();
+        }
+    }
+
+    WadInfo header;
+    std::vector<FileLump> lumps;
+    std::vector<char> data;
+};
+
+static void demoExNewLine(WadTable& table) {
+    const char* separator = "\n";
+    table.addPWADTableLump({}, {(uint8_t*)separator, 1});
+}
+
+static void demoExAddPort(WadTable& table) {
+    table.addPWADTableLump("PORTNAME", {(uint8_t*)project::STRING, strlen(project::STRING)});
+}
+
+static void demoExAddParams(WadTable& table, Game* game) {
+    std::string iwad;
+    std::string pwads;
+
+    for (auto* wad : WadManager::get()->getWadList()) {
+        std::string& target = wad->getHeader().m_identification == "IWAD" ? iwad : pwads;
+        target += "\"" + std::filesystem::path(wad->getPath()).filename().string() + "\" ";
+    }
+
+    std::string args;
+    if (!iwad.empty()) args += "-iwad " + iwad;
+    if (!pwads.empty()) args += "-file " + pwads;
+
+    if (game->hasDemoCompatibility()) {
+        args += "-complevel " + std::to_string((int)game->m_compLevel);
+    }
+
+    // doom 1.2 does not store these params in header
+    if (game->m_compLevel == doom_12_compatibility) {
+        if (game->m_respawnParam) args += "-respawn ";
+
+        if (game->m_fastParam) args += "-fast ";
+
+        if (game->m_nomonsters) args += "-nomonsters ";
+    }
+
+    if (args.empty()) return;
+
+    table.addPWADTableLump("CMDLINE", {(uint8_t*)args.data(), args.size()});
+}
+
+void DemoManager::writeFooter() {
+    WadTable tbl("PWAD");
+
+    demoExNewLine(tbl);
+    demoExNewLine(tbl);
+
+    demoExAddPort(tbl);
+    demoExNewLine(tbl);
+
+    demoExAddParams(tbl, m_game);
+    demoExNewLine(tbl);
+
+    writeToDemo({(uint8_t*)&tbl.header, sizeof(tbl.header)});
+    writeToDemo({(uint8_t*)tbl.data.data(), tbl.data.size()});
+    writeToDemo({(uint8_t*)tbl.lumps.data(), tbl.header.numlumps * sizeof(FileLump)});
 }
 
 }
