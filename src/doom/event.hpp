@@ -29,7 +29,7 @@ struct Event {
     char* text;
 };
 
-typedef enum {
+enum GameAction {
     ga_nothing,
     ga_loadlevel,
     ga_newgame,
@@ -41,7 +41,7 @@ typedef enum {
 
     // hexen
     ga_leavemap
-} gameaction_t;
+};
 
 //
 // Button/action code definitions.

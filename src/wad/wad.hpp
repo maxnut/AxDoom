@@ -71,8 +71,8 @@ private:
     LumpEntry* m_blockmapLump = nullptr;
     LumpEntry* m_behaviorLump = nullptr;
     LumpEntry* m_zNodesLump = nullptr;
-    int m_episode = 0;
-    int m_mapNum = 0;
+    int m_episode = 1;
+    int m_mapNum = 1;
 
 friend class Wad;
 };

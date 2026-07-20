@@ -2350,8 +2350,8 @@ void Player::applySectorDamageEndLevel() {
     if (!(m_game->m_playManager.m_levelTime & 0x1f))
         dealDamage(nullptr, nullptr, 20);
 
-    // if (health <= 10)
-    //     G_ExitLevel(0);
+    if (health <= 10)
+        m_game->exitLevel(0);
 }
 
 void Player::collectSecret() {

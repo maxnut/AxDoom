@@ -1,4 +1,5 @@
 #include "game_session.hpp"
+#include "doom/defs.hpp"
 #include "doom/save_deserializer.hpp"
 #include "app.hpp"
 #include "mesher.hpp"
@@ -10,6 +11,7 @@ using namespace doom;
 
 GameSession::GameSession(const Args& args) {
     m_game = std::make_unique<DoomGame>();
+    m_game->m_loadMapCallback = [&]() { reloadMapInternal(); };
 
     Renderer* r = App::get()->getRenderer();
     auto fbi = r->getFramebuffer()->getFramebufferInfo();
@@ -103,17 +105,19 @@ void GameSession::reloadMap() {
     m_game->m_addMobjCallback = nullptr;
     m_game->m_removeMobjCallback = nullptr;
     m_game->loadMap(*m_map);
-    reloadMapInternal();
 }
 
 void GameSession::loadFromSave(const std::filesystem::path& path) {
+    auto saved = m_game->m_loadMapCallback;
     m_game->m_addMobjCallback = nullptr;
     m_game->m_removeMobjCallback = nullptr;
+    m_game->m_loadMapCallback = nullptr;
     SaveDeserializer deserializer(m_game.get());
     deserializer.deserialize(path);
     wad::Map* prev = m_map;
     m_map = WadManager::get()->getMap(m_game->m_map.m_episode, m_game->m_map.m_mapNum);
     reloadMapInternal();
+    m_game->m_loadMapCallback = saved;
     if (prev != m_map) m_musicManager->playSong(m_map->getEpisode(), m_map->getMapNumber());
 }
 
@@ -203,14 +207,22 @@ void GameSession::update() {
     while (m_doomAccumulator >= DOOM_DT) {
         switch (m_game->m_gameState) {
         case GS_LEVEL:
+            m_statusBar->update();
             if (m_pauseReasons != 0)
                 m_game->m_input.update();
             else
                 m_game->tick();
-            m_statusBar->update();
+            break;
+        case GS_INTERMISSION:
+            if (m_game->m_intermissionScreen.bcnt == 1) {
+                m_musicManager->playSong(WadManager::get()->getGameMode() == commercial ? mus_dm2int : mus_inter);
+            }
+            if (m_pauseReasons != 0)
+                m_game->m_input.update();
+            else
+                m_game->tick();
             break;
         default:
-            m_game->m_input.update();
             break;
         }
 
@@ -279,14 +291,24 @@ void GameSession::update() {
 }
 
 void GameSession::draw() {
-    if (m_game->m_gameState != GameState::GS_LEVEL) return;
+    switch (m_game->m_gameState) {
+    case GS_LEVEL: {
+        auto& fbi = App::get()->getRenderer()->getFramebuffer()->getFramebufferInfo();
 
-    auto& fbi = App::get()->getRenderer()->getFramebuffer()->getFramebufferInfo();
-
-    if (m_bgTexture.m_texture) m_guiRenderer.fillTexture(0, 0, m_bgTexture, fbi.width, fbi.height, VPT_STRETCH);
-    m_statusBar->draw();
-    m_guiRenderer.draw();
-    if (m_sceneRenderer) m_sceneRenderer->draw(m_doomCamera.getCamera(), m_pauseReasons != 0);
+        if (m_bgTexture.m_texture) m_guiRenderer.fillTexture(0, 0, m_bgTexture, fbi.width, fbi.height, VPT_STRETCH);
+        m_statusBar->draw();
+        m_guiRenderer.draw();
+        if (m_sceneRenderer) m_sceneRenderer->draw(m_doomCamera.getCamera(), m_pauseReasons != 0);
+        break;
+    }
+    case GS_INTERMISSION: {
+        m_game->m_intermissionScreen.draw(m_guiRenderer);
+        m_guiRenderer.draw();
+        break;
+    }
+    default:
+        break;
+    }
 }
 
 void GameSession::updateWallHeigts() {

@@ -270,13 +270,13 @@ void SaveMenu::draw() {
     // CPhipps - patch drawing updated
     m_renderer->drawTexture(72, LOADGRAPHIC_Y, "M_SAVEG", false, CR_DEFAULT, VPT_STRETCH);
 
-    m_renderer->drawTabs(saves_pages, m_currentPage, 5, 145, font);
+    m_menuLayer->drawTabs(saves_pages, m_currentPage, 5, 145);
 
     if (m_wantsDelete) {
         m_renderer->drawTexture(VERIFYBOXXORG, VERIFYBOXYORG, "M_VBOX", false, CR_DEFAULT, VPT_STRETCH);
 
         if (m_menuLayer->getSkull()) {
-            m_renderer->drawString(VERIFYBOXXORG + 8, VERIFYBOXYORG + 8, CR_DEFAULT, "Delete savegame? (Y or N)", font);
+            m_menuLayer->drawString(VERIFYBOXXORG + 8, VERIFYBOXYORG + 8, CR_DEFAULT, "Delete savegame? (Y or N)");
         }
     }
 }
@@ -350,13 +350,13 @@ void LoadMenu::draw() {
 
     m_renderer->drawTexture(72, LOADGRAPHIC_Y, "M_LOADG", false, CR_DEFAULT, VPT_STRETCH);
 
-    m_renderer->drawTabs(saves_pages, m_currentPage, 5, 145, font);
+    m_menuLayer->drawTabs(saves_pages, m_currentPage, 5, 145);
 
     if (m_wantsDelete) {
         m_renderer->drawTexture(VERIFYBOXXORG, VERIFYBOXYORG, "M_VBOX", false, CR_DEFAULT, VPT_STRETCH);
 
         if (m_menuLayer->getSkull()) {
-            m_renderer->drawString(VERIFYBOXXORG + 8, VERIFYBOXYORG + 8, CR_DEFAULT, "Delete savegame? (Y or N)", font);
+            m_menuLayer->drawString(VERIFYBOXXORG + 8, VERIFYBOXYORG + 8, CR_DEFAULT, "Delete savegame? (Y or N)");
         }
     }
 }

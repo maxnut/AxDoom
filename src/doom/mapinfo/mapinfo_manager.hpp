@@ -49,11 +49,20 @@ public:
         : m_game(game) {}
 
     void updateMapInfo();
-
     void loadDoomMapInfo();
     void loadUMapInfo();
     void copySkillInfo(int i, const DoomMapInfoSkill& skill);
     void addCustomEpisodes();
+    void updateLastMapInfo();
+    void updateNextMapInfo();
+    void prepareIntermission(int& behavior);
+    void prepareFinished();
+    void prepareEntering();
+    int prepareFinale();
+
+    int showNextLocBehaviour();
+
+    bool skipDrawShowNextLoc();
 
     wad::Map* nameToMap(std::string_view name);
     DoomMapInfo& getDoomMapInfo() { return m_doomMapInfo; }
@@ -63,6 +72,8 @@ public:
     wad::Map* prevMap();
 
     const char* getBorderTexture();
+    const char* getEnterPic();
+    const char* getExitPic();
 
 private:
     void updateDoomMapInfo();
@@ -92,6 +103,38 @@ private:
     bool doomBorderTexture(const char*& out);
     bool legacyBorderTexture(const char*& out);
 
+    bool doomEnterPic(const char*& out);
+    bool uEnterPic(const char*& out);
+    bool legacyEnterPic(const char*& out);
+
+    bool doomExitPic(const char*& out);
+    bool uExitPic(const char*& out);
+    bool legacyExitPic(const char*& out);
+
+    bool doomPrepareIntermission(int& behavior);    
+    bool uPrepareIntermission(int& behavior);    
+    bool legacyPrepareIntermission(int& behavior);    
+
+    bool doomShowNextLocBehaviour(int& behavior);
+    bool uShowNextLocBehaviour(int& behavior);
+    bool legacyShowNextLocBehaviour(int& behavior);
+
+    bool doomSkipDrawShowNextLoc(bool& skip);
+    bool uSkipDrawShowNextLoc(bool& skip);
+    bool legacySkipDrawShowNextLoc(bool& skip);
+
+    bool doomPrepareFinished();
+    bool uPrepareFinished();
+    bool legacyPrepareFinished();
+
+    bool doomPrepareEntering();
+    bool uPrepareEntering();
+    bool legacyPrepareEntering();
+
+    bool doomPrepareFinale(int& behavior);
+    bool uPrepareFinale(int& behavior);
+    bool legacyPrepareFinale(int& behavior);
+
     wad::Map* doomNameToMap(std::string_view name);
     wad::Map* legacyNameToMap(std::string_view name);
 
@@ -105,6 +148,8 @@ private:
 
     wad::Map* doomFirstMap();
 
+    void legacyParTime(int& partime, bool& modified);
+
 public:
     Fixed gravity = 0;
     Fixed air_control = 0;
@@ -116,9 +161,16 @@ private:
     DoomMapInfo m_doomMapInfo;
     DoomMapInfoMap* m_doomCurrentMap = nullptr;
     DoomMapInfoCluster* m_doomCurrentCluster = nullptr;
+    DoomMapInfoMap* m_doomNextMap = nullptr;
+    DoomMapInfoCluster* m_doomNextCluster = nullptr;
+    DoomMapInfoMap* m_doomLastMap = nullptr;
+    DoomMapInfoCluster* m_doomLastCluster = nullptr;
+    const DoomMapInfoMapNext* m_doomEndData = nullptr;
 
     std::vector<MapEntry> m_uMaps;
     MapEntry* m_uCurrentMap = nullptr;
+    MapEntry* m_uNextMap = nullptr;
+    MapEntry* m_uLastMap = nullptr;
 
     Game* m_game = nullptr;
 };

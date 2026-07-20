@@ -50,3 +50,6 @@ enum CompErr {
 
     COMPERR_NUM
 };
+
+constexpr int LF_SET_ANGLE = 0x01;
+constexpr int LEAVE_VICTORY = -1;

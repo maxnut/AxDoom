@@ -4,6 +4,7 @@
 #include "doom/game.hpp"
 #include "doom/mapinfo/doom/parser.hpp"
 #include "doom/skill_info.hpp"
+#include "doom/stat.hpp"
 #include "doom/type.hpp"
 #include "utils.hpp"
 #include "wad_manager.hpp"
@@ -549,6 +550,571 @@ bool MapInfoManager::doomBorderTexture(const char*& out) {
 
 bool MapInfoManager::legacyBorderTexture(const char*& out) {
     out = m_game->isHeretic() ? "FLOOR30" : WadManager::get()->getGameMode() == commercial ? "GRNROCK" : "FLOOR7_2";
+
+    return true;
+}
+
+void MapInfoManager::updateLastMapInfo() {
+    m_doomLastMap = m_doomCurrentMap;
+    m_doomLastCluster = m_doomCurrentCluster;
+    m_doomNextMap = nullptr;
+    m_doomNextCluster = nullptr;
+
+    m_uLastMap = m_uCurrentMap;
+    m_uNextMap = nullptr;
+}
+
+void MapInfoManager::updateNextMapInfo() {
+    auto& iinfo = m_game->m_intermissionScreen.wminfo;
+
+    if (m_doomEndData)
+        m_doomNextMap = nullptr;
+    else
+        m_doomNextMap = getDoomMapEntry(iinfo.next + 1);
+
+    if (m_doomNextMap && m_doomNextMap->cluster)
+        m_doomNextCluster = getDoomClusterEntry(m_doomNextMap->cluster);
+    else
+        m_doomNextCluster = nullptr;
+
+    m_uNextMap = getUMapEntry(iinfo.nextep + 1, iinfo.next + 1);
+}
+
+static DoomMapInfoMapNext s_defaultEndData = {.end = dmi_end_game_cast};
+
+void MapInfoManager::prepareIntermission(int& behavior) {
+    if (doomPrepareIntermission(behavior)) return;
+    if (uPrepareIntermission(behavior)) return;
+    legacyPrepareIntermission(behavior);
+}
+
+bool MapInfoManager::doomPrepareIntermission(int& behavior) {
+    const DoomMapInfoMap* map = nullptr;
+    const DoomMapInfoMapNext* next = nullptr;
+
+    if (!m_doomCurrentMap) return false;
+
+    auto& iinfo = m_game->m_intermissionScreen.wminfo;
+
+    if (m_game->leave_data.map > 0)
+        map = getDoomMapEntry(m_game->leave_data.map);
+    else {
+        if (m_game->m_secretExit) next = &m_doomCurrentMap->secret_next;
+
+        if (!next || (!next->map && !next->end)) next = &m_doomCurrentMap->next;
+
+        if (next->map) map = getDoomMapEntryByName(next->map);
+    }
+
+    if (m_doomCurrentMap->par) {
+        iinfo.partime = m_doomCurrentMap->par * TICRATE;
+        iinfo.modified_partime = true;
+    }
+
+    if (map) {
+        iinfo.next = map->level_num - 1;
+        iinfo.nextep = 0;
+    } else {
+        iinfo.next = 0;
+        iinfo.nextep = 0;
+    }
+
+    // TODO: this should happen somewhere else
+    if (iinfo.nextep != iinfo.epsd) {
+        int i;
+
+        for (i = 0; i < m_game->m_maxPlayers; i++) {
+            if (!m_game->m_playerInfo[i].m_player) continue;
+            m_game->m_playerInfo[i].m_player->didsecret = false;
+        }
+    }
+
+    iinfo.didsecret = m_game->m_playerInfo[m_game->m_consolePlayer].m_player->didsecret;
+
+    if (!map) {
+        m_doomEndData = next;
+
+        if (!m_doomEndData->end_pic && !m_doomEndData->end) m_doomEndData = &s_defaultEndData;
+    } else
+        m_doomEndData = nullptr;
+
+    behavior = 0;
+
+    return true;
+}
+
+bool MapInfoManager::uPrepareIntermission(int& behavior) {
+    const char* next = "";
+
+    if (!m_uCurrentMap) return false;
+
+    auto& iinfo = m_game->m_intermissionScreen.wminfo;
+
+    if (m_uCurrentMap->endpic[0] && strcmp(m_uCurrentMap->endpic, "-") != 0 && m_uCurrentMap->nointermission) {
+        behavior = DC_VICTORY;
+
+        return true;
+    }
+
+    iinfo.partime = m_uCurrentMap->partime;
+    iinfo.modified_partime = true;
+
+    // if (!iinfo.partime) {
+    //     extern void dsda_LegacyParTime(int* partime, dboolean* modified);
+
+    //     dsda_LegacyParTime(&iinfo.fake_partime, &iinfo.modified_partime);
+    // }
+
+    if (m_game->m_mapFormat->zdoom && m_game->leave_data.map > 0) {
+        throw std::runtime_error("UMAPINFO maps are incompatible with this exit (use MAPINFO)");
+    }
+
+    if (m_game->m_secretExit) next = m_uCurrentMap->nextsecret;
+
+    if (next[0] == 0) next = m_uCurrentMap->nextmap;
+
+    if (next[0]) {
+        auto map = nameToMap(next);
+        iinfo.nextep = map->getEpisode();
+        iinfo.next = map->getMapNumber();
+
+        iinfo.nextep--;
+        iinfo.next--;
+
+        if (iinfo.nextep != iinfo.epsd) {
+            for (size_t i = 0; i < m_game->m_maxPlayers; i++) {
+                if (!m_game->m_playerInfo[i].m_player) continue;
+                m_game->m_playerInfo[i].m_player->didsecret = false;
+            }
+        }
+
+        iinfo.didsecret = m_game->m_playerInfo[m_game->m_consolePlayer].m_player->didsecret;
+
+        behavior = 0;
+
+        return true;
+    }
+
+    return false;
+}
+
+bool MapInfoManager::legacyPrepareIntermission(int& behavior) {
+    GameMode gamemode = WadManager::get()->getGameMode();
+    Mission gamemission = m_game->m_mission;
+    int gamemap = m_game->m_map.m_mapNum;
+    int gameepisode = m_game->m_map.m_episode;
+    auto& iinfo = m_game->m_intermissionScreen.wminfo;
+
+    if (gamemode != commercial) {
+        if (gamemap == 9) {
+            int i;
+
+            for (size_t i = 0; i < m_game->m_maxPlayers; i++) {
+                if (!m_game->m_playerInfo[i].m_player) continue;
+                m_game->m_playerInfo[i].m_player->didsecret = false;
+            }
+        }
+    }
+
+    iinfo.didsecret = m_game->m_playerInfo[m_game->m_consolePlayer].m_player->didsecret;
+
+    // iinfo.next is 0 biased, unlike gamemap
+    if (gamemode == commercial) {
+        if (m_game->m_secretExit) switch (gamemap) {
+            case 15:
+                iinfo.next = 30;
+                break;
+            case 31:
+                iinfo.next = 31;
+                break;
+            case 2:
+                // if (bfgedition && m_game->allowIncompatibility()) iinfo.next = 32;
+                break;
+            case 4:
+                if (gamemission == Mission::pack_nerve && m_game->allowIncompatibility()) iinfo.next = 8;
+                break;
+            }
+        else
+            switch (gamemap) {
+            case 31:
+            case 32:
+                iinfo.next = 15;
+                break;
+            case 33:
+                // if (bfgedition && m_game->allowIncompatibility()) {
+                //     iinfo.next = 2;
+                //     break;
+                // }
+                // fallthrough
+            default:
+                iinfo.next = gamemap;
+            }
+
+        if (gamemission == Mission::pack_nerve && m_game->allowIncompatibility() && gamemap == 9) iinfo.next = 4;
+    } else {
+        if (m_game->m_secretExit)
+            iinfo.next = 8; // go to secret level
+        else if (gamemap == 9) {
+            // returning from secret level
+            if (m_game->isHeretic()) {
+                static int after_secret[5] = {6, 4, 4, 4, 3};
+                iinfo.next = after_secret[gameepisode - 1];
+            } else
+                switch (gameepisode) {
+                case 1:
+                    iinfo.next = 3;
+                    break;
+                case 2:
+                    iinfo.next = 5;
+                    break;
+                case 3:
+                    iinfo.next = 6;
+                    break;
+                case 4:
+                    iinfo.next = 2;
+                    break;
+                }
+        } else
+            iinfo.next = gamemap; // go to next level
+    }
+
+    legacyParTime(iinfo.partime, iinfo.modified_partime);
+
+    if (m_game->m_mapFormat->zdoom)
+        if (m_game->leave_data.map > 0) iinfo.next = m_game->leave_data.map - 1;
+
+    behavior = 0;
+
+    return true;
+}
+
+void MapInfoManager::legacyParTime(int& partime, bool& modified) {
+    GameMode gamemode = WadManager::get()->getGameMode();
+    int gamemap = m_game->m_map.m_mapNum;
+    int gameepisode = m_game->m_map.m_episode;
+
+    if (gamemode == commercial) {
+        if (gamemap >= 1 && gamemap <= 34) {
+            partime = TICRATE * m_game->cpars[gamemap - 1];
+            // modified = deh_pars;
+            modified = false;
+        }
+    } else {
+        if (gameepisode >= 1 && gameepisode <= 4 && gamemap >= 1 && gamemap <= 9) {
+            partime = TICRATE * m_game->pars[gameepisode][gamemap];
+            // modified = deh_pars;
+            modified = false;
+        }
+    }
+}
+
+const char* MapInfoManager::getEnterPic() {
+    const char* out;
+    if (doomEnterPic(out)) return out;
+    if (uEnterPic(out)) return out;
+    legacyEnterPic(out);
+    return out;
+}
+
+const char* MapInfoManager::getExitPic() {
+    const char* out;
+    if (doomExitPic(out)) return out;
+    if (uExitPic(out)) return out;
+    legacyExitPic(out);
+    return out;
+}
+
+bool MapInfoManager::doomEnterPic(const char*& out) {
+    if (!m_doomCurrentMap || !m_doomCurrentMap->enter_pic) return false;
+    out = m_doomCurrentMap->enter_pic;
+    return true;
+}
+
+bool MapInfoManager::uEnterPic(const char*& out) {
+    if (!m_uCurrentMap || !m_uCurrentMap->enterpic[0]) return false;
+    out = m_uCurrentMap->enterpic;
+    return true;
+}
+
+bool MapInfoManager::legacyEnterPic(const char*& out) {
+    out = nullptr;
+    return true;
+}
+
+bool MapInfoManager::doomExitPic(const char*& out) {
+    if (!m_doomCurrentMap || !m_doomCurrentMap->exit_pic) return false;
+    out = m_doomCurrentMap->exit_pic;
+    return true;
+}
+
+bool MapInfoManager::uExitPic(const char*& out) {
+    if (!m_uCurrentMap || !m_uCurrentMap->exitpic[0]) return false;
+    out = m_uCurrentMap->exitpic;
+    return true;
+}
+
+bool MapInfoManager::legacyExitPic(const char*& out) {
+    out = nullptr;
+    return true;
+}
+
+int MapInfoManager::showNextLocBehaviour() {
+    int behavior;
+    if (doomShowNextLocBehaviour(behavior)) return behavior;
+    if (uShowNextLocBehaviour(behavior)) return behavior;
+    legacyShowNextLocBehaviour(behavior);
+    return behavior;
+}
+
+bool MapInfoManager::skipDrawShowNextLoc() {
+    bool skip;
+    if (doomSkipDrawShowNextLoc(skip)) return skip;
+    if (uSkipDrawShowNextLoc(skip)) return skip;
+    legacySkipDrawShowNextLoc(skip);
+    return skip;
+}
+
+bool MapInfoManager::doomShowNextLocBehaviour(int& behavior) {
+    if (!m_doomCurrentMap) return false;
+
+    if (m_doomEndData)
+        behavior = WI_SHOW_NEXT_DONE;
+    else
+        behavior = WI_SHOW_NEXT_LOC | WI_SHOW_NEXT_EPISODAL;
+
+    return true;
+}
+
+bool MapInfoManager::uShowNextLocBehaviour(int& behavior) {
+    if (!m_uCurrentMap) return false;
+
+    if (m_uCurrentMap->endpic[0])
+        behavior = WI_SHOW_NEXT_DONE;
+    else
+        behavior = WI_SHOW_NEXT_LOC | WI_SHOW_NEXT_EPISODAL;
+
+    return true;
+}
+
+bool MapInfoManager::legacyShowNextLocBehaviour(int& behavior) {
+    int gamemap = m_game->m_map.m_mapNum;
+    if (WadManager::get()->getGameMode() != commercial &&
+        (gamemap == 8 || (m_game->m_mission == Mission::tc_chex && gamemap == 5)))
+        behavior = WI_SHOW_NEXT_DONE;
+    else
+        behavior = WI_SHOW_NEXT_LOC;
+
+    if (m_game->m_mapFormat->zdoom && m_game->leave_data.map == LEAVE_VICTORY) behavior = WI_SHOW_NEXT_DONE;
+
+    return true;
+}
+
+bool MapInfoManager::doomSkipDrawShowNextLoc(bool& skip) {
+    if (!m_doomCurrentMap) return false;
+
+    skip = !!m_doomEndData;
+
+    return true;
+}
+
+bool MapInfoManager::uSkipDrawShowNextLoc(bool& skip) {
+    if (!m_uCurrentMap) return false;
+    skip = (m_uCurrentMap->endpic[0] && strcmp(m_uCurrentMap->endpic, "-") != 0);
+    return true;
+}
+
+bool MapInfoManager::legacySkipDrawShowNextLoc(bool& skip) {
+    skip = false;
+    if (m_game->m_mapFormat->zdoom && m_game->leave_data.map == LEAVE_VICTORY) skip = true;
+    return true;
+}
+
+void MapInfoManager::prepareFinished() {
+    if (doomPrepareFinished()) return;
+    if (uPrepareFinished()) return;
+    legacyPrepareFinished();
+}
+
+bool MapInfoManager::doomPrepareFinished() {
+    if (!m_doomLastMap) return false;
+    auto& in = m_game->m_intermissionScreen;
+
+    in.lf_author = (m_doomLastMap->flags & DMI_SHOW_AUTHOR) ? m_doomLastMap->author : nullptr;
+
+    if (m_doomLastMap->title_patch) {
+        in.lf_levelname = nullptr;
+        in.lf_levelpic = m_doomLastMap->title_patch;
+    } else {
+        in.lf_levelname = m_doomLastMap->nice_name;
+        in.lf_levelpic = nullptr;
+    }
+
+    return true;
+}
+
+bool MapInfoManager::uPrepareFinished() {
+    if (!m_uLastMap) return false;
+    auto& in = m_game->m_intermissionScreen;
+
+    if (m_uLastMap->levelname && m_uLastMap->levelpic[0] == 0) {
+        in.lf_levelname = m_uLastMap->levelname;
+        in.lf_levelpic = nullptr;
+        in.lf_author = m_uLastMap->author;
+
+        return true;
+    } else if (m_uLastMap->levelpic[0]) {
+        in.lf_levelname = nullptr;
+        in.lf_levelpic = m_uLastMap->levelpic;
+        in.lf_author = nullptr;
+
+        return true;
+    }
+
+    return false;
+}
+
+bool MapInfoManager::legacyPrepareFinished() {
+    auto& in = m_game->m_intermissionScreen;
+    in.lf_levelname = nullptr;
+    in.lf_levelpic = nullptr;
+    in.lf_author = nullptr;
+
+    return true;
+}
+
+void MapInfoManager::prepareEntering() {
+    if (doomPrepareEntering()) return;
+    if (uPrepareEntering()) return;
+    legacyPrepareEntering();
+}
+
+bool MapInfoManager::doomPrepareEntering() {
+    if (!m_doomNextMap) return false;
+    auto& in = m_game->m_intermissionScreen;
+
+    in.el_author = (m_doomNextMap->flags & DMI_SHOW_AUTHOR) ? m_doomNextMap->author : nullptr;
+
+    if (m_doomNextMap->title_patch) {
+        in.el_levelname = nullptr;
+        in.el_levelpic = m_doomNextMap->title_patch;
+    } else {
+        in.el_levelname = m_doomNextMap->nice_name;
+        in.el_levelpic = nullptr;
+    }
+
+    return true;
+}
+
+bool MapInfoManager::uPrepareEntering() {
+    if (!m_uNextMap) return false;
+    auto& in = m_game->m_intermissionScreen;
+
+    if (m_uNextMap->levelname && m_uNextMap->levelpic[0] == 0) {
+        in.el_levelname = m_uNextMap->levelname;
+        in.el_levelpic = nullptr;
+        in.el_author = m_uNextMap->author;
+
+        return true;
+    } else if (m_uNextMap->levelpic[0]) {
+        in.el_levelname = nullptr;
+        in.el_levelpic = m_uNextMap->levelpic;
+        in.el_author = nullptr;
+
+        return true;
+    }
+
+    return false;
+}
+
+bool MapInfoManager::legacyPrepareEntering() {
+    auto& in = m_game->m_intermissionScreen;
+    in.el_levelname = nullptr;
+    in.el_levelpic = nullptr;
+    in.el_author = nullptr;
+
+    return true;
+}
+
+int MapInfoManager::prepareFinale() {
+    int b;
+    if (doomPrepareFinale(b)) return b;
+    if (uPrepareFinale(b)) return b;
+    legacyPrepareFinale(b);
+    return b;
+}
+
+bool MapInfoManager::doomPrepareFinale(int& behavior) {
+    if (!m_doomCurrentMap) return false;
+
+    if (m_doomCurrentCluster != m_doomNextCluster)
+        if ((m_doomNextCluster && m_doomNextCluster->enter_text) ||
+            (m_doomCurrentCluster && m_doomCurrentCluster->exit_text)) {
+            behavior = WD_START_FINALE;
+            return true;
+        }
+
+    if (m_doomEndData)
+        behavior = WD_VICTORY;
+    else
+        behavior = 0;
+
+    return true;
+}
+
+bool MapInfoManager::uPrepareFinale(int& behavior) {
+    if (!m_uCurrentMap) return false;
+
+    if (m_uCurrentMap->intertextsecret && m_game->m_secretExit) {
+        if (m_uCurrentMap->intertextsecret[0] != '-') // '-' means that any default intermission was cleared.
+            behavior = WD_START_FINALE;
+        else
+            behavior = 0;
+
+        return true;
+    } else if (m_uCurrentMap->intertext && !m_game->m_secretExit) {
+        if (m_uCurrentMap->intertext[0] != '-') // '-' means that any default intermission was cleared.
+            behavior = WD_START_FINALE;
+        else
+            behavior = 0;
+
+        return true;
+    } else if (m_uCurrentMap->endpic[0] && m_uCurrentMap->endpic[0] != '-' && !m_game->m_secretExit) {
+        behavior = WD_VICTORY;
+
+        return true;
+    }
+
+    return false;
+}
+
+bool MapInfoManager::legacyPrepareFinale(int& behavior) {
+    behavior = 0;
+    GameMode gamemode = WadManager::get()->getGameMode();
+    Mission gamemission = m_game->m_mission;
+    int gamemap = m_game->m_map.m_mapNum;
+    int gameepisode = m_game->m_map.m_episode;
+
+    if (gamemode == commercial && gamemission != Mission::pack_nerve) {
+        switch (gamemap) {
+        case 15:
+        case 31:
+            if (!m_game->m_secretExit) break;
+            // fallthrough
+        case 6:
+        case 11:
+        case 20:
+        case 30:
+            behavior = WD_START_FINALE;
+            break;
+        }
+    } else if (gamemission == Mission::pack_nerve && m_game->allowIncompatibility() && gamemap == 8)
+        behavior = WD_START_FINALE;
+    else if (gamemap == 8)
+        behavior = WD_VICTORY;
+    else if (gamemap == 5 && gamemission == Mission::tc_chex)
+        behavior = WD_VICTORY;
+
+    if (m_game->m_mapFormat->zdoom && m_game->leave_data.map == LEAVE_VICTORY) behavior = WD_START_FINALE;
 
     return true;
 }

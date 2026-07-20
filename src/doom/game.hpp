@@ -7,6 +7,8 @@
 #include "doom/deh_manager.hpp"
 #include "doom/demo/demo_manager.hpp"
 #include "doom/episode.hpp"
+#include "doom/event.hpp"
+#include "doom/intermission.hpp"
 #include "doom/mapinfo/mapinfo_manager.hpp"
 #include "doom/ticcmd_builder.hpp"
 #include "doom/type.hpp"
@@ -19,7 +21,6 @@
 #include "doom/skill_info.hpp"
 #include "engine/core/input.hpp"
 #include "player.hpp"
-#include "settings.hpp"
 #include "stat.hpp"
 #include "wad/wad.hpp"
 
@@ -76,6 +77,13 @@ enum {
     PC_MAX
 };
 
+struct LeaveData {
+    int map = 0;
+    int position = 0;
+    int flags = 0;
+    Angle angle = 0;
+};
+
 class Game {
 public:
     Game();
@@ -100,13 +108,14 @@ public:
     void spawnBrainTargets();
     void loadMapInfo();
     void initSkills(std::span<SkillInfo> original);
-    void addEpisode(const std::string& mapLump,
-                    const std::string& name,
-                    const std::string& picName,
-                    char key,
-                    bool vanilla);
+    void
+    addEpisode(const std::string& mapLump, const std::string& name, const std::string& picName, char key, bool vanilla);
     void addOriginalEpisodes();
     void setGameSkill(int skill);
+    void exitLevel(int position);
+    void secretExitLevel(int position);
+    void worldDone();
+    void startFinale();
 
     Subsector* pointInSubsector(Fixed x, Fixed y);
     Sector* pointInSector(Fixed x, Fixed y) { return pointInSubsector(x, y)->sector; };
@@ -147,6 +156,8 @@ private:
 
     AudioParams computeSpatialAudio(const Mobj* listener, const SoundOrigin* source, float baseVolume);
     void updateAnimations();
+    void doCompleted();
+    void doWorldDone();
 
 public:
     PlayManager m_playManager{this};
@@ -155,6 +166,7 @@ public:
     DemoManager m_demoManager{this};
     DehManager m_dehManager{this};
     MapInfoManager m_mapInfoManager{this};
+    IntermissionScreen m_intermissionScreen{this};
     std::unique_ptr<MapFormat> m_mapFormat = nullptr;
     std::vector<std::shared_ptr<Mobj>> m_mobjList;
     std::vector<Mobj*> m_brainTargets;
@@ -189,6 +201,7 @@ public:
     DoorType m_doorNormal = DoorType::normal;
     DoorType m_doorOpen = DoorType::normal;
     DoorType m_doorRaiseIn5Mins = DoorType::normal;
+    GameAction m_gameAction = ga_nothing;
     int m_gameTic = 0;
     int m_boomBaseTic = 0;
     int m_trueBaseTic = 0;
@@ -281,6 +294,7 @@ public:
     bool m_respawnParam = false;
     bool m_fastParam = false;
     bool m_wasFast = false;
+    bool m_secretExit = false;
     std::array<int, MBF_COMP_TOTAL> m_comp{};
     std::array<int, COMPERR_NUM> m_comperr{};
     std::array<int, NUMAMMO> m_maxAmmo = {200, 50, 300, 50, 0, 0};
@@ -308,6 +322,7 @@ public:
     ankerl::unordered_dense::set<Sidedef*> m_dirtySidedefs;
     std::function<void(Mobj*)> m_addMobjCallback = nullptr;
     std::function<void(Mobj*)> m_removeMobjCallback = nullptr;
+    std::function<void()> m_loadMapCallback = nullptr;
 
     std::function<bool(int)> m_crossSubsectorFunc = nullptr;
     std::array<PrBoomComp, PC_MAX> m_prboomComp{
@@ -336,12 +351,31 @@ public:
         {0x00000000, 0x02050102, 0, dsda_arg_apply_mbf_codepointers_to_any_complevel},
         {0x00000000, 0x02050104, 0, dsda_arg_reset_monsterspawner_params_after_loading},
     };
+
+    LeaveData leave_data;
+
     struct Brain { /* killough 3/26/98: global state of boss brain */
         int easy = 0, targeton = 0;
     } m_brain;
 
     Mobj* m_missileMobj = nullptr;
     Fixed m_bulletSlope = 0;
+
+    // DOOM Par Times
+    int pars[5][10] = {{0},
+                       {0, 30, 75, 120, 90, 165, 180, 180, 30, 165},
+                       {0, 90, 90, 90, 120, 90, 360, 240, 30, 170},
+                       {0, 90, 45, 90, 150, 90, 90, 165, 30, 135},
+                       // from Doom 3 BFG Edition
+                       {0, 165, 255, 135, 150, 180, 390, 135, 360, 180}};
+
+    // DOOM II Par Times
+    int cpars[34] = {
+        30,  90,  120, 120, 90,  150, 120, 120, 270, 90, //  1-10
+        210, 150, 150, 150, 210, 150, 420, 150, 210, 150, // 11-20
+        240, 150, 180, 150, 150, 300, 330, 420, 300, 180, // 21-30
+        120, 30,  30,  30 // 31-34
+    };
 
 private:
     std::unordered_map<std::string, int> m_terrainTypes;

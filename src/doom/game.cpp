@@ -1,5 +1,6 @@
 #include "game.hpp"
 #include "defs.hpp"
+#include "doom/event.hpp"
 #include "doom/fixed.hpp"
 #include "doom/info.hpp"
 #include "doom/items.hpp"
@@ -24,6 +25,25 @@
 namespace doom {
 
 void Game::tick() {
+    while (m_gameAction != ga_nothing) {
+        switch (m_gameAction) {
+        case ga_completed: {
+            doCompleted();
+            break;
+        }
+        case ga_worlddone: {
+            doWorldDone();
+            break;
+        }
+        case ga_victory: {
+            startFinale();
+            break;
+        }
+        default:
+            break;
+        }
+    }
+
     if (!m_demoPlayback) {
         m_ticCmdBuilder.responder();
         for (auto& event : m_input.getEvents()) {
@@ -50,8 +70,17 @@ void Game::tick() {
         playerInfo.m_player->cmd = cmd;
     }
 
-    m_playManager.tick();
-    updateAnimations();
+    switch (m_gameState) {
+    case GS_LEVEL:
+        m_playManager.tick();
+        updateAnimations();
+        break;
+    case GS_INTERMISSION:
+        m_intermissionScreen.tick();
+        break;
+    default:
+        break;
+    }
 
     m_ticCmdBuilder.m_mouseLookY = 0;
 
@@ -110,6 +139,8 @@ void Game::loadMap(const wad::Map& map) {
     if (!hasDemoCompatibility() && !hasMBFFeatures()) {
         m_boomBaseTic = m_gameTic;
     }
+
+    if (m_loadMapCallback) m_loadMapCallback();
 }
 
 DoomGame::DoomGame()
@@ -2587,6 +2618,141 @@ void Game::setGameSkill(int skill) {
                 if (state.m_flags & STATEF_SKILL5FAST) state.m_tics <<= 2;
         }
     }
+}
+
+void Game::doCompleted() {
+    // R_ResetColorMap();
+
+    // if (hexen)
+    //     totalleveltimes = players[consoleplayer].worldTimer;
+    // else
+    //     totalleveltimes += leveltime - leveltime % 35;
+    // ++levels_completed;
+
+    m_gameAction = ga_nothing;
+
+    // for (size_t i = 0; i < m_maxPlayers; i++)
+    //     if (m_playerInfo[i].m_inGame) G_PlayerFinishLevel(i); // take away cards and stuff
+
+    // AM_Stop(false);
+
+    // e6y_G_DoCompleted();
+    // dsda_WatchLevelCompletion();
+
+    auto& iinfo = m_intermissionScreen.wminfo;
+
+    assert(m_map.m_episode > 0);
+    assert(m_map.m_mapNum > 0);
+
+    iinfo.nextep = iinfo.epsd = m_map.m_episode - 1;
+    iinfo.last = m_map.m_mapNum - 1;
+
+    m_mapInfoManager.updateLastMapInfo();
+
+    int behavior;
+    m_mapInfoManager.prepareIntermission(behavior);
+
+    if (behavior & DC_VICTORY) {
+        m_gameAction = ga_victory;
+        return;
+    }
+
+    m_mapInfoManager.updateNextMapInfo();
+    iinfo.maxkills = m_totalKills;
+    iinfo.maxitems = m_totalItems;
+    // iinfo.maxsecret = totalsecret;
+    iinfo.maxsecret = 0; // TODO
+    iinfo.maxfrags = 0;
+    iinfo.pnum = m_consolePlayer;
+
+    for (size_t i = 0; i < m_maxPlayers; i++) {
+        iinfo.plyr[i].in = m_playerInfo[i].m_inGame;
+        auto* pl = m_playerInfo[i].m_player;
+        if (!pl) continue;
+        iinfo.plyr[i].skills = pl->killcount;
+        iinfo.plyr[i].sitems = pl->itemcount;
+        iinfo.plyr[i].ssecret = pl->secretcount;
+        iinfo.plyr[i].stime = m_playManager.m_levelTime;
+        std::memcpy(iinfo.plyr[i].frags.data(), pl->frags.data(), sizeof(iinfo.plyr[i].frags));
+    }
+
+    // iinfo.totaltimes = totalleveltimes;
+
+    m_gameState = GS_INTERMISSION;
+    // automap_active = false;
+
+    // if (!(m_mapInfoManager.flags & MI_INTERMISSION)) {
+    //     G_WorldDone();
+    // } else {
+    m_intermissionScreen.start();
+    // }
+}
+
+void Game::exitLevel(int position) {
+    m_secretExit = false;
+    m_gameAction = ga_completed;
+    leave_data.position = position;
+    leave_data.map = 0;
+    leave_data.flags = 0;
+    leave_data.angle = 0;
+}
+
+void Game::secretExitLevel(int position) {
+    m_secretExit = false;
+    m_gameAction = ga_completed;
+    leave_data.position = position;
+    leave_data.map = 0;
+    leave_data.flags = 0;
+    leave_data.angle = 0;
+}
+
+void Game::worldDone() {
+    m_gameAction = ga_worlddone;
+
+    if (m_secretExit) m_playerInfo[m_consolePlayer].m_player->didsecret = true;
+
+    int doneBehavior = m_mapInfoManager.prepareFinale();
+
+    if (doneBehavior & WD_VICTORY) {
+        // if (dsda_Flag(dsda_arg_chain_episodes)) {
+        auto map = m_mapInfoManager.nextMap();
+
+        if (map->getEpisode() != 1 || map->getMapNumber() != 1) {
+            int i;
+
+            for (i = 0; i < m_maxPlayers; ++i)
+                if (m_playerInfo[i].m_inGame && m_playerInfo[i].m_player)
+                    m_playerInfo[i].m_player->playerstate = PST_DEAD;
+
+            m_intermissionScreen.wminfo.nextep = map->getEpisode() - 1;
+            m_intermissionScreen.wminfo.next = map->getMapNumber() - 1;
+
+            return;
+        }
+        // }
+
+        m_gameAction = ga_victory;
+
+        return;
+    }
+
+    if (doneBehavior & WD_START_FINALE) {
+        startFinale();
+
+        return;
+    }
+}
+
+void Game::doWorldDone() {
+    m_gameState = GS_LEVEL;
+    auto& map = *WadManager::get()->getMap(m_intermissionScreen.wminfo.nextep + 1, m_intermissionScreen.wminfo.next + 1);
+    if(!map.isLoaded()) WadManager::get()->loadMap(map);
+    loadMap(map);
+    m_gameAction = ga_nothing;
+}
+
+void Game::startFinale() {
+
 }
 
 }

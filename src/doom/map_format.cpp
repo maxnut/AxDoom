@@ -364,8 +364,8 @@ void DoomMapFormat::crossSpecialLine(Linedef* line, int side, Mobj* thing, bool 
     case 52:
         // EXIT!
         // killough 10/98: prevent zombies from exiting levels
-        // if (bossaction || (!(thingPlayer && thingPlayer->health <= 0 && !m_game->m_comp[comp_zombie])))
-        // G_ExitLevel(0);
+        if (bossaction || (!(thingPlayer && thingPlayer->health <= 0 && !m_game->m_comp[comp_zombie])))
+            m_game->exitLevel(0);
         break;
 
     case 53:
@@ -437,8 +437,8 @@ void DoomMapFormat::crossSpecialLine(Linedef* line, int side, Mobj* thing, bool 
         // Secret EXIT
         // killough 10/98: prevent zombies from exiting levels
         // CPhipps - change for lxdoom's compatibility handling
-        // if (bossaction || (!(thingPlayer && thingPlayer->health <= 0 && !m_game->m_comp[comp_zombie])))
-        // G_SecretExitLevel(0);
+        if (bossaction || (!(thingPlayer && thingPlayer->health <= 0 && !m_game->m_comp[comp_zombie])))
+            m_game->secretExitLevel(0);
         break;
 
     case 125:
@@ -1037,7 +1037,7 @@ void DoomMapFormat::shootSpecialLine(Mobj* thing, Linedef* line) {
                 // killough 10/98: prevent zombies from exiting levels
                 if (thingPlayer && thingPlayer->health <= 0 && !m_game->m_comp[comp_zombie]) break;
                 p.changeSwitchTexture(line, 0);
-                // G_ExitLevel(0);
+                m_game->exitLevel(0);
                 break;
 
             case 198:
@@ -1045,7 +1045,7 @@ void DoomMapFormat::shootSpecialLine(Mobj* thing, Linedef* line) {
                 // killough 10/98: prevent zombies from exiting levels
                 if (thingPlayer && thingPlayer->health <= 0 && !m_game->m_comp[comp_zombie]) break;
                 p.changeSwitchTexture(line, 0);
-                // G_SecretExitLevel(0);
+                m_game->secretExitLevel(0);
                 break;
                 //jff end addition of new gun linedefs
             }
@@ -1989,12 +1989,12 @@ void DoomMapFormat::playerInSpecialSector(Player* player, Sector* sector) {
             case 2:
                 for (auto& info : m_game->m_playerInfo)
                     if (info.m_inGame) player->dealDamage(nullptr, nullptr, 10000);
-                // G_ExitLevel(0);
+                m_game->exitLevel(0);
                 break;
             case 3:
                 for (auto& info : m_game->m_playerInfo)
                     if (info.m_inGame) player->dealDamage(nullptr, nullptr, 10000);
-                // G_SecretExitLevel(0);
+                m_game->secretExitLevel(0);
                 break;
             }
         } else {

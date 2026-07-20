@@ -1999,7 +1999,7 @@ bool PlayManager::useSpecialLine(Mobj* thing, Linedef* line, int side, bool boss
         }
 
         changeSwitchTexture(line, 0);
-        // G_ExitLevel(0);
+        m_game->exitLevel(0);
         return true;
 
     case 14:
@@ -2067,7 +2067,7 @@ bool PlayManager::useSpecialLine(Mobj* thing, Linedef* line, int side, bool boss
         }
 
         changeSwitchTexture(line, 0);
-        // G_SecretExitLevel(0);
+        m_game->secretExitLevel(0);
         return true;
 
     case 55:

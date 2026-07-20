@@ -63,6 +63,7 @@ void MenuLayer::selectSkill(MenuLayer* menuLayer, int choice) {
         map = game->m_episodes[episode].m_map->getMapNumber();
         episode = game->m_episodes[episode].m_map->getEpisode();
     }
+    game->leave_data = LeaveData();
     menuLayer->getGameSession().loadMap(episode, map, true);
     menuLayer->toggle(false);
 }
@@ -170,7 +171,7 @@ void MenuLayer::drawMenus() {
             char *string = p, c;
             while ((c = *p) && *p != '\n') p++;
             *p = 0;
-            m_guiRenderer->writeText(160 - font.getStringWidth(string) / 2, y, string, 0, font);
+            writeText(160 - font.getStringWidth(string) / 2, y, string, 0);
             y += Font::getHudFont().m_lineHeight;
             if ((*p = c)) p++;
         }
@@ -291,18 +292,17 @@ void MenuLayer::drawScrollIndicators() {
     if (menu->m_visibleItems <= 0) return;
 
     if (menu->m_scrollOffset > 0) {
-        m_guiRenderer->writeText(menu->x, menu->y - LINEHEIGHT - m_whichSkull, "^", CR_DEFAULT, Font::getHudFont());
+        writeText(menu->x, menu->y - LINEHEIGHT - m_whichSkull, "^", CR_DEFAULT);
     }
 
     if (menu->m_scrollOffset + menu->m_visibleItems < (int)menu->m_menuItems.size()) {
-        m_guiRenderer->writeText(
-            menu->x, menu->y + menu->m_visibleItems * LINEHEIGHT + m_whichSkull, "v", CR_DEFAULT, Font::getHudFont());
+        writeText(menu->x, menu->y + menu->m_visibleItems * LINEHEIGHT + m_whichSkull, "v", CR_DEFAULT);
     }
 }
 
 void MenuLayer::visitor(MenuItem* item, int x, int y, int i) {
     if (!item->m_prefix.empty()) {
-        m_guiRenderer->writeText(x, y, item->m_prefix, CR_DEFAULT, Font::getHudFont());
+        writeText(x, y, item->m_prefix, CR_DEFAULT);
         x += Font::getHudFont().getPixelWidth(item->m_prefix) + 20;
     }
     switch (item->getKind()) {
@@ -326,7 +326,7 @@ void MenuLayer::visitor(MenuItem* item, int x, int y, int i) {
 
 void MenuLayer::visitor(MenuActionable* item, int x, int y, int i) {
     if (item->m_picName.empty()) {
-        m_guiRenderer->writeText(x, y, item->m_altText, CR_DEFAULT, Font::getHudFont());
+        writeText(x, y, item->m_altText, CR_DEFAULT);
         return;
     }
     m_guiRenderer->drawTexture(x, y, item->m_picName, false, 0, VPT_STRETCH);
@@ -343,11 +343,11 @@ void MenuLayer::visitor(MenuTextInput* item, int x, int y, int i) {
         }
         m_guiRenderer->drawTexture(boxx, y + 7, "M_LSRGHT", false, CR_DEFAULT, VPT_STRETCH);
     }
-    m_guiRenderer->writeText(x, y, item->m_text, CR_DEFAULT, font);
+    writeText(x, y, item->m_text, CR_DEFAULT);
 
     if (item->m_selected) {
         int width = font.getStringWidth(item->m_text);
-        m_guiRenderer->writeText(x + width, y, "_", CR_DEFAULT, font);
+        writeText(x + width, y, "_", CR_DEFAULT);
     }
 }
 
@@ -367,7 +367,7 @@ void MenuLayer::visitor(MenuSlider* item, int x, int y, int) {
 
     for (int i = 0; i < NUM_TICKS; i++) bar += i < filled ? '#' : '-';
 
-    m_guiRenderer->writeText(x, y, "< " + bar + " >", CR_DEFAULT, font);
+    writeText(x, y, "< " + bar + " >", CR_DEFAULT);
 }
 
 void MenuLayer::visitor(MenuKeybind* item, int x, int y, int) {
@@ -392,16 +392,122 @@ void MenuLayer::visitor(MenuKeybind* item, int x, int y, int) {
         cr = m_whichSkull ? 10 : CR_DEFAULT;
     }
 
-    m_guiRenderer->writeText(x, y, text, cr, font);
+    writeText(x, y, text, cr);
 }
 
 void MenuLayer::visitor(MenuToggle* item, int x, int y, int) {
     auto& font = Font::getHudFont();
 
-    m_guiRenderer->writeText(
-        x, y, item->m_value ? item->m_trueText : item->m_falseText, item->m_value ? CR_DEFAULT : 10, font);
+    writeText(x, y, item->m_value ? item->m_trueText : item->m_falseText, item->m_value ? CR_DEFAULT : 10);
 }
 
 doom::Game* MenuLayer::getGame() {
     return m_gameSession.getGame();
+}
+
+void MenuLayer::drawTabs(const char** pages, int page, int m, int y) {
+    auto& font = Font::getHudFont();
+
+    int x = 0;
+    int w = 0;
+    int i = 0;
+    int start_i = 0;
+    int end_i = m - 1;
+    int s = (m / 2); // halfway point
+
+    int cr_tab = 0;
+    int cr_tab_highlight = 8;
+
+    
+    if (page > s) {
+        while (pages[page + i] != NULL) i++;
+
+        if (i <= s) {
+            start_i = page + i - m;
+            end_i = page + i;
+        } else {
+            start_i = page - s;
+            end_i = page + s;
+        }
+    }
+
+    
+    for (i = start_i; (i <= end_i && pages[i] != NULL); i++) {
+        w = font.getPixelWidth(pages[i]);
+        x += w + 6;
+    }
+    x = (320 - x) / 2;
+
+    
+    if (start_i > 0) drawString(x - font.getPixelWidth("<-") - 2, y, cr_tab, "<-");
+    if (pages[i] != NULL) drawString(320 - x + 2, y, cr_tab, "->");
+
+    
+    for (i = start_i; (i <= end_i && pages[i] != NULL); i++) {
+        drawString(x, y, i == page ? cr_tab_highlight : cr_tab, pages[i]);
+
+        w = font.getPixelWidth(pages[i]);
+        x += w + 6;
+    }
+}
+
+void MenuLayer::drawString(int cx, int cy, int color, std::string_view string) {
+    auto& font = Font::getHudFont();
+
+    int spacing = -1;
+
+    for (char c : string) {
+        c = toupper(c) - HU_FONTSTART;
+        if (c < 0 || c > HU_FONTSIZE) {
+            cx += font.m_spaceWidth;
+            continue;
+        }
+        int w = font.m_textures[c].m_patch->m_width;
+        if (cx + w > 320) break;
+
+        // V_DrawpatchTranslated() will draw the string in the
+        // desired color, colrngs[color]
+
+        // CPhipps - patch drawing updated
+        m_guiRenderer->drawTexture(cx, cy, font.m_textures[c], false, color, PatchTranslation(VPT_STRETCH | VPT_TRANS));
+        // The screen is cramped, so trim one unit from each
+        // character so they butt up against each other.
+        // cx += w + g_menu_font_spacing;
+        cx += w + spacing;
+    }
+}
+
+void MenuLayer::drawStringCentered(int cx, int cy, int color, std::string_view string) {
+    drawString(cx - Font::getHudFont().getPixelWidth(string) / 2, cy, color, string);
+}
+
+void MenuLayer::writeText(int x, int y, std::string_view string, int cm) {
+    auto& font = Font::getHudFont();
+
+    int cx = x;
+    int cy = y;
+
+    int flags = VPT_STRETCH;
+    if (cm != 0) flags |= VPT_TRANS;
+
+    for (char c : string) {
+        if (c == '\n') {
+            cx = x;
+            cy += 12;
+            continue;
+        }
+
+        c = toupper(c) - HU_FONTSTART;
+        if (c < 0 || c >= HU_FONTSIZE) {
+            cx += 4;
+            continue;
+        }
+
+        int w = font.m_textures[c].m_patch->m_width;
+        if (cx + w > 320) break;
+        // proff/nicolas 09/20/98 -- changed for hi-res
+        // CPhipps - patch drawing updated
+        m_guiRenderer->drawTexture(cx, cy, font.m_textures[c], false, cm, PatchTranslation(flags));
+        cx += w;
+    }
 }

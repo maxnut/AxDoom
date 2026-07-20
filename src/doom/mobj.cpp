@@ -4040,7 +4040,7 @@ void Mobj::bossDeath(Mobj& mo) {
             }
         }
     }
-    // G_ExitLevel(0); TODO
+    mo.m_game->exitLevel(0);
 }
 
 void Mobj::brainAwake(Mobj& actor) {
@@ -4086,7 +4086,7 @@ void Mobj::brainExplode(Mobj& mo) {
 }
 
 void Mobj::brainDie(Mobj& mo) {
-    // G_ExitLevel(0); TODO
+    mo.m_game->exitLevel(0);
 }
 
 void Mobj::brainSpit(Mobj& mo) {
