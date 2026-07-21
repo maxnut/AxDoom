@@ -4093,7 +4093,7 @@ void Mobj::brainSpit(Mobj& mo) {
     Game* game = mo.m_game;
     auto& targets = game->m_brainTargets;
     auto& brain = game->m_brain;
-    if (!targets.empty()) // killough 4/1/98: ignore if no targets
+    if (targets.empty()) // killough 4/1/98: ignore if no targets
         return;
 
     brain.easy ^= 1; // killough 3/26/98: use brain struct

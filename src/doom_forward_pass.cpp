@@ -34,7 +34,7 @@ DoomForwardPass::DoomForwardPass(
     createInstanceGroups(mobjs, game);
 
     m_addMobjSubscription = events::mobjAdded.subscribe([&](Mobj* mobj) {
-        if (mobj->isTeleportDestination())
+        if (mobj->isTeleportDestination() || mobj->type == MT_BOSSTARGET)
             return;
         else if (mobj->player) {
             if (m_game->getPlayerID(mobj->player) != -1) return;
@@ -44,7 +44,7 @@ DoomForwardPass::DoomForwardPass(
     });
 
     m_removeMobjSubscription = events::mobjRemoved.subscribe([&](Mobj* mobj) {
-        if (mobj->isTeleportDestination())
+        if (mobj->isTeleportDestination() || mobj->type == MT_BOSSTARGET)
             return;
         else if (mobj->player) {
             if (m_game->getPlayerID(mobj->player) != -1) return;
