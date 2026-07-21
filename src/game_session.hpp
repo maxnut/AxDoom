@@ -39,7 +39,6 @@ private:
     void updateAnimations();
 
 private:
-    wad::Map* m_map = nullptr;
     std::unique_ptr<DoomSceneRenderer> m_sceneRenderer = nullptr;
     std::unique_ptr<doom::Game> m_game = nullptr;
     std::optional<StatusBar> m_statusBar = std::nullopt;

@@ -1119,4 +1119,105 @@ bool MapInfoManager::legacyPrepareFinale(int& behavior) {
     return true;
 }
 
+void MapInfoManager::startFinale() {
+    if (doomStartFinale()) {
+        m_finaleOwner = finale_owner_doom;
+        return;
+    }
+
+    if (uStartFinale()) {
+        m_finaleOwner = finale_owner_u;
+        return;
+    }
+
+    m_finaleOwner = finale_owner_legacy;
+}
+
+bool MapInfoManager::doomStartFinale() {
+    if (!m_doomCurrentMap) return false;
+
+    const DoomMapInfoCluster* finale_cluster;
+    auto& f = m_game->m_finaleScreen;
+
+    if (m_doomNextCluster && m_doomNextCluster->enter_text) {
+        finale_cluster = m_doomNextCluster;
+        f.finaletext = finale_cluster->enter_text;
+    } else if (m_doomCurrentCluster && m_doomCurrentCluster->exit_text) {
+        finale_cluster = m_doomCurrentCluster;
+        f.finaletext = finale_cluster->exit_text;
+    } else {
+        f.finaletext = nullptr;
+        f.finalepatch = nullptr;
+        f.finaleflat = nullptr;
+
+        return true;
+    }
+
+    if (finale_cluster->flat)
+        f.finaleflat = finale_cluster->flat;
+    else
+        f.finaleflat = "FLOOR4_8";
+
+    if (finale_cluster->pic)
+        f.finalepatch = finale_cluster->pic;
+    else
+        f.finalepatch = NULL;
+
+    return true;
+}
+
+bool MapInfoManager::uStartFinale() {
+    if (!m_uCurrentMap) return false;
+    auto& f = m_game->m_finaleScreen;
+
+    // '-' means that any default intermission was cleared.
+    if (m_uCurrentMap->intertextsecret && m_game->m_secretExit && m_uCurrentMap->intertextsecret[0] != '-')
+        f.finaletext = m_uCurrentMap->intertextsecret;
+    else if (m_uCurrentMap->intertext && !m_game->m_secretExit && m_uCurrentMap->intertext[0] != '-')
+        f.finaletext = m_uCurrentMap->intertext;
+
+    // this is to avoid a crash on a missing text in the last map.
+    if (!f.finaletext) f.finaletext = "The End";
+
+    if (m_uCurrentMap->interbackdrop[0]) {
+        if (WadManager::get()->lumpExists(m_uCurrentMap->interbackdrop)) f.finalepatch = m_uCurrentMap->interbackdrop;
+    }
+
+    if (!f.finaleflat) f.finaleflat = "FLOOR4_8"; // use a single fallback for all maps.
+
+    return true;
+}
+
+bool MapInfoManager::finaleTicker() {
+    auto& f = m_game->m_finaleScreen;
+
+    if (m_finaleOwner == finale_owner_doom) {
+        if (!f.doomTicker()) m_finaleOwner = finale_owner_legacy;
+        return true;
+    }
+
+    if (m_finaleOwner == finale_owner_u) {
+        if (!f.uTicker()) m_finaleOwner = finale_owner_legacy;
+        return true;
+    }
+
+    return false;
+}
+
+bool MapInfoManager::finaleDrawer(GUIRenderer& renderer) {
+    auto& f = m_game->m_finaleScreen;
+
+    if (m_finaleOwner == finale_owner_doom) {
+        f.doomDrawer(renderer);
+        return true;
+    }
+
+    if (m_finaleOwner == finale_owner_u) {
+        f.uDrawer(renderer);
+        return true;
+    }
+
+    return false;
+}
+
 }

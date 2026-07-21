@@ -27,6 +27,12 @@ public:
     void tick();
     void draw(GUIRenderer& renderer);
 
+    bool doomTicker();
+    bool uTicker();
+
+    void doomDrawer(GUIRenderer& renderer);
+    void uDrawer(GUIRenderer& renderer);
+
 private:
     void castDeath();
     void castTick();

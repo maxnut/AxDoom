@@ -85,7 +85,7 @@ void GameSession::handleArgs(const Args& args) {
 
 void GameSession::reloadMap() {
     m_sceneRenderer = nullptr;
-    m_game->loadMap(*m_map, false);
+    m_game->loadMap(*WadManager::get()->getMap(m_game->m_map.m_episode, m_game->m_map.m_mapNum), false);
 }
 
 void GameSession::loadFromSave(const std::filesystem::path& path) {
@@ -93,7 +93,6 @@ void GameSession::loadFromSave(const std::filesystem::path& path) {
     m_sceneRenderer = nullptr;
     SaveDeserializer deserializer(m_game.get());
     deserializer.deserialize(path);
-    m_map = WadManager::get()->getMap(m_game->m_map.m_episode, m_game->m_map.m_mapNum);
     reloadMapInternal();
     m_loadMapSubscription = events::mapLoaded.subscribe([&]() { reloadMapInternal(); });
 }

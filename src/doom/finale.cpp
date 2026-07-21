@@ -5,6 +5,7 @@
 #include "doom/strings.hpp"
 #include "font.hpp"
 #include "stretch.hpp"
+#include "utils.hpp"
 #include "wad_manager.hpp"
 #include "doom/game.hpp"
 #include "gui_renderer.hpp"
@@ -211,9 +212,9 @@ void FinaleScreen::tick() {
         }
     }
 
-    // if (dsda_FTicker()) {
-    //     return;
-    // }
+    if (m_game->m_mapInfoManager.finaleTicker()) {
+        return;
+    }
 
     float speed = m_game->hasDemoCompatibility() ? TEXTSPEED : getTextSpeed();
     GameMode gamemode = WadManager::get()->getGameMode();
@@ -222,7 +223,7 @@ void FinaleScreen::tick() {
     if (!m_game->hasDemoCompatibility())
         checkForAccelerate(); // killough 3/28/98: check for acceleration
     else if (gamemode == commercial && finalecount > 50) // check for skipping
-        for (int i = 0; i < m_game->m_maxPlayers; i++)
+        for (size_t i = 0; i < m_game->m_maxPlayers; i++)
             if (m_game->m_playerInfo[i].m_player && m_game->m_playerInfo[i].m_player->cmd.buttons)
                 goto next_level; // go on to the next level
 
@@ -626,9 +627,9 @@ void FinaleScreen::textWrite(GUIRenderer& renderer) {
 }
 
 void FinaleScreen::draw(GUIRenderer& renderer) {
-    // if (dsda_FDrawer()) {
-    //     return;
-    // }
+    if (m_game->m_mapInfoManager.finaleDrawer(renderer)) {
+        return;
+    }
     if (finalestage == 2) {
         castDraw(renderer);
         return;
@@ -665,6 +666,136 @@ void FinaleScreen::draw(GUIRenderer& renderer) {
             renderer.clearBorder(); // e6y: wide-res
             renderer.drawTexture(0, 0, finalelump, true, CR_DEFAULT, VPT_STRETCH);
         }
+    }
+}
+
+bool FinaleScreen::doomTicker() {
+    bool next_level = false;
+    const int TEXTSPEED = 3;
+    const int TEXTWAIT = 250;
+    const int NEWTEXTWAIT = 1000;
+
+    if (!m_game->hasDemoCompatibility())
+        checkForAccelerate();
+    else {
+        for (size_t i = 0; i < m_game->m_maxPlayers; i++) {
+            if (m_game->m_playerInfo[i].m_player && m_game->m_playerInfo[i].m_player->cmd.buttons) {
+                next_level = true;
+            }
+        }
+    }
+
+    if (!next_level) {
+        // advance animation
+        finalecount++;
+
+        if (!finalestage) {
+            float speed = m_game->hasDemoCompatibility() ? TEXTSPEED : getTextSpeed();
+
+            if (!finaletext || finalecount > strlen(finaletext) * speed + (midstage ? NEWTEXTWAIT : TEXTWAIT) ||
+                (midstage && acceleratestage))
+                next_level = true;
+        }
+    }
+
+    auto& mi = m_game->m_mapInfoManager;
+
+    if (next_level) {
+        if (mi.m_doomEndData) {
+            if (mi.m_doomEndData->end == dmi_end_game_cast) {
+                startCast(mi.m_doomEndData->end_pic, mi.m_doomEndData->music, mi.m_doomEndData->loop_music);
+                return false; // let go of finale ownership
+            } else if (mi.m_doomEndData->end == dmi_end_game_scroll) {
+                startScroll(mi.m_doomEndData->end_pic,
+                            mi.m_doomEndData->end_pic_b,
+                            mi.m_doomEndData->music,
+                            mi.m_doomEndData->loop_music);
+                return true; // keep finale ownership (legacy has game assumptions)
+            } else {
+                startPostFinale();
+                return true; // keep finale ownership (legacy has game assumptions)
+            }
+        } else
+            m_game->m_gameAction = ga_worlddone; // next level, e.g. MAP07
+    }
+
+    return true; // keep finale ownership
+}
+
+bool FinaleScreen::uTicker() {
+    int next_level = false;
+    const int TEXTSPEED = 3;
+    const int TEXTWAIT = 250;
+    const int NEWTEXTWAIT = 1000;
+
+    if (!m_game->hasDemoCompatibility() || m_game->allowIncompatibility())
+        checkForAccelerate();
+    else {
+        for (size_t i = 0; i < m_game->m_maxPlayers; i++) {
+            if (m_game->m_playerInfo[i].m_player && m_game->m_playerInfo[i].m_player->cmd.buttons) {
+                next_level = true;
+            }
+        }
+    }
+
+    if (!next_level) {
+        // advance animation
+        finalecount++;
+
+        if (!finalestage) {
+            float speed = m_game->hasDemoCompatibility() ? TEXTSPEED : getTextSpeed();
+
+            if (finalecount > strlen(finaletext) * speed + (midstage ? NEWTEXTWAIT : TEXTWAIT) ||
+                (midstage && acceleratestage))
+                next_level = true;
+        }
+    }
+
+    auto& mi = m_game->m_mapInfoManager;
+
+    if (next_level) {
+        if (mi.m_uCurrentMap->endpic[0] && (std::string_view(mi.m_uCurrentMap->endpic) == "-")) {
+            if (!utils::icompare(mi.m_uCurrentMap->endpic, "$CAST")) {
+                startCast(NULL, NULL, true);
+                return false; // let go of finale ownership
+            } else {
+                finalecount = 0;
+                finalestage = 1;
+                if (!utils::icompare(mi.m_uCurrentMap->endpic, "$BUNNY"))
+                    startScroll(NULL, NULL, NULL, true);
+                else if (!utils::icompare(mi.m_uCurrentMap->endpic, "!"))
+                    return false; // let go of finale ownership
+            }
+        } else
+            m_game->m_gameAction = ga_worlddone; // next level, e.g. MAP07
+    }
+
+    return true; // keep finale ownership
+}
+
+void FinaleScreen::doomDrawer(GUIRenderer& renderer) {
+    auto& mi = m_game->m_mapInfoManager;
+    if (!finalestage || !mi.m_doomEndData)
+        textWrite(renderer);
+    else if (mi.m_doomEndData->end == dmi_end_game_scroll)
+        bunnyScroll(renderer);
+    else {
+        // e6y: wide-res
+        renderer.clearBorder();
+        renderer.drawTexture(0, 0, mi.m_doomEndData->end_pic, true, CR_DEFAULT, VPT_STRETCH);
+    }
+}
+
+void FinaleScreen::uDrawer(GUIRenderer& renderer) {
+    auto& mi = m_game->m_mapInfoManager;
+    if (!finalestage || !mi.m_uCurrentMap->endpic[0] || (strcmp(mi.m_uCurrentMap->endpic, "-") == 0))
+        textWrite(renderer);
+    else if (strcmp(mi.m_uCurrentMap->endpic, "$BUNNY") == 0)
+        bunnyScroll(renderer);
+    else {
+        // e6y: wide-res
+        renderer.clearBorder();
+        renderer.drawTexture(0, 0, mi.m_uCurrentMap->endpic, true, CR_DEFAULT, VPT_STRETCH);
     }
 }
 

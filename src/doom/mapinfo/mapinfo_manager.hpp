@@ -8,6 +8,8 @@ namespace wad {
 class Map;
 }
 
+class GUIRenderer;
+
 namespace doom {
 
 class Game;
@@ -43,6 +45,13 @@ constexpr int MI_SMOOTH_LIGHTING = 0x00040000ul;
 
 using MapInfoFlags = uint32_t;
 
+enum FinaleOwner {
+  finale_owner_legacy,
+  finale_owner_u,
+  finale_owner_hexen,
+  finale_owner_doom,
+};
+
 class MapInfoManager {
 public:
     MapInfoManager(Game* game)
@@ -59,6 +68,9 @@ public:
     void prepareFinished();
     void prepareEntering();
     int prepareFinale();
+    void startFinale();
+    bool finaleTicker();
+    bool finaleDrawer(GUIRenderer& renderer);
 
     int showNextLocBehaviour();
 
@@ -135,6 +147,9 @@ private:
     bool uPrepareFinale(int& behavior);
     bool legacyPrepareFinale(int& behavior);
 
+    bool doomStartFinale();
+    bool uStartFinale();
+
     wad::Map* doomNameToMap(std::string_view name);
     wad::Map* legacyNameToMap(std::string_view name);
 
@@ -157,7 +172,6 @@ public:
     int default_colormap = 0;
     MapInfoFlags flags = 0;
 
-private:
     DoomMapInfo m_doomMapInfo;
     DoomMapInfoMap* m_doomCurrentMap = nullptr;
     DoomMapInfoCluster* m_doomCurrentCluster = nullptr;
@@ -166,6 +180,7 @@ private:
     DoomMapInfoMap* m_doomLastMap = nullptr;
     DoomMapInfoCluster* m_doomLastCluster = nullptr;
     const DoomMapInfoMapNext* m_doomEndData = nullptr;
+    FinaleOwner m_finaleOwner = finale_owner_legacy;
 
     std::vector<MapEntry> m_uMaps;
     MapEntry* m_uCurrentMap = nullptr;
