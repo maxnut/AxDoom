@@ -1,5 +1,7 @@
 #pragma once
 
+namespace doom {
+
 //
 // Event handling.
 //
@@ -46,7 +48,7 @@ enum GameAction {
 //
 // Button/action code definitions.
 //
-typedef enum {
+enum ButtonCode {
     BT_ATTACK = 1, // Press "Fire".
     BT_USE = 2, // Use button, to open doors, activate switches.
 
@@ -64,4 +66,6 @@ typedef enum {
     BT_SPECIALMASK = 3,
     BT_PAUSE = 1, // Pause the game.
     BT_JOIN = 64, // Demo joined.
-} buttoncode_t;
+};
+
+}

@@ -14,7 +14,7 @@ public:
     void setVolume(float volume) override;
     void pause() override;
     void resume() override;
-    bool registerSong(const void* data, unsigned length) override;
+    bool registerSong(std::span<char> data) override;
     void unregisterSong() override;
     void play(bool looping) override;
     void stop() override;

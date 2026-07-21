@@ -11,7 +11,7 @@ using namespace doom;
 
 GameSession::GameSession(const Args& args) {
     m_game = std::make_unique<DoomGame>();
-    m_game->m_loadMapCallback = [&]() { reloadMapInternal(); };
+    m_loadMapSubscription = events::mapLoaded.subscribe([&]() { reloadMapInternal(); });
 
     Renderer* r = App::get()->getRenderer();
     auto fbi = r->getFramebuffer()->getFramebufferInfo();
@@ -25,10 +25,8 @@ GameSession::GameSession(const Args& args) {
     m_doomCamera.setFOV(90.f);
     m_doomCamera.resize(App::get()->getWindow()->getResolution());
 
-    m_musicManager.emplace(std::span<MusicInfo>(m_game->m_music));
     m_statusBar.emplace(m_guiRenderer, m_game.get());
     handleArgs(args);
-    setupCheatOverrides();
 }
 
 void GameSession::handleArgs(const Args& args) {
@@ -42,16 +40,16 @@ void GameSession::handleArgs(const Args& args) {
         m_game->m_demoManager.loadDemo(args.demo.value());
         m_game->m_demoPlayback = true;
         m_game->setGameSkill(m_game->m_demoManager.m_skill);
-        loadMap(m_game->m_demoManager.m_episode, m_game->m_demoManager.m_map, true);
+        m_game->loadMap(m_game->m_demoManager.m_episode, m_game->m_demoManager.m_map, true);
         return;
     } else if (args.demoRecord) {
-        if (!args.skill) throw std::runtime_error("Missing --skill arg!");
-        if (!args.warpEpisode) throw std::runtime_error("Missing --episode arg!");
-        if (!args.warpMap) throw std::runtime_error("Missing --warp arg!");
-        if (!args.complevel) throw std::runtime_error("Missing --complevel arg!");
+        if (!args.skill) throw std::runtime_error("Missing -skill arg!");
+        if (!args.warpEpisode) throw std::runtime_error("Missing -episode arg!");
+        if (!args.warpMap) throw std::runtime_error("Missing -warp arg!");
+        if (!args.complevel) throw std::runtime_error("Missing -complevel arg!");
 
         m_game->m_demoRecording = true;
-        loadMap(args.warpEpisode.value(), args.warpEpisode.value(), true);
+        m_game->loadMap(args.warpEpisode.value(), args.warpEpisode.value(), true);
         m_game->m_demoManager.beginRecording();
         return;
     } else {
@@ -61,18 +59,18 @@ void GameSession::handleArgs(const Args& args) {
         case registered:
         case retail: {
             if (args.warpEpisode && args.warpMap) {
-                loadMap(args.warpEpisode.value(), args.warpMap.value(), true);
+                m_game->loadMap(args.warpEpisode.value(), args.warpMap.value(), true);
                 return;
             }
-            m_musicManager->playSong(MusicEnum::mus_intro);
+            m_game->playSong(MusicEnum::mus_intro);
             break;
         }
         case commercial: {
             if (args.warpMap) {
-                loadMap(1, args.warpMap.value(), true);
+                m_game->loadMap(1, args.warpMap.value(), true);
                 return;
             }
-            m_musicManager->playSong(MusicEnum::mus_dm2ttl);
+            m_game->playSong(MusicEnum::mus_dm2ttl);
             break;
         }
         case indetermined:
@@ -85,40 +83,19 @@ void GameSession::handleArgs(const Args& args) {
     m_game->m_nomonsters = args.noMonsters;
 }
 
-void GameSession::loadMap(int episode, int map, bool newGame) {
-    loadMap(WadManager::get()->getMap(episode, map), newGame);
-}
-
-void GameSession::loadMap(wad::Map* map, bool newGame) {
-    if (!map) {
-        throw std::runtime_error("Cannot find map");
-    }
-    if (!map->isLoaded()) WadManager::get()->loadMap(*map);
-    if (newGame) m_game->m_rng.clear();
-    bool same = m_map == map;
-    m_map = map;
-    reloadMap();
-    if (!same) m_musicManager->playSong(m_map->getEpisode(), m_map->getMapNumber());
-}
-
 void GameSession::reloadMap() {
-    m_game->m_addMobjCallback = nullptr;
-    m_game->m_removeMobjCallback = nullptr;
-    m_game->loadMap(*m_map);
+    m_sceneRenderer = nullptr;
+    m_game->loadMap(*m_map, false);
 }
 
 void GameSession::loadFromSave(const std::filesystem::path& path) {
-    auto saved = m_game->m_loadMapCallback;
-    m_game->m_addMobjCallback = nullptr;
-    m_game->m_removeMobjCallback = nullptr;
-    m_game->m_loadMapCallback = nullptr;
+    m_loadMapSubscription.unsubscribe();
+    m_sceneRenderer = nullptr;
     SaveDeserializer deserializer(m_game.get());
     deserializer.deserialize(path);
-    wad::Map* prev = m_map;
     m_map = WadManager::get()->getMap(m_game->m_map.m_episode, m_game->m_map.m_mapNum);
     reloadMapInternal();
-    m_game->m_loadMapCallback = saved;
-    if (prev != m_map) m_musicManager->playSong(m_map->getEpisode(), m_map->getMapNumber());
+    m_loadMapSubscription = events::mapLoaded.subscribe([&]() { reloadMapInternal(); });
 }
 
 void GameSession::reloadMapInternal() {
@@ -204,23 +181,23 @@ void GameSession::update() {
     double dt = std::min(App::get()->getDeltaTime(), 0.25);
     m_doomAccumulator += dt;
 
+    auto tickGame = [&]() {
+        if (m_pauseReasons != 0) {
+            m_game->m_input.update();
+        } else {
+            m_game->tick();
+        }
+    };
+
     while (m_doomAccumulator >= DOOM_DT) {
         switch (m_game->m_gameState) {
         case GS_LEVEL:
             m_statusBar->update();
-            if (m_pauseReasons != 0)
-                m_game->m_input.update();
-            else
-                m_game->tick();
+            updateAnimations();
+            tickGame();
             break;
         case GS_INTERMISSION:
-            if (m_game->m_intermissionScreen.bcnt == 1) {
-                m_musicManager->playSong(WadManager::get()->getGameMode() == commercial ? mus_dm2int : mus_inter);
-            }
-            if (m_pauseReasons != 0)
-                m_game->m_input.update();
-            else
-                m_game->tick();
+            tickGame();
             break;
         default:
             break;
@@ -243,11 +220,11 @@ void GameSession::update() {
 
     if (input.isKeyPressed(Key::Page_down)) {
         if (wad::Map* map = m_game->m_mapInfoManager.nextMap()) {
-            loadMap(map, false);
+            m_game->loadMap(*map, false);
         }
     } else if (input.isKeyPressed(Key::Page_up)) {
         if (wad::Map* map = m_game->m_mapInfoManager.prevMap()) {
-            loadMap(map, false);
+            m_game->loadMap(*map, false);
         }
     }
 
@@ -282,11 +259,11 @@ void GameSession::update() {
         }
         reloadMap();
     } else if (input.isKeyPressed(Key::Equal)) {
-        int cur = Settings::get("display.blocks", 10);
-        if (cur < 11) Settings::set("display.blocks", cur + 1);
+        int cur = settings::get("display.blocks", 10);
+        if (cur < 11) settings::set("display.blocks", cur + 1);
     } else if (input.isKeyPressed(Key::Minus)) {
-        int cur = Settings::get("display.blocks", 10);
-        if (cur > 10) Settings::set("display.blocks", cur - 1);
+        int cur = settings::get("display.blocks", 10);
+        if (cur > 10) settings::set("display.blocks", cur - 1);
     }
 }
 
@@ -364,34 +341,18 @@ void GameSession::updateSidedefData() {
     }
 }
 
-void GameSession::setupCheatOverrides() {
-    //idmus
-    m_game->m_cheatsManager.m_cheats[0].func = [&](Game* game, std::vector<int> args) {
-        if (!isdigit(args[0]) || !isdigit(args[1])) return;
-        int epsd, map;
-
-        if (WadManager::get()->getGameMode() == commercial) {
-            epsd = 1; //jff was 0, but espd is 1-based
-            map = (args[0] - '0') * 10 + args[1] - '0';
-        } else {
-            epsd = args[0] - '0';
-            map = args[1] - '0';
+void GameSession::updateAnimations() {
+    for (auto& anim : WadManager::get()->getAnimationList()) {
+        for (size_t i = 0; i < anim.m_frames.size(); i++) {
+            int pic = ((m_game->m_playManager.m_levelTime / anim.m_speed + i) % anim.m_frames.size());
+            if (pic == anim.m_previousFrames[i]) continue;
+            anim.m_previousFrames[i] = pic;
+            const LumpTexture& tex = anim.m_frames[i];
+            const LumpTexture& newTex = anim.m_frames[pic];
+            nvrhi::BindingSetItem item =
+                nvrhi::BindingSetItem::Texture_SRV(tex.m_textureTableIndex, newTex.m_texture->getHandle());
+            App::get()->getDeviceManager()->getDevice()->writeDescriptorTable(WadManager::get()->getTextureTable(),
+                                                                              item);
         }
-        m_musicManager->playSong(epsd, map);
-    };
-
-    //idclev
-    m_game->m_cheatsManager.m_cheats[16].func = [&](Game* game, std::vector<int> args) {
-        if (!isdigit(args[0]) || !isdigit(args[1])) return;
-        int epsd, map;
-
-        if (WadManager::get()->getGameMode() == commercial) {
-            epsd = 1; //jff was 0, but espd is 1-based
-            map = (args[0] - '0') * 10 + args[1] - '0';
-        } else {
-            epsd = args[0] - '0';
-            map = args[1] - '0';
-        }
-        loadMap(epsd, map, false);
-    };
+    }
 }

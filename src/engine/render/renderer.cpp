@@ -80,7 +80,7 @@ void Renderer::resizeInternal(glm::vec2 res) {
     {
         unsigned int new_multiplier = m_ratioMultiplier;
         unsigned int new_scale = m_ratioScale;
-        int render_aspect = Settings::get("display.aspect", 0);
+        int render_aspect = settings::get("display.aspect", 0);
 
         // Hardcoded to match render_aspects_list
         switch (render_aspect) {
@@ -145,7 +145,7 @@ void Renderer::resizeInternal(glm::vec2 res) {
     m_imgui.backbufferResizing();
 
     auto changeViewHeight = [&, res]() {
-        int blocks = Settings::get<int>("display.blocks", 10);
+        int blocks = settings::get<int>("display.blocks", 10);
         if (blocks == 11) {
             m_viewHeight = res.y;
         } else {
@@ -153,6 +153,6 @@ void Renderer::resizeInternal(glm::vec2 res) {
         }
     };
     changeViewHeight();
-    Settings::addCallback("display.blocks", changeViewHeight);
+    settings::addCallback("display.blocks", changeViewHeight);
     m_viewWidth = res.x;
 }

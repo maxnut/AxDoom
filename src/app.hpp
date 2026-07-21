@@ -6,6 +6,7 @@
 #include "engine/core/asset_manager.hpp"
 #include "engine/core/window.hpp"
 #include "engine/core/layer.hpp"
+#include "music/music_manager.hpp"
 
 #include <chrono>
 
@@ -31,6 +32,7 @@ public:
     Renderer* getRenderer() { return m_renderer.get(); }
     AssetManager* getAssetManager() { return m_assetManager.get(); }
     Audio& getAudio() { return m_audio; }
+    MusicManager& getMusicManager() { return m_musicManager; }
     double getDeltaTime() const { return m_deltaTime; }
     GraphicsAPI getGraphicsAPI() const { return m_api; }
     void setTargetFPS(int fps);
@@ -55,6 +57,7 @@ protected:
     std::vector<std::unique_ptr<Layer>> m_pendingLayers;
     std::vector<Layer*> m_pendingRemoveLayers;
     Audio m_audio;
+    MusicManager m_musicManager;
 
     std::chrono::steady_clock::time_point m_lastFrameTime{};
     double m_deltaTime = 0.0f;

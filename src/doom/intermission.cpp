@@ -270,19 +270,19 @@ void IntermissionScreen::tick() {
     // counter for general background animation
     bcnt++;
 
-    // if (bcnt == 1) {
-    // int mnum;
-    // int muslump;
+    if (bcnt == 1) {
+        // int mnum;
+        // int muslump;
 
-    // dsda_IntermissionMusic(&mnum, &muslump);
+        // dsda_IntermissionMusic(&mnum, &muslump);
 
-    // if (muslump >= 0) {
-    //     S_ChangeMusInfoMusic(muslump, true);
-    // } else {
-    //     S_ChangeMusic(mnum, true);
-    // }
-    // musicManager.playSong(gamemode == commercial ? mus_dm2int : mus_inter);
-    // }
+        // if (muslump >= 0) {
+        //     S_ChangeMusInfoMusic(muslump, true);
+        // } else {
+        //     S_ChangeMusic(mnum, true);
+        // }
+        m_game->playSong(gamemode == commercial ? mus_dm2int : mus_inter);
+    }
 
     checkForAccelerate();
 

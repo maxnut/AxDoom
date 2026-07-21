@@ -627,7 +627,7 @@ void TicCmdBuilder::responder() {
 
 bool TicCmdBuilder::isKeybindPressed(Keybind key) {
     auto& input = m_game->m_input;
-    auto variant = Settings::getKeyFor(key);
+    auto variant = settings::getKeyFor(key);
     if (std::holds_alternative<Key>(variant)) {
         return input.isKeyPressed(std::get<Key>(variant));
     }
@@ -639,7 +639,7 @@ bool TicCmdBuilder::isKeybindPressed(Keybind key) {
 
 bool TicCmdBuilder::isKeybindReleased(Keybind key) {
     auto& input = m_game->m_input;
-    auto variant = Settings::getKeyFor(key);
+    auto variant = settings::getKeyFor(key);
     if (std::holds_alternative<Key>(variant)) {
         return input.isKeyReleased(std::get<Key>(variant));
     }
@@ -651,7 +651,7 @@ bool TicCmdBuilder::isKeybindReleased(Keybind key) {
 
 bool TicCmdBuilder::isKeybindHeld(Keybind key) {
     auto& input = m_game->m_input;
-    auto variant = Settings::getKeyFor(key);
+    auto variant = settings::getKeyFor(key);
     if (std::holds_alternative<Key>(variant)) {
         return input.isKeyHeld(std::get<Key>(variant));
     }

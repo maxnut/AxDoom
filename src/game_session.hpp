@@ -1,9 +1,9 @@
 #pragma once
 
 #include "args.hpp"
-#include "music/music_manager.hpp"
 #include "doom_camera.hpp"
 #include "doom_scene_renderer.hpp"
+#include "events.hpp"
 #include "status_bar.hpp"
 #include "doom/game.hpp"
 
@@ -28,22 +28,20 @@ public:
     void unpause(PauseReason reason) { m_pauseReasons &= ~(uint8_t)reason; }
 
     doom::Game* getGame() { return m_game.get(); }
-    MusicManager& getMusicManager() { return m_musicManager.value(); }
 
 private:
     void reloadMapInternal();
     void handleArgs(const Args& args);
-    void setupCheatOverrides();
 
     void updateWallHeigts();
     void updateSectorData();
     void updateSidedefData();
+    void updateAnimations();
 
 private:
     wad::Map* m_map = nullptr;
     std::unique_ptr<DoomSceneRenderer> m_sceneRenderer = nullptr;
     std::unique_ptr<doom::Game> m_game = nullptr;
-    std::optional<MusicManager> m_musicManager = std::nullopt;
     std::optional<StatusBar> m_statusBar = std::nullopt;
     GUIRenderer m_guiRenderer;
     DoomCamera m_doomCamera;
@@ -57,4 +55,5 @@ private:
     double m_doomAccumulator = 0.0f;
     uint8_t m_pauseReasons = 0;
     LumpTexture m_bgTexture;
+    Subscription m_loadMapSubscription;
 };

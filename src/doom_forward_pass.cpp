@@ -5,6 +5,7 @@
 #include "app.hpp"
 #include "engine/core/device_manager.hpp"
 #include "engine/render/mesh.hpp"
+#include "events.hpp"
 #include "instance_group.hpp"
 #include "shaders.hpp"
 #include "doom/game.hpp"
@@ -32,23 +33,21 @@ DoomForwardPass::DoomForwardPass(
     createPipelines();
     createInstanceGroups(mobjs, game);
 
-    game->m_addMobjCallback = [&](Mobj* mobj) {
+    m_addMobjSubscription = events::mobjAdded.subscribe([&](Mobj* mobj) {
         if (mobj->isTeleportDestination())
             return;
         else if (mobj->player) {
-            if (m_game->getPlayerID(mobj->player) != -1)
-                return;
+            if (m_game->getPlayerID(mobj->player) != -1) return;
         }
         m_groups.back().m_mobjs.push_back({mobj});
         m_groups.back().m_instances.emplace_back();
-    };
+    });
 
-    game->m_removeMobjCallback = [&](Mobj* mobj) {
+    m_removeMobjSubscription = events::mobjRemoved.subscribe([&](Mobj* mobj) {
         if (mobj->isTeleportDestination())
             return;
         else if (mobj->player) {
-            if (m_game->getPlayerID(mobj->player) != -1)
-                return;
+            if (m_game->getPlayerID(mobj->player) != -1) return;
         }
         for (auto rit = m_groups.rbegin(); rit != m_groups.rend(); rit++) {
             auto& group = *rit;
@@ -62,7 +61,12 @@ DoomForwardPass::DoomForwardPass(
                 break;
             }
         }
-    };
+    });
+}
+
+DoomForwardPass::~DoomForwardPass() {
+    m_addMobjSubscription.unsubscribe();
+    m_removeMobjSubscription.unsubscribe();
 }
 
 void DoomForwardPass::resize(glm::vec2 res) {
@@ -142,8 +146,7 @@ void DoomForwardPass::draw(const DoomRenderContext& ctx) {
 void DoomForwardPass::drawPsprites(nvrhi::ICommandList* cmd, bool paused) {
     Player* player = m_game->m_playerInfo[m_game->m_displayPlayer].m_player;
 
-    if (!player)
-        return;
+    if (!player) return;
 
     Game* game = player->getGame();
 
@@ -199,8 +202,7 @@ void DoomForwardPass::drawPsprites(nvrhi::ICommandList* cmd, bool paused) {
     float pspriteYScaleF = (float)cHeight / 200.0f;
 
     for (auto& psp : player->psprites) {
-        if (!psp.state)
-            continue;
+        if (!psp.state) continue;
         Spritenum num = psp.state->m_sprite;
 
         // SpriteDef& def = game->m_spriteDefs[num];
@@ -217,8 +219,7 @@ void DoomForwardPass::drawPsprites(nvrhi::ICommandList* cmd, bool paused) {
         tx -= entry.m_patch->m_leftOffset << FRACBITS;
 
         int x1 = (centerXFrac + Fixed::mul(tx, pspritexscale)) >> FRACBITS;
-        if (x1 > r->getViewWidth())
-            continue;
+        if (x1 > r->getViewWidth()) continue;
         x1 = x1 < 0 ? 0 : x1;
         Fixed textureMid = (100 << FRACBITS) - (pspSy - (entry.m_patch->m_topOffset << FRACBITS));
 
@@ -242,8 +243,7 @@ void DoomForwardPass::drawPsprites(nvrhi::ICommandList* cmd, bool paused) {
                     m_pspInterpolate.lump = idx;
                 }
             }
-        }
-        else if(paused) {
+        } else if (paused) {
             m_pspInterpolate.x1 = x1;
             m_pspInterpolate.texturemid = textureMid;
             m_pspInterpolate.x1_prev = x1;

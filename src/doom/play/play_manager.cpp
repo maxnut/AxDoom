@@ -14,6 +14,7 @@
 #include "doom/play/thinker.hpp"
 #include "doom/specials.hpp"
 #include "doom/type.hpp"
+#include "events.hpp"
 #include "wad_manager.hpp"
 
 namespace doom {
@@ -226,7 +227,7 @@ void PlayManager::spawnMobj(std::shared_ptr<Mobj> mobj, Fixed x, Fixed y, Fixed 
 
     if (type != m_game->m_mtPlayer) {
         // we do this in spawn player function otherwise
-        if (m_game->m_addMobjCallback) m_game->m_addMobjCallback(mobj.get());
+        events::mobjAdded(mobj.get());
     }
     m_game->m_mobjList.push_back(mobj);
 }
@@ -482,7 +483,7 @@ void PlayManager::spawnPlayer(const Thing& mthing, int player) {
         pptr->ravenkeys = 0;
     }
 
-    if (m_game->m_addMobjCallback) m_game->m_addMobjCallback(pptr.get());
+    events::mobjAdded(pptr.get());
 
     // R_SmoothPlaying_Reset(p); // e6y
 }
@@ -508,7 +509,7 @@ void PlayManager::removeMobj(std::shared_ptr<Mobj> mobj) {
 
         // S_StopSound(mobj);
         removeThinker(mobj);
-        if (m_game->m_removeMobjCallback) m_game->m_removeMobjCallback(mobj.get());
+        events::mobjRemoved(mobj.get());
         std::erase(m_game->m_mobjList, mobj);
         return;
     }
@@ -567,7 +568,7 @@ void PlayManager::removeMobj(std::shared_ptr<Mobj> mobj) {
     }
 
     removeThinker(mobj);
-    if (m_game->m_removeMobjCallback) m_game->m_removeMobjCallback(mobj.get());
+    events::mobjRemoved(mobj.get());
     std::erase(m_game->m_mobjList, mobj);
 }
 

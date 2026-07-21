@@ -46,12 +46,7 @@ void SaveDeserializer::deserializeContext() {
     m_game->m_boomBaseTic = m_game->m_gameTic - boomLogicTic;
     m_game->m_trueBaseTic = m_game->m_gameTic - trueLogicTic;
 
-    auto map = WadManager::get()->getMap(episode, mapNum);
-    if (!map) {
-        throw std::runtime_error("Cannot find map");
-    }
-    if (!map->isLoaded()) WadManager::get()->loadMap(*map);
-    m_game->loadMap(*map);
+    m_game->loadMap(episode, mapNum, false);
 }
 
 void SaveDeserializer::deserializePlayerInfo() {

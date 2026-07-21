@@ -2,6 +2,7 @@
 
 #include "doom_vertex.hpp"
 #include "engine/world/camera.hpp"
+#include "events.hpp"
 #include "instance_group.hpp"
 
 struct PspInterpolate {
@@ -22,6 +23,7 @@ struct DoomRenderContext {
 class DoomForwardPass {
 public:
     DoomForwardPass(const std::vector<doom::Mobj*>& mobjs, doom::Game* game, Buffer sceneConstants, Buffer sectorBuffer, Buffer sidedefBuffer);
+    ~DoomForwardPass();
 
     void draw(const DoomRenderContext& ctx);
     void resize(glm::vec2 resolution);
@@ -56,4 +58,7 @@ private:
     bool m_realFrame = false;
     int m_savedGametic = -1;
     PspInterpolate m_pspInterpolate;
+
+    Subscription m_addMobjSubscription;
+    Subscription m_removeMobjSubscription;
 };

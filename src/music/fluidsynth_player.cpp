@@ -253,12 +253,12 @@ void FluidSynthPlayer::shutdown() {
     }
 }
 
-bool FluidSynthPlayer::registerSong(const void* data, unsigned len) {
+bool FluidSynthPlayer::registerSong(std::span<char> data) {
     midimem_t mf;
 
-    mf.len = len;
+    mf.len = data.size();
     mf.pos = 0;
-    mf.data = (const byte*)data;
+    mf.data = (const byte*)data.data();
 
     midifile = MIDI_LoadFile(&mf);
 

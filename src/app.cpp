@@ -1,5 +1,6 @@
 #include "app.hpp"
 #include "engine/core/window.hpp"
+#include "events.hpp"
 #include "settings.hpp"
 #include "platform/vulkan/vk_app.hpp"
 #include "utils.hpp"
@@ -14,6 +15,10 @@ App::App() {
     spdlog::set_pattern("[%^%l%$] %v");
     spdlog::set_level(spdlog::level::trace);
     glfwInit();
+
+    events::playSound.subscribe([&](const Sound& s, float v, float pi, float p){
+        m_audio.playSound(s, v, pi, p);
+    });
 }
 
 void App::setup(GraphicsAPI api) {
@@ -97,8 +102,8 @@ void App::update() {
     auto& input = getInput();
 
     if ((input.isKeyHeld(Key::Left_alt) && input.isKeyPressed(Key::Enter)) || input.isKeyPressed(Key::F11)) {
-        bool fullscreen = Settings::get<bool>("display.fullscreen", false);
-        Settings::set("display.fullscreen", !fullscreen);
+        bool fullscreen = settings::get<bool>("display.fullscreen", false);
+        settings::set("display.fullscreen", !fullscreen);
     }
 
     for (auto& layer : m_currentLayers) layer->update();

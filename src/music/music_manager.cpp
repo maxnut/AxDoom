@@ -1,9 +1,10 @@
 #include "music_manager.hpp"
+#include "cast.hpp"
+#include "events.hpp"
 #include "settings.hpp"
 #include "fluidsynth_player.hpp"
 #include "memio.h"
 #include "mus2mid.h"
-#include "wad_manager.hpp"
 
 #include <cstring>
 
@@ -14,8 +15,7 @@ void MusicManager::dataCallback(ma_device* pDevice, void* pOutput, const void* p
     manager->render(pOutput, frameCount);
 }
 
-MusicManager::MusicManager(std::span<MusicInfo> musicInfo)
-    : m_musicInfo(musicInfo) {
+MusicManager::MusicManager() {
     m_musicPlayers.push_back(std::make_unique<FluidSynthPlayer>());
     m_currentPlayer = m_musicPlayers[0].get();
     m_currentPlayer->init(44100);
@@ -31,73 +31,33 @@ MusicManager::MusicManager(std::span<MusicInfo> musicInfo)
 
     ma_device_start(&m_maDevice);
 
-    Settings::addCallback("music.volume", [&]() {
+    settings::addCallback("music.volume", [&]() {
         m_mutex.lock();
-        m_currentPlayer->setVolume(Settings::get<float>("music.volume", 8.f));
+        m_currentPlayer->setVolume(settings::get<float>("music.volume", 8.f));
         m_mutex.unlock();
     });
+
+    events::playSong.subscribe([&](std::span<char> data, bool looping) {
+        registerSong(data);
+        playSong(looping);
+    });
+    events::stopSong.subscribe([&]() { stopSong(); });
+    events::pauseSong.subscribe([&]() { pauseSong(); });
+    events::resumeSong.subscribe([&]() { resumeSong(); });
 }
 
 MusicManager::~MusicManager() {
-    ma_device_uninit(&m_maDevice);
-
     if (m_currentPlayer) {
         m_currentPlayer->stop();
         m_currentPlayer->unregisterSong();
     }
-}
 
-static inline int wrap(int i, int w) {
-    while (i < 0) i += w;
-
-    return i % w;
-}
-
-MusicEnum MusicManager::mapMusic(int episode, int map, bool heretic) {
-    MusicEnum ret = mus_None;
-
-    if (WadManager::get()->getGameMode() == commercial)
-        ret = (MusicEnum)(mus_runnin + wrap(map - 1, DOOM_MUSINFO - mus_runnin));
-    else {
-        static const int spmus[] = {
-            mus_e3m4, mus_e3m2, mus_e3m3, mus_e1m5, mus_e2m7, mus_e2m4, mus_e2m6, mus_e2m5, mus_e1m9};
-
-        if (heretic)
-            ret =
-                (MusicEnum)(heretic_mus_e1m1 + wrap((episode - 1) * 9 + map - 1, HERETIC_NUMMUSIC - heretic_mus_e1m1));
-        else if (episode < 4)
-            ret = (MusicEnum)(mus_e1m1 + wrap((episode - 1) * 9 + map - 1, mus_runnin - mus_e1m1));
-        else
-            ret = (MusicEnum)(spmus[wrap(map - 1, 9)]);
-    }
-    return ret;
-}
-
-void MusicManager::playSong(int episode, int map, bool looping, bool heretic) {
-    playSong(mapMusic(episode, map, heretic), looping);
-}
-
-void MusicManager::playSong(MusicEnum song, bool looping) {
-    stopSong();
-
-    if (song == mus_None || song == m_playing) return;
-
-    m_playing = song;
-
-    auto& info = m_musicInfo[song];
-    std::string name = "D_" + std::string(info.name);
-    std::string nameUpper = name;
-    std::transform(name.begin(), name.end(), nameUpper.begin(), ::toupper);
-    info.data = WadManager::get()->getLumpData(nameUpper);
-    if (info.data.empty()) return;
-
-    registerSong(info.data.data(), info.data.size());
-    playSong(true);
+    ma_device_uninit(&m_maDevice);
 }
 
 void MusicManager::playSong(bool looping) {
     m_mutex.lock();
-    m_currentPlayer->setVolume(Settings::get<float>("music.volume", 8.f));
+    m_currentPlayer->setVolume(settings::get<float>("music.volume", 8.f));
     m_currentPlayer->play(looping);
     m_mutex.unlock();
 }
@@ -118,17 +78,6 @@ void MusicManager::stopSong() {
     m_mutex.lock();
     m_currentPlayer->stop();
     m_mutex.unlock();
-    m_playing = doom::mus_None;
-}
-
-void MusicManager::stopSongIfPlaying(int episode, int map, bool heretic) {
-    stopSongIfPlaying(mapMusic(episode, map, heretic));
-}
-
-void MusicManager::stopSongIfPlaying(MusicEnum music) {
-    if (m_playing == music) {
-        stopSong();
-    }
 }
 
 void MusicManager::unregisterSong() {
@@ -141,11 +90,11 @@ void MusicManager::unregisterSong() {
     m_mutex.unlock();
 }
 
-void MusicManager::registerSong(const void* data, size_t len) {
-    registerSongEx(data, len, true);
+void MusicManager::registerSong(std::span<char> data) {
+    registerSongEx(data, true);
 }
 
-void MusicManager::registerSongEx(const void* data, size_t len, bool trymus2mid) {
+void MusicManager::registerSongEx(std::span<char> data, bool trymus2mid) {
     int i, j;
 
     MEMFILE* instream;
@@ -161,7 +110,7 @@ void MusicManager::registerSongEx(const void* data, size_t len, bool trymus2mid)
     // http://www.doomworld.com/idgames/index.php?id=8808
     // Ability to use mp3 and ogg as inwad lump
 
-    if (len > 4 && std::memcmp(data, "MUS", 3) != 0) {
+    if (data.size() > 4 && std::memcmp(data.data(), "MUS", 3) != 0) {
         // The header has no MUS signature
         // Let's try to load this song directly
 
@@ -174,7 +123,7 @@ void MusicManager::registerSongEx(const void* data, size_t len, bool trymus2mid)
                 if (std::strcmp(m_musicPlayers[i]->getName(), music_player_order[j]) == 0) {
                     found = 1;
                     // if (music_player_was_init[i]) {
-                    if (m_musicPlayers[i]->registerSong(data, len)) {
+                    if (m_musicPlayers[i]->registerSong(data)) {
                         m_mutex.lock();
                         m_currentPlayer = m_musicPlayers[i].get();
                         m_mutex.unlock();
@@ -197,8 +146,8 @@ void MusicManager::registerSongEx(const void* data, size_t len, bool trymus2mid)
     }
 
     // load failed? try mus2mid
-    if (len > 4 && trymus2mid) {
-        instream = mem_fopen_read(data, len);
+    if (data.size() > 4 && trymus2mid) {
+        instream = mem_fopen_read(data.data(), data.size());
         outstream = mem_fopen_write();
 
         // e6y: from chocolate-doom
@@ -206,13 +155,13 @@ void MusicManager::registerSongEx(const void* data, size_t len, bool trymus2mid)
         // This plays back a lot of music closer to Vanilla Doom - eg. tnt.wad map02
         result = mus2mid(instream, outstream);
         if (result != 0) {
-            size_t muslen = len;
-            const unsigned char* musptr = (const unsigned char*)data;
+            size_t muslen = data.size();
+            const unsigned char* musptr = (const unsigned char*)data.data();
 
             // haleyjd 04/04/10: scan forward for a MUS header. Evidently DMX was
             // capable of doing this, and would skip over any intervening data. That,
             // or DMX doesn't use the MUS header at all somehow.
-            while (musptr < (const unsigned char*)data + len - sizeof(musheader)) {
+            while (musptr < (const unsigned char*)data.data() + data.size() - sizeof(musheader)) {
                 // if we found a likely header start, reset the mus pointer to that location,
                 // otherwise just leave it alone and pray.
                 if (!strncmp((const char*)musptr, "MUS\x1a", 4)) {
@@ -237,7 +186,7 @@ void MusicManager::registerSongEx(const void* data, size_t len, bool trymus2mid)
             mem_fclose(outstream);
 
             if (m_mus2midData) {
-                registerSongEx(m_mus2midData, outbuf_len, 0);
+                registerSongEx({cast<char>(m_mus2midData), outbuf_len}, 0);
                 return;
             }
         }
@@ -248,8 +197,6 @@ void MusicManager::registerSongEx(const void* data, size_t len, bool trymus2mid)
 
 void MusicManager::render(void* data, size_t len) {
     m_mutex.lock();
-
     m_currentPlayer->render(data, len);
-
     m_mutex.unlock();
 }

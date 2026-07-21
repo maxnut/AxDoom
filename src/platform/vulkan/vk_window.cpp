@@ -8,6 +8,6 @@ VulkanWindow::VulkanWindow(int width, int height, const char* title) {
     glfwSetWindowUserPointer(m_handle, this);
     glfwSetInputMode(m_handle, GLFW_RAW_MOUSE_MOTION, GLFW_TRUE);
 
-    Settings::addCallback("display.fullscreen", [&]() { setFullscreen(Settings::get<bool>("display.fullscreen")); });
-    setFullscreen(Settings::get<bool>("display.fullscreen", false));
+    settings::addCallback("display.fullscreen", [&]() { setFullscreen(settings::get<bool>("display.fullscreen")); });
+    setFullscreen(settings::get<bool>("display.fullscreen", false));
 }

@@ -4,7 +4,6 @@
 #include "doom/mobj.hpp"
 #include "doom/game.hpp"
 #include "doom/play/thinker.hpp"
-#include "app.hpp"
 #include "spdlog/fmt/bundled/ranges.h"
 #include "wad_manager.hpp"
 #include <cctype>
@@ -123,19 +122,16 @@ CheatsManager::CheatsManager(Game* game)
 }
 
 void CheatsManager::responder(Key key, bool down) {
-    if (down)
-        findCheats((int)key);
+    if (down) findCheats((int)key);
 }
 
 bool CheatsManager::findCheats(int key) {
     bool ret = false;
-    auto& input = App::get()->getInput();
 
     key = std::tolower(key);
 
     for (auto& cheat : m_cheats) {
-        if (!cheatAllowed(cheat.when))
-            continue;
+        if (!cheatAllowed(cheat.when)) continue;
         if (cheat.chars_read < cheat.cheat.length()) {
             // still reading characters from the cheat code
             // and verifying.  reset back to the beginning
@@ -177,8 +173,7 @@ bool CheatsManager::findCheats(int key) {
                     --cheat.chars_read;
                 }
             }
-            if (!cheat.repeatable)
-                cheat.chars_read = cheat.param_chars_read = 0;
+            if (!cheat.repeatable) cheat.chars_read = cheat.param_chars_read = 0;
             ret = true;
         }
     }
@@ -189,7 +184,19 @@ bool CheatsManager::cheatAllowed(CheatWhen when) {
     return !(when & not_demo && (m_game->m_demoRecording || m_game->m_demoPlayback));
 }
 
-void CheatsManager::mus(Game* game, std::vector<int> args) {}
+void CheatsManager::mus(Game* game, std::vector<int> args) {
+    if (!isdigit(args[0]) || !isdigit(args[1])) return;
+    int epsd, map;
+
+    if (WadManager::get()->getGameMode() == commercial) {
+        epsd = 1; //jff was 0, but espd is 1-based
+        map = (args[0] - '0') * 10 + args[1] - '0';
+    } else {
+        epsd = args[0] - '0';
+        map = args[1] - '0';
+    }
+    game->playSong(epsd, map);
+}
 
 void CheatsManager::choppers(Game* game, std::vector<int> args) {
     PLAYER;
@@ -198,14 +205,13 @@ void CheatsManager::choppers(Game* game, std::vector<int> args) {
 }
 
 void CheatsManager::god(Game* game, std::vector<int> args) {
-    if(game->m_demoRecording) {
+    if (game->m_demoRecording) {
         game->m_ticCmdBuilder.queueExCmdGod();
         return;
     }
 
     PLAYER;
-    if (!plyr)
-        return;
+    if (!plyr) return;
 
     // dead players are first respawned at the current position
     if (plyr->playerstate == PST_DEAD) {
@@ -264,8 +270,7 @@ void CheatsManager::fa(Game* game, std::vector<int> args) {
         }
     } else {
         if (!plyr->backpack) {
-            for (i = 0; i < NUMAMMO; i++)
-                plyr->maxammo[i] *= 2;
+            for (i = 0; i < NUMAMMO; i++) plyr->maxammo[i] *= 2;
             plyr->backpack = true;
         }
 
@@ -279,8 +284,7 @@ void CheatsManager::fa(Game* game, std::vector<int> args) {
                 plyr->weaponowned[i] = true;
 
         for (i = 0; i < NUMAMMO; i++)
-            if (i != am_cell || gameMode != shareware)
-                plyr->ammo[i] = plyr->maxammo[i];
+            if (i != am_cell || gameMode != shareware) plyr->ammo[i] = plyr->maxammo[i];
 
         // dsda_AddMessage(s_STSTR_FAADDED);
     }
@@ -319,7 +323,19 @@ void CheatsManager::behold(Game* game, std::vector<int> args) {}
 
 void CheatsManager::clev0(Game* game, std::vector<int> args) {}
 
-void CheatsManager::clev(Game* game, std::vector<int> args) {}
+void CheatsManager::clev(Game* game, std::vector<int> args) {
+    if (!isdigit(args[0]) || !isdigit(args[1])) return;
+    int epsd, map;
+
+    if (WadManager::get()->getGameMode() == commercial) {
+        epsd = 1; //jff was 0, but espd is 1-based
+        map = (args[0] - '0') * 10 + args[1] - '0';
+    } else {
+        epsd = args[0] - '0';
+        map = args[1] - '0';
+    }
+    game->loadMap(epsd, map, false);
+}
 
 void CheatsManager::mypos(Game* game, std::vector<int> args) {}
 

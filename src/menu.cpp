@@ -384,13 +384,13 @@ void OptionsMenu::draw() {
 
 KeybindsMenu::KeybindsMenu(GUIRenderer* renderer, MenuLayer* menuLayer)
     : Menu(renderer, menuLayer, MenuKind::MainMenu) {
-    for (size_t i = 0; i < Settings::getKeybinds().size(); i++) {
-        auto& bind = Settings::getKeybinds()[i];
+    for (size_t i = 0; i < settings::getKeybinds().size(); i++) {
+        auto& bind = settings::getKeybinds()[i];
         auto k = std::make_unique<MenuKeybind>();
         k->m_binding = bind;
-        k->m_prefix = Settings::getKeybindName((Keybind)i) + ": ";
+        k->m_prefix = settings::getKeybindName((Keybind)i) + ": ";
         k->m_onChanged = [i](std::variant<std::monostate, Key, MouseButton> bind) {
-            Settings::setKeyFor((Keybind)i, bind);
+            settings::setKeyFor((Keybind)i, bind);
         };
         m_menuItems.push_back(std::move(k));
     }
@@ -405,17 +405,20 @@ SoundMenu::SoundMenu(GUIRenderer* renderer, MenuLayer* menuLayer)
     {
         auto s = std::make_unique<MenuSlider>();
         s->m_prefix = "Music Volume: ";
-        s->m_value = Settings::get<float>("music.volume", 8);
-        s->m_onChanged = [](int v) { Settings::set("music.volume", (float)v); };
+        s->m_value = settings::get<float>("music.volume", 8);
+        s->m_onChanged = [](int v) { settings::set("music.volume", (float)v); };
         m_menuItems.push_back(std::move(s));
+        settings::addCallback("music.volume",
+                              [&]() { item<MenuSlider>(0)->m_value = settings::get<float>("music.volume"); });
     }
     {
         auto s = std::make_unique<MenuSlider>();
         s->m_prefix = "Sound Volume: ";
-        s->m_value = Settings::get<int>("sfx.volume", 80);
+        s->m_value = settings::get<int>("sfx.volume", 80);
         s->m_max = 127;
         s->m_step = 127 / 10;
-        s->m_onChanged = [](int v) { Settings::set("sfx.volume", v); };
+        s->m_onChanged = [](int v) { settings::set("sfx.volume", v); };
+        settings::addCallback("sfx.volume", [&]() { item<MenuSlider>(1)->m_value = settings::get<int>("sfx.volume"); });
         m_menuItems.push_back(std::move(s));
     }
 
@@ -427,9 +430,12 @@ DisplayMenu::DisplayMenu(GUIRenderer* renderer, MenuLayer* menuLayer)
     : Menu(renderer, menuLayer, MenuKind::MainMenu) {
     auto t = std::make_unique<MenuToggle>();
     t->m_prefix = "Fullscreen: ";
-    t->m_value = Settings::get("display.fullscreen", false);
-    t->m_onChanged = [](bool v) { Settings::set("display.fullscreen", v); };
+    t->m_value = settings::get("display.fullscreen", false);
+    t->m_onChanged = [](bool v) { settings::set("display.fullscreen", v); };
     m_menuItems.push_back(std::move(t));
+
+    settings::addCallback("display.fullscreen",
+                          [&]() { item<MenuToggle>(0)->m_value = settings::get<bool>("display.fullscreen"); });
 
     x = 80;
     y = 80;

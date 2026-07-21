@@ -217,7 +217,7 @@ int main(int argc, char** argv) {
         wm->loadIWAD(path->string());
     }
 
-    Settings::loadSettings(utils::getAppDirectory(utils::AppDirectory::Config) / "settings.json");
+    settings::loadSettings(utils::getAppDirectory(utils::AppDirectory::Config) / "settings.json");
 
     App::setup(GraphicsAPI::Vulkan);
     App* app = App::get();
@@ -247,7 +247,7 @@ int main(int argc, char** argv) {
     if (args.demoRecord) {
         gameSession.getGame()->m_demoManager.endRecording(args.demoRecord.value());
     }
-    Settings::saveSettings(utils::getAppDirectory(utils::AppDirectory::Config) / "settings.json");
+    settings::saveSettings(utils::getAppDirectory(utils::AppDirectory::Config) / "settings.json");
 
     return 0;
 }

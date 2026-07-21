@@ -31,7 +31,7 @@ include(FetchContent)
 FetchContent_Declare(
     fetch_vk_bootstrap
     GIT_REPOSITORY https://github.com/charles-lunarg/vk-bootstrap
-    GIT_TAG main
+    GIT_TAG v1.4.356
 )
 FetchContent_MakeAvailable(fetch_vk_bootstrap)
 

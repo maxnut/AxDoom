@@ -29,7 +29,7 @@ enum class Keybind {
     Count
 };
 
-namespace Settings {
+namespace settings {
     nlohmann::json& getStorage();
 
     std::variant<std::monostate, Key, MouseButton> getKeyFor(Keybind keybind);

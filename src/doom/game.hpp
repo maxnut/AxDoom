@@ -89,7 +89,8 @@ public:
     Game();
 
     void tick();
-    void loadMap(const wad::Map& map);
+    void loadMap(int episode, int map, bool newGame);
+    void loadMap(wad::Map& map, bool newGame);
     void playerReborn(int player);
     void initSpriteDefs();
     void initSounds();
@@ -116,6 +117,8 @@ public:
     void secretExitLevel(int position);
     void worldDone();
     void startFinale();
+    void playSong(int episode, int map, bool looping = true, bool heretic = false);
+    void playSong(MusicEnum song, bool looping = true);
 
     Subsector* pointInSubsector(Fixed x, Fixed y);
     Sector* pointInSector(Fixed x, Fixed y) { return pointInSubsector(x, y)->sector; };
@@ -155,7 +158,6 @@ private:
     };
 
     AudioParams computeSpatialAudio(const Mobj* listener, const SoundOrigin* source, float baseVolume);
-    void updateAnimations();
     void doCompleted();
     void doWorldDone();
 
@@ -320,9 +322,7 @@ public:
     ankerl::unordered_dense::set<Sector*> m_dirtyHeightSectors;
     ankerl::unordered_dense::set<Sector*> m_dirtyOtherSectors;
     ankerl::unordered_dense::set<Sidedef*> m_dirtySidedefs;
-    std::function<void(Mobj*)> m_addMobjCallback = nullptr;
-    std::function<void(Mobj*)> m_removeMobjCallback = nullptr;
-    std::function<void()> m_loadMapCallback = nullptr;
+    MusicEnum m_musicPlaying = mus_None;
 
     std::function<bool(int)> m_crossSubsectorFunc = nullptr;
     std::array<PrBoomComp, PC_MAX> m_prboomComp{

@@ -10,6 +10,7 @@
 #include "doom/specials.hpp"
 #include "doom/type.hpp"
 #include "app.hpp"
+#include "events.hpp"
 #include "options.hpp"
 #include "wad_manager.hpp"
 #include <format>
@@ -73,7 +74,6 @@ void Game::tick() {
     switch (m_gameState) {
     case GS_LEVEL:
         m_playManager.tick();
-        updateAnimations();
         break;
     case GS_INTERMISSION:
         m_intermissionScreen.tick();
@@ -87,7 +87,17 @@ void Game::tick() {
     m_gameTic++;
 }
 
-void Game::loadMap(const wad::Map& map) {
+void Game::loadMap(int episode, int map, bool newGame) {
+    loadMap(*WadManager::get()->getMap(episode, map), newGame);
+}
+
+void Game::loadMap(wad::Map& map, bool newGame) {
+    if (!map.isLoaded()) WadManager::get()->loadMap(map);
+    if (newGame) {
+        leave_data = LeaveData();
+        m_rng.clear();
+    }
+
     m_totalLive = 0;
     m_totalKills = 0;
     m_totalItems = 0;
@@ -140,7 +150,9 @@ void Game::loadMap(const wad::Map& map) {
         m_boomBaseTic = m_gameTic;
     }
 
-    if (m_loadMapCallback) m_loadMapCallback();
+    playSong(m_map.m_episode, m_map.m_mapNum);
+
+    events::mapLoaded();
 }
 
 DoomGame::DoomGame()
@@ -2420,7 +2432,7 @@ Mobj* Game::getSoundListener() {
 }
 
 void Game::startSound(SoundOrigin* origin, int sfxId) {
-    startSoundAtVolume(origin, sfxId, isRaven() ? 127 : Settings::get<int>("sfx.volume", 80));
+    startSoundAtVolume(origin, sfxId, isRaven() ? 127 : settings::get<int>("sfx.volume", 80));
 }
 
 void Game::startLineSound(Linedef* line, SoundOrigin* origin, int sfxId) {
@@ -2439,7 +2451,7 @@ void Game::startSectorSound(Sector* sector, int sfxId) {
 }
 
 void Game::startVoidSound(int sfxId) {
-    startSoundAtVolume(nullptr, sfxId, isRaven() ? 127 : Settings::get<int>("sfx.volume", 80));
+    startSoundAtVolume(nullptr, sfxId, isRaven() ? 127 : settings::get<int>("sfx.volume", 80));
 }
 
 void Game::startSoundAtVolume(SoundOrigin* origin, int sfxId, int volume) {
@@ -2453,30 +2465,12 @@ void Game::startSoundAtVolume(SoundOrigin* origin, int sfxId, int volume) {
     if (origin) {
         AudioParams params = computeSpatialAudio(listener, origin, volume / 127.f);
         if (params.volume == 0) return;
-        SetSoundVolume(info.data.m_sound, params.volume);
-        // SetSoundPitch(info.data.m_sound, params.pitch);
-        SetSoundPan(info.data.m_sound, params.pan);
+        events::playSound.invoke(info.data.m_sound, params.volume, params.pitch, params.pan);
     } else {
         SetSoundVolume(info.data.m_sound, volume / 127.f);
         // SetSoundPitch(info.data.m_sound, 1);
         SetSoundPan(info.data.m_sound, 0.5f);
-    }
-    App::get()->getAudio().playSound(info.data.m_sound);
-}
-
-void Game::updateAnimations() {
-    for (auto& anim : WadManager::get()->getAnimationList()) {
-        for (size_t i = 0; i < anim.m_frames.size(); i++) {
-            int pic = ((m_playManager.m_levelTime / anim.m_speed + i) % anim.m_frames.size());
-            if (pic == anim.m_previousFrames[i]) continue;
-            anim.m_previousFrames[i] = pic;
-            const LumpTexture& tex = anim.m_frames[i];
-            const LumpTexture& newTex = anim.m_frames[pic];
-            nvrhi::BindingSetItem item =
-                nvrhi::BindingSetItem::Texture_SRV(tex.m_textureTableIndex, newTex.m_texture->getHandle());
-            App::get()->getDeviceManager()->getDevice()->writeDescriptorTable(WadManager::get()->getTextureTable(),
-                                                                              item);
-        }
+        events::playSound.invoke(info.data.m_sound, volume / 127.f, 1.f, 0.5f);
     }
 }
 
@@ -2745,14 +2739,54 @@ void Game::worldDone() {
 
 void Game::doWorldDone() {
     m_gameState = GS_LEVEL;
-    auto& map = *WadManager::get()->getMap(m_intermissionScreen.wminfo.nextep + 1, m_intermissionScreen.wminfo.next + 1);
-    if(!map.isLoaded()) WadManager::get()->loadMap(map);
-    loadMap(map);
+    loadMap(m_intermissionScreen.wminfo.nextep + 1, m_intermissionScreen.wminfo.next + 1, false);
     m_gameAction = ga_nothing;
 }
 
-void Game::startFinale() {
+void Game::startFinale() {}
 
+static inline int wrap(int i, int w) {
+    while (i < 0) i += w;
+    return i % w;
+}
+
+static MusicEnum mapMusic(int episode, int map, bool heretic) {
+    MusicEnum ret = mus_None;
+
+    if (WadManager::get()->getGameMode() == commercial)
+        ret = (MusicEnum)(mus_runnin + wrap(map - 1, DOOM_MUSINFO - mus_runnin));
+    else {
+        static const int spmus[] = {
+            mus_e3m4, mus_e3m2, mus_e3m3, mus_e1m5, mus_e2m7, mus_e2m4, mus_e2m6, mus_e2m5, mus_e1m9};
+
+        if (heretic)
+            ret =
+                (MusicEnum)(heretic_mus_e1m1 + wrap((episode - 1) * 9 + map - 1, HERETIC_NUMMUSIC - heretic_mus_e1m1));
+        else if (episode < 4)
+            ret = (MusicEnum)(mus_e1m1 + wrap((episode - 1) * 9 + map - 1, mus_runnin - mus_e1m1));
+        else
+            ret = (MusicEnum)(spmus[wrap(map - 1, 9)]);
+    }
+    return ret;
+}
+
+void Game::playSong(int episode, int map, bool looping, bool heretic) {
+    playSong(mapMusic(episode, map, heretic), looping);
+}
+
+void Game::playSong(MusicEnum song, bool looping) {
+    if (song == mus_None || song == m_musicPlaying) return;
+    events::stopSong();
+
+    m_musicPlaying = song;
+
+    auto& info = m_music[song];
+    std::string name = "D_" + std::string(info.name);
+    std::string nameUpper = name;
+    std::transform(name.begin(), name.end(), nameUpper.begin(), ::toupper);
+    info.data = WadManager::get()->getLumpData(nameUpper);
+    if (info.data.empty()) return;
+    events::playSong(info.data, true);
 }
 
 }

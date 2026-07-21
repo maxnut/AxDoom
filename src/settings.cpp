@@ -12,11 +12,11 @@ static std::array<std::string, (size_t)Keybind::Count> s_keybindNames = {
     "Shotgun",       "Chaingun",       "Rocket Launcher", "Plasma",     "BFG",       "Chainsaw",
     "Super Shotgun", "Turn 180"};
 
-nlohmann::json& Settings::getStorage() {
+nlohmann::json& settings::getStorage() {
     return s_settings;
 }
 
-void Settings::loadSettings(const std::filesystem::path& path) {
+void settings::loadSettings(const std::filesystem::path& path) {
     std::ifstream file(path);
     if (!file.is_open()) return;
 
@@ -52,7 +52,7 @@ void Settings::loadSettings(const std::filesystem::path& path) {
     }
 }
 
-void Settings::saveSettings(const std::filesystem::path& path) {
+void settings::saveSettings(const std::filesystem::path& path) {
     std::filesystem::create_directories(path.parent_path());
 
     std::ofstream file(path);
@@ -73,27 +73,27 @@ void Settings::saveSettings(const std::filesystem::path& path) {
     file << output;
 }
 
-std::variant<std::monostate, Key, MouseButton> Settings::getKeyFor(Keybind keybind) {
+std::variant<std::monostate, Key, MouseButton> settings::getKeyFor(Keybind keybind) {
     return s_keybinds[(size_t)keybind];
 }
 
-void Settings::setKeyFor(Keybind keybind, std::variant<std::monostate, Key, MouseButton> key) {
+void settings::setKeyFor(Keybind keybind, std::variant<std::monostate, Key, MouseButton> key) {
     s_keybinds[(size_t)keybind] = key;
 }
 
-const std::array<std::variant<std::monostate, Key, MouseButton>, (size_t)Keybind::Count>& Settings::getKeybinds() {
+const std::array<std::variant<std::monostate, Key, MouseButton>, (size_t)Keybind::Count>& settings::getKeybinds() {
     return s_keybinds;
 }
 
-void Settings::addCallback(const std::string& key, std::function<void()> callback) {
+void settings::addCallback(const std::string& key, std::function<void()> callback) {
     s_callbacks[key].push_back(callback);
 }
 
-const std::string& Settings::getKeybindName(Keybind key) {
+const std::string& settings::getKeybindName(Keybind key) {
     return s_keybindNames[(size_t)key];
 }
 
-void Settings::runCallbacks(const std::string& key) {
+void settings::runCallbacks(const std::string& key) {
     if (auto it = s_callbacks.find(key); it != s_callbacks.end()) {
         for (auto& callback : it->second) {
             callback();
