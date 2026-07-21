@@ -196,6 +196,7 @@ void GameSession::update() {
             updateAnimations();
             tickGame();
             break;
+        case GS_FINALE:
         case GS_INTERMISSION:
             tickGame();
             break;
@@ -280,6 +281,11 @@ void GameSession::draw() {
     }
     case GS_INTERMISSION: {
         m_game->m_intermissionScreen.draw(m_guiRenderer);
+        m_guiRenderer.draw();
+        break;
+    }
+    case GS_FINALE: {
+        m_game->m_finaleScreen.draw(m_guiRenderer);
         m_guiRenderer.draw();
         break;
     }

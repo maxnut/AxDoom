@@ -9,6 +9,7 @@
 #include "doom/episode.hpp"
 #include "doom/event.hpp"
 #include "doom/intermission.hpp"
+#include "doom/finale.hpp"
 #include "doom/mapinfo/mapinfo_manager.hpp"
 #include "doom/ticcmd_builder.hpp"
 #include "doom/type.hpp"
@@ -119,6 +120,8 @@ public:
     void startFinale();
     void playSong(int episode, int map, bool looping = true, bool heretic = false);
     void playSong(MusicEnum song, bool looping = true);
+    bool playSong(const std::string& lumpname, bool looping = true);
+    void stopSong();
 
     Subsector* pointInSubsector(Fixed x, Fixed y);
     Sector* pointInSector(Fixed x, Fixed y) { return pointInSubsector(x, y)->sector; };
@@ -132,6 +135,7 @@ public:
     bool isHexen() const { return m_gameType == GameType::Hexen; }
     bool isRaven() const { return isHeretic() || isHexen(); }
     bool comperr(size_t i) { return m_comperr[i] && allowIncompatibility(); }
+    bool finaleShortcut() const;
 
     int boomLogicTic() const { return m_gameTic - m_boomBaseTic; }
     int trueLogicTic() const { return m_gameTic - m_trueBaseTic; }
@@ -169,6 +173,7 @@ public:
     DehManager m_dehManager{this};
     MapInfoManager m_mapInfoManager{this};
     IntermissionScreen m_intermissionScreen{this};
+    FinaleScreen m_finaleScreen{this};
     std::unique_ptr<MapFormat> m_mapFormat = nullptr;
     std::vector<std::shared_ptr<Mobj>> m_mobjList;
     std::vector<Mobj*> m_brainTargets;
@@ -191,7 +196,6 @@ public:
 
     RNG m_rng;
     Map m_map;
-    Mission m_mission = Mission::doom;
     SkillInfo* m_skillInfo = nullptr;
     CompLevel m_compLevel = CompLevel::boom_202_compatibility;
     GameState m_gameState = GameState::GS_DEFAULT;
@@ -297,6 +301,7 @@ public:
     bool m_fastParam = false;
     bool m_wasFast = false;
     bool m_secretExit = false;
+    bool m_pwadHelp2Check = false;
     std::array<int, MBF_COMP_TOTAL> m_comp{};
     std::array<int, COMPERR_NUM> m_comperr{};
     std::array<int, NUMAMMO> m_maxAmmo = {200, 50, 300, 50, 0, 0};

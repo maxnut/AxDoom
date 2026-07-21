@@ -466,7 +466,7 @@ CompLevel DemoManager::getOriginalDoomCompatLevel() {
     if (m_demoVersion == 110) return tasdoom_compatibility;
     if (m_demoVersion < 107) return doom_1666_compatibility;
     if (WadManager::get()->getGameMode() == retail) return ultdoom_compatibility;
-    if (m_game->m_mission == Mission::pack_tnt || m_game->m_mission == Mission::pack_plut)
+    if (WadManager::get()->getMission() == Mission::pack_tnt || WadManager::get()->getMission() == Mission::pack_plut)
         return finaldoom_compatibility;
     return doom2_19_compatibility;
 }

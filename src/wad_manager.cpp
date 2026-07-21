@@ -2,6 +2,7 @@
 #include "doom/defs.hpp"
 #include "doom/type.hpp"
 #include "app.hpp"
+#include "utils.hpp"
 #include "wad/types.hpp"
 
 #include <iterator>
@@ -11,7 +12,6 @@ void WadManager::loadIWAD(const std::string& path) {
     if (!std::filesystem::exists(path)) return;
     m_iwad.emplace(path);
 
-    m_gameMode = doom::indetermined;
     clearInternal();
 }
 
@@ -199,6 +199,9 @@ void WadManager::clearInternal() {
     m_palettesTexture = nullptr;
     m_textureTable = nullptr;
     m_spriteTable = nullptr;
+
+    m_gameMode = doom::indetermined;
+    m_mission = doom::Mission::none;
 }
 
 std::array<wad::Switch, 41> defaultSwitchlist{
@@ -594,6 +597,61 @@ doom::GameMode WadManager::getGameMode() {
     }
 
     return m_gameMode;
+}
+
+doom::Mission WadManager::getMission() {
+    using namespace doom;
+
+    if (m_mission != doom::Mission::none) return m_mission;
+
+    for (auto& pwad : m_pwads) {
+        std::string name = std::filesystem::path(pwad.getPath()).filename().string();
+        if (!utils::icompare(name, "nerve.wad")) {
+            m_mission = doom::Mission::pack_nerve;
+            return m_mission;
+        }
+    }
+
+    if (!m_iwad) return m_mission;
+
+    std::string name = std::filesystem::path(m_iwad->getPath()).filename().string();
+
+    switch (getGameMode()) {
+    case retail:
+    case registered:
+    case shareware:
+        m_mission = Mission::doom;
+        if (!utils::icompare(name, "chex.wad"))
+            m_mission = Mission::tc_chex;
+        else if (!utils::icompare(name, "chex3v.wad"))
+            m_mission = Mission::tc_chex3v;
+        else if (!utils::icompare(name, "rekkrsa.wad"))
+            m_mission = Mission::tc_rekkr;
+        else if (!utils::icompare(name, "freedoom1.wad"))
+            m_mission = Mission::tc_freedoom;
+        break;
+    case commercial:
+        m_mission = Mission::doom2;
+        /*if (!utils::icompare(name, "doom2f.wad"))
+            language = french;
+        else */
+        if (!utils::icompare(name, "tnt.wad"))
+            m_mission = Mission::pack_tnt;
+        else if (!utils::icompare(name, "plutonia.wad"))
+            m_mission = Mission::pack_plut;
+        else if (!utils::icompare(name, "chex3d2.wad"))
+            m_mission = Mission::tc_chex3v;
+        else if (!utils::icompare(name, "hacx.wad"))
+            m_mission = Mission::tc_hacx;
+        else if ((!utils::icompare(name, "freedoom2.wad")) || (!utils::icompare(name, "freedm.wad")))
+            m_mission = Mission::tc_freedoom;
+        break;
+    default:
+        m_mission = Mission::none;
+        break;
+    }
+
+    return m_mission;
 }
 
 std::optional<doom::CompLevel> WadManager::getWadCompLevel() {

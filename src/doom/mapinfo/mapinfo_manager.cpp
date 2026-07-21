@@ -700,7 +700,7 @@ bool MapInfoManager::uPrepareIntermission(int& behavior) {
 
 bool MapInfoManager::legacyPrepareIntermission(int& behavior) {
     GameMode gamemode = WadManager::get()->getGameMode();
-    Mission gamemission = m_game->m_mission;
+    Mission gamemission = WadManager::get()->getMission();
     int gamemap = m_game->m_map.m_mapNum;
     int gameepisode = m_game->m_map.m_episode;
     auto& iinfo = m_game->m_intermissionScreen.wminfo;
@@ -899,12 +899,12 @@ bool MapInfoManager::uShowNextLocBehaviour(int& behavior) {
 bool MapInfoManager::legacyShowNextLocBehaviour(int& behavior) {
     int gamemap = m_game->m_map.m_mapNum;
     if (WadManager::get()->getGameMode() != commercial &&
-        (gamemap == 8 || (m_game->m_mission == Mission::tc_chex && gamemap == 5)))
+        (gamemap == 8 || (WadManager::get()->getMission() == Mission::tc_chex && gamemap == 5)))
         behavior = WI_SHOW_NEXT_DONE;
     else
         behavior = WI_SHOW_NEXT_LOC;
 
-    if (m_game->m_mapFormat->zdoom && m_game->leave_data.map == LEAVE_VICTORY) behavior = WI_SHOW_NEXT_DONE;
+    if (m_game->finaleShortcut()) behavior = WI_SHOW_NEXT_DONE;
 
     return true;
 }
@@ -925,7 +925,7 @@ bool MapInfoManager::uSkipDrawShowNextLoc(bool& skip) {
 
 bool MapInfoManager::legacySkipDrawShowNextLoc(bool& skip) {
     skip = false;
-    if (m_game->m_mapFormat->zdoom && m_game->leave_data.map == LEAVE_VICTORY) skip = true;
+    if (m_game->finaleShortcut()) skip = true;
     return true;
 }
 
@@ -1090,7 +1090,7 @@ bool MapInfoManager::uPrepareFinale(int& behavior) {
 bool MapInfoManager::legacyPrepareFinale(int& behavior) {
     behavior = 0;
     GameMode gamemode = WadManager::get()->getGameMode();
-    Mission gamemission = m_game->m_mission;
+    Mission gamemission = WadManager::get()->getMission();
     int gamemap = m_game->m_map.m_mapNum;
     int gameepisode = m_game->m_map.m_episode;
 
@@ -1114,7 +1114,7 @@ bool MapInfoManager::legacyPrepareFinale(int& behavior) {
     else if (gamemap == 5 && gamemission == Mission::tc_chex)
         behavior = WD_VICTORY;
 
-    if (m_game->m_mapFormat->zdoom && m_game->leave_data.map == LEAVE_VICTORY) behavior = WD_START_FINALE;
+    if (m_game->finaleShortcut()) behavior = WD_START_FINALE;
 
     return true;
 }

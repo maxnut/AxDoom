@@ -146,7 +146,8 @@ enum MusicEnum {
     hexen_mus_orb,
     hexen_mus_chess,
     HEXEN_MUSINFO,
-    HEXEN_NUMMUSIC
+    HEXEN_NUMMUSIC,
+    mus_custom
 };
 
 //

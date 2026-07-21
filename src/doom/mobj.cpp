@@ -426,7 +426,7 @@ void Mobj::kill(Mobj* source) {
     if (tics < 1) tics = 1;
 
     // In Chex Quest, monsters don't drop items.
-    if (m_game->m_mission == Mission::tc_chex) {
+    if (WadManager::get()->getMission() == Mission::tc_chex) {
         return;
     }
 

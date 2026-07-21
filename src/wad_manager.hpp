@@ -41,6 +41,7 @@ public:
     std::vector<char> getLumpData(const std::string& name);
 
     doom::GameMode getGameMode();
+    doom::Mission getMission();
     std::optional<doom::CompLevel> getWadCompLevel();
     wad::Map* getMap(int episode, int map);
     Preferences getWadPreferences();
@@ -77,5 +78,6 @@ private:
     nvrhi::DescriptorTableHandle m_spriteTable = nullptr;
     nvrhi::DescriptorTableHandle m_textureTable = nullptr;
     doom::GameMode m_gameMode = doom::indetermined;
+    doom::Mission m_mission = doom::Mission::none;
     std::optional<Preferences> m_wadPreferences;
 };

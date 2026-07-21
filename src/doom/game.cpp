@@ -78,6 +78,9 @@ void Game::tick() {
     case GS_INTERMISSION:
         m_intermissionScreen.tick();
         break;
+    case GS_FINALE:
+        m_finaleScreen.tick();
+        break;
     default:
         break;
     }
@@ -2119,6 +2122,13 @@ void Game::checkPitch(signed int* pitch) {
 }
 
 void Game::reloadDefaults() {
+    // Allows PWAD HELP2 screen for DOOM 1 wads.
+    // there's no easy way to set it only to complevel 0-2, so
+    // I just allowed it for complevel 3 if HELP2 is present
+    if ((m_compLevel <= 3) && (WadManager::get()->getGameMode() != commercial) &&
+        (WadManager::get()->getGameMode() != shareware) && !isRaven())
+        m_pwadHelp2Check = WadManager::get()->pwadLumpExists("HELP2");
+
     const Options& options = Options::getDefault(this);
 
     m_weaponRecoil = options.weapon_recoil; // weapon recoil
@@ -2675,11 +2685,11 @@ void Game::doCompleted() {
     m_gameState = GS_INTERMISSION;
     // automap_active = false;
 
-    // if (!(m_mapInfoManager.flags & MI_INTERMISSION)) {
-    //     G_WorldDone();
-    // } else {
-    m_intermissionScreen.start();
-    // }
+    if (!(m_mapInfoManager.flags & MI_INTERMISSION)) {
+        worldDone();
+    } else {
+        m_intermissionScreen.start();
+    }
 }
 
 void Game::exitLevel(int position) {
@@ -2743,7 +2753,26 @@ void Game::doWorldDone() {
     m_gameAction = ga_nothing;
 }
 
-void Game::startFinale() {}
+void Game::startFinale() {
+    m_gameAction = ga_nothing;
+    m_gameState = GS_FINALE;
+
+    MusicEnum mus;
+    switch (WadManager::get()->getGameMode()) {
+    case shareware:
+    case registered:
+    case retail:
+        mus = mus_victor;
+        break;
+    default:
+        mus = mus_read_m;
+        break;
+    }
+
+    playSong(mus, true);
+
+    m_finaleScreen.start();
+}
 
 static inline int wrap(int i, int w) {
     while (i < 0) i += w;
@@ -2787,6 +2816,31 @@ void Game::playSong(MusicEnum song, bool looping) {
     info.data = WadManager::get()->getLumpData(nameUpper);
     if (info.data.empty()) return;
     events::playSong(info.data, true);
+}
+
+bool Game::playSong(const std::string& lumpname, bool looping) {
+    events::stopSong();
+
+    if (!WadManager::get()->lumpExists(lumpname)) {
+        return false;
+    }
+
+    m_musicPlaying = mus_custom;
+
+    auto& info = m_music.back();
+    std::string nameUpper = lumpname;
+    std::transform(lumpname.begin(), lumpname.end(), nameUpper.begin(), ::toupper);
+    info.data = WadManager::get()->getLumpData(nameUpper);
+    if (info.data.empty()) return false;
+    events::playSong(info.data, true);
+}
+
+void Game::stopSong() {
+    events::stopSong();
+}
+
+bool Game::finaleShortcut() const {
+    return m_mapFormat->zdoom && leave_data.map == LEAVE_VICTORY;
 }
 
 }

@@ -501,8 +501,8 @@ int IntermissionScreen::secretLimit(int i) {
 
 void IntermissionScreen::wait() {
     bool showCast = m_game->m_map.m_mapNum == 30 ||
-        (m_game->m_mission == Mission::pack_nerve && m_game->allowIncompatibility() && m_game->m_map.m_mapNum == 8) ||
-        (m_game->m_mapFormat->zdoom && m_game->leave_data.map == LEAVE_VICTORY);
+        (WadManager::get()->getMission() == Mission::pack_nerve && m_game->allowIncompatibility() && m_game->m_map.m_mapNum == 8) ||
+        (m_game->finaleShortcut());
 
     if ((m_game->allowIncompatibility() && gamemode == commercial && !m_game->m_netGame) && !showCast)
         cnt = TICRATE + 10;
@@ -808,7 +808,7 @@ void IntermissionScreen::drawTimeStats(GUIRenderer& renderer, int cnt_time, int 
     // Ty 03/17/98: unless pars changed with deh patch
 
     if (!(modifiedgame && !wminfo.modified_partime) ||
-        (m_game->m_mission == Mission::pack_nerve && m_game->allowIncompatibility())) {
+        (WadManager::get()->getMission() == Mission::pack_nerve && m_game->allowIncompatibility())) {
         if (wminfo.epsd < 4 || wminfo.modified_partime) {
             int display_count;
 
@@ -958,7 +958,7 @@ void IntermissionScreen::drawShowNextLoc(GUIRenderer& renderer) {
         if (snl_pointeron) drawOnLNode(renderer, wminfo.next, yah);
     }
 
-    if (m_game->m_mission == Mission::pack_nerve && m_game->allowIncompatibility() && wminfo.last == 7)
+    if (WadManager::get()->getMission() == Mission::pack_nerve && m_game->allowIncompatibility() && wminfo.last == 7)
         return; // MAP08 end game
 
     // draws which level you are entering..

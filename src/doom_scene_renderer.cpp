@@ -4,6 +4,7 @@
 #include "engine/render/vertex.hpp"
 #include "utils.hpp"
 #include "doom/game.hpp"
+#include "wad_manager.hpp"
 
 static std::string s_shader = R"(
 void VSMain(
@@ -146,8 +147,7 @@ uint32_t DoomSceneRenderer::getPalette() {
     if (plyr->powers[pw_strength]) {
         // slowly fade the berzerk out
         int bzc = 12 - (plyr->powers[pw_strength] >> 6);
-        if (bzc > cnt)
-            cnt = bzc;
+        if (bzc > cnt) cnt = bzc;
     }
 
     if (cnt) {
@@ -155,12 +155,11 @@ uint32_t DoomSceneRenderer::getPalette() {
         // radiation suit palette is used to tint the screen green,
         // as though the player is being covered in goo by an
         // attacking flemoid.
-        if (m_game->m_mission == Mission::tc_chex) {
+        if (WadManager::get()->getMission() == Mission::tc_chex) {
             palette = RADIATIONPAL;
         } else {
             palette = (cnt + 7) >> 3;
-            if (palette >= NUMREDPALS)
-                palette = NUMREDPALS - 1;
+            if (palette >= NUMREDPALS) palette = NUMREDPALS - 1;
 
             /* cph 2006/08/06 - if in the menu, reduce the red tint - navigating to
          * load a game can be tricky if the screen is all red */
@@ -172,8 +171,7 @@ uint32_t DoomSceneRenderer::getPalette() {
         // } else if (dsda_BonusPalette() && plyr->bonuscount) {
     } else if (plyr->bonuscount) {
         palette = (plyr->bonuscount + 7) >> 3;
-        if (palette >= NUMBONUSPALS)
-            palette = NUMBONUSPALS - 1;
+        if (palette >= NUMBONUSPALS) palette = NUMBONUSPALS - 1;
         palette += STARTBONUSPALS;
         // } else if (dsda_PowerPalette() && (plyr->powers[pw_ironfeet] > 4 * 32 || plyr->powers[pw_ironfeet] & 8))
     } else if ((plyr->powers[pw_ironfeet] > 4 * 32 || plyr->powers[pw_ironfeet] & 8)) {
