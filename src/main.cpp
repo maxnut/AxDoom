@@ -5,7 +5,6 @@
 #include "app.hpp"
 #include "cxxopts.hpp"
 #include "game_session.hpp"
-#include "stretch.hpp"
 #include "text_color.hpp"
 #include "utils.hpp"
 #include "wad_manager.hpp"
@@ -229,12 +228,6 @@ int main(int argc, char** argv) {
     GameSession gameSession(args);
     Font::init(gameSession.getGame());
     TextColor::loadTextColor();
-    doom::dsda_EvaluatePatchScale();
-    doom::dsda_SetupStretchParams();
-    App::get()->getRenderer()->addResizeCallback([](glm::vec2 size) {
-        doom::dsda_EvaluatePatchScale();
-        doom::dsda_SetupStretchParams();
-    });
     app->addLayer(std::make_unique<DoomLayer>(gameSession));
     app->addLayer(std::make_unique<MenuLayer>(gameSession));
     cmd->commitBarriers();

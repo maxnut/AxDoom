@@ -110,7 +110,7 @@ void Renderer::resizeInternal(glm::vec2 res) {
         }
     }
 
-    m_renderRatio = (1.6f/1.333333f) * m_ratioMultiplier / m_ratioScale;
+    m_renderRatio = (1.6f / 1.333333f) * m_ratioMultiplier / m_ratioScale;
     std::swap(m_ratioMultiplier, m_ratioScale);
     m_ratioMultiplier *= 4;
     m_ratioScale *= 3;
@@ -144,12 +144,15 @@ void Renderer::resizeInternal(glm::vec2 res) {
     for (auto& resize : m_onResizeCallbacks) resize(res);
     m_imgui.backbufferResizing();
 
+    m_stretch.evaluatePatchScale();
+    m_stretch.setupParams();
+
     auto changeViewHeight = [&, res]() {
         int blocks = settings::get<int>("display.blocks", 10);
         if (blocks == 11) {
             m_viewHeight = res.y;
         } else {
-            m_viewHeight = res.y - doom::ST_SCALED_HEIGHT;
+            m_viewHeight = res.y - m_stretch.m_scaledHeight;
         }
     };
     changeViewHeight();

@@ -3,7 +3,6 @@
 #include "doom/defs.hpp"
 #include "doom/game.hpp"
 #include "gui_renderer.hpp"
-#include "stretch.hpp"
 #include "wad_manager.hpp"
 
 namespace doom {

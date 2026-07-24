@@ -4,7 +4,6 @@
 #include "doom/save_deserializer.hpp"
 #include "app.hpp"
 #include "mesher.hpp"
-#include "stretch.hpp"
 #include "utils.hpp"
 #include "wad_manager.hpp"
 

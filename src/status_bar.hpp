@@ -336,6 +336,8 @@ private:
     int m_crAmmoWarning = 0;
     int m_crAmmoOk = 0;
     int m_crAmmoFull = 0;
+    int m_scaledWidth = 0;
+    int m_scaledOffsetX = 0;
 
     StNumber m_ready;
 

@@ -5,7 +5,6 @@
 #include "app.hpp"
 #include "menu.hpp"
 #include "menu_item.hpp"
-#include "stretch.hpp"
 #include "utils.hpp"
 #include "wad_manager.hpp"
 #include "color_range.hpp"

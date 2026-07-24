@@ -1,7 +1,6 @@
 #include "status_bar.hpp"
 #include "app.hpp"
 #include "color_range.hpp"
-#include "stretch.hpp"
 #include "utils.hpp"
 #include "wad_manager.hpp"
 #include "text_color.hpp"
@@ -94,26 +93,28 @@ void StatusBar::setScaledWidth() {
 
     if (width == 0) width = ST_WIDTH;
 
+    auto& stretch = r->getStretch();
+
     // switch (stretch_hud(render_stretch_hud)) {
-    switch (render_stretch_hud) {
+    switch (stretch.render_stretch_hud) {
     case patch_stretch_not_adjusted:
-        ST_SCALED_WIDTH = width * patches_scalex;
+        m_scaledWidth = width * stretch.patches_scalex;
         break;
     case patch_stretch_doom_format:
-        ST_SCALED_WIDTH = width * r->getWideWidth() / 320;
+        m_scaledWidth = width * r->getWideWidth() / 320;
         break;
     case patch_stretch_fit_to_width:
-        ST_SCALED_WIDTH = width * r->getWideWidth() / 320;
+        m_scaledWidth = width * r->getWideWidth() / 320;
         break;
     }
 
-    ST_SCALED_WIDTH = (ST_SCALED_WIDTH + 3) & (int)~3;
+    m_scaledWidth = (m_scaledWidth + 3) & (int)~3;
 
     auto& fbi = r->getFramebuffer()->getFramebufferInfo();
 
-    if (ST_SCALED_WIDTH > fbi.width) ST_SCALED_WIDTH = fbi.width;
+    if (m_scaledWidth > fbi.width) m_scaledWidth = fbi.width;
 
-    ST_SCALED_OFFSETX = (fbi.width - ST_SCALED_WIDTH) / 2;
+    m_scaledOffsetX = (fbi.width - m_scaledWidth) / 2;
 }
 
 void StatusBar::loadTextColors() {

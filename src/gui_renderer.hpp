@@ -3,9 +3,9 @@
 #include "engine/render/buffer.hpp"
 #include "engine/render/mesh.hpp"
 #include "engine/render/shader.hpp"
+#include "engine/render/stretch.hpp"
 #include "font.hpp"
 #include "shaders.hpp"
-#include "stretch.hpp"
 #include "wm_types.hpp"
 
 class GUIRenderer {
@@ -21,10 +21,10 @@ public:
 
     GUIRenderer();
 
-    void drawTexture(float x, float y, const std::string& name, bool center, int cm, doom::PatchTranslation flags);
-    void drawTexture(float x, float y, const LumpTexture& texture, bool center, int cm, doom::PatchTranslation flags);
-    void fillTexture(float x, float y, const std::string& name, float width, float height, doom::PatchTranslation flags);
-    void fillTexture(float x, float y, const LumpTexture& texture, float width, float height, doom::PatchTranslation flags);
+    void drawTexture(float x, float y, const std::string& name, bool center, int cm, PatchTranslation flags);
+    void drawTexture(float x, float y, const LumpTexture& texture, bool center, int cm, PatchTranslation flags);
+    void fillTexture(float x, float y, const std::string& name, float width, float height, PatchTranslation flags);
+    void fillTexture(float x, float y, const LumpTexture& texture, float width, float height, PatchTranslation flags);
     void fillBlock(int x, int y, int width, int height, int col);
     void clearBorder();
 

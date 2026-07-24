@@ -3,6 +3,7 @@
 #include "engine/core/device_manager.hpp"
 #include "engine/core/asset_manager.hpp"
 #include "imgui_nvrhi.hpp"
+#include "stretch.hpp"
 
 enum class VsyncMode {
     Enabled,
@@ -22,6 +23,7 @@ public:
 
     virtual nvrhi::FramebufferHandle getFramebuffer() = 0;
     VsyncMode getVsyncMode() const { return m_vsyncMode; }
+    Stretch& getStretch() { return m_stretch; }
 
     void addResizeCallback(std::function<void(glm::vec2)> callback) {
         m_onResizeCallbacks.push_back(callback);
@@ -55,6 +57,7 @@ protected:
 
 private:
     DeviceManager* m_deviceManager = nullptr;
+    Stretch m_stretch{*this};
 
 friend class App;
 };

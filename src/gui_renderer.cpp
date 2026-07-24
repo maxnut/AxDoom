@@ -1,11 +1,7 @@
 #include "gui_renderer.hpp"
 #include "app.hpp"
-#include "color_range.hpp"
 #include "engine/render/vertex.hpp"
-#include "stretch.hpp"
 #include "wad_manager.hpp"
-
-using namespace doom;
 
 static std::string s_shader = R"(
 #ifndef BINDING_HELPERS_HLSLI
@@ -241,11 +237,11 @@ void GUIRenderer::drawTexture(
         if (texture.m_patch->m_width > 320 && leftoffset == 0) x -= (float)(texture.m_patch->m_width - 320) / 2;
     }
 
-    auto fb = App::get()->getRenderer()->getFramebuffer();
-    auto fbi = fb->getFramebufferInfo();
+    auto r = App::get()->getRenderer();
+    auto fbi = r->getFramebuffer()->getFramebufferInfo();
 
     if (flags & VPT_STRETCH_MASK) {
-        stretch_param_t* params = dsda_StretchParams(flags);
+        StretchParam* params = r->getStretch().getParams(flags);
 
         xpos = (float)((x - leftoffset) * params->video->width) / 320.0f + params->deltax1;
         ypos = (float)((y - topoffset) * params->video->height) / 200.0f + params->deltay1;
@@ -275,23 +271,26 @@ void GUIRenderer::drawTexture(
 }
 
 void GUIRenderer::fillTexture(
-    float x, float y, const std::string& name, float width, float height, doom::PatchTranslation flags) {
+    float x, float y, const std::string& name, float width, float height, PatchTranslation flags) {
     fillTexture(x, y, WadManager::get()->getTexture(name), width, height, flags);
 }
 
 void GUIRenderer::fillTexture(
-    float x, float y, const LumpTexture& texture, float width, float height, doom::PatchTranslation flags) {
+    float x, float y, const LumpTexture& texture, float width, float height, PatchTranslation flags) {
     float fU2, fV2;
 
     if (!texture.m_texture) return;
     Texture* t = texture.m_texture.get();
+
+    auto r = App::get()->getRenderer();
+    auto& fbi = r->getFramebuffer()->getFramebufferInfo();
 
     // [XA] ...this flag means "stretch". welp.
     if (flags & VPT_STRETCH_REAL) {
         fU2 = 1.0f;
         fV2 = 1.0f;
     } else if (flags & VPT_STRETCH) {
-        stretch_param_t* params = dsda_StretchParams(flags);
+        StretchParam* params = r->getStretch().getParams(flags);
 
         fU2 = (float)width / (float)t->getWidth() / (params->video->width / 320.f);
         fV2 = (float)height / (float)t->getHeight() / (params->video->height / 200.f);
@@ -299,9 +298,6 @@ void GUIRenderer::fillTexture(
         fU2 = (float)width / (float)t->getWidth();
         fV2 = (float)height / (float)t->getHeight();
     }
-
-    auto fb = App::get()->getRenderer()->getFramebuffer();
-    auto fbi = fb->getFramebufferInfo();
 
     auto toNdcX = [&](float x) { return (x / fbi.width) * 2.0f - 1.0f; };
     auto toNdcY = [&](float y) { return 1.0f - (y / fbi.height) * 2.0f; };
@@ -320,7 +316,7 @@ void GUIRenderer::fillTexture(
 
 void GUIRenderer::fillBlock(int x, int y, int width, int height, int col) {
     auto fb = App::get()->getRenderer()->getFramebuffer();
-    auto fbi = fb->getFramebufferInfo();
+    auto& fbi = fb->getFramebufferInfo();
     auto toNdcX = [&](float x) { return (x / fbi.width) * 2.0f - 1.0f; };
     auto toNdcY = [&](float y) { return 1.0f - (y / fbi.height) * 2.0f; };
 
@@ -332,15 +328,16 @@ void GUIRenderer::fillBlock(int x, int y, int width, int height, int col) {
 void GUIRenderer::clearBorder() {
     int bordtop, bordbottom, bordleft, bordright;
 
-    if (render_stretch_hud == patch_stretch_fit_to_width) return;
+    auto r = App::get()->getRenderer();
+    auto& fbi = r->getFramebuffer()->getFramebufferInfo();
+    auto& stretch = r->getStretch();
 
-    bordleft = wide_offsetx;
-    bordright = wide_offset2x - wide_offsetx;
-    bordtop = wide_offsety;
-    bordbottom = wide_offset2y - wide_offsety;
+    if (stretch.render_stretch_hud == patch_stretch_fit_to_width) return;
 
-    auto fb = App::get()->getRenderer()->getFramebuffer();
-    auto fbi = fb->getFramebufferInfo();
+    bordleft = stretch.wide_offsetx;
+    bordright = stretch.wide_offset2x - stretch.wide_offsetx;
+    bordtop = stretch.wide_offsety;
+    bordbottom = stretch.wide_offset2y - stretch.wide_offsety;
 
     if (bordtop > 0) {
         

@@ -4,7 +4,6 @@
 #include "doom/defs.hpp"
 #include "doom/strings.hpp"
 #include "font.hpp"
-#include "stretch.hpp"
 #include "utils.hpp"
 #include "wad_manager.hpp"
 #include "doom/game.hpp"
