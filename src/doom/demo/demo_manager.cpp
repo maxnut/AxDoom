@@ -412,15 +412,6 @@ const uint8_t* DemoManager::loadDemoHeader(const uint8_t* demoP, unsigned int pa
         m_game->m_netGame = true;
     }
 
-    if (!(params & RDH_SKIP_HEADER)) {
-        // G_InitNew(skill, episode, map, true);
-        // TODO
-        // demoP = dsda_EvaluateDemoStartPoint(demoP);
-    }
-
-    // for (size_t i = 0; i < m_game->m_maxPlayers; i++) // killough 4/24/98
-    //     m_game->m_playerInfo[i].m_player->cheats = 0;
-
     m_bytesPerTic = m_game->m_longTics ? 5 : 4;
     if (m_game->isRaven()) m_bytesPerTic += 2;
     if (m_exCmdEnabled) m_bytesPerTic += 1;

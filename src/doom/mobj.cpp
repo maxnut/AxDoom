@@ -1117,8 +1117,8 @@ void Mobj::XYMovement() {
             explode:
                 // explode a missile
                 if (map.m_ceilingLine && map.m_ceilingLine->backsector &&
-                    map.m_ceilingLine->backsector->ceilingpic.m_name ==
-                        WadManager::get()->getTexture(m_game->m_skyFlatName).m_name) { // TODO probably change this
+                    map.m_ceilingLine->backsector->ceilingpic.m_textureTableIndex ==
+                        WadManager::get()->getTexture(m_game->m_skyFlatName).m_textureTableIndex) {
                     if (m_game->isRaven() && type == m_game->m_mtSkullPop) {
                         momx = momy = 0;
                         momz = -FRACUNIT;
@@ -1727,7 +1727,7 @@ void Mobj::think() {
     // removed old code which looked at target references
     // (we use pointer reference counting now)
 
-    // TODO music
+    // TODO
     // if (type == MT_MUSICSOURCE) {
     //     MusInfoThinker(mobj);
     //     return;

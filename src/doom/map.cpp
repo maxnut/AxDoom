@@ -581,15 +581,14 @@ int Map::groupLines() {
         sector.bbox.m_box[3] = sector.blockbox.m_box[3] >> FRACTOMAPBITS;
 
         // set the degenmobj_t to the middle of the bounding box
-        // if (m_game->m_comp[comp_sound]) {
-        //     sector.soundorg.x = (bbox[BOXRIGHT]+bbox[BOXLEFT])/2;
-        //     sector.soundorg.y = (bbox[BOXTOP]+bbox[BOXBOTTOM])/2;
-        // }
-        // else {
-        //e6y: fix sound origin for large levels
-        sector.soundorg.m_x = bbox.m_box[BOXRIGHT] / 2 + bbox.m_box[BOXLEFT] / 2;
-        sector.soundorg.m_y = bbox.m_box[BOXTOP] / 2 + bbox.m_box[BOXBOTTOM] / 2;
-        // }
+        if (m_game->m_comp[comp_sound]) {
+            sector.soundorg.m_x = (bbox[BOXRIGHT] + bbox[BOXLEFT]) / 2;
+            sector.soundorg.m_y = (bbox[BOXTOP] + bbox[BOXBOTTOM]) / 2;
+        } else {
+            //e6y: fix sound origin for large levels
+            sector.soundorg.m_x = bbox[BOXRIGHT] / 2 + bbox[BOXLEFT] / 2;
+            sector.soundorg.m_y = bbox[BOXTOP] / 2 + bbox[BOXBOTTOM] / 2;
+        }
 
         // adjust bounding box to map blocks
         int block = Map::getSafeBlockY(bbox.m_box[BOXTOP] - m_blockmap.m_yOrigin + MAXRADIUS);
@@ -1910,7 +1909,7 @@ bool Map::PTRSlideTraverse(Intercept& in) {
 }
 
 bool Map::pathTraverse(Fixed x1, Fixed y1, Fixed x2, Fixed y2, int flags, std::function<bool(Intercept&)> fn) {
-    // TODO dsda int config
+    // TODO
     // if (dsda_IntConfig(dsda_config_map_traces))
     // {
     // 	amlinetraces[cur_amlinetrace].x1 = x1;
@@ -1944,7 +1943,6 @@ bool Map::pathTraverse(Fixed x1, Fixed y1, Fixed x2, Fixed y2, int flags, std::f
     int mapxstep, mapystep;
     int count;
 
-    // TODO default comperr
     if (m_game->comperr(comperr_blockmap)) {
         int64_t _x1, _x2, _y1, _y2;
 

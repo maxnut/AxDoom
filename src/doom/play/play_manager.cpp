@@ -4613,21 +4613,6 @@ void PlayManager::updateSpecials() {
         // }
     }
 
-    // TODO
-    // // MAP_FORMAT_TODO: needs investigation
-    // if (!map_format.animdefs) {
-    //     // Animate flats and textures globally
-    //     for (anim = anims; anim < lastanim; anim++) {
-    //         for (i = 0; i < anim->numpics; ++i) {
-    //             pic = anim->basepic + ((leveltime / anim->speed + i) % anim->numpics);
-    //             if (anim->istexture)
-    //                 texturetranslation[anim->basepic + i] = pic;
-    //             else
-    //                 flattranslation[anim->basepic + i] = pic;
-    //         }
-    //     }
-    // }
-
     // Check buttons (retriggerable switches) and change texture on timeout
     for (size_t i = 0; i < MAXBUTTONS; i++) {
         if (m_buttonList[i].m_timer) {

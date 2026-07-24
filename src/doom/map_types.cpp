@@ -26,8 +26,8 @@ Sector::Sector(const wad::Sector& sector) {
 
 void Sector::addLine(Linedef* line) {
     m_lines.push_back(line);
-    bbox.add(line->v1->m_x, line->v1->m_y);
-    bbox.add(line->v2->m_x, line->v2->m_y);
+    blockbox.add(line->v1->m_x, line->v1->m_y);
+    blockbox.add(line->v2->m_x, line->v2->m_y);
 }
 
 static const Damage no_damage = {0};
