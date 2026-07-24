@@ -5,6 +5,7 @@
 #include "../utils.hpp"
 
 #include <charconv>
+#include <cstring>
 #include <format>
 #include <system_error>
 
@@ -19,14 +20,15 @@ DehManager::DehManager(Game* game)
     m_blocks.emplace_back("Ammo", [&](std::istream& stream, std::string_view line) { procAmmo(stream, line); });
     m_blocks.emplace_back("Weapon", [&](std::istream& stream, std::string_view line) { procWeapon(stream, line); });
     m_blocks.emplace_back("Sprite", [&](std::istream& stream, std::string_view line) { procSprite(stream, line); });
-    m_blocks.emplace_back("Cheat", [&](std::istream& stream, std::string_view line) { procTodo(stream, line); });
+    m_blocks.emplace_back("Cheat", [&](std::istream& stream, std::string_view line) { procCheat(stream, line); });
     m_blocks.emplace_back("Misc", [&](std::istream& stream, std::string_view line) { procMisc(stream, line); });
     m_blocks.emplace_back("Text", [&](std::istream& stream, std::string_view line) { procText(stream, line); });
-    m_blocks.emplace_back("[STRINGS]", [&](std::istream& stream, std::string_view line) { procTodo(stream, line); });
-    m_blocks.emplace_back("[PARS]", [&](std::istream& stream, std::string_view line) { procTodo(stream, line); });
+    m_blocks.emplace_back("[STRINGS]", [&](std::istream& stream, std::string_view line) { procStrings(stream, line); });
+    m_blocks.emplace_back("[PARS]", [&](std::istream& stream, std::string_view line) { procPars(stream, line); });
     m_blocks.emplace_back("[CODEPTR]",
                           [&](std::istream& stream, std::string_view line) { procBexCodePointers(stream, line); });
-    m_blocks.emplace_back("[HELPER]", [&](std::istream& stream, std::string_view line) { procHelperThing(stream, line); });
+    m_blocks.emplace_back("[HELPER]",
+                          [&](std::istream& stream, std::string_view line) { procHelperThing(stream, line); });
     m_blocks.emplace_back("[SPRITES]",
                           [&](std::istream& stream, std::string_view line) { procBexSprites(stream, line); });
     m_blocks.emplace_back("[SOUNDS]",
@@ -78,8 +80,7 @@ void DehManager::processDehacked(std::istream& stream, bool isLump) {
     while (std::getline(stream, lineStr)) {
         std::string_view line(lineStr);
 
-        if (!line.empty() && line.back() == '\r')
-            line.remove_suffix(1);
+        if (!line.empty() && line.back() == '\r') line.remove_suffix(1);
 
         if (line.empty() || !line[0] || line[0] == '#' || line[0] == ' ') {
             continue;
@@ -87,8 +88,7 @@ void DehManager::processDehacked(std::istream& stream, bool isLump) {
 
         if (line.starts_with("INCLUDE")) {
             bool old = m_noText;
-            if (isLump)
-                continue;
+            if (isLump) continue;
 
             std::string_view nextfile = line.substr(0, 7);
             if (nextfile.starts_with("NOTEXT")) {
@@ -105,8 +105,7 @@ void DehManager::processDehacked(std::istream& stream, bool isLump) {
         std::function<void(std::istream&, std::string_view)> match = nullptr;
         for (size_t i = 0; i < m_blocks.size() - 1; i++) {
             auto& block = m_blocks[i];
-            if (!line.starts_with(block.first))
-                continue;
+            if (!line.starts_with(block.first)) continue;
             match = block.second;
             lastBlock = i;
             break;
@@ -516,8 +515,310 @@ static const ankerl::unordered_dense::map<std::string_view, DehBexptr> deh_bexpt
     {"A_ConsumeAmmo", DehBexptr{{.pspFn = Player::consumeAmmo}, 1}},
     {"A_CheckAmmo", DehBexptr{{.pspFn = Player::checkAmmo}, 2}},
     {"A_RefireTo", DehBexptr{{.pspFn = Player::refireTo}, 2}},
-    {"A_NULL", DehBexptr{}},
+    {"A_nullptr", DehBexptr{}},
     {"A_GunFlashTo", DehBexptr{{.pspFn = Player::gunFlashTo}, 2}}};
+
+struct DehStrings {
+    const char** ppstr = nullptr; // doubly indirect pointer to string
+    const char* lookup = nullptr; // pointer to lookup string name
+    const char* orig = nullptr;
+};
+
+static std::array<DehStrings, 293> s_dehStringLookup = {
+    DehStrings{&s_PRESSKEY, "PRESSKEY"},
+    {&s_PRESSYN, "PRESSYN"},
+    {&s_QUITMSG, "QUITMSG"},
+    {&s_QUITMSG1, "QUITMSG1"},
+    {&s_QUITMSG2, "QUITMSG2"},
+    {&s_QUITMSG3, "QUITMSG3"},
+    {&s_QUITMSG4, "QUITMSG4"},
+    {&s_QUITMSG5, "QUITMSG5"},
+    {&s_QUITMSG6, "QUITMSG6"},
+    {&s_QUITMSG7, "QUITMSG7"},
+    {&s_QUITMSG8, "QUITMSG8"},
+    {&s_QUITMSG9, "QUITMSG9"},
+    {&s_QUITMSG10, "QUITMSG10"},
+    {&s_QUITMSG11, "QUITMSG11"},
+    {&s_QUITMSG12, "QUITMSG12"},
+    {&s_QUITMSG13, "QUITMSG13"},
+    {&s_QUITMSG14, "QUITMSG14"},
+    {&s_QSAVESPOT, "QSAVESPOT"},
+    {&s_SAVEDEAD, "SAVEDEAD"},
+    {&s_NEWGAME, "NEWGAME"},
+    {&s_RESTARTLEVEL, "RESTARTLEVEL"},
+    {&s_NIGHTMARE, "NIGHTMARE"},
+    {&s_SWSTRING, "SWSTRING"},
+    {&s_MSGOFF, "MSGOFF"},
+    {&s_MSGON, "MSGON"},
+    {&s_NETEND, "NETEND"},
+    {&s_ENDGAME, "ENDGAME"},
+    {&s_DOSY, "DOSY"},
+    {&s_DETAILHI, "DETAILHI"},
+    {&s_DETAILLO, "DETAILLO"},
+    {&s_GAMMALVL0, "GAMMALVL0"},
+    {&s_GAMMALVL1, "GAMMALVL1"},
+    {&s_GAMMALVL2, "GAMMALVL2"},
+    {&s_GAMMALVL3, "GAMMALVL3"},
+    {&s_GAMMALVL4, "GAMMALVL4"},
+    {&s_EMPTYSTRING, "EMPTYSTRING"},
+    {&s_GOTARMOR, "GOTARMOR"},
+    {&s_GOTMEGA, "GOTMEGA"},
+    {&s_GOTHTHBONUS, "GOTHTHBONUS"},
+    {&s_GOTARMBONUS, "GOTARMBONUS"},
+    {&s_GOTSTIM, "GOTSTIM"},
+    {&s_GOTMEDINEED, "GOTMEDINEED"},
+    {&s_GOTMEDIKIT, "GOTMEDIKIT"},
+    {&s_GOTSUPER, "GOTSUPER"},
+    {&s_GOTBLUECARD, "GOTBLUECARD"},
+    {&s_GOTYELWCARD, "GOTYELWCARD"},
+    {&s_GOTREDCARD, "GOTREDCARD"},
+    {&s_GOTBLUESKUL, "GOTBLUESKUL"},
+    {&s_GOTYELWSKUL, "GOTYELWSKUL"},
+    {&s_GOTREDSKULL, "GOTREDSKULL"},
+    {&s_GOTINVUL, "GOTINVUL"},
+    {&s_GOTBERSERK, "GOTBERSERK"},
+    {&s_GOTINVIS, "GOTINVIS"},
+    {&s_GOTSUIT, "GOTSUIT"},
+    {&s_GOTMAP, "GOTMAP"},
+    {&s_GOTVISOR, "GOTVISOR"},
+    {&s_GOTMSPHERE, "GOTMSPHERE"},
+    {&s_GOTCLIP, "GOTCLIP"},
+    {&s_GOTCLIPBOX, "GOTCLIPBOX"},
+    {&s_GOTROCKET, "GOTROCKET"},
+    {&s_GOTROCKBOX, "GOTROCKBOX"},
+    {&s_GOTCELL, "GOTCELL"},
+    {&s_GOTCELLBOX, "GOTCELLBOX"},
+    {&s_GOTSHELLS, "GOTSHELLS"},
+    {&s_GOTSHELLBOX, "GOTSHELLBOX"},
+    {&s_GOTBACKPACK, "GOTBACKPACK"},
+    {&s_GOTBFG9000, "GOTBFG9000"},
+    {&s_GOTCHAINGUN, "GOTCHAINGUN"},
+    {&s_GOTCHAINSAW, "GOTCHAINSAW"},
+    {&s_GOTLAUNCHER, "GOTLAUNCHER"},
+    {&s_GOTPLASMA, "GOTPLASMA"},
+    {&s_GOTSHOTGUN, "GOTSHOTGUN"},
+    {&s_GOTSHOTGUN2, "GOTSHOTGUN2"},
+    {&s_PD_BLUEO, "PD_BLUEO"},
+    {&s_PD_REDO, "PD_REDO"},
+    {&s_PD_YELLOWO, "PD_YELLOWO"},
+    {&s_PD_BLUEK, "PD_BLUEK"},
+    {&s_PD_REDK, "PD_REDK"},
+    {&s_PD_YELLOWK, "PD_YELLOWK"},
+    {&s_PD_BLUEC, "PD_BLUEC"},
+    {&s_PD_REDC, "PD_REDC"},
+    {&s_PD_YELLOWC, "PD_YELLOWC"},
+    {&s_PD_BLUES, "PD_BLUES"},
+    {&s_PD_REDS, "PD_REDS"},
+    {&s_PD_YELLOWS, "PD_YELLOWS"},
+    {&s_PD_ANY, "PD_ANY"},
+    {&s_PD_ALL3, "PD_ALL3"},
+    {&s_PD_ALL6, "PD_ALL6"},
+    {&s_GGSAVED, "GGSAVED"},
+    {&s_HUSTR_MSGU, "HUSTR_MSGU"},
+    {&s_HUSTR_E1M1, "HUSTR_E1M1"},
+    {&s_HUSTR_E1M2, "HUSTR_E1M2"},
+    {&s_HUSTR_E1M3, "HUSTR_E1M3"},
+    {&s_HUSTR_E1M4, "HUSTR_E1M4"},
+    {&s_HUSTR_E1M5, "HUSTR_E1M5"},
+    {&s_HUSTR_E1M6, "HUSTR_E1M6"},
+    {&s_HUSTR_E1M7, "HUSTR_E1M7"},
+    {&s_HUSTR_E1M8, "HUSTR_E1M8"},
+    {&s_HUSTR_E1M9, "HUSTR_E1M9"},
+    {&s_HUSTR_E2M1, "HUSTR_E2M1"},
+    {&s_HUSTR_E2M2, "HUSTR_E2M2"},
+    {&s_HUSTR_E2M3, "HUSTR_E2M3"},
+    {&s_HUSTR_E2M4, "HUSTR_E2M4"},
+    {&s_HUSTR_E2M5, "HUSTR_E2M5"},
+    {&s_HUSTR_E2M6, "HUSTR_E2M6"},
+    {&s_HUSTR_E2M7, "HUSTR_E2M7"},
+    {&s_HUSTR_E2M8, "HUSTR_E2M8"},
+    {&s_HUSTR_E2M9, "HUSTR_E2M9"},
+    {&s_HUSTR_E3M1, "HUSTR_E3M1"},
+    {&s_HUSTR_E3M2, "HUSTR_E3M2"},
+    {&s_HUSTR_E3M3, "HUSTR_E3M3"},
+    {&s_HUSTR_E3M4, "HUSTR_E3M4"},
+    {&s_HUSTR_E3M5, "HUSTR_E3M5"},
+    {&s_HUSTR_E3M6, "HUSTR_E3M6"},
+    {&s_HUSTR_E3M7, "HUSTR_E3M7"},
+    {&s_HUSTR_E3M8, "HUSTR_E3M8"},
+    {&s_HUSTR_E3M9, "HUSTR_E3M9"},
+    {&s_HUSTR_E4M1, "HUSTR_E4M1"},
+    {&s_HUSTR_E4M2, "HUSTR_E4M2"},
+    {&s_HUSTR_E4M3, "HUSTR_E4M3"},
+    {&s_HUSTR_E4M4, "HUSTR_E4M4"},
+    {&s_HUSTR_E4M5, "HUSTR_E4M5"},
+    {&s_HUSTR_E4M6, "HUSTR_E4M6"},
+    {&s_HUSTR_E4M7, "HUSTR_E4M7"},
+    {&s_HUSTR_E4M8, "HUSTR_E4M8"},
+    {&s_HUSTR_E4M9, "HUSTR_E4M9"},
+    {&s_HUSTR_1, "HUSTR_1"},
+    {&s_HUSTR_2, "HUSTR_2"},
+    {&s_HUSTR_3, "HUSTR_3"},
+    {&s_HUSTR_4, "HUSTR_4"},
+    {&s_HUSTR_5, "HUSTR_5"},
+    {&s_HUSTR_6, "HUSTR_6"},
+    {&s_HUSTR_7, "HUSTR_7"},
+    {&s_HUSTR_8, "HUSTR_8"},
+    {&s_HUSTR_9, "HUSTR_9"},
+    {&s_HUSTR_10, "HUSTR_10"},
+    {&s_HUSTR_11, "HUSTR_11"},
+    {&s_HUSTR_12, "HUSTR_12"},
+    {&s_HUSTR_13, "HUSTR_13"},
+    {&s_HUSTR_14, "HUSTR_14"},
+    {&s_HUSTR_15, "HUSTR_15"},
+    {&s_HUSTR_16, "HUSTR_16"},
+    {&s_HUSTR_17, "HUSTR_17"},
+    {&s_HUSTR_18, "HUSTR_18"},
+    {&s_HUSTR_19, "HUSTR_19"},
+    {&s_HUSTR_20, "HUSTR_20"},
+    {&s_HUSTR_21, "HUSTR_21"},
+    {&s_HUSTR_22, "HUSTR_22"},
+    {&s_HUSTR_23, "HUSTR_23"},
+    {&s_HUSTR_24, "HUSTR_24"},
+    {&s_HUSTR_25, "HUSTR_25"},
+    {&s_HUSTR_26, "HUSTR_26"},
+    {&s_HUSTR_27, "HUSTR_27"},
+    {&s_HUSTR_28, "HUSTR_28"},
+    {&s_HUSTR_29, "HUSTR_29"},
+    {&s_HUSTR_30, "HUSTR_30"},
+    {&s_HUSTR_31, "HUSTR_31"},
+    {&s_HUSTR_32, "HUSTR_32"},
+    {&s_HUSTR_33, "HUSTR_33"},
+    {&s_PHUSTR_1, "PHUSTR_1"},
+    {&s_PHUSTR_2, "PHUSTR_2"},
+    {&s_PHUSTR_3, "PHUSTR_3"},
+    {&s_PHUSTR_4, "PHUSTR_4"},
+    {&s_PHUSTR_5, "PHUSTR_5"},
+    {&s_PHUSTR_6, "PHUSTR_6"},
+    {&s_PHUSTR_7, "PHUSTR_7"},
+    {&s_PHUSTR_8, "PHUSTR_8"},
+    {&s_PHUSTR_9, "PHUSTR_9"},
+    {&s_PHUSTR_10, "PHUSTR_10"},
+    {&s_PHUSTR_11, "PHUSTR_11"},
+    {&s_PHUSTR_12, "PHUSTR_12"},
+    {&s_PHUSTR_13, "PHUSTR_13"},
+    {&s_PHUSTR_14, "PHUSTR_14"},
+    {&s_PHUSTR_15, "PHUSTR_15"},
+    {&s_PHUSTR_16, "PHUSTR_16"},
+    {&s_PHUSTR_17, "PHUSTR_17"},
+    {&s_PHUSTR_18, "PHUSTR_18"},
+    {&s_PHUSTR_19, "PHUSTR_19"},
+    {&s_PHUSTR_20, "PHUSTR_20"},
+    {&s_PHUSTR_21, "PHUSTR_21"},
+    {&s_PHUSTR_22, "PHUSTR_22"},
+    {&s_PHUSTR_23, "PHUSTR_23"},
+    {&s_PHUSTR_24, "PHUSTR_24"},
+    {&s_PHUSTR_25, "PHUSTR_25"},
+    {&s_PHUSTR_26, "PHUSTR_26"},
+    {&s_PHUSTR_27, "PHUSTR_27"},
+    {&s_PHUSTR_28, "PHUSTR_28"},
+    {&s_PHUSTR_29, "PHUSTR_29"},
+    {&s_PHUSTR_30, "PHUSTR_30"},
+    {&s_PHUSTR_31, "PHUSTR_31"},
+    {&s_PHUSTR_32, "PHUSTR_32"},
+    {&s_THUSTR_1, "THUSTR_1"},
+    {&s_THUSTR_2, "THUSTR_2"},
+    {&s_THUSTR_3, "THUSTR_3"},
+    {&s_THUSTR_4, "THUSTR_4"},
+    {&s_THUSTR_5, "THUSTR_5"},
+    {&s_THUSTR_6, "THUSTR_6"},
+    {&s_THUSTR_7, "THUSTR_7"},
+    {&s_THUSTR_8, "THUSTR_8"},
+    {&s_THUSTR_9, "THUSTR_9"},
+    {&s_THUSTR_10, "THUSTR_10"},
+    {&s_THUSTR_11, "THUSTR_11"},
+    {&s_THUSTR_12, "THUSTR_12"},
+    {&s_THUSTR_13, "THUSTR_13"},
+    {&s_THUSTR_14, "THUSTR_14"},
+    {&s_THUSTR_15, "THUSTR_15"},
+    {&s_THUSTR_16, "THUSTR_16"},
+    {&s_THUSTR_17, "THUSTR_17"},
+    {&s_THUSTR_18, "THUSTR_18"},
+    {&s_THUSTR_19, "THUSTR_19"},
+    {&s_THUSTR_20, "THUSTR_20"},
+    {&s_THUSTR_21, "THUSTR_21"},
+    {&s_THUSTR_22, "THUSTR_22"},
+    {&s_THUSTR_23, "THUSTR_23"},
+    {&s_THUSTR_24, "THUSTR_24"},
+    {&s_THUSTR_25, "THUSTR_25"},
+    {&s_THUSTR_26, "THUSTR_26"},
+    {&s_THUSTR_27, "THUSTR_27"},
+    {&s_THUSTR_28, "THUSTR_28"},
+    {&s_THUSTR_29, "THUSTR_29"},
+    {&s_THUSTR_30, "THUSTR_30"},
+    {&s_THUSTR_31, "THUSTR_31"},
+    {&s_THUSTR_32, "THUSTR_32"},
+    {&s_AMSTR_FOLLOWON, "AMSTR_FOLLOWON"},
+    {&s_AMSTR_FOLLOWOFF, "AMSTR_FOLLOWOFF"},
+    {&s_AMSTR_GRIDON, "AMSTR_GRIDON"},
+    {&s_AMSTR_GRIDOFF, "AMSTR_GRIDOFF"},
+    {&s_AMSTR_MARKEDSPOT, "AMSTR_MARKEDSPOT"},
+    {&s_AMSTR_MARKSCLEARED, "AMSTR_MARKSCLEARED"},
+    {&s_STSTR_MUS, "STSTR_MUS"},
+    {&s_STSTR_NOMUS, "STSTR_NOMUS"},
+    {&s_STSTR_DQDON, "STSTR_DQDON"},
+    {&s_STSTR_DQDOFF, "STSTR_DQDOFF"},
+    {&s_STSTR_KFAADDED, "STSTR_KFAADDED"},
+    {&s_STSTR_FAADDED, "STSTR_FAADDED"},
+    {&s_STSTR_NCON, "STSTR_NCON"},
+    {&s_STSTR_NCOFF, "STSTR_NCOFF"},
+    {&s_STSTR_BEHOLD, "STSTR_BEHOLD"},
+    {&s_STSTR_BEHOLDX, "STSTR_BEHOLDX"},
+    {&s_STSTR_CHOPPERS, "STSTR_CHOPPERS"},
+    {&s_STSTR_CLEV, "STSTR_CLEV"},
+    {&s_STSTR_COMPON, "STSTR_COMPON"},
+    {&s_STSTR_COMPOFF, "STSTR_COMPOFF"},
+    {&s_E1TEXT, "E1TEXT"},
+    {&s_E2TEXT, "E2TEXT"},
+    {&s_E3TEXT, "E3TEXT"},
+    {&s_E4TEXT, "E4TEXT"},
+    {&s_C1TEXT, "C1TEXT"},
+    {&s_C2TEXT, "C2TEXT"},
+    {&s_C3TEXT, "C3TEXT"},
+    {&s_C4TEXT, "C4TEXT"},
+    {&s_C5TEXT, "C5TEXT"},
+    {&s_C6TEXT, "C6TEXT"},
+    {&s_P1TEXT, "P1TEXT"},
+    {&s_P2TEXT, "P2TEXT"},
+    {&s_P3TEXT, "P3TEXT"},
+    {&s_P4TEXT, "P4TEXT"},
+    {&s_P5TEXT, "P5TEXT"},
+    {&s_P6TEXT, "P6TEXT"},
+    {&s_T1TEXT, "T1TEXT"},
+    {&s_T2TEXT, "T2TEXT"},
+    {&s_T3TEXT, "T3TEXT"},
+    {&s_T4TEXT, "T4TEXT"},
+    {&s_T5TEXT, "T5TEXT"},
+    {&s_T6TEXT, "T6TEXT"},
+    {&s_CC_ZOMBIE, "CC_ZOMBIE"},
+    {&s_CC_SHOTGUN, "CC_SHOTGUN"},
+    {&s_CC_HEAVY, "CC_HEAVY"},
+    {&s_CC_IMP, "CC_IMP"},
+    {&s_CC_DEMON, "CC_DEMON"},
+    {&s_CC_LOST, "CC_LOST"},
+    {&s_CC_CACO, "CC_CACO"},
+    {&s_CC_HELL, "CC_HELL"},
+    {&s_CC_BARON, "CC_BARON"},
+    {&s_CC_ARACH, "CC_ARACH"},
+    {&s_CC_PAIN, "CC_PAIN"},
+    {&s_CC_REVEN, "CC_REVEN"},
+    {&s_CC_MANCU, "CC_MANCU"},
+    {&s_CC_ARCH, "CC_ARCH"},
+    {&s_CC_SPIDER, "CC_SPIDER"},
+    {&s_CC_CYBER, "CC_CYBER"},
+    {&s_CC_HERO, "CC_HERO"},
+    {&bgflatE1, "BGFLATE1"},
+    {&bgflatE2, "BGFLATE2"},
+    {&bgflatE3, "BGFLATE3"},
+    {&bgflatE4, "BGFLATE4"},
+    {&bgflat06, "BGFLAT06"},
+    {&bgflat11, "BGFLAT11"},
+    {&bgflat20, "BGFLAT20"},
+    {&bgflat30, "BGFLAT30"},
+    {&bgflat15, "BGFLAT15"},
+    {&bgflat31, "BGFLAT31"},
+    {&bgcastcall, "BGCASTCALL"},
+};
 
 void DehManager::procThing(std::istream& stream, std::string_view line) {
     line.remove_prefix(5);
@@ -532,23 +833,19 @@ void DehManager::procThing(std::istream& stream, std::string_view line) {
     while (std::getline(stream, lineStr) && lineStr[0] && lineStr[0] != ' ') {
         std::string_view line(lineStr);
 
-        if (!line.empty() && line.back() == '\r')
-            line.remove_suffix(1);
+        if (!line.empty() && line.back() == '\r') line.remove_suffix(1);
 
-        if (line.empty() || !line[0])
-            break;
+        if (line.empty() || !line[0]) break;
 
         std::string_view key, strval;
         uint64_t val;
         int getDataRes = getData(line, key, val, &strval);
 
-        if (!getDataRes)
-            continue;
+        if (!getDataRes) continue;
 
         for (size_t i = 0; i < s_mobjInfoFields.size(); i++) {
             const char* field = s_mobjInfoFields[i];
-            if (svCaseCompare(key, field))
-                continue;
+            if (svCaseCompare(key, field)) continue;
 
             if (!svCaseCompare(key, "MBF21 Bits")) {
                 if (getDataRes == 1) {
@@ -648,8 +945,7 @@ int DehManager::getData(std::string_view in,
     size_t i = 0;
     for (; i < 32; i++) {
         t.remove_prefix(1);
-        if (t[0] == '=')
-            break;
+        if (t[0] == '=') break;
     }
     key = trimLeft(std::string_view(in.begin(), in.begin() + i));
 
@@ -673,21 +969,18 @@ int DehManager::getData(std::string_view in,
     outValue = val;
     outkey = key;
 
-    if (outStrvalue)
-        *outStrvalue = t;
+    if (outStrvalue) *outStrvalue = t;
 
     return ret;
 }
 
 std::string_view DehManager::trimLeft(std::string_view sv) {
-    while (!sv.empty() && std::isspace(static_cast<unsigned char>(sv.front())))
-        sv.remove_prefix(1);
+    while (!sv.empty() && std::isspace(static_cast<unsigned char>(sv.front()))) sv.remove_prefix(1);
     return sv;
 }
 
 std::string_view DehManager::trimRight(std::string_view sv) {
-    while (!sv.empty() && !sv.back())
-        sv.remove_suffix(1);
+    while (!sv.empty() && std::isspace(sv.back())) sv.remove_suffix(1);
     return sv;
 }
 
@@ -703,8 +996,7 @@ int DehManager::svCaseCompare(std::string_view a, std::string_view b) {
 uint64_t DehManager::translateBits(uint64_t value, const FlagMap& map) {
     uint64_t res = 0;
     for (auto& flag : map) {
-        if (value & 1)
-            res |= flag.second;
+        if (value & 1) res |= flag.second;
 
         value >>= 1;
     }
@@ -744,8 +1036,7 @@ std::string_view DehManager::getBitsDelim() {
 }
 
 void DehManager::setMobjInfoValue(int mobjInfoIndex, int keyIndex, uint64_t value) {
-    if (mobjInfoIndex >= m_game->m_mobjInfo.size() || mobjInfoIndex < 0)
-        return;
+    if (mobjInfoIndex >= m_game->m_mobjInfo.size() || mobjInfoIndex < 0) return;
     auto& mi = m_game->m_mobjInfo[mobjInfoIndex];
     switch (keyIndex) {
     case 0:
@@ -920,8 +1211,7 @@ uint64_t DehManager::getConvertedDEHBits(uint64_t bits) {
     uint64_t shiftBits = bits;
     uint64_t convertedBits = 0;
     for (size_t i = 0; i < 32; i++) {
-        if (shiftBits & 0x1)
-            convertedBits |= bitMap[i];
+        if (shiftBits & 0x1) convertedBits |= bitMap[i];
         shiftBits >>= 1;
     }
     return convertedBits;
@@ -939,11 +1229,9 @@ void DehManager::procFrame(std::istream& stream, std::string_view line) {
     while (std::getline(stream, lineStr) && lineStr[0] && lineStr[0] != ' ') {
         std::string_view line(lineStr);
 
-        if (!line.empty() && line.back() == '\r')
-            line.remove_suffix(1);
+        if (!line.empty() && line.back() == '\r') line.remove_suffix(1);
 
-        if (line.empty() || !line[0])
-            break;
+        if (line.empty() || !line[0]) break;
 
         std::string_view key, strval;
         uint64_t value;
@@ -1045,18 +1333,15 @@ void DehManager::procPointer(std::istream& stream, std::string_view line) {
     while (std::getline(stream, lineStr) && lineStr[0] && lineStr[0] != ' ') {
         std::string_view line(lineStr);
 
-        if (!line.empty() && line.back() == '\r')
-            line.remove_suffix(1);
+        if (!line.empty() && line.back() == '\r') line.remove_suffix(1);
 
-        if (line.empty() || !line[0])
-            break;
+        if (line.empty() || !line[0]) break;
 
         std::string_view key, strval;
         uint64_t value;
         int getDataRes = getData(line, key, value, &strval);
 
-        if (!getDataRes)
-            continue;
+        if (!getDataRes) continue;
 
         DehState ptrState = getDehState(value);
 
@@ -1078,18 +1363,15 @@ void DehManager::procSounds(std::istream& stream, std::string_view line) {
     while (std::getline(stream, lineStr) && lineStr[0] && lineStr[0] != ' ') {
         std::string_view line(lineStr);
 
-        if (!line.empty() && line.back() == '\r')
-            line.remove_suffix(1);
+        if (!line.empty() && line.back() == '\r') line.remove_suffix(1);
 
-        if (line.empty() || !line[0])
-            break;
+        if (line.empty() || !line[0]) break;
 
         std::string_view key, strval;
         uint64_t value;
         int getDataRes = getData(line, key, value, &strval);
 
-        if (!getDataRes)
-            continue;
+        if (!getDataRes) continue;
 
         if (!svCaseCompare(key, "Offset"))
             ; // ignored
@@ -1122,18 +1404,15 @@ void DehManager::procAmmo(std::istream& stream, std::string_view line) {
     while (std::getline(stream, lineStr) && lineStr[0] && lineStr[0] != ' ') {
         std::string_view line(lineStr);
 
-        if (!line.empty() && line.back() == '\r')
-            line.remove_suffix(1);
+        if (!line.empty() && line.back() == '\r') line.remove_suffix(1);
 
-        if (line.empty() || !line[0])
-            break;
+        if (line.empty() || !line[0]) break;
 
         std::string_view key, strval;
         uint64_t value;
         int getDataRes = getData(line, key, value, &strval);
 
-        if (!getDataRes)
-            continue;
+        if (!getDataRes) continue;
 
         if (!svCaseCompare(key, deh_ammo[0])) // Max ammo
             m_game->m_maxAmmo[index] = (int)value;
@@ -1154,23 +1433,19 @@ void DehManager::procWeapon(std::istream& stream, std::string_view line) {
     while (std::getline(stream, lineStr) && lineStr[0] && lineStr[0] != ' ') {
         std::string_view line(lineStr);
 
-        if (!line.empty() && line.back() == '\r')
-            line.remove_suffix(1);
+        if (!line.empty() && line.back() == '\r') line.remove_suffix(1);
 
-        if (line.empty() || !line[0])
-            break;
+        if (line.empty() || !line[0]) break;
 
         std::string_view key, strval;
         uint64_t value;
         int getDataRes = getData(line, key, value, &strval);
 
-        if (!getDataRes)
-            continue;
+        if (!getDataRes) continue;
 
         if (!svCaseCompare(key, deh_weapon[0])) // Ammo type
         {
-            if (!m_game->isRaven() && value == 5)
-                value = am_noammo;
+            if (!m_game->isRaven() && value == 5) value = am_noammo;
             info.ammo = (AmmoType)value;
         } else if (!svCaseCompare(key, deh_weapon[1])) // Deselect frame
             info.upstate = (int)value;
@@ -1225,13 +1500,11 @@ void DehManager::procSprite(std::istream& stream, std::string_view line) {
     while (std::getline(stream, lineStr) && lineStr[0] && lineStr[0] != ' ') {
         std::string_view line(lineStr);
 
-        if (!line.empty() && line.back() == '\r')
-            line.remove_suffix(1);
+        if (!line.empty() && line.back() == '\r') line.remove_suffix(1);
 
         line = trimLeft(line);
 
-        if (line.empty() || !line[0])
-            break;
+        if (line.empty() || !line[0]) break;
     }
 }
 
@@ -1240,20 +1513,17 @@ void DehManager::procMisc(std::istream& stream, std::string_view line) {
     while (std::getline(stream, lineStr) && lineStr[0] && lineStr[0] != ' ') {
         std::string_view line(lineStr);
 
-        if (!line.empty() && line.back() == '\r')
-            line.remove_suffix(1);
+        if (!line.empty() && line.back() == '\r') line.remove_suffix(1);
 
         line = trimLeft(line);
 
-        if (line.empty() || !line[0])
-            break;
+        if (line.empty() || !line[0]) break;
 
         std::string_view key, strval;
         uint64_t value;
         int getDataRes = getData(line, key, value, &strval);
 
-        if (!getDataRes)
-            continue;
+        if (!getDataRes) continue;
 
         if (!svCaseCompare(key, deh_misc[0])) // Initial Health
             m_game->m_initialHealth = (int)value;
@@ -1325,8 +1595,7 @@ void DehManager::procText(std::istream& stream, std::string_view line) {
 
     char c;
     while (inbuffer.size() < fromlen + tolen && stream.get(c)) {
-        if (c != '\r')
-            inbuffer.push_back(c);
+        if (c != '\r') inbuffer.push_back(c);
     }
 
     bool found = false;
@@ -1367,8 +1636,15 @@ void DehManager::procText(std::istream& stream, std::string_view line) {
         }
     }
 
-    if (!found) {
-        throw std::runtime_error("TODO");
+    if (!found) // Nothing we want to handle here--see if strings can deal with it.
+    {
+        std::string line2;
+        if ((size_t)fromlen <= inbuffer.length()) {
+            line2 = inbuffer.substr(fromlen);
+            inbuffer.resize(fromlen - 1);
+        }
+
+        procStringSub({}, inbuffer, line2);
     }
 }
 
@@ -1433,15 +1709,12 @@ void DehManager::procTodo(std::istream& stream, std::string_view line) {
     while (std::getline(stream, lineStr) && lineStr[0] && lineStr[0] != ' ') {
         std::string_view line(lineStr);
 
-        if (!line.empty() && line.back() == '\r')
-            line.remove_suffix(1);
+        if (!line.empty() && line.back() == '\r') line.remove_suffix(1);
 
-        if (line[0] == '#')
-            continue;
+        if (line[0] == '#') continue;
 
         line = trimLeft(line);
-        if (line.empty() || !line[0])
-            break;
+        if (line.empty() || !line[0]) break;
     }
 }
 
@@ -1450,13 +1723,11 @@ void DehManager::procBexCodePointers(std::istream& stream, std::string_view line
     while (std::getline(stream, lineStr) && lineStr[0] && lineStr[0] != ' ') {
         std::string_view line(lineStr);
 
-        if (!line.empty() && line.back() == '\r')
-            line.remove_suffix(1);
+        if (!line.empty() && line.back() == '\r') line.remove_suffix(1);
 
         line = trimLeft(line);
 
-        if (line.empty() || !line[0])
-            break;
+        if (line.empty() || !line[0]) break;
 
         if (!line.starts_with("FRAME")) {
             return;
@@ -1491,25 +1762,20 @@ void DehManager::procBexSprites(std::istream& stream, std::string_view line) {
     while (std::getline(stream, lineStr) && lineStr[0] && lineStr[0] != ' ') {
         std::string_view line(lineStr);
 
-        if (!line.empty() && line.back() == '\r')
-            line.remove_suffix(1);
+        if (!line.empty() && line.back() == '\r') line.remove_suffix(1);
 
         line = trimLeft(line);
-        if (line[0] == '#')
-            continue;
+        if (line[0] == '#') continue;
 
-        if (line.empty() || !line[0])
-            break;
+        if (line.empty() || !line[0]) break;
 
         std::string_view key, strval;
         uint64_t value;
         int getDataRes = getData(line, key, value, &strval);
 
-        if (!getDataRes)
-            continue;
+        if (!getDataRes) continue;
 
-        if (strval.length() != 4)
-            continue;
+        if (strval.length() != 4) continue;
 
         int match = getOriginalSpriteIndex(key);
         if (match >= 0) {
@@ -1523,25 +1789,20 @@ void DehManager::procBexSounds(std::istream& stream, std::string_view line) {
     while (std::getline(stream, lineStr) && lineStr[0] && lineStr[0] != ' ') {
         std::string_view line(lineStr);
 
-        if (!line.empty() && line.back() == '\r')
-            line.remove_suffix(1);
+        if (!line.empty() && line.back() == '\r') line.remove_suffix(1);
 
         line = trimLeft(line);
-        if (line[0] == '#')
-            continue;
+        if (line[0] == '#') continue;
 
-        if (line.empty() || !line[0])
-            break;
+        if (line.empty() || !line[0]) break;
 
         std::string_view key, strval;
         uint64_t value;
         int getDataRes = getData(line, key, value, &strval);
 
-        if (!getDataRes)
-            continue;
+        if (!getDataRes) continue;
 
-        if (strval.length() != 6)
-            continue;
+        if (strval.length() != 6) continue;
 
         int match = getOriginalSfxIndex(key);
         if (match >= 0) {
@@ -1555,25 +1816,20 @@ void DehManager::procBexMusic(std::istream& stream, std::string_view line) {
     while (std::getline(stream, lineStr) && lineStr[0] && lineStr[0] != ' ') {
         std::string_view line(lineStr);
 
-        if (!line.empty() && line.back() == '\r')
-            line.remove_suffix(1);
+        if (!line.empty() && line.back() == '\r') line.remove_suffix(1);
 
         line = trimLeft(line);
-        if (line[0] == '#')
-            continue;
+        if (line[0] == '#') continue;
 
-        if (line.empty() || !line[0])
-            break;
+        if (line.empty() || !line[0]) break;
 
         std::string_view key, strval;
         uint64_t value;
         int getDataRes = getData(line, key, value, &strval);
 
-        if (!getDataRes)
-            continue;
+        if (!getDataRes) continue;
 
-        if (strval.length() != 6)
-            continue;
+        if (strval.length() != 6) continue;
 
         int match = getOriginalMusicIndex(key);
         if (match >= 0) {
@@ -1596,8 +1852,7 @@ void DehManager::applyCompatibility() {
         m_game->m_maxHealthBonus = m_game->m_maxHealth * 2;
     }
 
-    if (m_game->isRaven())
-        return;
+    if (m_game->isRaven()) return;
 
     if (MT_SKULL >= m_editedMobjinfoBits.size()) {
         m_editedMobjinfoBits.resize(MT_SKULL + 1);
@@ -1615,8 +1870,7 @@ void DehManager::applyCompatibility() {
 
 int DehManager::getOriginalSpriteIndex(std::string_view key) {
     std::string_view key4 = key;
-    while (key.size() > 4)
-        key.remove_suffix(1);
+    while (key.size() > 4) key.remove_suffix(1);
 
     for (size_t i = 0; i < m_dehSpritenames.size(); i++) {
         if (!svCaseCompare(key4, m_dehSpritenames[i])) {
@@ -1625,8 +1879,7 @@ int DehManager::getOriginalSpriteIndex(std::string_view key) {
     }
 
     for (char c : key) {
-        if (!std::isdigit(c))
-            return -1;
+        if (!std::isdigit(c)) return -1;
     }
 
     int res;
@@ -1644,8 +1897,7 @@ int DehManager::getOriginalSpriteIndex(std::string_view key) {
 
 int DehManager::getOriginalSfxIndex(std::string_view key) {
     std::string_view key6 = key;
-    while (key.size() > 6)
-        key.remove_suffix(1);
+    while (key.size() > 6) key.remove_suffix(1);
 
     for (size_t i = 0; i < m_dehSoundnames.size(); i++) {
         if (!svCaseCompare(key6, m_dehSoundnames[i])) {
@@ -1654,8 +1906,7 @@ int DehManager::getOriginalSfxIndex(std::string_view key) {
     }
 
     for (char c : key) {
-        if (!std::isdigit(c))
-            return -1;
+        if (!std::isdigit(c)) return -1;
     }
 
     int res;
@@ -1673,8 +1924,7 @@ int DehManager::getOriginalSfxIndex(std::string_view key) {
 
 int DehManager::getOriginalMusicIndex(std::string_view key) {
     std::string_view key6 = key;
-    while (key.size() > 6)
-        key.remove_suffix(1);
+    while (key.size() > 6) key.remove_suffix(1);
 
     for (size_t i = 0; i < m_dehSoundnames.size(); i++) {
         if (!svCaseCompare(key6, m_dehSoundnames[i])) {
@@ -1709,8 +1959,7 @@ void DehManager::postProcessDehacked() {
             // action pointer expects, for future-proofing's sake
             int j;
             for (j = MAXSTATEARGS - 1; j >= bexptrMatch.argcount; j--)
-                if (state.m_args[j] != 0)
-                    abort();
+                if (state.m_args[j] != 0) abort();
             // I_Error(
             //     "Action %s on state %d expects no more than %d nonzero args (%d found). Check your dehacked.",
             //     bexptrMatch->lookup,
@@ -1720,24 +1969,20 @@ void DehManager::postProcessDehacked() {
 
             // replace unset fields with default values
             for (; j >= 0; j--)
-                if (!(m_definedCodeptrArgs[i] & (1 << j)))
-                    state.m_args[j] = bexptrMatch.default_args[j];
+                if (!(m_definedCodeptrArgs[i] & (1 << j))) state.m_args[j] = bexptrMatch.default_args[j];
 
             // State arguments that refer to thing indices need to be translated
             if (bexptrMatch.ti_flags) {
                 short args_i;
                 short ti_flags = bexptrMatch.ti_flags;
 
-                if (ti_flags & TI_MISC1)
-                    state.m_misc1 = translateMobjIndex(state.m_misc1);
+                if (ti_flags & TI_MISC1) state.m_misc1 = translateMobjIndex(state.m_misc1);
 
-                if (ti_flags & TI_MISC2)
-                    state.m_misc2 = translateMobjIndex(state.m_misc2);
+                if (ti_flags & TI_MISC2) state.m_misc2 = translateMobjIndex(state.m_misc2);
 
                 ti_flags >>= TI_ARGSSHIFT;
                 for (args_i = 0; args_i < MAXSTATEARGS; ++args_i)
-                    if (ti_flags & (1 << args_i))
-                        state.m_args[args_i] = translateMobjIndex(state.m_args[args_i]);
+                    if (ti_flags & (1 << args_i)) state.m_args[args_i] = translateMobjIndex(state.m_args[args_i]);
             }
 
             // Flags specifications aren't cross-port consistent -> must translate / mask bits
@@ -1767,27 +2012,203 @@ void DehManager::procHelperThing(std::istream& stream, std::string_view line) {
     while (std::getline(stream, lineStr) && lineStr[0] && lineStr[0] != ' ') {
         std::string_view line(lineStr);
 
-        if (!line.empty() && line.back() == '\r')
-            line.remove_suffix(1);
+        if (!line.empty() && line.back() == '\r') line.remove_suffix(1);
 
         line = trimLeft(line);
 
-        if (line.empty() || !line[0])
-            break;
+        if (line.empty() || !line[0]) break;
 
         std::string_view key, strval;
         uint64_t value;
         int getDataRes = getData(line, key, value, &strval);
 
-        if (!getDataRes)
-            continue;
+        if (!getDataRes) continue;
 
         std::string_view key4 = key;
-        while (key.size() > 4)
-            key.remove_suffix(1);
+        while (key.size() > 4) key.remove_suffix(1);
 
         if (!svCaseCompare(key, "type")) {
             m_helperThing = translateMobjIndex(value);
+        }
+    }
+}
+
+bool DehManager::procStringSub(std::string_view key, std::string_view lookfor, const std::string& newstring) {
+    for (auto& entry : s_dehStringLookup) {
+        if (entry.orig == nullptr) entry.orig = *entry.ppstr;
+
+        const bool found =
+            !lookfor.empty() ? !utils::icompare(entry.orig, lookfor) : !utils::icompare(entry.lookup, key);
+
+        if (!found) continue;
+
+        char* dst;
+        *entry.ppstr = dst = strdup(newstring.c_str());
+
+        const char* src = *entry.ppstr;
+        while (*src) {
+            if (*src == '\\' && (src[1] == 'n' || src[1] == 'N')) {
+                *dst++ = '\n';
+                src += 2;
+            } else {
+                *dst++ = *src++;
+            }
+        }
+
+        *dst = '\0';
+
+        return true;
+    }
+
+    return false;
+}
+
+void DehManager::procStrings(std::istream& stream, std::string_view line) {
+    std::string_view key;
+    std::string_view strval;
+    uint64_t value = 0;
+
+    std::string holdstring;
+
+    if (line.empty()) return;
+
+    std::string lineStr;
+
+    while (std::getline(stream, lineStr)) {
+        if (!lineStr.empty() && lineStr.back() == '\r') lineStr.pop_back();
+
+        if (!lineStr.empty() && lineStr.front() == '#') continue;
+
+        std::string_view current(lineStr);
+
+        current = trimLeft(current);
+
+        // if (!*inbuffer && !*holdstring) break;
+        if (current.empty() && holdstring.empty()) break;
+
+        if (holdstring.empty()) {
+            if (!getData(current, key, value, &strval)) continue;
+
+            holdstring += trimLeft(strval);
+        } else {
+            holdstring += trimLeft(current);
+        }
+
+        holdstring = trimRight(holdstring);
+
+        if (!holdstring.empty() && holdstring.back() == '\\') {
+            holdstring.pop_back();
+            continue;
+        }
+
+        if (!holdstring.empty()) {
+            procStringSub(key, {}, holdstring);
+            holdstring.clear();
+        }
+    }
+}
+
+void DehManager::procPars(std::istream& stream, std::string_view line) {
+    if (line.empty()) return;
+
+    std::string key;
+    int indexnum = 0;
+
+    {
+        std::istringstream iss{std::string(line)};
+        iss >> key >> indexnum;
+    }
+
+    std::string lineStr;
+
+    while (std::getline(stream, lineStr)) {
+        if (!lineStr.empty() && lineStr.back() == '\r') lineStr.pop_back();
+
+        std::string_view current(lineStr);
+
+        current = trimLeft(current);
+
+        if (current.empty()) break;
+
+        std::string lower(current);
+        std::transform(lower.begin(), lower.end(), lower.begin(), [](unsigned char c) { return std::tolower(c); });
+
+        int episode = 0;
+        int level = 0;
+        int partime = 0;
+
+        std::istringstream iss(lower);
+
+        std::string par;
+        iss >> par;
+
+        if (par != "par") continue;
+
+        if (iss >> episode >> level >> partime) {
+            // par E M TIME
+            if (episode < 1 || episode > 3 || level < 1 || level > 9) {
+                continue;
+            }
+
+            m_game->m_mapInfoManager.m_pars[episode][level] = partime;
+            m_game->m_mapInfoManager.m_dehPars = true;
+        } else {
+            iss.clear();
+            iss.str(lower);
+
+            iss >> par;
+
+            if (!(iss >> level >> partime)) continue;
+
+            // par MAP TIME
+            if (level < 1 || level > 32) continue;
+
+            m_game->m_mapInfoManager.m_cpars[level - 1] = partime;
+            m_game->m_mapInfoManager.m_dehPars = true;
+        }
+    }
+}
+
+void DehManager::procCheat(std::istream& stream, std::string_view line) {
+    if (line.empty()) return;
+
+    std::string_view key;
+    std::string_view strval;
+    uint64_t value = 0;
+
+    std::string lineStr;
+
+    while (std::getline(stream, lineStr)) {
+        if (!lineStr.empty() && lineStr.back() == '\r') lineStr.pop_back();
+
+        std::string_view current(lineStr);
+
+        current = trimLeft(current);
+
+        if (current.empty()) break;
+
+        if (!getData(current, key, value, &strval)) {
+            continue;
+        }
+
+        for (auto& cheat : m_game->m_cheatsManager.m_cheats) {
+            if (!cheat.deh_cheat) continue;
+
+            if (!utils::icompare(key, cheat.deh_cheat)) continue;
+
+            // Replace 0xFF padding with string terminators by truncating.
+            std::string newCheat(strval);
+
+            auto pos = newCheat.find(static_cast<char>(0xFF));
+            if (pos != std::string::npos) newCheat.resize(pos);
+
+            std::string_view cheatView = trimLeft(newCheat);
+
+            // if (m_applyDehCheats && !m_noCheats) {
+            cheat.cheat = std::string(cheatView);
+            // }
+
+            break;
         }
     }
 }

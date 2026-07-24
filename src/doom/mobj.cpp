@@ -248,9 +248,11 @@ void Mobj::kill(Mobj* source) {
     Player* sourcePlayer = source ? source->player : nullptr;
     if (sourcePlayer) {
         // count for intermission
-        // if (flags & MF_COUNTKILL) {
-        //     dsda_WatchKill(source->player, this);
-        // }
+        if (flags & MF_COUNTKILL) {
+            // dsda_WatchKill(source->player, this);
+            sourcePlayer->killcount++;
+        }
+        sourcePlayer->killcount++;
         if (this->player) {
             sourcePlayer->frags[m_game->getPlayerID(this->player)]++;
 
@@ -263,55 +265,56 @@ void Mobj::kill(Mobj* source) {
                 }
             }
         }
+    } else if (flags & MF_COUNTKILL) { /* Add to kills tally */
+        if ((m_game->m_compLevel < lxdoom_1_compatibility) || !m_game->m_netGame) {
+            if (!m_game->m_netGame) {
+                // dsda_WatchKill(&players[0], target);
+                m_game->m_playerInfo[0].m_player->killcount++;
+            } else if (!m_game->m_deathmatch) {
+                if (lastenemy && lastenemy->health > 0) {
+                    if (auto lastPlayer = dyn_cast<Player>(lastenemy.get())) lastPlayer->killcount++;
+                    // dsda_WatchKill(lastPlayer, target);
+                } else {
+                    for (auto& info : m_game->m_playerInfo) {
+                        if (info.m_inGame) {
+                            // dsda_WatchKill(info.m_player, target);
+                            info.m_player->killcount++;
+                            break;
+                        }
+                    }
+                }
+            }
+        } else if (!m_game->m_deathmatch) {
+            // try and find a player to give the kill to, otherwise give the
+            // kill to a random player.  this fixes the missing monsters bug
+            // in coop - rain
+            // CPhipps - not a bug as such, but certainly an inconsistency.
+            if (target->lastenemy && target->lastenemy->health > 0 && target->lastenemy->player) { // Fighting a player
+                target->lastenemy->player->killcount++; // dsda_WatchKill(target->lastenemy->player, target);
+            } else {
+                // cph - randomely choose a player in the game to be credited
+                //  and do it uniformly between the active players
+                unsigned int activeplayers = 0;
+
+                for (size_t player = 0; player < m_game->m_maxPlayers; player++) {
+                    auto& info = m_game->m_playerInfo[player];
+                    if (info.m_inGame && info.m_player) activeplayers++;
+                }
+
+                if (activeplayers) {
+                    int player = m_game->m_rng.random(pr_friends) % activeplayers;
+
+                    for (size_t i = 0; i < m_game->m_maxPlayers; i++) {
+                        auto& info = m_game->m_playerInfo[i];
+                        if (info.m_inGame && info.m_player && !player--) {
+                            // dsda_WatchKill(&players[i], target);
+                            info.m_player->killcount++;
+                        }
+                    }
+                }
+            }
+        }
     }
-    // else if (flags & MF_COUNTKILL) { /* Add to kills tally */
-    //     if ((m_game->m_compLevel < lxdoom_1_compatibility) || !m_game->m_netGame) {
-    //         if (!m_game->m_netGame) {
-    //             dsda_WatchKill(&players[0], target);
-    //         }
-    //         else if (!m_game->m_deathmatch) {
-    //             if (lastenemy && lastenemy->health > 0) {
-    //                 if(auto lastPlayer = dyn_cast<Player>(lastenemy.get()))
-    //                 dsda_WatchKill(lastPlayer, target);
-    //             }
-    //             else {
-    //                 for (auto& info : m_game->m_playerInfo) {
-    //                     if (info.m_inGame) {
-    //                         dsda_WatchKill(info.m_player, target);
-    //                         break;
-    //                     }
-    //                 }
-    //             }
-    //         }
-    //     }
-    //     else if (!deathmatch) {
-    //         // try and find a player to give the kill to, otherwise give the
-    //         // kill to a random player.  this fixes the missing monsters bug
-    //         // in coop - rain
-    //         // CPhipps - not a bug as such, but certainly an inconsistency.
-    //         if (target->lastenemy && target->lastenemy->health > 0 && target->lastenemy->player) { // Fighting a player
-    //             dsda_WatchKill(target->lastenemy->player, target);
-    //         }
-    //         else {
-    //             // cph - randomely choose a player in the game to be credited
-    //             //  and do it uniformly between the active players
-    //             unsigned int activeplayers = 0, player, i;
-
-    //             for (player = 0; player < g_maxplayers; player++)
-    //             if (playeringame[player])
-    //                 activeplayers++;
-
-    //             if (activeplayers) {
-    //             player = P_Random(pr_friends) % activeplayers;
-
-    //             for (i = 0; i < g_maxplayers; i++)
-    //                 if (playeringame[i] && !player--) {
-    //                     dsda_WatchKill(&players[i], target);
-    //                 }
-    //             }
-    //         }
-    //     }
-    // }
 
     if (m_game->isHexen()) {
         if (flags2 & MF2_FIREDAMAGE) {

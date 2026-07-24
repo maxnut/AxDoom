@@ -141,7 +141,6 @@ public:
     std::array<Button, MAXBUTTONS> m_buttonList;
     ankerl::unordered_dense::map<short, std::vector<Mobj*>> m_thingIdMobjs;
     size_t m_levelTime = 0;
-    size_t m_totalSecrets = 0;
     Game* m_game = nullptr;
 };
 

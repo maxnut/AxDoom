@@ -1,4 +1,5 @@
 #include "game_session.hpp"
+#include "color_range.hpp"
 #include "doom/defs.hpp"
 #include "doom/save_deserializer.hpp"
 #include "app.hpp"
@@ -276,19 +277,25 @@ void GameSession::draw() {
         m_statusBar->draw();
         m_guiRenderer.draw();
         if (m_sceneRenderer) m_sceneRenderer->draw(m_doomCamera.getCamera(), m_pauseReasons != 0);
+        drawMessage();
+        m_guiRenderer.draw();
         break;
     }
     case GS_INTERMISSION: {
         m_game->m_intermissionScreen.draw(m_guiRenderer);
+        drawMessage();
         m_guiRenderer.draw();
         break;
     }
     case GS_FINALE: {
         m_game->m_finaleScreen.draw(m_guiRenderer);
+        drawMessage();
         m_guiRenderer.draw();
         break;
     }
     default:
+        drawMessage();
+        m_guiRenderer.draw();
         break;
     }
 }
@@ -358,6 +365,52 @@ void GameSession::updateAnimations() {
                 nvrhi::BindingSetItem::Texture_SRV(tex.m_textureTableIndex, newTex.m_texture->getHandle());
             App::get()->getDeviceManager()->getDevice()->writeDescriptorTable(WadManager::get()->getTextureTable(),
                                                                               item);
+        }
+    }
+}
+
+void GameSession::drawMessage() {
+    const doom::Message* message = m_game->m_messageManager.getCurrentMessage();
+    if (!message) return;
+
+    auto& font = Font::getHudFont();
+
+    constexpr int HU_COLOR = 0x30;
+
+    int x = 0, y = 0;
+    int cm = CR_DEFAULT;
+
+    // draw the new stuff
+    int len = message->m_msg.length();
+
+    for (size_t i = 0; i < len; i++) {
+        char c = toupper(message->m_msg[i]); //jff insure were not getting a cheap toupper conv.
+
+        if (c == '\n') // killough 1/18/98 -- support multiple lines
+        {
+            x = 0;
+            y += font.m_lineHeight;
+        } else if (c == '\t') // killough 1/23/98 -- support tab stops
+            x = x - x % 80 + 80;
+        else if (c == '\x1b') //jff 2/17/98 escape code for color change
+        { //jff 3/26/98 changed to actual escape char
+            if (++i < len) {
+                char newc = message->m_msg[i];
+                if (newc >= HU_COLOR && newc < HU_COLOR + CR_HUD_LIMIT)
+                    cm = newc - HU_COLOR;
+                else if (newc < HU_COLOR)
+                    x += newc;
+            }
+        } else if (c != ' ' && c >= font.m_start && c <= 127) {
+            int w = font.m_textures[c - font.m_start].m_patch->m_width;
+            if (x + w - font.m_textures[c - font.m_start].m_patch->m_leftOffset > 320) break;
+            // killough 1/18/98 -- support multiple lines:
+            // CPhipps - patch drawing updated
+            m_guiRenderer.drawTexture(x, y, font.m_textures[c - font.m_start], false, cm, PatchTranslation(VPT_TRANS | VPT_STRETCH));
+            x += w;
+        } else {
+            x += font.m_spaceWidth;
+            if (x >= 320) break;
         }
     }
 }

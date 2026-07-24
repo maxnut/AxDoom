@@ -38,8 +38,7 @@ struct LineList {
 
 static void
 addBlockLine(std::vector<LineList*>& lists, std::vector<int>& count, std::vector<int>& done, int blockno, long lineno) {
-    if (done[blockno])
-        return;
+    if (done[blockno]) return;
 
     LineList* l = new LineList;
     l->num = lineno;
@@ -197,16 +196,14 @@ static Blockmap createBlockMap(Map& map, size_t vertexLimit) {
                     {
                         if (yb > 0 && miny < y)
                             addBlockLine(blocklists, blockcount, blockdone, ncols * (yb - 1) + j, i);
-                        if (j > 0 && minx < x)
-                            addBlockLine(blocklists, blockcount, blockdone, ncols * yb + j - 1, i);
+                        if (j > 0 && minx < x) addBlockLine(blocklists, blockcount, blockdone, ncols * yb + j - 1, i);
                     } else if (spos) //   / - block x-,y-
                     {
                         if (yb > 0 && j > 0 && minx < x)
                             addBlockLine(blocklists, blockcount, blockdone, ncols * (yb - 1) + j - 1, i);
                     } else if (horiz) //   - - block x-,y
                     {
-                        if (j > 0 && minx < x)
-                            addBlockLine(blocklists, blockcount, blockdone, ncols * yb + j - 1, i);
+                        if (j > 0 && minx < x) addBlockLine(blocklists, blockcount, blockdone, ncols * yb + j - 1, i);
                     }
                 } else if (j > 0 && minx < x) // else not at corner: x-,y
                     addBlockLine(blocklists, blockcount, blockdone, ncols * yb + j - 1, i);
@@ -246,14 +243,11 @@ static Blockmap createBlockMap(Map& map, size_t vertexLimit) {
                 {
                     if (sneg) //   \ - blocks x,y-, x-,y
                     {
-                        if (j > 0 && miny < y)
-                            addBlockLine(blocklists, blockcount, blockdone, ncols * (j - 1) + xb, i);
-                        if (xb > 0 && minx < x)
-                            addBlockLine(blocklists, blockcount, blockdone, ncols * j + xb - 1, i);
+                        if (j > 0 && miny < y) addBlockLine(blocklists, blockcount, blockdone, ncols * (j - 1) + xb, i);
+                        if (xb > 0 && minx < x) addBlockLine(blocklists, blockcount, blockdone, ncols * j + xb - 1, i);
                     } else if (vert) //   | - block x,y-
                     {
-                        if (j > 0 && miny < y)
-                            addBlockLine(blocklists, blockcount, blockdone, ncols * (j - 1) + xb, i);
+                        if (j > 0 && miny < y) addBlockLine(blocklists, blockcount, blockdone, ncols * (j - 1) + xb, i);
                     } else if (spos) //   / - block x-,y-
                     {
                         if (xb > 0 && j > 0 && miny < y)
@@ -298,8 +292,7 @@ static Blockmap createBlockMap(Map& map, size_t vertexLimit) {
         while (bl) {
             LineList* tmp = bl->next;
             blockmaplump[offs++] = bl->num;
-            if (bl->num != -1)
-                retList.push_back(bl->num);
+            if (bl->num != -1) retList.push_back(bl->num);
             delete bl;
             bl = tmp;
         }
@@ -367,39 +360,31 @@ Map::Map(Game* game, const wad::Map& map)
     int glnodes = -1;
     switch (map.getNodeVersion()) {
     case wad::NodeVersion::DefaultBspNodes: {
-        for (auto& wadSeg : map.getSegs())
-            m_segs.emplace_back().initializeDefault(wadSeg, *this);
+        for (auto& wadSeg : map.getSegs()) m_segs.emplace_back().initializeDefault(wadSeg, *this);
         for (auto& wadSubsector : map.getSubsectors())
             m_subsectors.emplace_back().initializeDefault(wadSubsector, *this);
-        for (auto& wadNode : map.getNodes())
-            m_nodes.emplace_back().initializeDefault(wadNode, *this);
+        for (auto& wadNode : map.getNodes()) m_nodes.emplace_back().initializeDefault(wadNode, *this);
         break;
     }
     case wad::NodeVersion::DeepBspV4Nodes: {
-        for (auto& wadSeg : map.getSegs())
-            m_segs.emplace_back().initializeV4(wadSeg, *this);
-        for (auto& wadSubsector : map.getSubsectors())
-            m_subsectors.emplace_back().initializeV4(wadSubsector, *this);
-        for (auto& wadNode : map.getNodes())
-            m_nodes.emplace_back().initializeV4(wadNode, *this);
+        for (auto& wadSeg : map.getSegs()) m_segs.emplace_back().initializeV4(wadSeg, *this);
+        for (auto& wadSubsector : map.getSubsectors()) m_subsectors.emplace_back().initializeV4(wadSubsector, *this);
+        for (auto& wadNode : map.getNodes()) m_nodes.emplace_back().initializeV4(wadNode, *this);
         break;
     }
     case wad::NodeVersion::ZDoomXNODNodes:
     case wad::NodeVersion::ZDoomZNODNodes: {
-        for (auto& wadSeg : map.getSegs())
-            m_segs.emplace_back().initializeZNodes(wadSeg, *this);
+        for (auto& wadSeg : map.getSegs()) m_segs.emplace_back().initializeZNodes(wadSeg, *this);
         for (auto& wadSubsector : map.getSubsectors())
             m_subsectors.emplace_back().initializeZNodes(wadSubsector, *this);
-        for (auto& wadNode : map.getNodes())
-            m_nodes.emplace_back().initializeZNodes(wadNode, *this);
+        for (auto& wadNode : map.getNodes()) m_nodes.emplace_back().initializeZNodes(wadNode, *this);
         break;
     }
     case wad::NodeVersion::ZDoomXGLNNodes:
     case wad::NodeVersion::ZDoomZGLNNodes: {
         for (auto& wadSubsector : map.getSubsectors())
             m_subsectors.emplace_back().initializeZNodes(wadSubsector, *this);
-        for (auto& wadNode : map.getNodes())
-            m_nodes.emplace_back().initializeZNodes(wadNode, *this);
+        for (auto& wadNode : map.getNodes()) m_nodes.emplace_back().initializeZNodes(wadNode, *this);
         glnodes = 1;
         break;
     }
@@ -407,8 +392,7 @@ Map::Map(Game* game, const wad::Map& map)
     case wad::NodeVersion::ZDoomZGL2Nodes: {
         for (auto& wadSubsector : map.getSubsectors())
             m_subsectors.emplace_back().initializeZNodes(wadSubsector, *this);
-        for (auto& wadNode : map.getNodes())
-            m_nodes.emplace_back().initializeZNodes(wadNode, *this);
+        for (auto& wadNode : map.getNodes()) m_nodes.emplace_back().initializeZNodes(wadNode, *this);
         glnodes = 2;
         break;
     }
@@ -416,8 +400,7 @@ Map::Map(Game* game, const wad::Map& map)
     case wad::NodeVersion::ZDoomZGL3Nodes: {
         for (auto& wadSubsector : map.getSubsectors())
             m_subsectors.emplace_back().initializeZNodes(wadSubsector, *this);
-        for (auto& wadNode : map.getNodes())
-            m_nodes.emplace_back().initializeZNodes2(wadNode, *this);
+        for (auto& wadNode : map.getNodes()) m_nodes.emplace_back().initializeZNodes2(wadNode, *this);
         glnodes = 3;
         break;
     }
@@ -435,13 +418,11 @@ Map::Map(Game* game, const wad::Map& map)
     initSubsectorLines();
 
     m_things.reserve(map.getThings().size());
-    for (auto& wadThing : map.getThings())
-        m_things.emplace_back(wadThing);
+    for (auto& wadThing : map.getThings()) m_things.emplace_back(wadThing);
 
     m_game->m_skipBlStart = true;
     for (auto& list : m_blockmap.m_blocklist) {
-        if (list.empty() || list[0] == 0)
-            continue;
+        if (list.empty() || list[0] == 0) continue;
         m_game->m_skipBlStart = false;
         break;
     }
@@ -456,8 +437,7 @@ void Map::spawnSpecials() {
         m_game->m_mapFormat->spawnScroller(&m_linedefs[i], i);
     }
 
-    if (m_game->hasDemoCompatibility())
-        return spawnVanillaExtras();
+    if (m_game->hasDemoCompatibility()) return spawnVanillaExtras();
 
     for (size_t i = 0; i < m_linedefs.size(); i++) {
         m_game->m_mapFormat->spawnExtra(&m_linedefs[i], i);
@@ -481,8 +461,7 @@ void Map::loadGLZSegs(Game* game, const wad::Map& map, int type) {
                 line = (unsigned short)LittleShort(ml.m_linedef);
                 side = ml.m_direction;
 
-                if (line == 0xffff)
-                    line = 0xffffffff;
+                if (line == 0xffff) line = 0xffffffff;
             } else {
                 v1 = LittleLong(ml.m_startVertex);
                 // partner = LittleLong(ml2->v2);
@@ -638,8 +617,7 @@ int Map::getSafeBlockX(int coord) {
 
     // If x is LE than those special values, interpret as positive.
     // Otherwise, leave it as it is.
-    if (m_game->comperr(comperr_blockmap) && coord <= m_blockmap.m_xNeg)
-        return coord & 0x1FF; // Broke width boundary
+    if (m_game->comperr(comperr_blockmap) && coord <= m_blockmap.m_xNeg) return coord & 0x1FF; // Broke width boundary
 
     return coord;
 }
@@ -649,8 +627,7 @@ int Map::getSafeBlockY(int coord) {
 
     // If y is LE than those special values, interpret as positive.
     // Otherwise, leave it as it is.
-    if (m_game->comperr(comperr_blockmap) && coord <= m_blockmap.m_yNeg)
-        return coord & 0x1FF; // Broke width boundary
+    if (m_game->comperr(comperr_blockmap) && coord <= m_blockmap.m_yNeg) return coord & 0x1FF; // Broke width boundary
 
     return coord;
 }
@@ -660,8 +637,7 @@ bool Map::ITGetSectors(Linedef& ld) {
         m_tmBbox[BOXTOP] <= ld.m_bbox[BOXBOTTOM] || m_tmBbox[BOXBOTTOM] >= ld.m_bbox[BOXTOP])
         return true;
 
-    if (m_game->m_mapFormat->boxOnLineSide(m_tmBbox, ld) != -1)
-        return true;
+    if (m_game->m_mapFormat->boxOnLineSide(m_tmBbox, ld) != -1) return true;
 
     // This line crosses through the object.
 
@@ -689,8 +665,7 @@ bool Map::ITGetSectors(Linedef& ld) {
 
 bool Map::ITCheckThing(Mobj* thing) {
     // killough 11/98: add touchy things
-    if (!(thing->flags & (MF_SOLID | MF_SPECIAL | MF_SHOOTABLE | MF_TOUCHY)))
-        return true;
+    if (!(thing->flags & (MF_SOLID | MF_SPECIAL | MF_SHOOTABLE | MF_TOUCHY))) return true;
 
     int damage;
     Fixed blockdist = thing->radius + m_tmThing->radius;
@@ -705,11 +680,9 @@ bool Map::ITCheckThing(Mobj* thing) {
 
     // don't clip against self
 
-    if (thing == m_tmThing)
-        return true;
+    if (thing == m_tmThing) return true;
 
-    if (m_game->m_mapFormat->hexen)
-        m_blockingMobj = thing;
+    if (m_game->m_mapFormat->hexen) m_blockingMobj = thing;
 
     /* killough 11/98:
     *
@@ -873,11 +846,9 @@ bool Map::ITCheckThing(Mobj* thing) {
 
         // see if it went over / under
 
-        if (m_tmThing->z > thing->z + thing->height)
-            return true; // overhead
+        if (m_tmThing->z > thing->z + thing->height) return true; // overhead
 
-        if (m_tmThing->z + m_tmThing->height < thing->z)
-            return true; // underneath
+        if (m_tmThing->z + m_tmThing->height < thing->z) return true; // underneath
 
         if (m_game->isHexen()) {
             if (m_tmThing->flags2 & MF2_FLOORBOUNCE) {
@@ -1006,8 +977,7 @@ bool Map::ITCheckThing(Mobj* thing) {
                 damage = ((m_game->m_rng.random(pr_mbf21) & 3) + 2) * m_tmThing->info->m_damage;
                 if (!(thing->flags & MF_NOBLOOD))
                     m_game->m_playManager.spawnBlood(m_tmThing->x, m_tmThing->y, m_tmThing->z, damage, thing);
-                if (m_tmThing->info->m_ripsound)
-                    m_tmThing->startSound(m_tmThing->info->m_ripsound);
+                if (m_tmThing->info->m_ripsound) m_tmThing->startSound(m_tmThing->info->m_ripsound);
             }
 
             thing->dealDamage(m_tmThing, m_tmThing->target.get(), damage);
@@ -1094,8 +1064,7 @@ bool Map::ITCheckLine(Linedef& ld) {
         m_tmBbox.m_box[BOXTOP] <= ld.m_bbox.m_box[BOXBOTTOM] || m_tmBbox.m_box[BOXBOTTOM] >= ld.m_bbox.m_box[BOXTOP])
         return true; // didn't hit it
 
-    if (m_game->m_mapFormat->boxOnLineSide(m_tmBbox, ld) != -1)
-        return true; // didn't hit it
+    if (m_game->m_mapFormat->boxOnLineSide(m_tmBbox, ld) != -1) return true; // didn't hit it
 
     // A line has been hit
 
@@ -1186,8 +1155,7 @@ bool Map::ITCheckLine(Linedef& ld) {
         m_blockLine = &ld;
     }
 
-    if (m_lineOpening.m_lowfloor < m_tmDropoffZ)
-        m_tmDropoffZ = m_lineOpening.m_lowfloor;
+    if (m_lineOpening.m_lowfloor < m_tmDropoffZ) m_tmDropoffZ = m_lineOpening.m_lowfloor;
 
     // if contacted a special line, add it to the list
     if (ld.special) {
@@ -1214,11 +1182,9 @@ bool Map::blockLinesIterator(int x, int y, std::function<bool(Linedef&)> func) {
     for (; i < list.size(); i++) {
         assert(list[i] >= 0 && list[i] < m_linedefs.size());
         Linedef& line = m_linedefs[list[i]];
-        if (line.validcount == m_validCount)
-            continue;
+        if (line.validcount == m_validCount) continue;
         line.validcount = m_validCount;
-        if (!func(line))
-            return false;
+        if (!func(line)) return false;
     }
     return true;
 }
@@ -1240,11 +1206,9 @@ bool Map::blockLinesIterator2(int x, int y, std::function<bool(Linedef&)> func) 
     for (; i < list.size(); i++) {
         assert(list[i] >= 0 && list[i] < m_linedefs.size());
         Linedef& line = m_linedefs[list[i]];
-        if (line.validcount2 == m_validCount2)
-            continue;
+        if (line.validcount2 == m_validCount2) continue;
         line.validcount2 = m_validCount2;
-        if (!func(line))
-            return false;
+        if (!func(line)) return false;
     }
     return true;
 }
@@ -1253,8 +1217,7 @@ bool Map::blockThingsIterator(int x, int y, std::function<bool(Mobj*)> func) {
     Mobj* mobj;
     if (!(x < 0 || y < 0 || x >= m_blockmap.m_columns || y >= m_blockmap.m_rows))
         for (mobj = m_blockmap.m_blocklinks[y * m_blockmap.m_columns + x]; mobj; mobj = mobj->bnext)
-            if (!func(mobj))
-                return false;
+            if (!func(mobj)) return false;
     return true;
 }
 
@@ -1281,15 +1244,13 @@ SecNode* Map::addSecnode(Sector* s, Mobj* thing, SecNode* nextnode) {
     node->m_thing = thing; // mobj
     node->m_tprev = nullptr; // prev node on Thing thread
     node->m_tnext = nextnode; // next node on Thing thread
-    if (nextnode)
-        nextnode->m_tprev = node; // set back link on Thing
+    if (nextnode) nextnode->m_tprev = node; // set back link on Thing
 
     // Add new node at head of sector thread starting at s->touching_thinglist
 
     node->m_sprev = nullptr; // prev node on sector thread
     node->m_snext = s->touching_thinglist; // next node on sector thread
-    if (s->touching_thinglist)
-        node->m_snext->m_sprev = node;
+    if (s->touching_thinglist) node->m_snext->m_sprev = node;
     s->touching_thinglist = node;
     return (node);
 }
@@ -1327,8 +1288,7 @@ void Map::createSecnodeList(Mobj* thing, Fixed x, Fixed y) {
     int yh = getSafeBlockY(m_tmBbox[BOXTOP] - m_blockmap.m_yOrigin);
 
     for (int bx = xl; bx <= xh; bx++)
-        for (int by = yl; by <= yh; by++)
-            blockLinesIterator2(bx, by, [&](Linedef& l) { return ITGetSectors(l); });
+        for (int by = yl; by <= yh; by++) blockLinesIterator2(bx, by, [&](Linedef& l) { return ITGetSectors(l); });
 
     // Add the sector of the (x,y) point to sector_list.
 
@@ -1340,8 +1300,7 @@ void Map::createSecnodeList(Mobj* thing, Fixed x, Fixed y) {
     node = m_sectorList;
     while (node) {
         if (node->m_thing == nullptr) {
-            if (node == m_sectorList)
-                m_sectorList = node->m_tnext;
+            if (node == m_sectorList) m_sectorList = node->m_tnext;
             node = SecNode::deleteSecNode(node);
         } else
             node = node->m_tnext;
@@ -1383,16 +1342,14 @@ void Map::initSubsectorLines() {
 
         for (size_t i = subsector.firstline; i < last; i++) {
             auto& seg = m_segs[i];
-            if (!seg.linedef)
-                continue;
+            if (!seg.linedef) continue;
             seg.linedef->validcount = 0;
             seg.linedef->validcount2 = 0;
         }
 
         for (size_t i = subsector.firstline; i < last; i++) {
             auto& seg = m_segs[i];
-            if (!seg.linedef || seg.linedef->validcount == 1)
-                continue;
+            if (!seg.linedef || seg.linedef->validcount == 1) continue;
             seg.linedef->validcount = 1;
             count++;
         }
@@ -1409,16 +1366,14 @@ void Map::initSubsectorLines() {
 
         for (size_t i = subsector.firstline; i < last; i++) {
             auto& seg = m_segs[i];
-            if (!seg.linedef)
-                continue;
+            if (!seg.linedef) continue;
             seg.linedef->validcount = 0;
             seg.linedef->validcount2 = 0;
         }
 
         for (size_t i = subsector.firstline; i < last; i++) {
             auto& seg = m_segs[i];
-            if (!seg.linedef || seg.linedef->validcount == 1)
-                continue;
+            if (!seg.linedef || seg.linedef->validcount == 1) continue;
             seg.linedef->validcount = 1;
 
             auto& ssline = m_ssLines[count];
@@ -1819,8 +1774,7 @@ bool Map::ITAddLineIntercepts(Linedef& ld) {
         s2 = m_game->m_mapFormat->pointOnLineSide(m_trace.m_x + m_trace.m_dx, m_trace.m_y + m_trace.m_dy, ld);
     }
 
-    if (s1 == s2)
-        return true; // line isn't crossed
+    if (s1 == s2) return true; // line isn't crossed
 
     // hit the line
     Divline dl(ld);
@@ -1896,8 +1850,7 @@ bool Map::traverseIntercepts(std::function<bool(Intercept&)> func, Fixed maxFrac
     while (count--) {
         Fixed dist = INT_MAX;
         for (auto& inter : m_intercepts) {
-            if (inter.m_frac < dist)
-                dist = (in = &inter)->m_frac;
+            if (inter.m_frac < dist) dist = (in = &inter)->m_frac;
         }
         if (dist > maxFrac) {
             return true; // checked everything in range
@@ -1972,11 +1925,9 @@ bool Map::pathTraverse(Fixed x1, Fixed y1, Fixed x2, Fixed y2, int flags, std::f
     // intercept_p = intercepts;
     m_intercepts.clear();
 
-    if (!((x1 - m_blockmap.m_xOrigin) & (MAPBLOCKSIZE - 1)))
-        x1 += FRACUNIT; // don't side exactly on a line
+    if (!((x1 - m_blockmap.m_xOrigin) & (MAPBLOCKSIZE - 1))) x1 += FRACUNIT; // don't side exactly on a line
 
-    if (!((y1 - m_blockmap.m_yOrigin) & (MAPBLOCKSIZE - 1)))
-        y1 += FRACUNIT; // don't side exactly on a line
+    if (!((y1 - m_blockmap.m_yOrigin) & (MAPBLOCKSIZE - 1))) y1 += FRACUNIT; // don't side exactly on a line
 
     m_trace.m_x = x1;
     m_trace.m_y = y1;
@@ -2148,8 +2099,7 @@ void Map::hitSlideLine(Linedef& ld) {
     int side = m_game->m_mapFormat->pointOnLineSide(m_slideMo->x, m_slideMo->y, ld);
 
     Angle lineangle = m_game->pointToAngle2(0, 0, ld.dx, ld.dy);
-    if (side == 1)
-        lineangle.m_value += ANG180;
+    if (side == 1) lineangle.m_value += ANG180;
     Angle moveangle = m_game->pointToAngle2(0, 0, m_tmXMove, m_tmYMove);
 
     // killough 3/2/98:
@@ -2290,10 +2240,8 @@ void Map::slideMove(Mobj* mo) {
         /* killough 10/98: affect the bobbing the same way (but not voodoo dolls)
         * cph - DEMOSYNC? */
         if (!m_game->isRaven() && moPlayer && m_game->getPlayerID(moPlayer) != -1) {
-            if (std::abs(moPlayer->playerMomx) > std::abs(m_tmXMove))
-                moPlayer->playerMomx = m_tmXMove;
-            if (std::abs(moPlayer->playerMomy) > std::abs(m_tmYMove))
-                moPlayer->playerMomy = m_tmYMove;
+            if (std::abs(moPlayer->playerMomx) > std::abs(m_tmXMove)) moPlayer->playerMomx = m_tmXMove;
+            if (std::abs(moPlayer->playerMomy) > std::abs(m_tmYMove)) moPlayer->playerMomy = m_tmYMove;
         }
     } // killough 3/15/98: Allow objects to drop off ledges:
     while (!tryMove(mo, mo->x + m_tmXMove, mo->y + m_tmYMove, true));
@@ -2333,8 +2281,7 @@ bool Map::PTRBounceTraverse(Intercept& in) {
         return bounceBlocking(); // doesn't fit
     }
 
-    if (m_lineOpening.m_top - m_slideMo->z < m_slideMo->height)
-        return bounceBlocking(); // mobj is too high
+    if (m_lineOpening.m_top - m_slideMo->z < m_slideMo->height) return bounceBlocking(); // mobj is too high
     return true; // this line doesn't block movement
 }
 
@@ -2535,8 +2482,7 @@ int Map::getMoveFactor(Mobj* mo, int* frictionp) {
             movefactor <<= 1;
     }
 
-    if (frictionp)
-        *frictionp = friction;
+    if (frictionp) *frictionp = friction;
 
     return movefactor;
 }
@@ -2548,8 +2494,7 @@ bool Map::changeSector(Sector* sector, int crunch) {
     m_noFit = false;
     m_crushChange = crunch;
 
-    if (m_crushChange == STAIRS_UNINITIALIZED_CRUSH_FIELD_VALUE)
-        m_crushChange = DOOM_CRUSH;
+    if (m_crushChange == STAIRS_UNINITIALIZED_CRUSH_FIELD_VALUE) m_crushChange = DOOM_CRUSH;
 
     // ARRGGHHH!!!!
     // This is horrendously slow!!!
@@ -2565,8 +2510,7 @@ bool Map::changeSector(Sector* sector, int crunch) {
 }
 
 bool Map::ITChangeSector(Mobj* thing) {
-    if (thingHeightClip(thing))
-        return true; // keep checking
+    if (thingHeightClip(thing)) return true; // keep checking
 
     // crunch bodies to giblets
 
@@ -2586,8 +2530,7 @@ bool Map::ITChangeSector(Mobj* thing) {
                 return true; // keep checking
             }
         } else {
-            if (!m_game->isHeretic())
-                thing->setState(S_GIBS);
+            if (!m_game->isHeretic()) thing->setState(S_GIBS);
 
             if (m_game->m_compLevel != doom_12_compatibility) {
                 thing->flags &= ~MF_SOLID;
@@ -2665,13 +2608,11 @@ bool Map::thingHeightClip(Mobj* thing) {
             thing->z = thing->floorz;
 
         /* killough 11/98: Possibly upset balance of objects hanging off ledges */
-        if (thing->intflags & MIF_FALLING && thing->gear >= MAXGEAR)
-            thing->gear = 0;
+        if (thing->intflags & MIF_FALLING && thing->gear >= MAXGEAR) thing->gear = 0;
     } else {
         // don't adjust a floating monster unless forced to
 
-        if (thing->z + thing->height > thing->ceilingz)
-            thing->z = thing->ceilingz - thing->height;
+        if (thing->z + thing->height > thing->ceilingz) thing->z = thing->ceilingz - thing->height;
     }
 
     return thing->ceilingz - thing->floorz >= thing->height;
@@ -2684,8 +2625,7 @@ bool Map::checkSector(Sector* sector, int crunch) {
     m_noFit = false;
     m_crushChange = crunch;
 
-    if (m_crushChange == STAIRS_UNINITIALIZED_CRUSH_FIELD_VALUE)
-        m_crushChange = DOOM_CRUSH;
+    if (m_crushChange == STAIRS_UNINITIALIZED_CRUSH_FIELD_VALUE) m_crushChange = DOOM_CRUSH;
 
     // killough 4/4/98: scan list front-to-back until empty or exhausted,
     // restarting from beginning after each thing is processed. Avoids
@@ -2698,8 +2638,7 @@ bool Map::checkSector(Sector* sector, int crunch) {
     // Mark all things invalid
 
     SecNode* n;
-    for (n = sector->touching_thinglist; n; n = n->m_snext)
-        n->visited = false;
+    for (n = sector->touching_thinglist; n; n = n->m_snext) n->visited = false;
 
     do {
         for (n = sector->touching_thinglist; n; n = n->m_snext) // go through list
@@ -2751,56 +2690,56 @@ bool Map::PTRUseTraverse(Intercept& in) {
         }
 
         if (m_lineOpening.m_range <= 0) {
-            // if (hexen && usething->player) { TODO sound
-            //     switch (usething->player->pclass) {
-            //     case PCLASS_FIGHTER:
-            //         sound = hexen_sfx_player_fighter_failed_use;
-            //         break;
-            //     case PCLASS_CLERIC:
-            //         sound = hexen_sfx_player_cleric_failed_use;
-            //         break;
-            //     case PCLASS_MAGE:
-            //         sound = hexen_sfx_player_mage_failed_use;
-            //         break;
-            //     case PCLASS_PIG:
-            //         sound = hexen_sfx_pig_active1;
-            //         break;
-            //     default:
-            //         sound = hexen_sfx_None;
-            //         break;
-            //     }
-            //     S_StartMobjSound(usething, sound);
-            // } else if (!heretic) {
-            //     S_StartSound(usething, sfx_noway);
-            // }
+            if (m_game->isHexen() && m_useThing->player) {
+                switch (m_useThing->player->pclass) {
+                case PCLASS_FIGHTER:
+                    sound = hexen_sfx_player_fighter_failed_use;
+                    break;
+                case PCLASS_CLERIC:
+                    sound = hexen_sfx_player_cleric_failed_use;
+                    break;
+                case PCLASS_MAGE:
+                    sound = hexen_sfx_player_mage_failed_use;
+                    break;
+                case PCLASS_PIG:
+                    sound = hexen_sfx_pig_active1;
+                    break;
+                default:
+                    sound = hexen_sfx_None;
+                    break;
+                }
+                m_useThing->startSound(sound);
+            } else if (!m_game->isHeretic()) {
+                m_game->startSound(m_useThing, sfx_noway);
+            }
 
             // can't use through a wall
             return false;
         }
 
-        // if (hexen && usething->player) {
-        //     fixed_t pheight = usething->z + (usething->height / 2);
-        //     if ((line_opening.top < pheight) || (line_opening.bottom > pheight)) {
-        //         switch (usething->player->pclass) {
-        //         case PCLASS_FIGHTER:
-        //             sound = hexen_sfx_player_fighter_failed_use;
-        //             break;
-        //         case PCLASS_CLERIC:
-        //             sound = hexen_sfx_player_cleric_failed_use;
-        //             break;
-        //         case PCLASS_MAGE:
-        //             sound = hexen_sfx_player_mage_failed_use;
-        //             break;
-        //         case PCLASS_PIG:
-        //             sound = hexen_sfx_pig_active1;
-        //             break;
-        //         default:
-        //             sound = hexen_sfx_None;
-        //             break;
-        //         }
-        //         S_StartMobjSound(usething, sound);
-        //     }
-        // }
+        if (m_game->isHexen() && m_useThing->player) {
+            Fixed pheight = m_useThing->z + (m_useThing->height / 2);
+            if ((m_lineOpening.m_top < pheight) || (m_lineOpening.m_bottom > pheight)) {
+                switch (m_useThing->player->pclass) {
+                case PCLASS_FIGHTER:
+                    sound = hexen_sfx_player_fighter_failed_use;
+                    break;
+                case PCLASS_CLERIC:
+                    sound = hexen_sfx_player_cleric_failed_use;
+                    break;
+                case PCLASS_MAGE:
+                    sound = hexen_sfx_player_mage_failed_use;
+                    break;
+                case PCLASS_PIG:
+                    sound = hexen_sfx_pig_active1;
+                    break;
+                default:
+                    sound = hexen_sfx_None;
+                    break;
+                }
+                m_useThing->startSound(sound);
+            }
+        }
 
         // not a special line, but keep checking
 
@@ -2808,8 +2747,7 @@ bool Map::PTRUseTraverse(Intercept& in) {
     }
 
     side = 0;
-    if (m_game->m_mapFormat->pointOnLineSide(m_useThing->x, m_useThing->y, *in.m_d.line) == 1)
-        side = 1;
+    if (m_game->m_mapFormat->pointOnLineSide(m_useThing->x, m_useThing->y, *in.m_d.line) == 1) side = 1;
 
     //  return false;   // don't use back side
 
@@ -2866,8 +2804,7 @@ Fixed Map::aimLineAttack(Mobj* t1, Angle angle, Fixed distance, uint64_t mask) {
 
     pathTraverse(t1->x, t1->y, x2, y2, PT_ADDLINES | PT_ADDTHINGS, [&](Intercept& in) { return PTRAimTraverse(in); });
 
-    if (m_lineTarget)
-        return m_aimSlope;
+    if (m_lineTarget) return m_aimSlope;
 
     return 0;
 }
@@ -2876,8 +2813,7 @@ bool Map::PTRAimTraverse(Intercept& in) {
     if (in.m_isaline) {
         Linedef* li = in.m_d.line;
 
-        if (!(li->flags & (ML_TWOSIDED | ML_BLOCKEVERYTHING)))
-            return false; // stop
+        if (!(li->flags & (ML_TWOSIDED | ML_BLOCKEVERYTHING))) return false; // stop
 
         // Crosses a two sided line.
         // A two sided line will restrict
@@ -2885,8 +2821,7 @@ bool Map::PTRAimTraverse(Intercept& in) {
 
         lineOpening(*li, nullptr);
 
-        if (m_lineOpening.m_bottom >= m_lineOpening.m_top)
-            return false; // stop
+        if (m_lineOpening.m_bottom >= m_lineOpening.m_top) return false; // stop
 
         Fixed dist = Fixed::mul(m_attackRange, in.m_frac);
 
@@ -2894,19 +2829,16 @@ bool Map::PTRAimTraverse(Intercept& in) {
         // backsector can be NULL if overrun_missedbackside_emulate is 1
         if (!li->backsector || li->frontsector->floorheight != li->backsector->floorheight) {
             Fixed slope = Fixed::div(m_lineOpening.m_bottom - m_shootZ, dist);
-            if (slope > m_bottomSlope)
-                m_bottomSlope = slope;
+            if (slope > m_bottomSlope) m_bottomSlope = slope;
         }
 
         // e6y: emulation of missed back side on two-sided lines.
         if (!li->backsector || li->frontsector->ceilingheight != li->backsector->ceilingheight) {
             Fixed slope = Fixed::div(m_lineOpening.m_top - m_shootZ, dist);
-            if (slope < m_topSlope)
-                m_topSlope = slope;
+            if (slope < m_topSlope) m_topSlope = slope;
         }
 
-        if (m_topSlope <= m_bottomSlope)
-            return false; // stop
+        if (m_topSlope <= m_bottomSlope) return false; // stop
 
         return true; // shot continues
     }
@@ -2914,14 +2846,11 @@ bool Map::PTRAimTraverse(Intercept& in) {
     // shoot a thing
 
     Mobj* th = in.m_d.thing;
-    if (th == m_shootThing)
-        return true; // can't shoot self
+    if (th == m_shootThing) return true; // can't shoot self
 
-    if (!(th->flags & MF_SHOOTABLE))
-        return true; // corpse or something
+    if (!(th->flags & MF_SHOOTABLE)) return true; // corpse or something
 
-    if (m_game->isHeretic() && th->type == HERETIC_MT_POD)
-        return true; // Can't auto-aim at pods
+    if (m_game->isHeretic() && th->type == HERETIC_MT_POD) return true; // Can't auto-aim at pods
 
     Player* thPlayer = th->player;
     if (m_game->isHexen() && thPlayer && m_game->m_netGame &&
@@ -2932,29 +2861,24 @@ bool Map::PTRAimTraverse(Intercept& in) {
     /* killough 7/19/98, 8/2/98:
    * friends don't aim at friends (except players), at least not first
    */
-    if (th->flags & m_shootThing->flags & m_aimFlagsMask && !thPlayer)
-        return true;
+    if (th->flags & m_shootThing->flags & m_aimFlagsMask && !thPlayer) return true;
 
     // check angles to see if the thing can be aimed at
 
     Fixed dist = Fixed::mul(m_attackRange, in.m_frac);
     Fixed thingtopslope = Fixed::div(th->z + th->height - m_shootZ, dist);
 
-    if (thingtopslope < m_bottomSlope)
-        return true; // shot over the thing
+    if (thingtopslope < m_bottomSlope) return true; // shot over the thing
 
     Fixed thingbottomslope = Fixed::div(th->z - m_shootZ, dist);
 
-    if (thingbottomslope > m_topSlope)
-        return true; // shot under the thing
+    if (thingbottomslope > m_topSlope) return true; // shot under the thing
 
     // this thing can be hit!
 
-    if (thingtopslope > m_topSlope)
-        thingtopslope = m_topSlope;
+    if (thingtopslope > m_topSlope) thingtopslope = m_topSlope;
 
-    if (thingbottomslope < m_bottomSlope)
-        thingbottomslope = m_bottomSlope;
+    if (thingbottomslope < m_bottomSlope) thingbottomslope = m_bottomSlope;
 
     m_aimSlope = (thingtopslope + thingbottomslope) / 2;
     m_lineTarget = th;
@@ -3015,11 +2939,9 @@ bool Map::PTRShootTraverse(Intercept& in) {
     if (in.m_isaline) {
         Linedef* li = in.m_d.line;
 
-        if (li->special)
-            m_game->m_mapFormat->shootSpecialLine(m_shootThing, li);
+        if (li->special) m_game->m_mapFormat->shootSpecialLine(m_shootThing, li);
 
-        if (m_game->m_mapFormat->zdoom && li->special == zl_line_horizon)
-            return false;
+        if (m_game->m_mapFormat->zdoom && li->special == zl_line_horizon) return false;
 
         if (li->flags & ML_TWOSIDED &&
             !(li->flags & (ML_BLOCKEVERYTHING | ML_BLOCKHITSCAN))) { // crosses a two sided (really 2s) line
@@ -3055,8 +2977,7 @@ bool Map::PTRShootTraverse(Intercept& in) {
             if (sec && sec->floorheight > z) {
                 Fixed dist;
 
-                if (sec->floorpic.m_name == m_game->m_skyFlatName)
-                    return false;
+                if (sec->floorpic.m_name == m_game->m_skyFlatName) return false;
 
                 z = sec->floorheight;
                 dist = Fixed::div(z - m_shootZ, m_aimSlope);
@@ -3064,8 +2985,7 @@ bool Map::PTRShootTraverse(Intercept& in) {
             } else if (sec && sec->ceilingheight < z) {
                 Fixed dist;
 
-                if (sec->ceilingpic.m_name == m_game->m_skyFlatName)
-                    return false;
+                if (sec->ceilingpic.m_name == m_game->m_skyFlatName) return false;
 
                 // puff spawn height is +/- (255 << 10)
                 z = sec->ceilingheight - m_game->m_mobjInfo[MT_PUFF].m_height - (255 << 10);
@@ -3082,8 +3002,7 @@ bool Map::PTRShootTraverse(Intercept& in) {
             if (li->frontsector->ceilingpic.m_name == m_game->m_skyFlatName) {
                 // don't shoot the sky!
 
-                if (z > li->frontsector->ceilingheight)
-                    return false;
+                if (z > li->frontsector->ceilingheight) return false;
 
                 // it's a sky hack wall
 
@@ -3092,8 +3011,7 @@ bool Map::PTRShootTraverse(Intercept& in) {
                     // fix bullet-eaters -- killough:
                     // WARNING: Almost all demos will lose sync without this
                     // demo_compatibility flag check!!! killough 1/18/98
-                    if (m_game->hasDemoCompatibility() || li->backsector->ceilingheight < z)
-                        return false;
+                    if (m_game->hasDemoCompatibility() || li->backsector->ceilingheight < z) return false;
             }
         }
 
@@ -3117,29 +3035,24 @@ bool Map::PTRShootTraverse(Intercept& in) {
     // shoot a thing
 
     th = in.m_d.thing;
-    if (th == m_shootThing)
-        return true; // can't shoot self
+    if (th == m_shootThing) return true; // can't shoot self
 
-    if (!(th->flags & MF_SHOOTABLE))
-        return true; // corpse or something
+    if (!(th->flags & MF_SHOOTABLE)) return true; // corpse or something
 
     Player* shootthingPlayer = m_shootThing->player;
 
-    if (m_game->isHeretic() && th->flags & MF_SHADOW && shootthingPlayer->readyweapon == wp_staff)
-        return true;
+    if (m_game->isHeretic() && th->flags & MF_SHADOW && shootthingPlayer->readyweapon == wp_staff) return true;
 
     // check angles to see if the thing can be aimed at
 
     dist = Fixed::mul(m_attackRange, in.m_frac);
     thingtopslope = Fixed::div(th->z + th->height - m_shootZ, dist);
 
-    if (thingtopslope < m_aimSlope)
-        return true; // shot over the thing
+    if (thingtopslope < m_aimSlope) return true; // shot over the thing
 
     thingbottomslope = Fixed::div(th->z - m_shootZ, dist);
 
-    if (thingbottomslope > m_aimSlope)
-        return true; // shot under the thing
+    if (thingbottomslope > m_aimSlope) return true; // shot under the thing
 
     // hit thing
     // position a bit closer
@@ -3190,8 +3103,7 @@ bool Map::PTRShootTraverse(Intercept& in) {
 void Map::rejectOverrun(uint32_t length, int totalLines) {
     const unsigned int required = (m_sectors.size() * m_sectors.size() + 7) / 8;
 
-    if (length >= required)
-        return;
+    if (length >= required) return;
 
     // Preserve original size before resizing.
     m_reject.resize(required);
@@ -3282,8 +3194,7 @@ bool Map::crossSubsectorPrBoom(int num) {
         }
 
         // allready checked other side?
-        if (ssline->linedef->validcount == m_validCount)
-            continue;
+        if (ssline->linedef->validcount == m_validCount) continue;
 
         ssline->linedef->validcount = m_validCount;
 
@@ -3294,8 +3205,7 @@ bool Map::crossSubsectorPrBoom(int num) {
             back = ssline->seg->backsector;
 
             // no wall to block sight with?
-            if (front->floorheight == back->floorheight && front->ceilingheight == back->ceilingheight)
-                continue;
+            if (front->floorheight == back->floorheight && front->ceilingheight == back->ceilingheight) continue;
 
             // possible occluder
             // because of ceiling height differences
@@ -3305,8 +3215,7 @@ bool Map::crossSubsectorPrBoom(int num) {
             openbottom = std::max(front->floorheight, back->floorheight);
 
             // cph - reject if does not intrude in the z-space of the possible m_los
-            if ((opentop >= m_los.maxz) && (openbottom <= m_los.minz))
-                continue;
+            if ((opentop >= m_los.maxz) && (openbottom <= m_los.minz)) continue;
         }
 
         // cph - if bottom >= top or top < minz or bottom > maxz then it must be
@@ -3327,18 +3236,15 @@ bool Map::crossSubsectorPrBoom(int num) {
 
             if (front->floorheight != back->floorheight) {
                 Fixed slope = Fixed::div(openbottom - m_los.sightzstart, frac);
-                if (slope > m_los.bottomslope)
-                    m_los.bottomslope = slope;
+                if (slope > m_los.bottomslope) m_los.bottomslope = slope;
             }
 
             if (front->ceilingheight != back->ceilingheight) {
                 Fixed slope = Fixed::div(opentop - m_los.sightzstart, frac);
-                if (slope < m_los.topslope)
-                    m_los.topslope = slope;
+                if (slope < m_los.topslope) m_los.topslope = slope;
             }
 
-            if (m_los.topslope <= m_los.bottomslope)
-                return false; // stop
+            if (m_los.topslope <= m_los.bottomslope) return false; // stop
         }
     }
     // passed the subsector ok
@@ -3376,14 +3282,12 @@ bool Map::crossSubsectorDoom(int num) {
         }
 
         // allready checked other side?
-        if (ssline->linedef->validcount == m_validCount)
-            continue;
+        if (ssline->linedef->validcount == m_validCount) continue;
 
         ssline->linedef->validcount = m_validCount;
 
         // stop because it is not two sided anyway
-        if (!(ssline->linedef->flags & ML_TWOSIDED))
-            return false;
+        if (!(ssline->linedef->flags & ML_TWOSIDED)) return false;
 
         // crosses a two sided line
         front = ssline->seg->frontsector;
@@ -3395,8 +3299,7 @@ bool Map::crossSubsectorDoom(int num) {
         }
 
         // no wall to block sight with?
-        if (front->floorheight == back->floorheight && front->ceilingheight == back->ceilingheight)
-            continue;
+        if (front->floorheight == back->floorheight && front->ceilingheight == back->ceilingheight) continue;
 
         // possible occluder
         // because of ceiling height differences
@@ -3406,25 +3309,21 @@ bool Map::crossSubsectorDoom(int num) {
         openbottom = std::max(front->floorheight, back->floorheight);
 
         // quick test for totally closed doors
-        if (openbottom >= opentop)
-            return false; // stop
+        if (openbottom >= opentop) return false; // stop
 
         frac = interceptVector2(m_los.strace, divl);
 
         if (front->floorheight != back->floorheight) {
             Fixed slope = Fixed::div(openbottom - m_los.sightzstart, frac);
-            if (slope > m_los.bottomslope)
-                m_los.bottomslope = slope;
+            if (slope > m_los.bottomslope) m_los.bottomslope = slope;
         }
 
         if (front->ceilingheight != back->ceilingheight) {
             Fixed slope = Fixed::div(opentop - m_los.sightzstart, frac);
-            if (slope < m_los.topslope)
-                m_los.topslope = slope;
+            if (slope < m_los.topslope) m_los.topslope = slope;
         }
 
-        if (m_los.topslope <= m_los.bottomslope)
-            return false; // stop
+        if (m_los.topslope <= m_los.bottomslope) return false; // stop
     }
     // passed the subsector ok
     return true;
@@ -3470,8 +3369,7 @@ bool Map::crossSubsectorBoom(int num) {
         }
 
         // allready checked other side?
-        if (ssline->linedef->validcount == m_validCount)
-            continue;
+        if (ssline->linedef->validcount == m_validCount) continue;
 
         ssline->linedef->validcount = m_validCount;
 
@@ -3484,8 +3382,7 @@ bool Map::crossSubsectorBoom(int num) {
         back = ssline->seg->backsector;
 
         // no wall to block sight with?
-        if (front->floorheight == back->floorheight && front->ceilingheight == back->ceilingheight)
-            continue;
+        if (front->floorheight == back->floorheight && front->ceilingheight == back->ceilingheight) continue;
 
         // possible occluder
         // because of ceiling height differences
@@ -3495,29 +3392,24 @@ bool Map::crossSubsectorBoom(int num) {
         openbottom = std::max(front->floorheight, back->floorheight);
 
         // quick test for totally cm_losed doors
-        if (openbottom >= opentop)
-            return false; // stop
+        if (openbottom >= opentop) return false; // stop
 
         frac = interceptVector2(m_los.strace, divl);
 
         if (front->floorheight != back->floorheight) {
             Fixed slope = Fixed::div(openbottom - m_los.sightzstart, frac);
-            if (slope > m_los.bottomslope)
-                m_los.bottomslope = slope;
+            if (slope > m_los.bottomslope) m_los.bottomslope = slope;
         }
 
         if (front->ceilingheight != back->ceilingheight) {
             Fixed slope = Fixed::div(opentop - m_los.sightzstart, frac);
-            if (slope < m_los.topslope)
-                m_los.topslope = slope;
+            if (slope < m_los.topslope) m_los.topslope = slope;
         }
 
-        if (m_los.topslope <= m_los.bottomslope)
-            return false; // stop
+        if (m_los.topslope <= m_los.bottomslope) return false; // stop
     }
 
-    if (!crossSubsectorPoly(num))
-        return false;
+    if (!crossSubsectorPoly(num)) return false;
 
     // passed the subsector ok
     return true;
@@ -3536,8 +3428,7 @@ bool Map::crossSubsectorPoly(int num) {
             Linedef* line;
 
             line = (*polySeg++)->linedef;
-            if (line->validcount == m_validCount)
-                continue;
+            if (line->validcount == m_validCount) continue;
 
             // OPTIMIZE: killough 4/20/98: Added quick bounding-box rejection test
 
@@ -3563,8 +3454,7 @@ bool Map::crossSubsectorPoly(int num) {
             }
 
             // already checked other side?
-            if (line->validcount == m_validCount)
-                continue;
+            if (line->validcount == m_validCount) continue;
 
             line->validcount = m_validCount;
 
@@ -3652,8 +3542,7 @@ bool Map::checkSight(Mobj* t1, Mobj* t2) {
     /* killough 11/98: shortcut for melee situations
    * same subsector? obviously visible
    * cph - compatibility optioned for demo sync, cf HR06-UV.LMP */
-    if ((t1->subsector == t2->subsector) && (m_game->m_compLevel >= mbf_compatibility))
-        return true;
+    if ((t1->subsector == t2->subsector) && (m_game->m_compLevel >= mbf_compatibility)) return true;
 
     // An unobstructed LOS is possible.
     // Now look from eyes of t1 to any part of t2.
@@ -3703,8 +3592,7 @@ bool Map::sightBlockLinesIterator(int x, int y) {
     size_t idx = y * m_blockmap.m_columns + x;
 
     // Invalid block, ignore this one
-    if (idx < 0)
-        return true;
+    if (idx < 0) return true;
 
     auto& list = m_blockmap.m_blocklist.at(idx);
 
@@ -3732,33 +3620,28 @@ bool Map::sightBlockLinesIterator(int x, int y) {
     // }
 
     for (int line : list) {
-        if (!sightCheckLine(m_linedefs[line]))
-            return false;
+        if (!sightCheckLine(m_linedefs[line])) return false;
     }
 
     return true; // everything was checked
 }
 
 bool Map::sightCheckLine(Linedef& ld) {
-    if (ld.validcount == m_validCount)
-        return true; // line has already been checked
+    if (ld.validcount == m_validCount) return true; // line has already been checked
 
     ld.validcount = m_validCount;
 
     int s1 = m_game->m_mapFormat->pointOnDivlineSide(ld.v1->m_x, ld.v1->m_y, m_trace);
     int s2 = m_game->m_mapFormat->pointOnDivlineSide(ld.v2->m_x, ld.v2->m_y, m_trace);
-    if (s1 == s2)
-        return true; // line isn't crossed
+    if (s1 == s2) return true; // line isn't crossed
 
     Divline dl(ld);
 
     s1 = m_game->m_mapFormat->pointOnDivlineSide(m_trace.m_x, m_trace.m_y, dl);
     s2 = m_game->m_mapFormat->pointOnDivlineSide(m_trace.m_x + m_trace.m_dx, m_trace.m_y + m_trace.m_dy, dl);
-    if (s1 == s2)
-        return true; // line isn't crossed
+    if (s1 == s2) return true; // line isn't crossed
 
-    if (!ld.backsector)
-        return false; // stop checking
+    if (!ld.backsector) return false; // stop checking
 
     // store the line for later intersection testing
     // intercept_p->d.line = ld;
@@ -3786,18 +3669,15 @@ bool Map::PTRSightTraverse(Intercept& in) {
 
     if (li->frontsector->floorheight != li->backsector->floorheight) {
         slope = Fixed::div(m_lineOpening.m_bottom - m_sightZStart, in.m_frac);
-        if (slope > m_bottomSlope)
-            m_bottomSlope = slope;
+        if (slope > m_bottomSlope) m_bottomSlope = slope;
     }
 
     if (li->frontsector->ceilingheight != li->backsector->ceilingheight) {
         slope = Fixed::div(m_lineOpening.m_top - m_sightZStart, in.m_frac);
-        if (slope < m_topSlope)
-            m_topSlope = slope;
+        if (slope < m_topSlope) m_topSlope = slope;
     }
 
-    if (m_topSlope <= m_bottomSlope)
-        return false; // stop
+    if (m_topSlope <= m_bottomSlope) return false; // stop
 
     return true; // keep going
 }
@@ -3829,8 +3709,7 @@ bool Map::sightTraverseIntercepts() {
             }
         }
 
-        if (!PTRSightTraverse(*in))
-            return false; // don't bother going farther
+        if (!PTRSightTraverse(*in)) return false; // don't bother going farther
         in->m_frac = INT_MAX;
     }
 
@@ -3849,10 +3728,8 @@ bool Map::sightPathTraverse(Fixed x1, Fixed y1, Fixed x2, Fixed y2) {
     // intercept_p = intercepts;
     m_intercepts.clear();
 
-    if (((x1 - m_blockmap.m_xOrigin) & (MAPBLOCKSIZE - 1)) == 0)
-        x1 += FRACUNIT; // don't side exactly on a line
-    if (((y1 - m_blockmap.m_yOrigin) & (MAPBLOCKSIZE - 1)) == 0)
-        y1 += FRACUNIT; // don't side exactly on a line
+    if (((x1 - m_blockmap.m_xOrigin) & (MAPBLOCKSIZE - 1)) == 0) x1 += FRACUNIT; // don't side exactly on a line
+    if (((y1 - m_blockmap.m_yOrigin) & (MAPBLOCKSIZE - 1)) == 0) y1 += FRACUNIT; // don't side exactly on a line
     m_trace.m_x = x1;
     m_trace.m_y = y1;
     m_trace.m_dx = x2 - x1;
@@ -3916,8 +3793,7 @@ bool Map::sightPathTraverse(Fixed x1, Fixed y1, Fixed x2, Fixed y2) {
             return false; // early out
         }
 
-        if (mapx == xt2 && mapy == yt2)
-            break;
+        if (mapx == xt2 && mapy == yt2) break;
 
         if ((yintercept >> FRACBITS) == mapy) {
             yintercept += ystep;
@@ -3968,8 +3844,7 @@ bool Map::ITStompThing(Mobj* thing) {
 
     // don't clip against self
 
-    if (thing == m_tmThing)
-        return true;
+    if (thing == m_tmThing) return true;
 
     if (!(thing->flags & MF_SHOOTABLE)) // Can't shoot it? Can't stomp it!
         return true;
@@ -4041,8 +3916,7 @@ bool Map::teleportMove(Mobj* thing, Fixed x, Fixed y, bool boss) {
 
     for (bx = xl; bx <= xh; bx++) {
         for (by = yl; by <= yh; by++) {
-            if (!blockThingsIterator(bx, by, [&](Mobj* mo) { return ITStompThing(mo); }))
-                return false;
+            if (!blockThingsIterator(bx, by, [&](Mobj* mo) { return ITStompThing(mo); })) return false;
         }
     }
 
@@ -4087,8 +3961,7 @@ void Map::spawnVanillaExtras() {
 }
 
 void Map::mapStart() {
-    if (m_tmThing)
-        abort();
+    if (m_tmThing) abort();
 }
 
 short Map::getFloorLightLevel(Sector* sec) {
@@ -4121,8 +3994,7 @@ bool Map::ITFindTarget(Mobj* mo) {
             return true;
     }
 
-    if (!actor->isVisible(mo, m_currentAllAround))
-        return true;
+    if (!actor->isVisible(mo, m_currentAllAround)) return true;
 
     actor->lastenemy = actor->target; // Remember previous target
     actor->target = Mobj::ref(mo); // Found target
@@ -4133,8 +4005,7 @@ bool Map::ITFindTarget(Mobj* mo) {
     {
         auto& container = m_game->m_playManager.m_thinkers[mo->flags & MF_FRIEND ? th_friends : th_enemies];
         auto it = std::find(container.begin(), container.end(), mo->shared_from_this());
-        if (it != container.end())
-            container.erase(it);
+        if (it != container.end()) container.erase(it);
         container.push_back(mo->shared_from_this());
     }
 
@@ -4193,11 +4064,9 @@ bool Map::ITRadiusAttack(Mobj* thing) {
    * (missile bouncers are already excluded with MF_NOBLOCKMAP)
    */
 
-    if (!(thing->flags & (MF_SHOOTABLE | MF_BOUNCES)))
-        return true;
+    if (!(thing->flags & (MF_SHOOTABLE | MF_BOUNCES))) return true;
 
-    if (thing->isSplashImmune(m_bomb.spot))
-        return true;
+    if (thing->isSplashImmune(m_bomb.spot)) return true;
 
     if (m_game->isHexen()) {
         if (!(m_bomb.flags & BF_DAMAGESOURCE) && thing == m_bomb.source) { // don't damage the source of the explosion
@@ -4243,14 +4112,12 @@ bool Map::ITRadiusAttack(Mobj* thing) {
     } else {
         dist -= thing->radius;
 
-        if (dist < 0)
-            dist = 0;
+        if (dist < 0) dist = 0;
     }
 
     dist.m_value >>= FRACBITS;
 
-    if (dist >= m_bomb.distance)
-        return true; // out of range
+    if (dist >= m_bomb.distance) return true; // out of range
 
     if (checkSight(thing, m_bomb.spot)) {
         // must be in direct path
@@ -4299,8 +4166,7 @@ void Map::radiusAttack(Mobj* spot, Mobj* source, int damage, int distance, int f
     m_bomb.flags = flags;
 
     for (int y = yl; y <= yh; y++)
-        for (int x = xl; x <= xh; x++)
-            blockThingsIterator(x, y, [&](Mobj* mobj) { return ITRadiusAttack(mobj); });
+        for (int x = xl; x <= xh; x++) blockThingsIterator(x, y, [&](Mobj* mobj) { return ITRadiusAttack(mobj); });
 
     if (m_game->m_mapFormat->zdoom) {
         // dsda_RadiusAttackDestructibles(xl, xh, yl, yh); TODO ?
@@ -4311,14 +4177,11 @@ bool Map::ITVileCheck(Mobj* thing) {
     int maxdist;
     bool check;
 
-    if (!(thing->flags & MF_CORPSE))
-        return true; // not a monster
+    if (!(thing->flags & MF_CORPSE)) return true; // not a monster
 
-    if (thing->tics != -1)
-        return true; // not lying still yet
+    if (thing->tics != -1) return true; // not lying still yet
 
-    if (thing->info->m_raisestate == m_game->m_nullState)
-        return true; // monster doesn't have a raise state
+    if (thing->info->m_raisestate == m_game->m_nullState) return true; // monster doesn't have a raise state
 
     maxdist = thing->info->m_radius + m_vileTryRadius;
 
@@ -4358,8 +4221,7 @@ bool Map::ITVileCheck(Mobj* thing) {
         m_corpseHit->flags &= ~MF_SOLID;
     } //   |
     // phares
-    if (!check)
-        return true; // doesn't fit here
+    if (!check) return true; // doesn't fit here
     return false; // got one, so stop checking
 }
 
@@ -4400,8 +4262,7 @@ bool Map::checkSides(Mobj* actor, int x, int y) {
     m_validCount++; // prevents checking same line twice
     for (bx = xl; bx <= xh; bx++)
         for (by = yl; by <= yh; by++)
-            if (!blockLinesIterator(bx, by, [&](Linedef& ld) { return ITCrossLine(ld); }))
-                return true; //   ^
+            if (!blockLinesIterator(bx, by, [&](Linedef& ld) { return ITCrossLine(ld); })) return true; //   ^
     return (false); //   |
 }
 
@@ -4409,8 +4270,7 @@ void Map::recursiveSound(Sector* sec, int soundblocks, Mobj* soundtarget) {
     int i;
 
     // wake up all monsters in this sector
-    if (sec->validcount == m_validCount && sec->soundtraversed <= soundblocks + 1)
-        return; // already flooded
+    if (sec->validcount == m_validCount && sec->soundtraversed <= soundblocks + 1) return; // already flooded
 
     sec->validcount = m_validCount;
     sec->soundtraversed = soundblocks + 1;
@@ -4419,13 +4279,11 @@ void Map::recursiveSound(Sector* sec, int soundblocks, Mobj* soundtarget) {
     for (i = 0; i < sec->m_lines.size(); i++) {
         Linedef* check = sec->m_lines[i];
 
-        if (!(check->flags & ML_TWOSIDED))
-            continue;
+        if (!(check->flags & ML_TWOSIDED)) continue;
 
         lineOpening(*check, nullptr);
 
-        if (m_lineOpening.m_range <= 0)
-            continue; // closed door
+        if (m_lineOpening.m_range <= 0) continue; // closed door
 
         Sector* other = m_sidedefs[check->sidenum[m_sidedefs[check->sidenum[0]].sector == sec]].sector;
 
@@ -4438,8 +4296,7 @@ void Map::recursiveSound(Sector* sec, int soundblocks, Mobj* soundtarget) {
 
 void Map::noiseAlert(Mobj* target, Mobj* emitter) {
     Player* targetPlayer = target->player;
-    if (target != nullptr && targetPlayer && (targetPlayer->cheats & CF_NOTARGET))
-        return;
+    if (target != nullptr && targetPlayer && (targetPlayer->cheats & CF_NOTARGET)) return;
 
     m_validCount++;
     recursiveSound(emitter->subsector->sector, 0, target);

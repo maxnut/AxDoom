@@ -8,6 +8,7 @@
 #include "doom/play/map.hpp"
 #include "doom/sounds.hpp"
 #include "app.hpp"
+#include "doom/strings.hpp"
 #include "sounds.hpp"
 #include "wad_manager.hpp"
 
@@ -48,8 +49,7 @@ void Player::bringUpWeapon() {
         pendingweapon = readyweapon;
     }
 
-    if (pendingweapon == m_game->m_wpChainsaw)
-        startSound(m_game->m_sfxSawup);
+    if (pendingweapon == m_game->m_wpChainsaw) startSound(m_game->m_sfxSawup);
 
     // if (pendingweapon >= NUMWEAPONS)
     //     lprintf(LO_WARN, "P_BringUpWeapon: weaponinfo overrun has occurred.\n");
@@ -127,8 +127,7 @@ void Player::setPspritePtr(PspDef& psp, Statenum stnum) {
         // Modified handling.
         if (state->m_action.pspFn) {
             state->m_action.pspFn(*this, psp);
-            if (!psp.state)
-                break;
+            if (!psp.state) break;
         }
         stnum = psp.state->m_nextState;
     } while (!psp.tics); // an initial state of 0 could cycle through
@@ -148,8 +147,7 @@ void Player::setInitialInventory() {
             ammo[am_clip] = m_game->m_initialBullets;
     }
 
-    for (size_t i = 0; i < NUMAMMO; i++)
-        maxammo[i] = m_game->m_maxAmmo[i];
+    for (size_t i = 0; i < NUMAMMO; i++) maxammo[i] = m_game->m_maxAmmo[i];
 }
 
 void Player::kill(Mobj* source) {
@@ -283,14 +281,12 @@ bool Player::dealDamagePlayer(Mobj* inflictor, Mobj* source, int& damage) {
     // }
 
     playerHealth -= damage; // mirror mobj health here for Dave
-    if (playerHealth < 0)
-        playerHealth = 0;
+    if (playerHealth < 0) playerHealth = 0;
 
     attacker = Mobj::ref(source);
     damagecount += damage; // add damage after armor / invuln
 
-    if (damagecount > 100)
-        damagecount = 100; // teleport stomp does 10k points...
+    if (damagecount > 100) damagecount = 100; // teleport stomp does 10k points...
 
     // if (raven && player == &players[consoleplayer])
     // {
@@ -300,8 +296,7 @@ bool Player::dealDamagePlayer(Mobj* inflictor, Mobj* source, int& damage) {
 }
 
 void Player::bob(Angle angle, Fixed move) {
-    if (!m_game->hasMBFFeatures() && !m_game->m_prboomComp[PC_PRBOOM_FRICTION].state)
-        return;
+    if (!m_game->hasMBFFeatures() && !m_game->m_prboomComp[PC_PRBOOM_FRICTION].state) return;
     playerMomx += Fixed::mul(move, m_game->m_fineCosine[angle.m_value >>= ANGLETOFINESHIFT]);
     playerMomy += Fixed::mul(move, m_game->m_fineSine[angle]);
 }
@@ -387,8 +382,7 @@ void Player::move() {
 
             int bobfactor = friction < ORIG_FRICTION ? movefactor : ORIG_FRICTION_FACTOR;
 
-            if (m_game->m_mapFormat->zdoom && !movefactor)
-                bobfactor = movefactor;
+            if (m_game->m_mapFormat->zdoom && !movefactor) bobfactor = movefactor;
 
             if (cmd.forwardmove) {
                 bob(angle, cmd.forwardmove * bobfactor);
@@ -414,8 +408,7 @@ void Player::move() {
                 player->thrust(angle - ANG90, cmd.sidemove * movefactor);
             }
         }
-        if (state == &m_game->m_states[S_PLAY])
-            setState(S_PLAY_RUN1);
+        if (state == &m_game->m_states[S_PLAY]) setState(S_PLAY_RUN1);
     }
 }
 
@@ -455,11 +448,9 @@ void Player::calcHeight() {
     if (/*!m_game->m_prboomComp[PC_PRBOOM_FRICTION].state && */ m_game->m_compLevel >= boom_202_compatibility &&
         m_game->m_compLevel <= lxdoom_1_compatibility && friction > ORIG_FRICTION) // ice?
     {
-        if (m_bob > (MAXBOB >> 2))
-            m_bob = MAXBOB >> 2;
+        if (m_bob > (MAXBOB >> 2)) m_bob = MAXBOB >> 2;
     } else {
-        if (m_bob > MAXBOB)
-            m_bob = MAXBOB;
+        if (m_bob > MAXBOB) m_bob = MAXBOB;
     }
 
     if (flags2 & MF2_FLY && !m_onGround) {
@@ -469,8 +460,7 @@ void Player::calcHeight() {
     if (!m_onGround && !m_game->isRaven()) {
         viewz = z + m_game->m_viewHeight;
 
-        if (viewz > ceilingz - 4 * FRACUNIT)
-            viewz = ceilingz - 4 * FRACUNIT;
+        if (viewz > ceilingz - 4 * FRACUNIT) viewz = ceilingz - 4 * FRACUNIT;
 
         return;
     }
@@ -492,14 +482,12 @@ void Player::calcHeight() {
 
         if (viewheight < m_game->m_viewHeight / 2) {
             viewheight = m_game->m_viewHeight / 2;
-            if (deltaviewheight <= 0)
-                deltaviewheight = 1;
+            if (deltaviewheight <= 0) deltaviewheight = 1;
         }
 
         if (deltaviewheight) {
             deltaviewheight += FRACUNIT / 4;
-            if (!deltaviewheight)
-                deltaviewheight = 1;
+            if (!deltaviewheight) deltaviewheight = 1;
         }
     }
 
@@ -516,23 +504,19 @@ void Player::calcHeight() {
             viewz -= FOOTCLIPSIZE;
     }
 
-    if (viewz > ceilingz - 4 * FRACUNIT)
-        viewz = ceilingz - 4 * FRACUNIT;
+    if (viewz > ceilingz - 4 * FRACUNIT) viewz = ceilingz - 4 * FRACUNIT;
 
-    if (m_game->isHeretic() && viewz < floorz + 4 * FRACUNIT)
-        viewz = floorz + 4 * FRACUNIT;
+    if (m_game->isHeretic() && viewz < floorz + 4 * FRACUNIT) viewz = floorz + 4 * FRACUNIT;
 }
 
 void Player::inSpecialSector() {
     Sector* sector = subsector->sector;
-    if (z != sector->floorheight)
-        return;
+    if (z != sector->floorheight) return;
     m_game->m_mapFormat->playerInSpecialSector(this, sector);
 }
 
 void Player::onSpecialFlat(int floorType) {
-    if (z != floorz)
-        return;
+    if (z != floorz) return;
     switch (floorType) {
     default:
         break;
@@ -589,8 +573,7 @@ void Player::playerThink() {
         flags &= ~MF_JUSTATTACKED;
     }
 
-    if (m_game->isHexen())
-        worldTimer++;
+    if (m_game->isHexen()) worldTimer++;
 
     if (playerstate == PST_DEAD) {
         deathThink();
@@ -656,8 +639,7 @@ void Player::playerThink() {
     // Determine if there's anything about the sector you're in that's
     // going to affect you, like painful floors.
 
-    if (subsector->sector->isSpecialSector())
-        inSpecialSector();
+    if (subsector->sector->isSpecialSector()) inSpecialSector();
 
     if (m_game->isHexen()) {
         if ((floorType = getFloorType()) != FLOOR_SOLID) {
@@ -808,8 +790,7 @@ void Player::playerThink() {
 
     // Strength counts up to diminish fade.
 
-    if (powers[pw_strength])
-        powers[pw_strength]++;
+    if (powers[pw_strength]) powers[pw_strength]++;
 
     // killough 1/98: Make idbeholdx toggle:
 
@@ -845,15 +826,12 @@ void Player::playerThink() {
         }
     }
 
-    if (powers[pw_minotaur])
-        powers[pw_minotaur]--;
+    if (powers[pw_minotaur]) powers[pw_minotaur]--;
 
-    if (powers[pw_speed])
-        powers[pw_speed]--;
+    if (powers[pw_speed]) powers[pw_speed]--;
 
     if (powers[pw_invisibility] > 0) // killough
-        if (!--powers[pw_invisibility])
-            flags &= ~MF_SHADOW;
+        if (!--powers[pw_invisibility]) flags &= ~MF_SHADOW;
 
     if (powers[pw_infrared] > 0) // killough
         powers[pw_infrared]--;
@@ -881,11 +859,9 @@ void Player::playerThink() {
         }
     }
 
-    if (damagecount)
-        damagecount--;
+    if (damagecount) damagecount--;
 
-    if (bonuscount)
-        bonuscount--;
+    if (bonuscount) bonuscount--;
 
     if (hazardcount) {
         hazardcount--;
@@ -976,11 +952,9 @@ void Player::deathThink() {
             }
         }
     } else if (!(this->flags2 & MF2_ICEDAMAGE)) {
-        if (this->viewheight > 6 * FRACUNIT)
-            this->viewheight -= FRACUNIT;
+        if (this->viewheight > 6 * FRACUNIT) this->viewheight -= FRACUNIT;
 
-        if (this->viewheight < 6 * FRACUNIT)
-            this->viewheight = 6 * FRACUNIT;
+        if (this->viewheight < 6 * FRACUNIT) this->viewheight = 6 * FRACUNIT;
 
         this->deltaviewheight = 0;
 
@@ -1041,8 +1015,7 @@ void Player::deathThink() {
 
                 this->angle = angle;
 
-                if (this->damagecount)
-                    this->damagecount--;
+                if (this->damagecount) this->damagecount--;
             } else if (delta < ANG180)
                 this->angle.m_value += ANG5;
             else
@@ -1084,8 +1057,7 @@ bool Player::checkAmmo() {
     // Some do not need ammunition anyway.
     // Return if current ammunition sufficient.
 
-    if (cheats & CF_INFINITE_AMMO || ammo == am_noammo || this->ammo[ammo] >= count)
-        return true;
+    if (cheats & CF_INFINITE_AMMO || ammo == am_noammo || this->ammo[ammo] >= count) return true;
 
     // Out of ammo, pick a weapon to change to.
     //
@@ -1117,15 +1089,13 @@ void Player::subtractAmmo(int vanillaAmount) {
 
     ammo[ammotype] -= amount;
 
-    if (m_game->isMBF21() && ammo[ammotype] < 0)
-        ammo[ammotype] = 0;
+    if (m_game->isMBF21() && ammo[ammotype] < 0) ammo[ammotype] = 0;
 }
 
 void Player::fireWeapon() {
     Statenum newstate;
 
-    if (!checkAmmo())
-        return;
+    if (!checkAmmo()) return;
 
     // dsda_WatchWeaponFire(player->readyweapon);
 
@@ -1213,8 +1183,7 @@ void Player::doAimBad(Angle angle, Aim& aim, uint64_t targetMask) {
                 aim.m_slope = m_game->m_map.aimLineAttack(this, aim.m_angle, 16 * 64 * FRACUNIT, targetMask);
             }
 
-            if (m_game->isHeretic() && !m_game->m_map.m_lineTarget)
-                aim.m_slope = ((lookdir) << FRACBITS) / 173;
+            if (m_game->isHeretic() && !m_game->m_map.m_lineTarget) aim.m_slope = ((lookdir) << FRACBITS) / 173;
         } while (targetMask && (targetMask = 0, !m_game->m_map.m_lineTarget)); // killough 8/2/98
     }
 }
@@ -1314,8 +1283,7 @@ void Player::raise(Player& player, PspDef& psp) {
 
     psp.sy -= RAISESPEED;
 
-    if (psp.sy > WEAPONTOP)
-        return;
+    if (psp.sy > WEAPONTOP) return;
 
     psp.sy = WEAPONTOP;
 
@@ -1344,8 +1312,7 @@ void Player::lower(Player& player, PspDef& psp) {
     }
 
     // Is already down.
-    if (psp.sy < WEAPONBOTTOM)
-        return;
+    if (psp.sy < WEAPONBOTTOM) return;
 
     // Player is dead.
     if (player.playerstate == PST_DEAD) {
@@ -1405,8 +1372,7 @@ void Player::fireShotgun(Player& player, PspDef& psp) {
     player.subtractAmmo(1);
     player.fireSomething(0); // phares
     player.bulletSlope();
-    for (size_t i = 0; i < 7; i++)
-        player.gunShot(false);
+    for (size_t i = 0; i < 7; i++) player.gunShot(false);
 }
 
 void Player::fireShotgun2(Player& player, PspDef& psp) {
@@ -1438,11 +1404,9 @@ void Player::fireCGun(Player& player, PspDef& psp) {
 
     has_ammo = player.ammo[player.m_game->m_weaponInfo[player.readyweapon].ammo] || player.cheats & CF_INFINITE_AMMO;
 
-    if (has_ammo || player.m_game->m_comp[comp_sound])
-        player.startSound(sfx_pistol);
+    if (has_ammo || player.m_game->m_comp[comp_sound]) player.startSound(sfx_pistol);
 
-    if (!has_ammo)
-        return;
+    if (!has_ammo) return;
 
     player.setState(S_PLAY_ATK2);
     player.subtractAmmo(1);
@@ -1455,36 +1419,31 @@ void Player::fireCGun(Player& player, PspDef& psp) {
 }
 
 int Player::armorIncrease(int value) {
-    if (m_game->m_skillInfo->armor_factor)
-        value = Fixed::mul(value, m_game->m_skillInfo->armor_factor);
+    if (m_game->m_skillInfo->armor_factor) value = Fixed::mul(value, m_game->m_skillInfo->armor_factor);
 
     return value;
 }
 
 int Player::healthIncrease(int value) {
-    if (m_game->m_skillInfo->health_factor)
-        value = Fixed::mul(value, m_game->m_skillInfo->health_factor);
+    if (m_game->m_skillInfo->health_factor) value = Fixed::mul(value, m_game->m_skillInfo->health_factor);
 
     return value;
 }
 
 bool Player::giveArmor(int aclass) {
     int hits = armorIncrease(aclass * 100);
-    if (armorpoints[ARMOR_ARMOR] >= hits)
-        return false; // don't pick up
+    if (armorpoints[ARMOR_ARMOR] >= hits) return false; // don't pick up
     armortype = aclass;
     armorpoints[ARMOR_ARMOR] = hits;
     return true;
 }
 
 void Player::giveCard(CardType card) {
-    if (cards[card])
-        return;
+    if (cards[card]) return;
     bonuscount = BONUSADD;
     cards[card] = 1;
 
-    if (this == m_game->m_playerInfo[m_game->m_consolePlayer].m_player)
-        ravenkeys |= 1 << card;
+    if (this == m_game->m_playerInfo[m_game->m_consolePlayer].m_player) ravenkeys |= 1 << card;
 
     // dsda_WatchCard(card);
 }
@@ -1539,8 +1498,7 @@ bool Player::givePower(int power) {
         flags |= MF_SHADOW;
         break;
     case pw_allmap:
-        if (powers[pw_allmap])
-            return false;
+        if (powers[pw_allmap]) return false;
         break;
     case pw_strength:
         giveBody(100);
@@ -1554,13 +1512,11 @@ bool Player::givePower(int power) {
         break;
     }
 
-    if (m_game->isHexen() && powers[power])
-        return false;
+    if (m_game->isHexen() && powers[power]) return false;
 
     // Unless player has infinite duration cheat, set duration (killough)
 
-    if (powers[power] >= 0)
-        powers[power] = tics[power];
+    if (powers[power] >= 0) powers[power] = tics[power];
     return true;
 }
 
@@ -1570,8 +1526,7 @@ void Player::autoSwitchWeapon(WeaponType weapon) {
     int autoswitch =
         ((m_game->allowIncompatibility() && !m_game->m_deathmatch && !m_game->m_netGame) ? autoswitch_config : true);
 
-    if (!autoswitch)
-        return;
+    if (!autoswitch) return;
 
     pendingweapon = weapon;
 }
@@ -1597,37 +1552,31 @@ static WeaponType GetAmmoChange[] = {wp_goldwand, wp_crossbow, wp_blaster, wp_sk
 bool Player::giveAmmo(AmmoType ammo, int num) {
     int oldammo;
 
-    if (ammo == am_noammo)
-        return false;
+    if (ammo == am_noammo) return false;
 
     // #ifdef RANGECHECK
     //     if (ammo < 0 || ammo > NUMAMMO)
     //         I_Error("P_GiveAmmo: bad type %i", ammo);
     // #endif
 
-    if (this->ammo[ammo] == maxammo[ammo])
-        return false;
+    if (this->ammo[ammo] == maxammo[ammo]) return false;
 
     if (num)
         num *= m_game->m_clipAmmo[ammo];
     else
         num = m_game->m_clipAmmo[ammo] / 2;
 
-    if (m_game->m_skillInfo->ammo_factor)
-        num = Fixed::mul(num, m_game->m_skillInfo->ammo_factor);
+    if (m_game->m_skillInfo->ammo_factor) num = Fixed::mul(num, m_game->m_skillInfo->ammo_factor);
 
     oldammo = this->ammo[ammo];
     this->ammo[ammo] += num;
 
-    if (this->ammo[ammo] > maxammo[ammo])
-        this->ammo[ammo] = maxammo[ammo];
+    if (this->ammo[ammo] > maxammo[ammo]) this->ammo[ammo] = maxammo[ammo];
 
-    if (m_game->isMBF21())
-        return giveAmmoAutoSwitch(ammo, oldammo);
+    if (m_game->isMBF21()) return giveAmmoAutoSwitch(ammo, oldammo);
 
     // If non zero ammo, don't change up weapons, player was lower on purpose.
-    if (oldammo)
-        return true;
+    if (oldammo) return true;
 
     // We were down to zero, so select a new weapon.
     // Preferences are not user selectable.
@@ -1654,20 +1603,17 @@ bool Player::giveAmmo(AmmoType ammo, int num) {
 
     case am_shell:
         if (readyweapon == wp_fist || readyweapon == wp_pistol)
-            if (weaponowned[wp_shotgun])
-                autoSwitchWeapon(wp_shotgun);
+            if (weaponowned[wp_shotgun]) autoSwitchWeapon(wp_shotgun);
         break;
 
     case am_cell:
         if (readyweapon == wp_fist || readyweapon == wp_pistol)
-            if (weaponowned[wp_plasma])
-                autoSwitchWeapon(wp_plasma);
+            if (weaponowned[wp_plasma]) autoSwitchWeapon(wp_plasma);
         break;
 
     case am_misl:
         if (readyweapon == wp_fist)
-            if (weaponowned[wp_missile])
-                autoSwitchWeapon(wp_missile);
+            if (weaponowned[wp_missile]) autoSwitchWeapon(wp_missile);
     default:
         break;
     }
@@ -1683,8 +1629,7 @@ bool Player::giveWeapon(WeaponType weapon, bool dropped) {
 
     if (m_game->m_netGame && m_game->m_deathmatch != 2 && !dropped) {
         // leave placed weapons forever on net games
-        if (weaponowned[weapon])
-            return false;
+        if (weaponowned[weapon]) return false;
 
         bonuscount += BONUSADD;
         weaponowned[weapon] = true;
@@ -1726,29 +1671,25 @@ void Player::touchSpecialThing(Mobj* special) {
     // if (hexen)
     //     return Hexen_P_TouchSpecialThing(special, toucher);
 
-    if (delta > height || delta < -8 * FRACUNIT)
-        return; // out of reach
+    if (delta > height || delta < -8 * FRACUNIT) return; // out of reach
 
     int sound = sfx_itemup;
 
     // Dead thing touching.
     // Can happen with a sliding player corpse.
-    if (health <= 0)
-        return;
+    if (health <= 0) return;
 
     // Identify by sprite.
     switch (special->spritenum) {
         // armor
     case SPR_ARM1:
-        if (!giveArmor(m_game->m_greenArmorClass))
-            return;
-        // //dsda_AddPlayerMessage(s_GOTARMOR, player);
+        if (!giveArmor(m_game->m_greenArmorClass)) return;
+        m_game->m_messageManager.addPlayerMessage(s_GOTARMOR, player);
         break;
 
     case SPR_ARM2:
-        if (!giveArmor(m_game->m_blueArmorClass))
-            return;
-        // //dsda_AddPlayerMessage(s_GOTMEGA, player);
+        if (!giveArmor(m_game->m_blueArmorClass)) return;
+        m_game->m_messageManager.addPlayerMessage(s_GOTMEGA, player);
         break;
 
         // bonus items
@@ -1758,7 +1699,7 @@ void Player::touchSpecialThing(Mobj* special) {
         if (playerHealth > (m_game->m_maxHealthBonus)) //e6y
             playerHealth = (m_game->m_maxHealthBonus); //e6y
         health = playerHealth;
-        // //dsda_AddPlayerMessage(s_GOTHTHBONUS, player);
+        m_game->m_messageManager.addPlayerMessage(s_GOTHTHBONUS, player);
         break;
 
     case SPR_BON2:
@@ -1781,21 +1722,19 @@ void Player::touchSpecialThing(Mobj* special) {
                           m_game->m_prboomComp[PC_APPLY_GREEN_ARMOR_CLASS_TO_ARMOR_BONUSES].state)
                              ? m_game->m_greenArmorClass
                              : 1);
-        // dsda_AddPlayerMessage(s_GOTARMBONUS, player);
+        m_game->m_messageManager.addPlayerMessage(s_GOTARMBONUS, player);
         break;
 
     case SPR_SOUL:
         playerHealth += healthIncrease(m_game->m_soulHealth);
-        if (playerHealth > m_game->m_maxSoul)
-            playerHealth = m_game->m_maxSoul;
+        if (playerHealth > m_game->m_maxSoul) playerHealth = m_game->m_maxSoul;
         health = playerHealth;
-        //dsda_AddPlayerMessage(s_GOTSUPER, player);
+        m_game->m_messageManager.addPlayerMessage(s_GOTSUPER, player);
         sound = sfx_getpow;
         break;
 
     case SPR_MEGA:
-        if (WadManager::get()->getGameMode() != commercial)
-            return;
+        if (WadManager::get()->getGameMode() != commercial) return;
         playerHealth = m_game->m_megaHealth;
         health = playerHealth;
         // e6y
@@ -1805,7 +1744,7 @@ void Player::touchSpecialThing(Mobj* special) {
             ((!m_game->hasDemoCompatibility() || m_game->m_prboomComp[PC_APPLY_BLUE_ARMOR_CLASS_TO_MEGASPHERE].state)
                  ? m_game->m_blueArmorClass
                  : 2));
-        //dsda_AddPlayerMessage(s_GOTMSPHERE, player);
+        m_game->m_messageManager.addPlayerMessage(s_GOTMSPHERE, player);
         sound = sfx_getpow;
         break;
 
@@ -1813,226 +1752,193 @@ void Player::touchSpecialThing(Mobj* special) {
         // leave cards for everyone
     case SPR_BKEY:
         if (!cards[it_bluecard])
-            //dsda_AddPlayerMessage(s_GOTBLUECARD, player);
+            m_game->m_messageManager.addPlayerMessage(s_GOTBLUECARD, player);
             giveCard(it_bluecard);
-        if (!m_game->m_netGame)
-            break;
+        if (!m_game->m_netGame) break;
         return;
 
     case SPR_YKEY:
         if (!cards[it_yellowcard])
-            //dsda_AddPlayerMessage(s_GOTYELWCARD, player);
+            m_game->m_messageManager.addPlayerMessage(s_GOTYELWCARD, player);
             giveCard(it_yellowcard);
-        if (!m_game->m_netGame)
-            break;
+        if (!m_game->m_netGame) break;
         return;
 
     case SPR_RKEY:
         if (!cards[it_redcard])
-            //dsda_AddPlayerMessage(s_GOTREDCARD, player);
+            m_game->m_messageManager.addPlayerMessage(s_GOTREDCARD, player);
             giveCard(it_redcard);
-        if (!m_game->m_netGame)
-            break;
+        if (!m_game->m_netGame) break;
         return;
 
     case SPR_BSKU:
         if (!cards[it_blueskull])
-            //dsda_AddPlayerMessage(s_GOTBLUESKUL, player);
+            m_game->m_messageManager.addPlayerMessage(s_GOTBLUESKUL, player);
             giveCard(it_blueskull);
-        if (!m_game->m_netGame)
-            break;
+        if (!m_game->m_netGame) break;
         return;
 
     case SPR_YSKU:
         if (!cards[it_yellowskull])
-            //dsda_AddPlayerMessage(s_GOTYELWSKUL, player);
+            m_game->m_messageManager.addPlayerMessage(s_GOTYELWSKUL, player);
             giveCard(it_yellowskull);
-        if (!m_game->m_netGame)
-            break;
+        if (!m_game->m_netGame) break;
         return;
 
     case SPR_RSKU:
         if (!cards[it_redskull])
-            //dsda_AddPlayerMessage(s_GOTREDSKULL, player);
+            m_game->m_messageManager.addPlayerMessage(s_GOTREDSKULL, player);
             giveCard(it_redskull);
-        if (!m_game->m_netGame)
-            break;
+        if (!m_game->m_netGame) break;
         return;
 
         // medikits, heals
     case SPR_STIM:
-        if (!giveBody(10))
-            return;
-        //dsda_AddPlayerMessage(s_GOTSTIM, player);
+        if (!giveBody(10)) return;
+        m_game->m_messageManager.addPlayerMessage(s_GOTSTIM, player);
         break;
 
     case SPR_MEDI:
-        if (!giveBody(25))
-            return;
+        if (!giveBody(25)) return;
 
         // if (playerHealth < 50) // cph - 25 + the 25 just added, thanks to Quasar for reporting this bug
-        //dsda_AddPlayerMessage(s_GOTMEDINEED, player);
+        m_game->m_messageManager.addPlayerMessage(s_GOTMEDINEED, player);
         // else
-        //dsda_AddPlayerMessage(s_GOTMEDIKIT, player);
+        m_game->m_messageManager.addPlayerMessage(s_GOTMEDIKIT, player);
         break;
 
         // power ups
     case SPR_PINV:
-        if (!givePower(pw_invulnerability))
-            return;
-        //dsda_AddPlayerMessage(s_GOTINVUL, player);
+        if (!givePower(pw_invulnerability)) return;
+        m_game->m_messageManager.addPlayerMessage(s_GOTINVUL, player);
         sound = sfx_getpow;
         break;
 
     case SPR_PSTR:
-        if (!givePower(pw_strength))
-            return;
-        //dsda_AddPlayerMessage(s_GOTBERSERK, player);
-        if (readyweapon != wp_fist)
-            autoSwitchWeapon(wp_fist);
+        if (!givePower(pw_strength)) return;
+        m_game->m_messageManager.addPlayerMessage(s_GOTBERSERK, player);
+        if (readyweapon != wp_fist) autoSwitchWeapon(wp_fist);
         sound = sfx_getpow;
         break;
 
     case SPR_PINS:
-        if (!givePower(pw_invisibility))
-            return;
-        //dsda_AddPlayerMessage(s_GOTINVIS, player);
+        if (!givePower(pw_invisibility)) return;
+        m_game->m_messageManager.addPlayerMessage(s_GOTINVIS, player);
         sound = sfx_getpow;
         break;
 
     case SPR_SUIT:
-        if (!givePower(pw_ironfeet))
-            return;
-        //dsda_AddPlayerMessage(s_GOTSUIT, player);
+        if (!givePower(pw_ironfeet)) return;
+        m_game->m_messageManager.addPlayerMessage(s_GOTSUIT, player);
         sound = sfx_getpow;
         break;
 
     case SPR_PMAP:
-        if (!givePower(pw_allmap))
-            return;
-        //dsda_AddPlayerMessage(s_GOTMAP, player);
+        if (!givePower(pw_allmap)) return;
+        m_game->m_messageManager.addPlayerMessage(s_GOTMAP, player);
         sound = sfx_getpow;
         break;
 
     case SPR_PVIS:
-        if (!givePower(pw_infrared))
-            return;
-        //dsda_AddPlayerMessage(s_GOTVISOR, player);
+        if (!givePower(pw_infrared)) return;
+        m_game->m_messageManager.addPlayerMessage(s_GOTVISOR, player);
         sound = sfx_getpow;
         break;
 
         // ammo
     case SPR_CLIP:
         if (special->flags & MF_DROPPED) {
-            if (!giveAmmo(am_clip, 0))
-                return;
+            if (!giveAmmo(am_clip, 0)) return;
         } else {
-            if (!giveAmmo(am_clip, 1))
-                return;
+            if (!giveAmmo(am_clip, 1)) return;
         }
-        //dsda_AddPlayerMessage(s_GOTCLIP, player);
+        m_game->m_messageManager.addPlayerMessage(s_GOTCLIP, player);
         break;
 
     case SPR_AMMO:
-        if (!giveAmmo(am_clip, 5))
-            return;
-        //dsda_AddPlayerMessage(s_GOTCLIPBOX, player);
+        if (!giveAmmo(am_clip, 5)) return;
+        m_game->m_messageManager.addPlayerMessage(s_GOTCLIPBOX, player);
         break;
 
     case SPR_ROCK:
-        if (!giveAmmo(am_misl, 1))
-            return;
-        //dsda_AddPlayerMessage(s_GOTROCKET, player);
+        if (!giveAmmo(am_misl, 1)) return;
+        m_game->m_messageManager.addPlayerMessage(s_GOTROCKET, player);
         break;
 
     case SPR_BROK:
-        if (!giveAmmo(am_misl, 5))
-            return;
-        //dsda_AddPlayerMessage(s_GOTROCKBOX, player);
+        if (!giveAmmo(am_misl, 5)) return;
+        m_game->m_messageManager.addPlayerMessage(s_GOTROCKBOX, player);
         break;
 
     case SPR_CELL:
-        if (!giveAmmo(am_cell, 1))
-            return;
-        //dsda_AddPlayerMessage(s_GOTCELL, player);
+        if (!giveAmmo(am_cell, 1)) return;
+        m_game->m_messageManager.addPlayerMessage(s_GOTCELL, player);
         break;
 
     case SPR_CELP:
-        if (!giveAmmo(am_cell, 5))
-            return;
-        //dsda_AddPlayerMessage(s_GOTCELLBOX, player);
+        if (!giveAmmo(am_cell, 5)) return;
+        m_game->m_messageManager.addPlayerMessage(s_GOTCELLBOX, player);
         break;
 
     case SPR_SHEL:
-        if (!giveAmmo(am_shell, 1))
-            return;
-        //dsda_AddPlayerMessage(s_GOTSHELLS, player);
+        if (!giveAmmo(am_shell, 1)) return;
+        m_game->m_messageManager.addPlayerMessage(s_GOTSHELLS, player);
         break;
 
     case SPR_SBOX:
-        if (!giveAmmo(am_shell, 5))
-            return;
-        //dsda_AddPlayerMessage(s_GOTSHELLBOX, player);
+        if (!giveAmmo(am_shell, 5)) return;
+        m_game->m_messageManager.addPlayerMessage(s_GOTSHELLBOX, player);
         break;
 
     case SPR_BPAK:
         if (!backpack) {
-            for (size_t i = 0; i < NUMAMMO; i++)
-                maxammo[i] *= 2;
+            for (size_t i = 0; i < NUMAMMO; i++) maxammo[i] *= 2;
             backpack = true;
         }
-        for (size_t i = 0; i < NUMAMMO; i++)
-            giveAmmo((AmmoType)i, 1);
-        //dsda_AddPlayerMessage(s_GOTBACKPACK, player);
+        for (size_t i = 0; i < NUMAMMO; i++) giveAmmo((AmmoType)i, 1);
+        m_game->m_messageManager.addPlayerMessage(s_GOTBACKPACK, player);
         break;
 
         // weapons
     case SPR_BFUG:
-        if (!giveWeapon(wp_bfg, false))
-            return;
-        //dsda_AddPlayerMessage(s_GOTBFG9000, player);
+        if (!giveWeapon(wp_bfg, false)) return;
+        m_game->m_messageManager.addPlayerMessage(s_GOTBFG9000, player);
         sound = sfx_wpnup;
         break;
 
     case SPR_MGUN:
-        if (!giveWeapon(wp_chaingun, (special->flags & MF_DROPPED) != 0))
-            return;
-        //dsda_AddPlayerMessage(s_GOTCHAINGUN, player);
+        if (!giveWeapon(wp_chaingun, (special->flags & MF_DROPPED) != 0)) return;
+        m_game->m_messageManager.addPlayerMessage(s_GOTCHAINGUN, player);
         sound = sfx_wpnup;
         break;
 
     case SPR_CSAW:
-        if (!giveWeapon(wp_chainsaw, false))
-            return;
-        //dsda_AddPlayerMessage(s_GOTCHAINSAW, player);
+        if (!giveWeapon(wp_chainsaw, false)) return;
+        m_game->m_messageManager.addPlayerMessage(s_GOTCHAINSAW, player);
         sound = sfx_wpnup;
         break;
 
     case SPR_LAUN:
-        if (!giveWeapon(wp_missile, false))
-            return;
-        //dsda_AddPlayerMessage(s_GOTLAUNCHER, player);
+        if (!giveWeapon(wp_missile, false)) return;
+        m_game->m_messageManager.addPlayerMessage(s_GOTLAUNCHER, player);
         sound = sfx_wpnup;
         break;
 
     case SPR_PLAS:
-        if (!giveWeapon(wp_plasma, false))
-            return;
-        //dsda_AddPlayerMessage(s_GOTPLASMA, player);
+        if (!giveWeapon(wp_plasma, false)) return;
+        m_game->m_messageManager.addPlayerMessage(s_GOTPLASMA, player);
         sound = sfx_wpnup;
         break;
 
     case SPR_SHOT:
-        if (!giveWeapon(wp_shotgun, (special->flags & MF_DROPPED) != 0))
-            return;
-        //dsda_AddPlayerMessage(s_GOTSHOTGUN, player);
+        if (!giveWeapon(wp_shotgun, (special->flags & MF_DROPPED) != 0)) return;
+        m_game->m_messageManager.addPlayerMessage(s_GOTSHOTGUN, player);
         sound = sfx_wpnup;
         break;
 
     case SPR_SGN2:
-        if (!giveWeapon(wp_supershotgun, (special->flags & MF_DROPPED) != 0))
-            return;
-        //dsda_AddPlayerMessage(s_GOTSHOTGUN2, player);
+        if (!giveWeapon(wp_supershotgun, (special->flags & MF_DROPPED) != 0)) return;
+        m_game->m_messageManager.addPlayerMessage(s_GOTSHOTGUN2, player);
         sound = sfx_wpnup;
         break;
 
@@ -2046,11 +1952,9 @@ void Player::touchSpecialThing(Mobj* special) {
         special->special = 0;
     }
 
-    if (special->flags & MF_COUNTITEM)
-        itemcount++;
+    if (special->flags & MF_COUNTITEM) itemcount++;
 
-    // if (special->flags2 & MF2_COUNTSECRET) TODO secrets
-    //     P_PlayerCollectSecret(player);
+    if (special->flags2 & MF2_COUNTSECRET) collectSecret();
 
     m_game->m_playManager.removeMobj(Mobj::ref(special));
     bonuscount += BONUSADD;
@@ -2120,8 +2024,7 @@ std::shared_ptr<Mobj> Player::spawnPlayerMissile(MobjType type) {
     // heretic global MissileMobj
     m_game->m_missileMobj = th.get();
 
-    if (!m_game->isHexen() && th->info->m_seesound)
-        th->startSound(th->info->m_seesound);
+    if (!m_game->isHexen() && th->info->m_seesound) th->startSound(th->info->m_seesound);
 
     th->target = Mobj::ref(this);
     th->angle = aim.m_angle;
@@ -2237,8 +2140,7 @@ void Player::punch(Player& player, PspDef& psp) {
 
     damage = (game->m_rng.random(pr_punch) % 10 + 1) << 1;
 
-    if (player.powers[pw_strength])
-        damage *= 10;
+    if (player.powers[pw_strength]) damage *= 10;
 
     angle = player.angle;
 
@@ -2255,8 +2157,7 @@ void Player::punch(Player& player, PspDef& psp) {
 
     game->m_map.lineAttack(&player, angle, range, slope, damage);
 
-    if (!game->m_map.m_lineTarget)
-        return;
+    if (!game->m_map.m_lineTarget) return;
 
     player.startSound(sfx_punch);
 
@@ -2289,8 +2190,7 @@ void Player::fireOldBFG(Player& player, PspDef& psp) {
     Game* game = player.m_game;
     auto& map = game->m_map;
 
-    if (game->m_compLevel < mbf_compatibility)
-        return;
+    if (game->m_compLevel < mbf_compatibility) return;
 
     // CHECK_WEAPON_CODEPOINTER("A_FireOldBFG", player);
 
@@ -2314,12 +2214,9 @@ void Player::fireOldBFG(Player& player, PspDef& psp) {
             Fixed slope;
             do {
                 slope = map.aimLineAttack(mo, an, 16 * 64 * FRACUNIT, mask);
-                if (!map.m_lineTarget)
-                    slope = map.aimLineAttack(mo, an.m_value += 1 << 26, 16 * 64 * FRACUNIT, mask);
-                if (!map.m_lineTarget)
-                    slope = map.aimLineAttack(mo, an.m_value -= 2 << 26, 16 * 64 * FRACUNIT, mask);
-                if (!map.m_lineTarget)
-                    slope = 0, an = mo->angle;
+                if (!map.m_lineTarget) slope = map.aimLineAttack(mo, an.m_value += 1 << 26, 16 * 64 * FRACUNIT, mask);
+                if (!map.m_lineTarget) slope = map.aimLineAttack(mo, an.m_value -= 2 << 26, 16 * 64 * FRACUNIT, mask);
+                if (!map.m_lineTarget) slope = 0, an = mo->angle;
             } while (mask && (mask = 0, !map.m_lineTarget)); // killough 8/2/98
             an1.m_value += an - mo->angle;
             an2.m_value += game->m_tanToAngle[slope >> DBITS];
@@ -2338,25 +2235,23 @@ void Player::fireOldBFG(Player& player, PspDef& psp) {
 
 void Player::applySectorDamage(int damage, int leak) {
     if (!powers[pw_ironfeet] || (leak && m_game->m_rng.random(pr_slimehurt) < leak)) {
-        if (!(m_game->m_playManager.m_levelTime & 0x1f))
-            dealDamage(nullptr, nullptr, damage);
+        if (!(m_game->m_playManager.m_levelTime & 0x1f)) dealDamage(nullptr, nullptr, damage);
     }
 }
 
 void Player::applySectorDamageEndLevel() {
-    if (m_game->m_comp[comp_god])
-        cheats &= ~CF_GODMODE;
+    if (m_game->m_comp[comp_god]) cheats &= ~CF_GODMODE;
 
-    if (!(m_game->m_playManager.m_levelTime & 0x1f))
-        dealDamage(nullptr, nullptr, 20);
+    if (!(m_game->m_playManager.m_levelTime & 0x1f)) dealDamage(nullptr, nullptr, 20);
 
-    if (health <= 10)
-        m_game->exitLevel(0);
+    if (health <= 10) m_game->exitLevel(0);
 }
 
 void Player::collectSecret() {
     secretcount++;
     m_game->startVoidSound(m_game->m_sfxSecret);
+    // this works well enough don't want to add custom messages
+    m_game->m_messageManager.addPlayerMessage("A secret is revealed!", this);
 }
 
 void Player::weaponProjectile(Player& player, PspDef& psp) {
@@ -2365,8 +2260,7 @@ void Player::weaponProjectile(Player& player, PspDef& psp) {
 
     // CHECK_WEAPON_CODEPOINTER("A_WeaponProjectile", player); TODO
 
-    if (!game->isMBF21() || !psp.state || !psp.state->m_args[0])
-        return;
+    if (!game->isMBF21() || !psp.state || !psp.state->m_args[0]) return;
 
     int type = psp.state->m_args[0] - 1;
     int angle = psp.state->m_args[1];
@@ -2375,8 +2269,7 @@ void Player::weaponProjectile(Player& player, PspDef& psp) {
     int spawnofs_z = psp.state->m_args[4];
 
     auto mo = player.spawnPlayerMissile((MobjType)type);
-    if (!mo)
-        return;
+    if (!mo) return;
 
     // adjust angle
     mo->angle.m_value += (unsigned int)(((int64_t)angle << 16) / 360);
@@ -2406,8 +2299,7 @@ void Player::weaponBulletAttack(Player& player, PspDef& psp) {
 
     // CHECK_WEAPON_CODEPOINTER("A_WeaponBulletAttack", player); TODO
 
-    if (!game->isMBF21() || !psp.state)
-        return;
+    if (!game->isMBF21() || !psp.state) return;
 
     int hspread = psp.state->m_args[0];
     int vspread = psp.state->m_args[1];
@@ -2432,8 +2324,7 @@ void Player::weaponMeleeAttack(Player& player, PspDef& psp) {
 
     // CHECK_WEAPON_CODEPOINTER("A_WeaponMeleeAttack", player); TODO
 
-    if (!game->isMBF21() || !psp.state)
-        return;
+    if (!game->isMBF21() || !psp.state) return;
 
     int damagebase = psp.state->m_args[0];
     int damagemod = psp.state->m_args[1];
@@ -2441,13 +2332,11 @@ void Player::weaponMeleeAttack(Player& player, PspDef& psp) {
     int hitsound = psp.state->m_args[3];
     int range = psp.state->m_args[4];
 
-    if (range == 0)
-        range = player.info->m_meleerange;
+    if (range == 0) range = player.info->m_meleerange;
 
     int damage = (game->m_rng.random(pr_mbf21) % damagemod + 1) * damagebase;
 
-    if (player.powers[pw_strength])
-        damage = (damage * zerkfactor) >> FRACBITS;
+    if (player.powers[pw_strength]) damage = (damage * zerkfactor) >> FRACBITS;
 
     // slight randomization; weird vanillaism here. :P
     Angle angle = player.angle;
@@ -2457,15 +2346,13 @@ void Player::weaponMeleeAttack(Player& player, PspDef& psp) {
 
     // make autoaim prefer enemies
     int slope = map.aimLineAttack(&player, angle, range, MF_FRIEND);
-    if (!map.m_lineTarget)
-        slope = map.aimLineAttack(&player, angle, range, 0);
+    if (!map.m_lineTarget) slope = map.aimLineAttack(&player, angle, range, 0);
 
     // attack
     map.lineAttack(&player, angle, range, slope, damage);
 
     // missed? ah, welp.
-    if (!map.m_lineTarget)
-        return;
+    if (!map.m_lineTarget) return;
 
     // un-missed!
     player.startSound(hitsound);
@@ -2481,8 +2368,7 @@ void Player::weaponSound(Player& player, PspDef& psp) {
 
     // CHECK_WEAPON_CODEPOINTER("A_WeaponSound", player); TODO
 
-    if (!game->isMBF21() || !psp.state)
-        return;
+    if (!game->isMBF21() || !psp.state) return;
 
     if (psp.state->m_args[1]) {
         game->startSound(nullptr, psp.state->m_args[0]);
@@ -2495,8 +2381,7 @@ void Player::weaponAlert(Player& player, PspDef& psp) {
 
     // CHECK_WEAPON_CODEPOINTER("A_WeaponAlert", player); TODO
 
-    if (!game->isMBF21() || !psp.state)
-        return;
+    if (!game->isMBF21() || !psp.state) return;
 
     game->m_map.noiseAlert(&player, &player);
 }
@@ -2506,11 +2391,9 @@ void Player::weaponJump(Player& player, PspDef& psp) {
 
     // CHECK_WEAPON_CODEPOINTER("A_WeaponJump", player); TODO
 
-    if (!game->isMBF21() || !psp.state)
-        return;
+    if (!game->isMBF21() || !psp.state) return;
 
-    if (game->m_rng.random(pr_mbf21) < psp.state->m_args[1])
-        player.setPspritePtr(psp, (Statenum)psp.state->m_args[0]);
+    if (game->m_rng.random(pr_mbf21) < psp.state->m_args[1]) player.setPspritePtr(psp, (Statenum)psp.state->m_args[0]);
 }
 
 void Player::consumeAmmo(Player& player, PspDef& psp) {
@@ -2518,13 +2401,11 @@ void Player::consumeAmmo(Player& player, PspDef& psp) {
 
     // CHECK_WEAPON_CODEPOINTER("A_ConsumeAmmo", player); TODO
 
-    if (!game->isMBF21())
-        return;
+    if (!game->isMBF21()) return;
 
     AmmoType type = game->m_weaponInfo[player.readyweapon].ammo;
 
-    if (player.cheats & CF_INFINITE_AMMO || !psp.state || type == am_noammo)
-        return;
+    if (player.cheats & CF_INFINITE_AMMO || !psp.state || type == am_noammo) return;
 
     int amount;
     if (psp.state->m_args[0] != 0)
@@ -2543,13 +2424,11 @@ void Player::checkAmmo(Player& player, PspDef& psp) {
 
     // CHECK_WEAPON_CODEPOINTER("A_CheckAmmo", player); TODO
 
-    if (!game->isMBF21())
-        return;
+    if (!game->isMBF21()) return;
 
     AmmoType type = game->m_weaponInfo[player.readyweapon].ammo;
 
-    if (!psp.state || type == am_noammo)
-        return;
+    if (!psp.state || type == am_noammo) return;
 
     int amount;
     if (psp.state->m_args[1] != 0)
@@ -2557,8 +2436,7 @@ void Player::checkAmmo(Player& player, PspDef& psp) {
     else
         amount = game->m_weaponInfo[player.readyweapon].ammopershot;
 
-    if (player.ammo[type] < amount)
-        player.setPspritePtr(psp, (Statenum)psp.state->m_args[0]);
+    if (player.ammo[type] < amount) player.setPspritePtr(psp, (Statenum)psp.state->m_args[0]);
 }
 
 void Player::refireTo(Player& player, PspDef& psp) {
@@ -2566,8 +2444,7 @@ void Player::refireTo(Player& player, PspDef& psp) {
 
     // CHECK_WEAPON_CODEPOINTER("A_RefireTo", player); TODO
 
-    if (!game->isMBF21() || !psp.state)
-        return;
+    if (!game->isMBF21() || !psp.state) return;
 
     if ((psp.state->m_args[1] || player.checkAmmo()) && (player.cmd.buttons & BT_ATTACK) &&
         (player.pendingweapon == wp_nochange && player.health)) {
@@ -2580,11 +2457,9 @@ void Player::gunFlashTo(Player& player, PspDef& psp) {
 
     // CHECK_WEAPON_CODEPOINTER("A_GunFlashTo", player); TODO
 
-    if (!game->isMBF21() || !psp.state)
-        return;
+    if (!game->isMBF21() || !psp.state) return;
 
-    if (!psp.state->m_args[1])
-        player.setState(S_PLAY_ATK2);
+    if (!psp.state->m_args[1]) player.setState(S_PLAY_ATK2);
 
     player.setPsprite(ps_flash, (Statenum)psp.state->m_args[0]);
 }

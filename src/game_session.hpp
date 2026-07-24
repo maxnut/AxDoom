@@ -38,6 +38,8 @@ private:
     void updateSidedefData();
     void updateAnimations();
 
+    void drawMessage();
+
 private:
     std::unique_ptr<DoomSceneRenderer> m_sceneRenderer = nullptr;
     std::unique_ptr<doom::Game> m_game = nullptr;

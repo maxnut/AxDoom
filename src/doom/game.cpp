@@ -85,6 +85,8 @@ void Game::tick() {
         break;
     }
 
+    m_messageManager.tick();
+
     m_ticCmdBuilder.m_mouseLookY = 0;
 
     m_gameTic++;
@@ -104,6 +106,7 @@ void Game::loadMap(wad::Map& map, bool newGame) {
     m_totalLive = 0;
     m_totalKills = 0;
     m_totalItems = 0;
+    m_totalSecret = 0;
     m_playerStarts.fill({});
     m_playerInfo.fill({});
     m_mobjList.clear();
@@ -2477,9 +2480,6 @@ void Game::startSoundAtVolume(SoundOrigin* origin, int sfxId, int volume) {
         if (params.volume == 0) return;
         events::playSound.invoke(info.data.m_sound, params.volume, params.pitch, params.pan);
     } else {
-        SetSoundVolume(info.data.m_sound, volume / 127.f);
-        // SetSoundPitch(info.data.m_sound, 1);
-        SetSoundPan(info.data.m_sound, 0.5f);
         events::playSound.invoke(info.data.m_sound, volume / 127.f, 1.f, 0.5f);
     }
 }
@@ -2664,8 +2664,7 @@ void Game::doCompleted() {
     m_mapInfoManager.updateNextMapInfo();
     iinfo.maxkills = m_totalKills;
     iinfo.maxitems = m_totalItems;
-    // iinfo.maxsecret = totalsecret;
-    iinfo.maxsecret = 0; // TODO
+    iinfo.maxsecret = m_totalSecret;
     iinfo.maxfrags = 0;
     iinfo.pnum = m_consolePlayer;
 
@@ -2833,6 +2832,7 @@ bool Game::playSong(const std::string& lumpname, bool looping) {
     info.data = WadManager::get()->getLumpData(nameUpper);
     if (info.data.empty()) return false;
     events::playSong(info.data, true);
+    return true;
 }
 
 void Game::stopSong() {

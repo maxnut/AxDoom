@@ -11,6 +11,7 @@
 #include "doom/intermission.hpp"
 #include "doom/finale.hpp"
 #include "doom/mapinfo/mapinfo_manager.hpp"
+#include "doom/message_manager.hpp"
 #include "doom/ticcmd_builder.hpp"
 #include "doom/type.hpp"
 #include "doom/info.hpp"
@@ -174,6 +175,7 @@ public:
     MapInfoManager m_mapInfoManager{this};
     IntermissionScreen m_intermissionScreen{this};
     FinaleScreen m_finaleScreen{this};
+    MessageManager m_messageManager{this};
     std::unique_ptr<MapFormat> m_mapFormat = nullptr;
     std::vector<std::shared_ptr<Mobj>> m_mobjList;
     std::vector<Mobj*> m_brainTargets;
@@ -217,6 +219,7 @@ public:
     int m_totalLive = 0;
     int m_totalKills = 0;
     int m_totalItems = 0;
+    int m_totalSecret = 0;
     int m_viewHeight = 41 * FRACUNIT;
     int m_consolePlayer = 0;
     int m_displayPlayer = 0;
@@ -365,22 +368,6 @@ public:
 
     Mobj* m_missileMobj = nullptr;
     Fixed m_bulletSlope = 0;
-
-    // DOOM Par Times
-    int pars[5][10] = {{0},
-                       {0, 30, 75, 120, 90, 165, 180, 180, 30, 165},
-                       {0, 90, 90, 90, 120, 90, 360, 240, 30, 170},
-                       {0, 90, 45, 90, 150, 90, 90, 165, 30, 135},
-                       // from Doom 3 BFG Edition
-                       {0, 165, 255, 135, 150, 180, 390, 135, 360, 180}};
-
-    // DOOM II Par Times
-    int cpars[34] = {
-        30,  90,  120, 120, 90,  150, 120, 120, 270, 90, //  1-10
-        210, 150, 150, 150, 210, 150, 420, 150, 210, 150, // 11-20
-        240, 150, 180, 150, 150, 300, 330, 420, 300, 180, // 21-30
-        120, 30,  30,  30 // 31-34
-    };
 
 private:
     std::unordered_map<std::string, int> m_terrainTypes;

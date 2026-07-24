@@ -4,6 +4,7 @@
 #include "doom/mobj.hpp"
 #include "doom/game.hpp"
 #include "doom/play/thinker.hpp"
+#include "doom/strings.hpp"
 #include "spdlog/fmt/bundled/ranges.h"
 #include "wad_manager.hpp"
 #include <cctype>
@@ -245,9 +246,9 @@ void CheatsManager::god(Game* game, std::vector<int> args) {
         plyr->playerHealth = game->m_godHealth; // Ty 03/09/98 - deh
 
         plyr->health = game->m_godHealth;
-        // dsda_AddMessage(s_STSTR_DQDON);
-    } //else
-    // dsda_AddMessage(s_STSTR_DQDOFF);
+        game->m_messageManager.addMessage(s_STSTR_DQDON);
+    }
+    game->m_messageManager.addMessage(s_STSTR_DQDOFF);
 
     // if (game->isRaven())
     //     SB_Start();
@@ -286,7 +287,7 @@ void CheatsManager::fa(Game* game, std::vector<int> args) {
         for (i = 0; i < NUMAMMO; i++)
             if (i != am_cell || gameMode != shareware) plyr->ammo[i] = plyr->maxammo[i];
 
-        // dsda_AddMessage(s_STSTR_FAADDED);
+        game->m_messageManager.addMessage(s_STSTR_FAADDED);
     }
 }
 
@@ -296,7 +297,7 @@ void CheatsManager::k(Game* game, std::vector<int> args) {
         if (!plyr->cards[i]) // only print message if at least one key added
         { // however, caller may overwrite message anyway
             plyr->cards[i] = true;
-            // dsda_AddMessage("Keys Added");
+            game->m_messageManager.addMessage("Keys Added");
         }
 
     // heretic - reset status bar

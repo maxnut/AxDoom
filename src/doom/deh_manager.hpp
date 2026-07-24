@@ -45,13 +45,18 @@ private:
     void procSprite(std::istream& stream, std::string_view line);
     void procMisc(std::istream& stream, std::string_view line);
     void procText(std::istream& stream, std::string_view line);
+    void procStrings(std::istream& stream, std::string_view line);
     void procHelperThing(std::istream& stream, std::string_view line);
     void procTodo(std::istream& stream, std::string_view line);
     void procBexCodePointers(std::istream& stream, std::string_view line);
     void procBexSprites(std::istream& stream, std::string_view line);
     void procBexSounds(std::istream& stream, std::string_view line);
     void procBexMusic(std::istream& stream, std::string_view line);
+    void procPars(std::istream& stream, std::string_view line);
+    void procCheat(std::istream& stream, std::string_view line);
     void setMobjInfoValue(int mobjInfoIndex, int keyIndex, uint64_t value);
+
+    bool procStringSub(std::string_view key, std::string_view lookfor, const std::string& newstring);
 
     int getData(std::string_view in, std::string_view& outkey, uint64_t& outValue, std::string_view* outStrvalue);
     int svCaseCompare(std::string_view a, std::string_view b);

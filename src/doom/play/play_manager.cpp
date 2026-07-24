@@ -13,6 +13,7 @@
 #include "doom/play/floor.hpp"
 #include "doom/play/thinker.hpp"
 #include "doom/specials.hpp"
+#include "doom/strings.hpp"
 #include "doom/type.hpp"
 #include "events.hpp"
 #include "wad_manager.hpp"
@@ -681,8 +682,7 @@ std::shared_ptr<Mobj> PlayManager::spawnMapThing(const Thing& mthing) {
                 mobj->linkFromPosition();
             }
 
-            //     if (options & MTF_COUNTSECRET)
-            //     P_AddMobjSecret(mobj);
+            if (options & MTF_COUNTSECRET) addMobjSecret(mobj.get());
         }
 
         /* killough 7/20/98: exclude friends */
@@ -1171,7 +1171,7 @@ int PlayManager::verticalDoor(Linedef* line, Mobj* thing) {
     case 32:
         if (!player) return 0;
         if (!player->cards[it_bluecard] && !player->cards[it_blueskull]) {
-            // dsda_AddPlayerMessage(s_PD_BLUEK, player); TODO message sound
+            m_game->m_messageManager.addPlayerMessage(s_PD_BLUEK, player);
             player->startSound(sfx_oof);
             return 0;
         }
@@ -1181,7 +1181,7 @@ int PlayManager::verticalDoor(Linedef* line, Mobj* thing) {
     case 34:
         if (!player) return 0;
         if (!player->cards[it_yellowcard] && !player->cards[it_yellowskull]) {
-            // dsda_AddPlayerMessage(s_PD_YELLOWK, player);
+            m_game->m_messageManager.addPlayerMessage(s_PD_YELLOWK, player);
             player->startSound(sfx_oof);
             return 0;
         }
@@ -1191,7 +1191,7 @@ int PlayManager::verticalDoor(Linedef* line, Mobj* thing) {
     case 33:
         if (!player) return 0;
         if (!player->cards[it_redcard] && !player->cards[it_redskull]) {
-            // dsda_AddPlayerMessage(s_PD_REDK, player);
+            m_game->m_messageManager.addPlayerMessage(s_PD_REDK, player);
             player->startSound(sfx_oof);
             return 0;
         }
@@ -2653,49 +2653,49 @@ bool PlayManager::canUnlockGenDoor(Linedef* line, Player* player) {
     case AnyKey:
         if (!player->cards[it_redcard] && !player->cards[it_redskull] && !player->cards[it_bluecard] &&
             !player->cards[it_blueskull] && !player->cards[it_yellowcard] && !player->cards[it_yellowskull]) {
-            // dsda_AddPlayerMessage(s_PD_ANY, player);
+            m_game->m_messageManager.addPlayerMessage(s_PD_ANY, player);
             player->startSound(sfx_oof);
             return false;
         }
         break;
     case RCard:
         if (!player->cards[it_redcard] && (!skulliscard || !player->cards[it_redskull])) {
-            // dsda_AddPlayerMessage(skulliscard ? s_PD_REDK : s_PD_REDC, player);
+            m_game->m_messageManager.addPlayerMessage(skulliscard ? s_PD_REDK : s_PD_REDC, player);
             player->startSound(sfx_oof);
             return false;
         }
         break;
     case BCard:
         if (!player->cards[it_bluecard] && (!skulliscard || !player->cards[it_blueskull])) {
-            // dsda_AddPlayerMessage(skulliscard ? s_PD_BLUEK : s_PD_BLUEC, player);
+            m_game->m_messageManager.addPlayerMessage(skulliscard ? s_PD_BLUEK : s_PD_BLUEC, player);
             player->startSound(sfx_oof);
             return false;
         }
         break;
     case YCard:
         if (!player->cards[it_yellowcard] && (!skulliscard || !player->cards[it_yellowskull])) {
-            // dsda_AddPlayerMessage(skulliscard ? s_PD_YELLOWK : s_PD_YELLOWC, player);
+            m_game->m_messageManager.addPlayerMessage(skulliscard ? s_PD_YELLOWK : s_PD_YELLOWC, player);
             player->startSound(sfx_oof);
             return false;
         }
         break;
     case RSkull:
         if (!player->cards[it_redskull] && (!skulliscard || !player->cards[it_redcard])) {
-            // dsda_AddPlayerMessage(skulliscard ? s_PD_REDK : s_PD_REDS, player);
+            m_game->m_messageManager.addPlayerMessage(skulliscard ? s_PD_REDK : s_PD_REDS, player);
             player->startSound(sfx_oof);
             return false;
         }
         break;
     case BSkull:
         if (!player->cards[it_blueskull] && (!skulliscard || !player->cards[it_bluecard])) {
-            // dsda_AddPlayerMessage(skulliscard ? s_PD_BLUEK : s_PD_BLUES, player);
+            m_game->m_messageManager.addPlayerMessage(skulliscard ? s_PD_BLUEK : s_PD_BLUES, player);
             player->startSound(sfx_oof);
             return false;
         }
         break;
     case YSkull:
         if (!player->cards[it_yellowskull] && (!skulliscard || !player->cards[it_yellowcard])) {
-            // dsda_AddPlayerMessage(skulliscard ? s_PD_YELLOWK : s_PD_YELLOWS, player);
+            m_game->m_messageManager.addPlayerMessage(skulliscard ? s_PD_YELLOWK : s_PD_YELLOWS, player);
             player->startSound(sfx_oof);
             return false;
         }
@@ -2704,7 +2704,7 @@ bool PlayManager::canUnlockGenDoor(Linedef* line, Player* player) {
         if (!skulliscard &&
             (!player->cards[it_redcard] || !player->cards[it_redskull] || !player->cards[it_bluecard] ||
              !player->cards[it_blueskull] || !player->cards[it_yellowcard] || !player->cards[it_yellowskull])) {
-            // dsda_AddPlayerMessage(s_PD_ALL6, player);
+            m_game->m_messageManager.addPlayerMessage(s_PD_ALL6, player);
             player->startSound(sfx_oof);
             return false;
         }
@@ -2720,7 +2720,7 @@ bool PlayManager::canUnlockGenDoor(Linedef* line, Player* player) {
                        !m_game->m_prboomComp[PC_FORCE_CORRECT_CODE_FOR_3_KEYS_DOORS_IN_MBF].state
                    ? player->cards[it_yellowskull]
                    : !player->cards[it_yellowskull])))) {
-            // dsda_AddPlayerMessage(s_PD_ALL3, player);
+            m_game->m_messageManager.addPlayerMessage(s_PD_ALL3, player);
             player->startSound(sfx_oof);
             return false;
         }
@@ -3710,7 +3710,7 @@ int PlayManager::doLockedDoor(Linedef* line, DoorType type, Mobj* thing) {
     case 99: // Blue Lock
     case 133:
         if (!p->cards[it_bluecard] && !p->cards[it_blueskull]) {
-            // dsda_AddPlayerMessage(s_PD_BLUEO, p);
+            m_game->m_messageManager.addPlayerMessage(s_PD_BLUEO, p);
             p->startSound(sfx_oof);
             return 0;
         }
@@ -3719,7 +3719,7 @@ int PlayManager::doLockedDoor(Linedef* line, DoorType type, Mobj* thing) {
     case 134: // Red Lock
     case 135:
         if (!p->cards[it_redcard] && !p->cards[it_redskull]) {
-            // dsda_AddPlayerMessage(s_PD_REDO, p);
+            m_game->m_messageManager.addPlayerMessage(s_PD_REDO, p);
             p->startSound(sfx_oof);
             return 0;
         }
@@ -3728,7 +3728,7 @@ int PlayManager::doLockedDoor(Linedef* line, DoorType type, Mobj* thing) {
     case 136: // Yellow Lock
     case 137:
         if (!p->cards[it_yellowcard] && !p->cards[it_yellowskull]) {
-            // dsda_AddPlayerMessage(s_PD_YELLOWO, p);
+            m_game->m_messageManager.addPlayerMessage(s_PD_YELLOWO, p);
             p->startSound(sfx_oof);
             return 0;
         }
@@ -4827,12 +4827,12 @@ int PlayManager::doChange(Linedef* line, TextureChange changetype, int tag) {
 }
 
 void PlayManager::addSectorSecret(Sector* sector) {
-    m_totalSecrets++;
+    m_game->m_totalSecret++;
     sector->flags |= SECF_SECRET | SECF_WASSECRET;
 }
 
 void PlayManager::addMobjSecret(Mobj* mobj) {
-    m_totalSecrets++;
+    m_game->m_totalSecret++;
     mobj->flags2 |= MF2_COUNTSECRET;
 }
 

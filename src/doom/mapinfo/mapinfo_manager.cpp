@@ -795,13 +795,13 @@ void MapInfoManager::legacyParTime(int& partime, bool& modified) {
 
     if (gamemode == commercial) {
         if (gamemap >= 1 && gamemap <= 34) {
-            partime = TICRATE * m_game->cpars[gamemap - 1];
+            partime = TICRATE * m_cpars[gamemap - 1];
             // modified = deh_pars;
             modified = false;
         }
     } else {
         if (gameepisode >= 1 && gameepisode <= 4 && gamemap >= 1 && gamemap <= 9) {
-            partime = TICRATE * m_game->pars[gameepisode][gamemap];
+            partime = TICRATE * m_pars[gameepisode][gamemap];
             // modified = deh_pars;
             modified = false;
         }

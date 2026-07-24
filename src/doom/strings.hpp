@@ -1073,4 +1073,7 @@ extern const char* bgflat31;
 // char*        bgcastcall = "BOSSBACK"; // panel behind cast call
 extern const char* bgcastcall;
 
+extern const char* s_STSTR_COMPON;
+extern const char* s_STSTR_COMPOFF;
+
 }
