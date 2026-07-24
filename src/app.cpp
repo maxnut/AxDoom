@@ -16,8 +16,8 @@ App::App() {
     spdlog::set_level(spdlog::level::trace);
     glfwInit();
 
-    events::playSound.subscribe([&](const Sound& s, float v, float pi, float p){
-        m_audio.playSound(s, v, pi, p);
+    events::playSound.subscribe([&](const Sound& s, float v, float pi, float p, bool loop){
+        m_audio.playSound(s, v, pi, p, loop);
     });
 }
 

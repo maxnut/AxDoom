@@ -205,8 +205,6 @@ void DoomForwardPass::drawPsprites(nvrhi::ICommandList* cmd, bool paused) {
         if (!psp.state) continue;
         Spritenum num = psp.state->m_sprite;
 
-        // SpriteDef& def = game->m_spriteDefs[num];
-        // SpriteFrame& frame = def.m_spriteFrames[psp.state->m_frame & FF_FRAMEMASK];
         SpriteDef& def = game->m_spriteDefs.at(num);
         SpriteFrame& frame = def.m_spriteFrames.at(psp.state->m_frame & FF_FRAMEMASK);
 

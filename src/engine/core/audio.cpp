@@ -13,9 +13,10 @@ Audio::~Audio() {
     CloseAudioDevice();
 }
 
-void Audio::playSound(const Sound& sound, float volume, float pitch, float pan) {
+void Audio::playSound(const Sound& sound, float volume, float pitch, float pan, bool loop) {
     SetSoundVolume(sound, volume);
     SetSoundPitch(sound, pitch);
     SetSoundPan(sound, pan);
+    SetSoundLooping(sound, loop);
     PlaySound(sound);
 }

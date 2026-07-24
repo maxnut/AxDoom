@@ -103,11 +103,11 @@ public:
     void reloadDefaults();
     void compatibility();
     void e6yCompatibility();
-    void startSound(SoundOrigin* origin, int sfxId);
-    void startLineSound(Linedef* line, SoundOrigin* origin, int sfxId);
-    void startSectorSound(Sector* sector, int sfxId);
-    void startVoidSound(int sfxId);
-    void startSoundAtVolume(SoundOrigin* origin, int sfxId, int volume);
+    void startSound(SoundOrigin* origin, int sfxId, int loopTimeout = 0);
+    void startLineSound(Linedef* line, SoundOrigin* origin, int sfxId, int loopTimeout = 0);
+    void startSectorSound(Sector* sector, int sfxId, int loopTimeout = 0);
+    void startVoidSound(int sfxId, int loopTimeout = 0);
+    void startSoundAtVolume(SoundOrigin* origin, int sfxId, int volume, int loopTimeout = 0);
     void spawnBrainTargets();
     void loadMapInfo();
     void initSkills(std::span<SkillInfo> original);
@@ -165,6 +165,7 @@ private:
     AudioParams computeSpatialAudio(const Mobj* listener, const SoundOrigin* source, float baseVolume);
     void doCompleted();
     void doWorldDone();
+    void updateSounds();
 
 public:
     PlayManager m_playManager{this};
@@ -195,6 +196,7 @@ public:
     std::array<PlayerInfo, MAX_MAXPLAYERS> m_playerInfo;
     std::array<std::array<Thing, MAX_PLAYER_STARTS>, MAX_MAXPLAYERS> m_playerStarts;
     std::array<PlayerClass, NUMCLASSES> m_playerClasses;
+    std::vector<std::pair<SfxInfo*, int>> m_loopingSounds;
 
     RNG m_rng;
     Map m_map;

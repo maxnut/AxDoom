@@ -67,7 +67,8 @@ class Mobj;
 
 namespace events {
 
-inline Event<void(const Sound& sound, float volume, float pitch, float pan)> playSound;
+inline Event<void(const Sound& sound, float volume, float pitch, float pan, bool loop)> playSound;
+inline Event<void(const Sound& sound)> stopSound;
 inline Event<void(std::span<char> songData, bool looping)> playSong;
 inline Event<void()> stopSong;
 inline Event<void()> pauseSong;

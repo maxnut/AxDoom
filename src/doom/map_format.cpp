@@ -1310,15 +1310,14 @@ void DoomMapFormat::platRaise(Plat* plat) {
     case up: // plat moving up
         res = p.moveFloorPlane(plat->sector, plat->speed, plat->high, plat->crush, 1, false);
 
-        // if (heretic && !(leveltime & 31)) { TODO sound
-        //     S_LoopSectorSound(plat->sector, g_sfx_stnmov_plats, 32);
-        // }
+        if (m_game->isHeretic() && !(p.m_levelTime & 31)) {
+            m_game->startSectorSound(plat->sector, m_game->m_sfxStnmovPlats, 32);
+        }
 
         // if a pure raise type, make the plat moving sound
-        // if (plat->type == raiseAndChange || plat->type == raiseToNearestAndChange) {
-        //     if (!(p.m_levelTime & 7))
-        //         S_LoopSectorSound(plat->sector, g_sfx_stnmov_plats, 8);
-        // }
+        if (plat->type == raiseAndChange || plat->type == raiseToNearestAndChange) {
+            if (!(p.m_levelTime & 7)) m_game->startSectorSound(plat->sector, m_game->m_sfxStnmovPlats, 8);
+        }
 
         // if encountered an obstacle, and not a crush type, reverse direction
         if (res == crushed && plat->crush == NO_CRUSH) {
@@ -1403,7 +1402,7 @@ void DoomMapFormat::platRaise(Plat* plat) {
                 }
             }
         } else if (m_game->isHeretic() && !(p.m_levelTime & 31)) {
-            // S_LoopSectorSound(plat->sector, g_sfx_stnmov_plats, 32);
+            m_game->startSectorSound(plat->sector, m_game->m_sfxStnmovPlats, 32);
         }
         break;
 
@@ -1460,8 +1459,9 @@ void DoomMapFormat::moveFloor(Floor* floor) {
         }
     }
 
-    // if (!(p.m_levelTime & 7)) // make the floormove sound TODO sound
-    //     S_LoopSectorSound(floor->sector, g_sfx_stnmov, 8);
+    if (!(p.m_levelTime & 7)) { // make the floormove sound
+        m_game->startSectorSound(floor->sector, m_game->m_sfxStnmov, 8);
+    }
 
     if (res == pastdest) // if destination height is reached
     {
@@ -1558,8 +1558,9 @@ void DoomMapFormat::moveCeiling(Ceiling* ceiling) {
             ceiling->sector, ceiling->speed, ceiling->topheight, NO_CRUSH, ceiling->direction, false);
 
         // if not silent, make moving sound
-        // if (!(p.m_levelTime & 7) && !ceiling->silent) TODO sound
-        //     S_LoopSectorSound(ceiling->sector, g_sfx_stnmov, 8);
+        if (!(p.m_levelTime & 7) && !ceiling->silent) {
+            m_game->startSectorSound(ceiling->sector, m_game->m_sfxStnmov, 8);
+        }
 
         // handle reaching destination height
         if (res == pastdest) {
@@ -1614,8 +1615,9 @@ void DoomMapFormat::moveCeiling(Ceiling* ceiling) {
                                  ceiling->crushmode == crushHexen);
 
         // if not silent, make moving sound
-        // if (!(p.m_levelTime & 7) && !ceiling->silent)
-        //     S_LoopSectorSound(ceiling->sector, g_sfx_stnmov, 8);
+        if (!(p.m_levelTime & 7) && !ceiling->silent) {
+            m_game->startSectorSound(ceiling->sector, m_game->m_sfxStnmov, 8);
+        }
 
         // handle reaching destination height
         if (res == pastdest) {

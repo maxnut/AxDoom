@@ -406,7 +406,7 @@ void GameSession::drawMessage() {
             if (x + w - font.m_textures[c - font.m_start].m_patch->m_leftOffset > 320) break;
             // killough 1/18/98 -- support multiple lines:
             // CPhipps - patch drawing updated
-            m_guiRenderer.drawTexture(x, y, font.m_textures[c - font.m_start], false, cm, PatchTranslation(VPT_TRANS | VPT_STRETCH));
+            m_guiRenderer.drawTexture(x, y, font.m_textures[c - font.m_start], false, cm, PatchTranslation(VPT_TRANS | VPT_ALIGN_LEFT_TOP));
             x += w;
         } else {
             x += font.m_spaceWidth;

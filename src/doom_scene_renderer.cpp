@@ -107,7 +107,7 @@ void DoomSceneRenderer::draw(Camera& camera, bool paused) {
     con.m_projection = camera.m_proj;
     con.m_position = camera.m_cameraPosition;
     con.m_right = camera.m_cameraRight;
-    con.m_palette = getPalette();
+    con.m_palette = getPalette(paused);
     con.m_extraLight = m_game->m_playerInfo[m_game->m_displayPlayer].m_player->extralight << 4;
     m_sceneConstants.write(cmd, &con);
 
@@ -127,7 +127,7 @@ void DoomSceneRenderer::draw(Camera& camera, bool paused) {
     utils::drawFullScreenQuad(cmd, state);
 }
 
-uint32_t DoomSceneRenderer::getPalette() {
+uint32_t DoomSceneRenderer::getPalette(bool paused) {
     using namespace doom;
     // Palette indices.
     // For damage/bonus red-/gold-shifts
@@ -162,9 +162,8 @@ uint32_t DoomSceneRenderer::getPalette() {
             if (palette >= NUMREDPALS) palette = NUMREDPALS - 1;
 
             /* cph 2006/08/06 - if in the menu, reduce the red tint - navigating to
-         * load a game can be tricky if the screen is all red */
-            // if (menuactive) TODO menu
-            //     palette >>= 1;
+            * load a game can be tricky if the screen is all red */
+            if (paused) palette >>= 1;
 
             palette += STARTREDPALS;
         }

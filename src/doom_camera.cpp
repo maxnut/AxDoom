@@ -12,7 +12,6 @@ void DoomCamera::resize(const glm::vec2& size) {
 }
 
 void DoomCamera::computeProjectionMatrix(const glm::vec2& size, float vfov, float ratio) {
-    // m_camera.m_proj = glm::infinitePerspectiveLH_ZO(vfov, size.x/size.y, 0.1f);
     float znear = 5 / 100.f;
 
     float* m = glm::value_ptr(m_camera.m_proj);

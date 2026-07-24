@@ -133,7 +133,7 @@ void StatusBar::loadTextColors() {
 void StatusBar::drawNum(StNumber& n, int cm, bool refresh) {
     if (!*n.on) return;
 
-    // TODO config
+    // TODO
     bool sts_colored_numbers = false;
 
     int numdigits = n.width;

@@ -1116,6 +1116,12 @@ void SetSoundPan(Sound sound, float pan)
     SetAudioBufferPan(sound.stream.buffer, pan);
 }
 
+void SetSoundLooping(Sound sound, bool loop)
+{
+    if(sound.stream.buffer == NULL) return;
+    sound.stream.buffer->looping = loop;
+}
+
 // Convert wave data to desired format
 void WaveFormat(Wave *wave, int sampleRate, int sampleSize, int channels)
 {

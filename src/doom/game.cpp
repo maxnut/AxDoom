@@ -86,6 +86,7 @@ void Game::tick() {
     }
 
     m_messageManager.tick();
+    updateSounds();
 
     m_ticCmdBuilder.m_mouseLookY = 0;
 
@@ -2444,30 +2445,30 @@ Mobj* Game::getSoundListener() {
     return dummy.get();
 }
 
-void Game::startSound(SoundOrigin* origin, int sfxId) {
-    startSoundAtVolume(origin, sfxId, isRaven() ? 127 : settings::get<int>("sfx.volume", 80));
+void Game::startSound(SoundOrigin* origin, int sfxId, int loopTimeout) {
+    startSoundAtVolume(origin, sfxId, isRaven() ? 127 : settings::get<int>("sfx.volume", 80), loopTimeout);
 }
 
-void Game::startLineSound(Linedef* line, SoundOrigin* origin, int sfxId) {
+void Game::startLineSound(Linedef* line, SoundOrigin* origin, int sfxId, int loopTimeout) {
     if (line && line->frontsector && line->frontsector->flags & SECF_SILENT) {
         return;
     }
-    startSound(origin, sfxId);
+    startSound(origin, sfxId, loopTimeout);
 }
 
-void Game::startSectorSound(Sector* sector, int sfxId) {
+void Game::startSectorSound(Sector* sector, int sfxId, int loopTimeout) {
     if (sector->flags & SECF_SILENT) {
         return;
     }
 
-    startSound(&sector->soundorg, sfxId);
+    startSound(&sector->soundorg, sfxId, loopTimeout);
 }
 
-void Game::startVoidSound(int sfxId) {
-    startSoundAtVolume(nullptr, sfxId, isRaven() ? 127 : settings::get<int>("sfx.volume", 80));
+void Game::startVoidSound(int sfxId, int loopTimeout) {
+    startSoundAtVolume(nullptr, sfxId, isRaven() ? 127 : settings::get<int>("sfx.volume", 80), loopTimeout);
 }
 
-void Game::startSoundAtVolume(SoundOrigin* origin, int sfxId, int volume) {
+void Game::startSoundAtVolume(SoundOrigin* origin, int sfxId, int volume, int loopTimeout) {
     sfxId &= ~PICKUP_SOUND;
 
     if (sfxId == sfx_None) return;
@@ -2478,10 +2479,12 @@ void Game::startSoundAtVolume(SoundOrigin* origin, int sfxId, int volume) {
     if (origin) {
         AudioParams params = computeSpatialAudio(listener, origin, volume / 127.f);
         if (params.volume == 0) return;
-        events::playSound.invoke(info.data.m_sound, params.volume, params.pitch, params.pan);
+        events::playSound.invoke(info.data.m_sound, params.volume, params.pitch, params.pan, loopTimeout > 0);
     } else {
-        events::playSound.invoke(info.data.m_sound, volume / 127.f, 1.f, 0.5f);
+        events::playSound.invoke(info.data.m_sound, volume / 127.f, 1.f, 0.5f, loopTimeout > 0);
     }
+
+    if (loopTimeout > 0) m_loopingSounds.emplace_back(&info, loopTimeout);
 }
 
 void Game::spawnBrainTargets() {
@@ -2841,6 +2844,20 @@ void Game::stopSong() {
 
 bool Game::finaleShortcut() const {
     return m_mapFormat->zdoom && leave_data.map == LEAVE_VICTORY;
+}
+
+void Game::updateSounds() {
+    if(m_loopingSounds.empty()) return;
+
+    for (auto& pair : m_loopingSounds) {
+        if (pair.second <= 0) {
+            events::stopSound(pair.first->data.m_sound);
+            continue;
+        }
+        pair.second--;
+    }
+
+    std::erase_if(m_loopingSounds, [](const std::pair<SfxInfo*, int>& l) { return l.second <= 0; });
 }
 
 }

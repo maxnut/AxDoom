@@ -11,22 +11,21 @@ void Elevator::think() {
     if (direction < 0) // moving down
     {
         res = p.moveCeilingPlane //jff 4/7/98 reverse order of ceiling/floor
-            (sector, speed, ceilingdestheight, NO_CRUSH, direction, false);
+              (sector, speed, ceilingdestheight, NO_CRUSH, direction, false);
         if (res == ok || res == pastdest) // jff 4/7/98 don't move ceil if blocked
-            p.moveFloorPlane(
-                sector, speed, floordestheight, NO_CRUSH, direction, false);
+            p.moveFloorPlane(sector, speed, floordestheight, NO_CRUSH, direction, false);
     } else // up
     {
         res = p.moveFloorPlane //jff 4/7/98 reverse order of ceiling/floor
-            (sector, speed, floordestheight, NO_CRUSH, direction, false);
+              (sector, speed, floordestheight, NO_CRUSH, direction, false);
         if (res == ok || res == pastdest) // jff 4/7/98 don't move floor if blocked
-            p.moveCeilingPlane(
-                sector, speed, ceilingdestheight, NO_CRUSH, direction, false);
+            p.moveCeilingPlane(sector, speed, ceilingdestheight, NO_CRUSH, direction, false);
     }
 
     // make floor move sound
-    // if (!(p.m_levelTime & 7))
-    //     S_LoopSectorSound(sector, sfx_stnmov, 8); TODO sound
+    if (!(p.m_levelTime & 7)) {
+        m_game->startSectorSound(sector, m_game->m_sfxStnmov, 8);
+    }
 
     if (res == pastdest) // if destination height acheived
     {
