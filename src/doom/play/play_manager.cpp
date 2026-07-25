@@ -780,7 +780,7 @@ std::shared_ptr<Mobj> PlayManager::spawnMapThing(const Thing& mthing) {
 
         Player* pptr = m_game->m_playerInfo[player].m_player;
         // killough 7/19/98: Marine's best friend :)
-        if (!m_game->m_netGame && player > 0 && player <= m_game->m_dogs &&
+        if (!m_game->m_netGame && player > 0 && player <= (int)m_game->m_dogs &&
             !pptr->secretcount) { // use secretcount to avoid multiple dogs in case of multiple starts
             pptr->secretcount = 1;
 

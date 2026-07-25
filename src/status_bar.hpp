@@ -372,7 +372,7 @@ private:
     int m_stOldHealth = -1;
 
     // used for evil grin
-    bool m_oldWeaponsOwned[doom::NUMWEAPONS]{false};
+    int m_oldWeaponsOwned[doom::NUMWEAPONS]{false};
 
     // count until face changes
     int m_faceCount = 0;

@@ -1,0 +1,209 @@
+name: Build
+
+on:
+  push:
+    branches: [main, master]
+  workflow_dispatch:
+
+jobs:
+  build:
+    strategy:
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+
+    runs-on: ${{ matrix.os }}
+
+    env:
+      VCPKG_BINARY_SOURCES: "clear;default,readwrite"
+
+    steps:
+      - uses: actions/checkout@v4
+
+      #---------------------------------------------------------------------------------------------
+
+      - name: Cache vcpkg binary cache
+        if: runner.os == 'Windows'
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/vcpkg-binary-cache
+          key: vcpkg-binary-${{ runner.os }}-fluidsynth-v1
+          restore-keys: |
+            vcpkg-binary-${{ runner.os }}-
+
+      - name: Clone vcpkg
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          git clone https://github.com/microsoft/vcpkg.git
+          ./vcpkg/bootstrap-vcpkg.bat
+
+      - name: Install FluidSynth
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          ./vcpkg/vcpkg install fluidsynth:x64-windows
+
+      - name: Cache Vulkan SDK
+        id: vulkan-cache
+        if: runner.os == 'Windows'
+        uses: actions/cache@v4
+        with:
+          path: D:\VulkanSDK\1.4.328.1
+          key: vulkan-sdk-1.4.328.1-windows
+
+      - name: Install Vulkan SDK (Windows)
+        if: runner.os == 'Windows' && steps.vulkan-cache.outputs.cache-hit != 'true'
+        shell: powershell
+        run: |
+          Invoke-WebRequest `
+            "https://sdk.lunarg.com/sdk/download/1.4.328.1/windows/vulkan_sdk.exe?Human=true" `
+            -OutFile vulkan_sdk.exe
+
+          Start-Process `
+            -FilePath .\vulkan_sdk.exe `
+            -ArgumentList "--accept-licenses --default-answer --confirm-command install --root D:\VulkanSDK\1.4.328.1" `
+            -Wait
+
+      - name: Set Vulkan environment
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          echo "VULKAN_SDK=D:\VulkanSDK\1.4.328.1" >> $env:GITHUB_ENV
+          echo "D:\VulkanSDK\1.4.328.1\Bin" >> $env:GITHUB_PATH
+
+      - name: Configure (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          cmake `
+            -B build `
+            -DCMAKE_BUILD_TYPE=Release `
+            -DCMAKE_TOOLCHAIN_FILE="$PWD/vcpkg/scripts/buildsystems/vcpkg.cmake"
+
+      #---------------------------------------------------------------------------------------------
+
+      - name: Install dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt update
+          sudo apt install -y \
+            ninja-build \
+            pkg-config \
+            libvulkan-dev \
+            fluidsynth \
+            libfluidsynth-dev \
+            libx11-dev \
+            libxrandr-dev \
+            libxinerama-dev \
+            libxcursor-dev \
+            libxi-dev
+
+      - name: Download linuxdeploy
+        if: runner.os == 'Linux'
+        run: |
+          wget -O linuxdeploy https://github.com/linuxdeploy/linuxdeploy/releases/download/continuous/linuxdeploy-x86_64.AppImage
+          wget -O linuxdeploy-plugin-appimage https://github.com/linuxdeploy/linuxdeploy-plugin-appimage/releases/download/continuous/linuxdeploy-plugin-appimage-x86_64.AppImage
+
+          chmod +x linuxdeploy
+          chmod +x linuxdeploy-plugin-appimage
+
+      - name: Install Vulkan SDK (Linux)
+        if: runner.os == 'Linux'
+        uses: humbletim/install-vulkan-sdk@v1.2
+        with:
+          version: 1.4.328.1
+          cache: true
+
+      - name: Configure (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          cmake -B build \
+            -G Ninja \
+            -DCMAKE_BUILD_TYPE=Release
+
+      #---------------------------------------------------------------------------------------------
+
+      - name: Build
+        run: cmake --build build --config Release --parallel
+
+      #---------------------------------------------------------------------------------------------
+
+      - name: Package Windows
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          mkdir release
+          Copy-Item build/bin/Release/dsda++.exe release/
+          Get-ChildItem build/bin/Release/*.dll | Copy-Item -Destination release/
+
+          Compress-Archive `
+            -Path release/* `
+            -DestinationPath dsda++-windows.zip
+
+      - name: Package Linux
+        if: runner.os == 'Linux'
+        run: |
+          mkdir -p AppDir/usr/bin
+          mkdir -p AppDir/usr/share/applications
+          mkdir -p AppDir/usr/share/icons/hicolor/256x256/apps
+
+          cp build/bin/dsda++ AppDir/usr/bin/
+
+          cat > AppDir/dsda++.desktop <<EOF
+          [Desktop Entry]
+          Type=Application
+          Name=dsda++
+          Exec=dsda++
+          Icon=dsda++
+          Categories=Game;
+          EOF
+
+          cp icon.png AppDir/dsda++.png
+
+          ./linuxdeploy \
+            --appdir AppDir \
+            --desktop-file AppDir/dsda++.desktop \
+            --icon-file AppDir/dsda++.png \
+            --executable AppDir/usr/bin/dsda++ \
+
+          rm -f AppDir/usr/lib/libvulkan.so.1
+
+          ./linuxdeploy-plugin-appimage --appdir=AppDir
+
+          mv dsda++-x86_64.AppImage dsda++.AppImage
+
+      - name: Upload build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: package-${{ runner.os }}
+          path: |
+            dsda++-windows.zip
+            *.AppImage
+
+  release:
+    needs: build
+    runs-on: ubuntu-latest
+
+    permissions:
+      contents: write
+
+    steps:
+      - name: Download artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+
+      - name: List files
+        run: |
+          find artifacts -type f
+
+      - name: Update Nightly Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: nightly
+          name: Nightly Build
+          prerelease: true
+          make_latest: false
+          files: |
+            artifacts/**/dsda++-windows.zip
+            artifacts/**/*.AppImage

@@ -2009,8 +2009,8 @@ bool Mobj::lookForMonsters(bool allAround) {
 
     if (!list.empty()) // Empty list? bail out early
     {
-        int x = map.getSafeBlockX(x - map.m_blockmap.m_xOrigin);
-        int y = map.getSafeBlockY(y - map.m_blockmap.m_yOrigin);
+        int x = map.getSafeBlockX(this->x - map.m_blockmap.m_xOrigin);
+        int y = map.getSafeBlockY(this->y - map.m_blockmap.m_yOrigin);
         int d;
 
         map.m_currentActor = this;

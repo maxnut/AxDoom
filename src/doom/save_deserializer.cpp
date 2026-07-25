@@ -547,10 +547,10 @@ void SaveDeserializer::read(doom::Mobj* mobj) {
 LumpTexture SaveDeserializer::readLumpTexture() {
     uint8_t size = readByte();
     if (size == 0) return {};
-    char chars[size + 1];
-    chars[size] = '\0';
-    read(chars, size);
-    return WadManager::get()->getTexture(chars);
+    std::string str;
+    str.resize(size);
+    read(str.data(), size);
+    return WadManager::get()->getTexture(str);
 }
 
 #pragma GCC diagnostic pop

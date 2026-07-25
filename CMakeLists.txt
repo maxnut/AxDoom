@@ -20,7 +20,24 @@ set(GLFW_BUILD_DOCS OFF CACHE BOOL "" FORCE)
 set(GLFW_BUILD_TESTS OFF CACHE BOOL "" FORCE)
 set(GLFW_BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
 
-find_package(Vulkan REQUIRED)
+find_package(Vulkan QUIET)
+
+if(NOT Vulkan_FOUND)
+    if(DEFINED ENV{VULKAN_SDK})
+        list(APPEND CMAKE_PREFIX_PATH "$ENV{VULKAN_SDK}")
+        find_package(Vulkan QUIET)
+    endif()
+
+    if(NOT Vulkan_FOUND)
+        if(WIN32)
+            set(Vulkan_INCLUDE_DIR "$ENV{VULKAN_SDK}/Include")
+            set(Vulkan_LIBRARY "$ENV{VULKAN_SDK}/Lib/vulkan-1.lib")
+        endif()
+
+        find_package(Vulkan REQUIRED)
+    endif()
+endif()
+
 find_package(FluidSynth CONFIG QUIET)
 
 if(NOT FluidSynth_FOUND)
@@ -96,6 +113,13 @@ file(GLOB_RECURSE sources
     ${imgui_SOURCE_DIR}/imgui.cpp
 )
 
+if(WIN32)
+    set(sources
+        ${sources}
+        icons.rc
+    )
+endif()
+
 add_executable(dsda++
     ${sources}
 )
@@ -110,7 +134,9 @@ target_compile_definitions(nvrhi_vk PRIVATE USE_VK=1 VULKAN_HPP_DISPATCH_LOADER_
 if(APPLE OR UNIX)
     set(DXC_LIB "$ENV{VULKAN_SDK}/lib/libdxcompiler.so")
 else()
+    target_compile_definitions(dsda++ PRIVATE NOMINMAX)
     set(DXC_LIB "$ENV{VULKAN_SDK}/Lib/dxcompiler.lib")
+    set(DXC_DLL "$ENV{VULKAN_SDK}/Bin/dxcompiler.dll")
 endif()
 
 configure_file(
@@ -132,3 +158,11 @@ target_compile_definitions(dsda++
 )
 
 install(TARGETS dsda++)
+
+if(WIN32)
+    add_custom_command(TARGET dsda++ POST_BUILD
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different
+        "${DXC_DLL}"
+        "$<TARGET_FILE_DIR:dsda++>"
+    )
+endif()

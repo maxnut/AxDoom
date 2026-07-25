@@ -890,7 +890,7 @@ struct SfxInfo {
     int parallel_count;
 };
 
-extern SfxInfo g_doomSfx[];
+extern std::array<SfxInfo, 115> g_doomSfx;
 
 constexpr int PICKUP_SOUND = 0x8000;
 
