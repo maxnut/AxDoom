@@ -108,6 +108,7 @@ void DoomForwardPass::draw(const DoomRenderContext& ctx) {
     viewport.maxY -= (fbi.height - r->getViewHeight()) / 2.f;
     state.viewport.addViewport(viewport);
     state.viewport.addScissorRect({0, (int)fbi.width, 0, r->getViewHeight()});
+    state.bindings = {m_sceneBindingSet, WadManager::get()->getTextureTable()};
 
     for (auto& mesh : ctx.m_meshes) {
         if (mesh->getKind() <= DoomMesh::Kind::Ceiling) {
@@ -118,7 +119,6 @@ void DoomForwardPass::draw(const DoomRenderContext& ctx) {
 
         state.vertexBuffers = {{mesh->getVertexBuffer(), 0, 0}};
         state.indexBuffer = {mesh->getIndexBuffer(), nvrhi::Format::R32_UINT, 0};
-        state.bindings = {m_sceneBindingSet, WadManager::get()->getTextureTable()};
         cmd->setGraphicsState(state);
 
         DoomPushConstants pc = {(uint32_t)mesh->getKind()};

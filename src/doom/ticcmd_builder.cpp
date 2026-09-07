@@ -4,6 +4,7 @@
 #include "doom/ticcmd.hpp"
 #include "engine/core/input.hpp"
 #include "game.hpp"
+#include "utils.hpp"
 #include "wad_manager.hpp"
 
 #include <variant>
@@ -50,12 +51,12 @@ void TicCmdBuilder::buildTicCmd(TicCmd& cmd) {
     auto& input = m_game->m_input;
 
     bool autoRun = true;
-    bool strafe = isKeybindHeld(Keybind::Strafe);
-    bool speed = isKeybindHeld(Keybind::Walk) ? !autoRun : autoRun;
+    bool strafe = utils::isKeybindHeld(Keybind::Strafe, m_game->m_input);
+    bool speed = utils::isKeybindHeld(Keybind::Walk, m_game->m_input) ? !autoRun : autoRun;
 
     int forward = 0, side = 0;
 
-    if (isKeybindHeld(Keybind::TurnLeft) || isKeybindHeld(Keybind::TurnRight)) {
+    if (utils::isKeybindHeld(Keybind::TurnLeft, m_game->m_input) || utils::isKeybindHeld(Keybind::TurnRight, m_game->m_input)) {
         m_turnHeld++;
     } else {
         m_turnHeld = 0;
@@ -69,7 +70,7 @@ void TicCmdBuilder::buildTicCmd(TicCmd& cmd) {
         tspeed = speed;
 
     // turn 180 degrees in one keystroke?
-    if (isKeybindPressed(Keybind::Turn180)) {
+    if (utils::isKeybindPressed(Keybind::Turn180, m_game->m_input)) {
         if (!strafe && !strictInput) {
             // if (strictInput)
             //     doom_printf("180 key disabled by strict mode");
@@ -81,24 +82,24 @@ void TicCmdBuilder::buildTicCmd(TicCmd& cmd) {
     // let movement keys cancel each other out
 
     if (strafe) {
-        if (isKeybindHeld(Keybind::TurnRight))
+        if (utils::isKeybindHeld(Keybind::TurnRight, m_game->m_input))
             side += m_sideMove[speed];
-        if (isKeybindHeld(Keybind::TurnLeft))
+        if (utils::isKeybindHeld(Keybind::TurnLeft, m_game->m_input))
             side -= m_sideMove[speed];
     } else {
-        if (isKeybindHeld(Keybind::TurnRight))
+        if (utils::isKeybindHeld(Keybind::TurnRight, m_game->m_input))
             cmd.angleturn -= m_angleTurn[tspeed];
-        if (isKeybindHeld(Keybind::TurnLeft))
+        if (utils::isKeybindHeld(Keybind::TurnLeft, m_game->m_input))
             cmd.angleturn += m_angleTurn[tspeed];
     }
 
-    if (isKeybindHeld(Keybind::MoveForwards))
+    if (utils::isKeybindHeld(Keybind::MoveForwards, m_game->m_input))
         forward += m_forwardMove[speed];
-    if (isKeybindHeld(Keybind::MoveBackwards))
+    if (utils::isKeybindHeld(Keybind::MoveBackwards, m_game->m_input))
         forward -= m_forwardMove[speed];
-    if (isKeybindHeld(Keybind::MoveRight))
+    if (utils::isKeybindHeld(Keybind::MoveRight, m_game->m_input))
         side += m_sideMove[speed];
-    if (isKeybindHeld(Keybind::MoveLeft))
+    if (utils::isKeybindHeld(Keybind::MoveLeft, m_game->m_input))
         side -= m_sideMove[speed];
 
     // if (raven) {
@@ -266,12 +267,12 @@ void TicCmdBuilder::buildTicCmd(TicCmd& cmd) {
         }
     }
 
-    if (isKeybindHeld(Keybind::Shoot)) {
+    if (utils::isKeybindHeld(Keybind::Shoot, m_game->m_input)) {
         cmd.buttons |= BT_ATTACK;
     }
 
     // if (dsda_InputActive(dsda_input_use) || dsda_InputTickActivated(dsda_input_use)) { TODO what?
-    if (isKeybindPressed(Keybind::Use)) {
+    if (utils::isKeybindPressed(Keybind::Use, m_game->m_input)) {
         // if (!dsda_DeathUseNothingInDemo())
         cmd.buttons |= BT_USE;
         // clear double clicks if hit use button
@@ -319,15 +320,15 @@ void TicCmdBuilder::buildTicCmd(TicCmd& cmd) {
         //                                                : wp_nochange;
         // } else {
         // HERETIC_TODO: fix this
-        newweapon = isKeybindPressed(Keybind::Fist) ? wp_fist : // killough 5/2/98: reformatted
-            isKeybindPressed(Keybind::Pistol)                            ? wp_pistol
-            : isKeybindPressed(Keybind::Shotgun)                         ? wp_shotgun
-            : isKeybindPressed(Keybind::Chaingun)                        ? wp_chaingun
-            : isKeybindPressed(Keybind::RocketLauncher)                  ? wp_missile
-            : isKeybindPressed(Keybind::Plasma) && gameMode != shareware ? wp_plasma
-            : isKeybindPressed(Keybind::BFG) && gameMode != shareware    ? wp_bfg
-            : isKeybindPressed(Keybind::Chainsaw)                        ? wp_chainsaw
-            : (!m_game->hasDemoCompatibility() && isKeybindPressed(Keybind::SSG) && gameMode == commercial)
+        newweapon = utils::isKeybindPressed(Keybind::Fist, m_game->m_input) ? wp_fist : // killough 5/2/98: reformatted
+            utils::isKeybindPressed(Keybind::Pistol, m_game->m_input)                            ? wp_pistol
+            : utils::isKeybindPressed(Keybind::Shotgun, m_game->m_input)                         ? wp_shotgun
+            : utils::isKeybindPressed(Keybind::Chaingun, m_game->m_input)                        ? wp_chaingun
+            : utils::isKeybindPressed(Keybind::RocketLauncher, m_game->m_input)                  ? wp_missile
+            : utils::isKeybindPressed(Keybind::Plasma, m_game->m_input) && gameMode != shareware ? wp_plasma
+            : utils::isKeybindPressed(Keybind::BFG, m_game->m_input) && gameMode != shareware    ? wp_bfg
+            : utils::isKeybindPressed(Keybind::Chainsaw, m_game->m_input)                        ? wp_chainsaw
+            : (!m_game->hasDemoCompatibility() && utils::isKeybindPressed(Keybind::SSG, m_game->m_input) && gameMode == commercial)
             ? wp_supershotgun
             : wp_nochange;
         // }
@@ -623,42 +624,6 @@ void TicCmdBuilder::responder() {
         value = mouseSensV * input.getMouseDelta().y / 8;
         m_mousey += carryDouble(carry_vertmouse, value);
     }
-}
-
-bool TicCmdBuilder::isKeybindPressed(Keybind key) {
-    auto& input = m_game->m_input;
-    auto variant = settings::getKeyFor(key);
-    if (std::holds_alternative<Key>(variant)) {
-        return input.isKeyPressed(std::get<Key>(variant));
-    }
-    if (std::holds_alternative<MouseButton>(variant)) {
-        return input.isMousePressed(std::get<MouseButton>(variant));
-    }
-    return false;
-}
-
-bool TicCmdBuilder::isKeybindReleased(Keybind key) {
-    auto& input = m_game->m_input;
-    auto variant = settings::getKeyFor(key);
-    if (std::holds_alternative<Key>(variant)) {
-        return input.isKeyReleased(std::get<Key>(variant));
-    }
-    if (std::holds_alternative<MouseButton>(variant)) {
-        return input.isMouseReleased(std::get<MouseButton>(variant));
-    }
-    return false;
-}
-
-bool TicCmdBuilder::isKeybindHeld(Keybind key) {
-    auto& input = m_game->m_input;
-    auto variant = settings::getKeyFor(key);
-    if (std::holds_alternative<Key>(variant)) {
-        return input.isKeyHeld(std::get<Key>(variant));
-    }
-    if (std::holds_alternative<MouseButton>(variant)) {
-        return input.isMouseHeld(std::get<MouseButton>(variant));
-    }
-    return false;
 }
 
 }

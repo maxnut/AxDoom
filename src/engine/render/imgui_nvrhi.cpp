@@ -259,7 +259,7 @@ void ImGuiNVRHI::updateGeometry(nvrhi::ICommandList* commandList)
     ImDrawVert *vtxDst = &vtxBuffer[0];
     ImDrawIdx *idxDst = &idxBuffer[0];
 
-    for(int n = 0; n < drawData->CmdListsCount; n++)
+    for(int n = 0; n < drawData->CmdLists.size(); n++)
     {
         const ImDrawList *cmdList = drawData->CmdLists[n];
 
@@ -326,7 +326,7 @@ void ImGuiNVRHI::render(nvrhi::IFramebuffer* framebuffer)
     // render command lists
     int vtxOffset = 0;
     int idxOffset = 0;
-    for(int n = 0; n < drawData->CmdListsCount; n++)
+    for(int n = 0; n < drawData->CmdLists.size(); n++)
     {
         const ImDrawList *cmdList = drawData->CmdLists[n];
         for(int i = 0; i < cmdList->CmdBuffer.Size; i++)

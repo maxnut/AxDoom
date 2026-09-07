@@ -4,6 +4,7 @@
 #include "doom/save_deserializer.hpp"
 #include "app.hpp"
 #include "mesher.hpp"
+#include "settings.hpp"
 #include "utils.hpp"
 #include "wad_manager.hpp"
 
@@ -13,17 +14,21 @@ GameSession::GameSession(const Args& args) {
     m_game = std::make_unique<DoomGame>();
     m_loadMapSubscription = events::mapLoaded.subscribe([&]() { reloadMapInternal(); });
 
-    Renderer* r = App::get()->getRenderer();
-    auto fbi = r->getFramebuffer()->getFramebufferInfo();
-    m_viewportSize = {fbi.width, fbi.height};
+    m_viewportSize =
+        glm::ivec2(settings::get("display.resolution.width", 320), settings::get("display.resolution.height", 200));
+    m_doomCamera.resize(m_viewportSize);
     m_resizeRequested = true;
-    r->addResizeCallback([&](glm::vec2 size) {
-        m_viewportSize = size;
+
+    settings::addCallback("display.resolution.width", [this]() {
+        m_viewportSize.x = settings::get("display.resolution.width", 320);
+        m_resizeRequested = true;
+    });
+    settings::addCallback("display.resolution.height", [this]() {
+        m_viewportSize.y = settings::get("display.resolution.height", 200);
         m_resizeRequested = true;
     });
 
     m_doomCamera.setFOV(90.f);
-    m_doomCamera.resize(App::get()->getWindow()->getResolution());
 
     m_statusBar.emplace(m_guiRenderer, m_game.get());
     handleArgs(args);
@@ -85,7 +90,7 @@ void GameSession::handleArgs(const Args& args) {
 
 void GameSession::reloadMap() {
     m_sceneRenderer = nullptr;
-    m_game->loadMap(*WadManager::get()->getMap(m_game->m_map.m_episode, m_game->m_map.m_mapNum), false);
+    m_game->loadMap(m_game->m_map.m_episode, m_game->m_map.m_mapNum, false);
 }
 
 void GameSession::loadFromSave(const std::filesystem::path& path) {
@@ -173,6 +178,7 @@ void GameSession::reloadMapInternal() {
 void GameSession::update() {
     if (m_resizeRequested) {
         if (m_sceneRenderer) m_sceneRenderer->resize({m_viewportSize.x, m_viewportSize.y});
+        if (m_statusBar) m_statusBar->setScaledWidth();
         m_doomCamera.resize({m_viewportSize.x, m_viewportSize.y});
         m_resizeRequested = false;
     }
@@ -216,18 +222,6 @@ void GameSession::update() {
         return;
     }
 
-    auto& input = App::get()->getInput();
-
-    if (input.isKeyPressed(Key::Page_down)) {
-        if (wad::Map* map = m_game->m_mapInfoManager.nextMap()) {
-            m_game->loadMap(*map, false);
-        }
-    } else if (input.isKeyPressed(Key::Page_up)) {
-        if (wad::Map* map = m_game->m_mapInfoManager.prevMap()) {
-            m_game->loadMap(*map, false);
-        }
-    }
-
     m_game->interpolateView(m_game->m_playerInfo[m_game->m_displayPlayer].m_player, m_game->getTimeFrac(frac));
     updateWallHeigts();
     updateSectorData();
@@ -247,23 +241,29 @@ void GameSession::update() {
 
     m_doomCamera.update();
 
-    if (input.isMousePressed(MouseButton::Four)) {
+    if (utils::isKeybindPressed(Keybind::VertMouseMovement)) {
         m_game->m_verticalMouseMovement = !m_game->m_verticalMouseMovement;
-    }
-
-    if (input.isKeyPressed(Key::Backslash)) {
+    } else if (utils::isKeybindPressed(Keybind::FreeAim)) {
         m_game->m_freeAim = !m_game->m_freeAim;
-    } else if (input.isKeyPressed(Key::Kp_add)) {
+    } else if (utils::isKeybindPressed(Keybind::ReloadMap)) {
         if (m_game->m_demoPlayback) {
             m_game->m_demoManager.restartPlayback();
         }
         reloadMap();
-    } else if (input.isKeyPressed(Key::Equal)) {
+    } else if (utils::isKeybindPressed(Keybind::BlockUp)) {
         int cur = settings::get("display.blocks", 10);
         if (cur < 11) settings::set("display.blocks", cur + 1);
-    } else if (input.isKeyPressed(Key::Minus)) {
+    } else if (utils::isKeybindPressed(Keybind::BlockDown)) {
         int cur = settings::get("display.blocks", 10);
         if (cur > 10) settings::set("display.blocks", cur - 1);
+    } else if (utils::isKeybindPressed(Keybind::NextMap)) {
+        if (wad::Map* map = m_game->m_mapInfoManager.nextMap()) {
+            m_game->loadMap(*map, false);
+        }
+    } else if (utils::isKeybindPressed(Keybind::PrevMap)) {
+        if (wad::Map* map = m_game->m_mapInfoManager.prevMap()) {
+            m_game->loadMap(*map, false);
+        }
     }
 }
 
@@ -405,7 +405,8 @@ void GameSession::drawMessage() {
             if (x + w - font.m_textures[c - font.m_start].m_patch->m_leftOffset > 320) break;
             // killough 1/18/98 -- support multiple lines:
             // CPhipps - patch drawing updated
-            m_guiRenderer.drawTexture(x, y, font.m_textures[c - font.m_start], false, cm, PatchTranslation(VPT_TRANS | VPT_ALIGN_LEFT_TOP));
+            m_guiRenderer.drawTexture(
+                x, y, font.m_textures[c - font.m_start], false, cm, PatchTranslation(VPT_TRANS | VPT_ALIGN_LEFT_TOP));
             x += w;
         } else {
             x += font.m_spaceWidth;

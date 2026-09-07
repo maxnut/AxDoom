@@ -1,6 +1,6 @@
 #include "platform/vulkan/vk_renderer.hpp"
-#include "app.hpp"
 #include "engine/render/renderer.hpp"
+#include "settings.hpp"
 
 VulkanRenderer::VulkanRenderer(VulkanDeviceManager* deviceManager, VulkanWindow* window, AssetManager* assetManager)
     : Renderer(deviceManager, assetManager)
@@ -11,6 +11,11 @@ VulkanRenderer::VulkanRenderer(VulkanDeviceManager* deviceManager, VulkanWindow*
         // i hate this
         VulkanRenderer* thiz = (VulkanRenderer*)glfwGetWindowUserPointer(window);
         thiz->m_recreateSwapchain = true;
+    });
+    m_vsyncMode = settings::get("display.vsync", true) ? VsyncMode::Enabled : VsyncMode::Mailbox;
+    settings::addCallback("display.vsync", [this]() {
+        m_vsyncMode = settings::get("display.vsync", true) ? VsyncMode::Enabled : VsyncMode::Mailbox;
+        m_recreateSwapchain = true;
     });
     createSwapchain();
 }
@@ -23,7 +28,7 @@ void VulkanRenderer::createSwapchain() {
         m_vkSwapchain = VK_NULL_HANDLE;
     }
 
-    auto size = m_vkWindow->getResolution();
+    auto size = m_vkWindow->getSize();
 
     vkb::SwapchainBuilder swapchainBuilder{m_vkDeviceManager->getVkbDevice()};
     VkSurfaceFormatKHR format = {VK_FORMAT_B8G8R8A8_UNORM, VK_COLOR_SPACE_SRGB_NONLINEAR_KHR};
@@ -178,7 +183,7 @@ void VulkanRenderer::endFrame() {
     m_framesInFlight.push(query);
 }
 
-nvrhi::FramebufferHandle VulkanRenderer::getFramebuffer() {
+nvrhi::FramebufferHandle VulkanRenderer::getSwapchainFramebuffer() {
     return m_framebuffers.at(m_swapChainIndex);
 }
 
@@ -189,11 +194,6 @@ VulkanRenderer::~VulkanRenderer() {
         vkDestroySemaphore(m_vkDeviceManager->getVkbDevice().device, m_acquireSemaphores[i], nullptr);
         vkDestroySemaphore(m_vkDeviceManager->getVkbDevice().device, m_presentSemaphores[i], nullptr);
     }
-}
-
-void VulkanRenderer::setVsyncMode(VsyncMode mode) {
-    Renderer::setVsyncMode(mode);
-    m_recreateSwapchain = true;
 }
 
 VkPresentModeKHR VulkanRenderer::convertVsyncMode(VsyncMode mode) {
@@ -207,4 +207,5 @@ VkPresentModeKHR VulkanRenderer::convertVsyncMode(VsyncMode mode) {
     case VsyncMode::Enabled:
         return VK_PRESENT_MODE_FIFO_KHR;
     }
+    return VK_PRESENT_MODE_IMMEDIATE_KHR;
 }

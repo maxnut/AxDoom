@@ -5,12 +5,7 @@
 #include "imgui_nvrhi.hpp"
 #include "stretch.hpp"
 
-enum class VsyncMode {
-    Enabled,
-    Adaptive,
-    Mailbox,
-    Disabled
-};
+enum class VsyncMode { Enabled, Adaptive, Mailbox, Disabled };
 
 class Renderer {
 public:
@@ -19,15 +14,12 @@ public:
 
     virtual void beginFrame();
     virtual void endFrame();
-    virtual void setVsyncMode(VsyncMode mode) { m_vsyncMode = mode; }
+    virtual nvrhi::FramebufferHandle getSwapchainFramebuffer() = 0;
 
-    virtual nvrhi::FramebufferHandle getFramebuffer() = 0;
-    VsyncMode getVsyncMode() const { return m_vsyncMode; }
+    void drawGameplayFramebuffer();
+
+    nvrhi::FramebufferHandle getFramebuffer() { return m_gameplayFramebuffer; }
     Stretch& getStretch() { return m_stretch; }
-
-    void addResizeCallback(std::function<void(glm::vec2)> callback) {
-        m_onResizeCallbacks.push_back(callback);
-    }
 
     bool isTallScreen() const { return m_tallScreen; }
     uint32_t getRatioMultiplier() const { return m_ratioMultiplier; }
@@ -40,13 +32,16 @@ public:
     float getRenderRatio() const { return m_renderRatio; }
 
 protected:
-    void resizeInternal(glm::vec2 size);
+    void resizeInternal(glm::ivec2 size);
+
+private:
+    void gameplayResize(glm::ivec2 size, DeviceManager* dm);
+    void createGameplayFramebuffer(glm::ivec2 size, DeviceManager* dm);
+    void changeViewHeight();
 
 protected:
-    std::vector<std::function<void(glm::vec2)>> m_onResizeCallbacks;
     ImGuiNVRHI m_imgui;
     bool m_imguiFrameOpened = false;
-    VsyncMode m_vsyncMode = VsyncMode::Disabled;
 
     bool m_tallScreen = false;
     uint32_t m_ratioMultiplier = 0, m_ratioScale = 0;
@@ -54,10 +49,17 @@ protected:
     int m_viewHeight = 0, m_viewWidth = 0;
     int m_pspriteOffset = 0;
     float m_renderRatio = 0.f;
+    bool m_gameplayResize = false;
 
 private:
     DeviceManager* m_deviceManager = nullptr;
     Stretch m_stretch{*this};
+    nvrhi::FramebufferHandle m_gameplayFramebuffer = nullptr;
+    nvrhi::GraphicsPipelineHandle m_gPipeline = nullptr;
+    nvrhi::BindingLayoutHandle m_layout = nullptr;
+    nvrhi::BindingSetHandle m_set = nullptr;
+    std::shared_ptr<Shader> m_vs = nullptr;
+    std::shared_ptr<Shader> m_ps = nullptr;
 
-friend class App;
+    friend class App;
 };

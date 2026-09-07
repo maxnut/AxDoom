@@ -3,14 +3,49 @@
 
 #include <variant>
 
-static std::array<std::variant<std::monostate, Key, MouseButton>, (size_t)Keybind::Count> s_keybinds{};
+static std::array<std::variant<std::monostate, Key, MouseButton>, (size_t)Keybind::Count> s_keybinds{
+    Key::W,        Key::S,           Key::A,
+    Key::D,        Key::Left,        Key::Right,
+    Key::Left_alt, Key::Left_shift,  MouseButton::Left,
+    Key::Space,    Key::One,         Key::Two,
+    Key::Three,    Key::Four,        Key::Five,
+    Key::Six,      Key::Seven,       Key::Eight,
+    Key::Nine,     std::monostate{}, Key::Page_up,
+    Key::Page_down,  std::monostate{}, std::monostate{},
+    Key::Home,     Key::Equal,       Key::Minus,
+};
+
 static nlohmann::json s_settings;
 static ankerl::unordered_dense::map<std::string, std::vector<std::function<void()>>> s_callbacks;
 static std::array<std::string, (size_t)Keybind::Count> s_keybindNames = {
-    "Move Forwards", "Move Backwards", "Move Left",       "Move Right", "Turn Left", "Turn Right",
-    "Strafe",        "Walk",           "Shoot",           "Use",        "Fist",      "Pistol",
-    "Shotgun",       "Chaingun",       "Rocket Launcher", "Plasma",     "BFG",       "Chainsaw",
-    "Super Shotgun", "Turn 180"};
+    "Move Forwards",
+    "Move Backwards",
+    "Move Left",
+    "Move Right",
+    "Turn Left",
+    "Turn Right",
+    "Strafe",
+    "Walk",
+    "Shoot",
+    "Use",
+    "Fist",
+    "Pistol",
+    "Shotgun",
+    "Chaingun",
+    "Rocket Launcher",
+    "Plasma",
+    "BFG",
+    "Chainsaw",
+    "Super Shotgun",
+    "Turn 180",
+    "Previous Map",
+    "Next Map",
+    "Vertical Mouse Movement",
+    "Free Aim",
+    "Reload Map",
+    "Increase Display Blocks",
+    "Decrease Display Blocks",
+};
 
 nlohmann::json& settings::getStorage() {
     return s_settings;

@@ -379,13 +379,13 @@ static const char* deh_misc[] = // CPhipps - static const*
 // Usage: Start block, then each line is:
 // FRAME nnn = PointerMnemonic
 
-typedef struct {
-    StateFn cptr; // actual pointer to the subroutine
+struct DehBexptr {
+    StateFn cptr{}; // actual pointer to the subroutine
     // CPhipps - const*
-    short argcount; // [XA] number of mbf21 args this action uses, if any
-    long default_args[MAXSTATEARGS]; // default values for mbf21 args
-    short ti_flags; // thing index on these args
-} DehBexptr;
+    short argcount = 0; // [XA] number of mbf21 args this action uses, if any
+    std::array<long, MAXSTATEARGS> default_args{}; // default values for mbf21 args
+    short ti_flags = 0; // thing index on these args
+};
 
 constexpr int TI_MISC1 = 0x0001;
 constexpr int TI_MISC2 = 0x0002;
@@ -515,7 +515,7 @@ static const ankerl::unordered_dense::map<std::string_view, DehBexptr> deh_bexpt
     {"A_ConsumeAmmo", DehBexptr{{.pspFn = Player::consumeAmmo}, 1}},
     {"A_CheckAmmo", DehBexptr{{.pspFn = Player::checkAmmo}, 2}},
     {"A_RefireTo", DehBexptr{{.pspFn = Player::refireTo}, 2}},
-    {"A_nullptr", DehBexptr{}},
+    {"A_NULL", DehBexptr{}},
     {"A_GunFlashTo", DehBexptr{{.pspFn = Player::gunFlashTo}, 2}}};
 
 struct DehStrings {
@@ -1249,6 +1249,9 @@ void DehManager::procFrame(std::istream& stream, std::string_view line) {
         } else if (!svCaseCompare(key, deh_state_fields[3])) // Next frame
         {
             state.m_state.m_nextState = (Statenum)value;
+            if (state.m_state.m_nextState == S_DOGS_RUN3) {
+                int a = 5;
+            }
         } else if (!svCaseCompare(key, deh_state_fields[4])) // Codep frame (not set in Frame deh block)
         {
             /* nop */;
@@ -1748,6 +1751,7 @@ void DehManager::procBexCodePointers(std::istream& stream, std::string_view line
 
         key = "A_";
         key += trimRight(trimLeft(mnemonic));
+        key.resize(strlen(key.c_str()));
 
         DehState state = getDehState(indexnum);
 
@@ -1948,12 +1952,13 @@ void DehManager::postProcessDehacked() {
             auto& state = m_game->m_states[i];
             DehBexptr& bexptrMatch = s_nullBexptr;
 
-            for (auto& dehBexptr : deh_bexptrs)
+            for (auto& dehBexptr : deh_bexptrs) {
                 if (state.m_action.mobjFn == dehBexptr.second.cptr.mobjFn ||
                     state.m_action.pspFn == dehBexptr.second.cptr.pspFn) {
                     bexptrMatch = dehBexptr.second;
                     break;
                 }
+            }
 
             // ensure states don't use more mbf21 args than their
             // action pointer expects, for future-proofing's sake

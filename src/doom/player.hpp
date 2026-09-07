@@ -155,6 +155,7 @@ public:
     void touchSpecialThing(Mobj* special);
     void resetAfterTeleport();
     void collectSecret();
+    void finishLevel();
 
     int armorIncrease(int value);
     int healthIncrease(int value);

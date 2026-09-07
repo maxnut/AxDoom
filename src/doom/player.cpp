@@ -1028,9 +1028,10 @@ void Player::deathThink() {
             this->poisoncount--;
     }
 
-    // if (this->cmd.buttons & BT_USE) {
-    //     dsda_DeathUse(player);
-    // }
+    if (this->cmd.buttons & BT_USE) {
+        // dsda_DeathUse(player);
+        m_game->loadMap(m_game->m_map.m_episode, m_game->m_map.m_mapNum, false);
+    }
 
     // R_SmoothPlaying_Reset(player); // e6y TODO smooth playing
 }
@@ -1751,44 +1752,38 @@ void Player::touchSpecialThing(Mobj* special) {
         // cards
         // leave cards for everyone
     case SPR_BKEY:
-        if (!cards[it_bluecard])
-            m_game->m_messageManager.addPlayerMessage(s_GOTBLUECARD, player);
-            giveCard(it_bluecard);
+        if (!cards[it_bluecard]) m_game->m_messageManager.addPlayerMessage(s_GOTBLUECARD, player);
+        giveCard(it_bluecard);
         if (!m_game->m_netGame) break;
         return;
 
     case SPR_YKEY:
-        if (!cards[it_yellowcard])
-            m_game->m_messageManager.addPlayerMessage(s_GOTYELWCARD, player);
-            giveCard(it_yellowcard);
+        if (!cards[it_yellowcard]) m_game->m_messageManager.addPlayerMessage(s_GOTYELWCARD, player);
+        giveCard(it_yellowcard);
         if (!m_game->m_netGame) break;
         return;
 
     case SPR_RKEY:
-        if (!cards[it_redcard])
-            m_game->m_messageManager.addPlayerMessage(s_GOTREDCARD, player);
-            giveCard(it_redcard);
+        if (!cards[it_redcard]) m_game->m_messageManager.addPlayerMessage(s_GOTREDCARD, player);
+        giveCard(it_redcard);
         if (!m_game->m_netGame) break;
         return;
 
     case SPR_BSKU:
-        if (!cards[it_blueskull])
-            m_game->m_messageManager.addPlayerMessage(s_GOTBLUESKUL, player);
-            giveCard(it_blueskull);
+        if (!cards[it_blueskull]) m_game->m_messageManager.addPlayerMessage(s_GOTBLUESKUL, player);
+        giveCard(it_blueskull);
         if (!m_game->m_netGame) break;
         return;
 
     case SPR_YSKU:
-        if (!cards[it_yellowskull])
-            m_game->m_messageManager.addPlayerMessage(s_GOTYELWSKUL, player);
-            giveCard(it_yellowskull);
+        if (!cards[it_yellowskull]) m_game->m_messageManager.addPlayerMessage(s_GOTYELWSKUL, player);
+        giveCard(it_yellowskull);
         if (!m_game->m_netGame) break;
         return;
 
     case SPR_RSKU:
-        if (!cards[it_redskull])
-            m_game->m_messageManager.addPlayerMessage(s_GOTREDSKULL, player);
-            giveCard(it_redskull);
+        if (!cards[it_redskull]) m_game->m_messageManager.addPlayerMessage(s_GOTREDSKULL, player);
+        giveCard(it_redskull);
         if (!m_game->m_netGame) break;
         return;
 
@@ -2462,6 +2457,55 @@ void Player::gunFlashTo(Player& player, PspDef& psp) {
     if (!psp.state->m_args[1]) player.setState(S_PLAY_ATK2);
 
     player.setPsprite(ps_flash, (Statenum)psp.state->m_args[0]);
+}
+
+void Player::finishLevel() {
+    // finish_level_behaviour_t flb;
+
+    // G_FinishLevelBehaviour(&flb, p);
+
+    // if (flb.set_one_artifact) {
+    //     for (i = 0; i < p->inventorySlotNum; i++) {
+    //         p->inventory[i].count = 1;
+    //     }
+    //     p->artifactCount = p->inventorySlotNum;
+    // }
+
+    // if (flb.use_flight_artifact) {
+    //     for (i = 0; i < flb.use_flight_count; i++) {
+    //         if (hexen) p->powers[pw_flight] = 0;
+
+    //         P_PlayerUseArtifact(p, flb.use_flight_artifact);
+    //     }
+    // }
+
+    if (this->chickenTics || this->morphTics) {
+        this->readyweapon = (WeaponType)this->special1.i; // Restore weapon
+        this->chickenTics = 0;
+        this->morphTics = 0;
+    }
+
+    this->lookdir = 0;
+    this->rain1 = nullptr;
+    this->rain2 = nullptr;
+    this->attacker = nullptr;
+    this->poisoner = nullptr;
+
+    // if (!m_game->isHexen() || (m_game->isHexen() && dsda_MapCluster(gamemap) != dsda_MapCluster(leave_data.map))) this->ravenkeys = 0;
+
+    memset(this->powers, 0, sizeof this->powers);
+    // if (flb.flight_carryover) this->powers[pw_flight] = flb.flight_carryover;
+
+    /*if (flb.remove_cards)*/ memset(this->cards, 0, sizeof this->cards);
+
+    // TODO: need to understand the life cycle of this->mo in hexen
+    if (m_game->isHexen()) this->flags &= ~MF_SHADOW; // Remove invisibility
+
+    this->extralight = 0; // cancel gun flashes
+    this->fixedcolormap = 0; // cancel ir gogles
+    this->damagecount = 0; // no palette changes
+    this->bonuscount = 0;
+    this->poisoncount = 0;
 }
 
 }

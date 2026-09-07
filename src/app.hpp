@@ -35,10 +35,6 @@ public:
     MusicManager& getMusicManager() { return m_musicManager; }
     double getDeltaTime() const { return m_deltaTime; }
     GraphicsAPI getGraphicsAPI() const { return m_api; }
-    void setTargetFPS(int fps);
-    int getTargetFPS() const { return m_targetFPS; }
-    void setVsyncMode(VsyncMode mode) { m_renderer->setVsyncMode(mode); }
-    VsyncMode getVsyncMode() const { return m_renderer->getVsyncMode(); }
     void addLayer(std::unique_ptr<Layer> layer) { m_pendingLayers.push_back(std::move(layer)); }
     void removeLayer(Layer* layer) { m_pendingRemoveLayers.push_back(layer); }
 
@@ -61,7 +57,6 @@ protected:
 
     std::chrono::steady_clock::time_point m_lastFrameTime{};
     double m_deltaTime = 0.0f;
-    int m_targetFPS = 0; // 0 = uncapped
     GraphicsAPI m_api;
 
     static std::unique_ptr<App> s_instance;

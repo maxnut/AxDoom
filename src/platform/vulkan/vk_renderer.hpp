@@ -15,9 +15,8 @@ public:
 
     void beginFrame() override;
     void endFrame() override;
-    void setVsyncMode(VsyncMode mode) override;
 
-    nvrhi::FramebufferHandle getFramebuffer() override;
+    nvrhi::FramebufferHandle getSwapchainFramebuffer() override;
 
     void createSwapchain();
 
@@ -41,6 +40,7 @@ private:
     VulkanWindow* m_vkWindow = nullptr;
     uint32_t m_swapChainIndex = 0;
     uint32_t m_acquireSemaphoreIndex = 0;
+    VsyncMode m_vsyncMode = VsyncMode::Enabled;
 
     bool m_recreateSwapchain = false;
 };

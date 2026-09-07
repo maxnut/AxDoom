@@ -294,9 +294,10 @@ public:
     void start();
     void update();
     void draw();
+    
+    void setScaledWidth();
 
 private:
-    void setScaledWidth();
     void loadTextColors();
 
     void createWidgets();

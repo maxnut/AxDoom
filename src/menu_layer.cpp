@@ -332,20 +332,23 @@ void MenuLayer::visitor(MenuActionable* item, int x, int y, int i) {
 
 void MenuLayer::visitor(MenuTextInput* item, int x, int y, int i) {
     auto& font = Font::getHudFont();
+
+    int cm = item->m_interactable ? CR_DEFAULT : 10;
+
     if (item->m_drawBackground) {
-        m_guiRenderer->drawTexture(x - 8, y + 7, "M_LSLEFT", false, CR_DEFAULT, VPT_STRETCH);
+        m_guiRenderer->drawTexture(x - 8, y + 7, "M_LSLEFT", false, cm, VPT_STRETCH);
         int boxx = x;
         for (size_t j = 0; j < 24; j++) {
-            m_guiRenderer->drawTexture(boxx, y + 7, "M_LSCNTR", false, CR_DEFAULT, VPT_STRETCH);
+            m_guiRenderer->drawTexture(boxx, y + 7, "M_LSCNTR", false, cm, VPT_STRETCH);
             boxx += 8;
         }
-        m_guiRenderer->drawTexture(boxx, y + 7, "M_LSRGHT", false, CR_DEFAULT, VPT_STRETCH);
+        m_guiRenderer->drawTexture(boxx, y + 7, "M_LSRGHT", false, cm, VPT_STRETCH);
     }
-    writeText(x, y, item->m_text, CR_DEFAULT);
+    writeText(x, y, item->m_text, cm);
 
     if (item->m_selected) {
         int width = font.getStringWidth(item->m_text);
-        writeText(x + width, y, "_", CR_DEFAULT);
+        writeText(x + width, y, "_", cm);
     }
 }
 

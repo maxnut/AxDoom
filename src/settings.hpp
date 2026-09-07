@@ -26,6 +26,13 @@ enum class Keybind {
     Chainsaw,
     SSG,
     Turn180,
+    PrevMap,
+    NextMap,
+    VertMouseMovement,
+    FreeAim,
+    ReloadMap,
+    BlockUp,
+    BlockDown,
     Count
 };
 

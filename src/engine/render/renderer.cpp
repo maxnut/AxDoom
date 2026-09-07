@@ -1,6 +1,33 @@
 #include "engine/render/renderer.hpp"
+#include "app.hpp"
+#include "engine/render/vertex.hpp"
 #include "settings.hpp"
 #include "stretch.hpp"
+#include "utils.hpp"
+
+static std::string s_shader = R"(
+void VSMain(
+	float3 i_pos : POSITION,
+    float2 i_uv : TEXCOORD0,
+	out float4 o_pos : SV_Position,
+	out float2 o_uv : TEXCOORD0
+) {
+    o_pos = float4(i_pos, 1);
+    o_uv = i_uv;
+}
+
+Texture2D g_texture : register(t0);
+SamplerState g_sampler : register(s0);
+
+void PSMain(
+	in float4 i_pos : SV_Position,
+	in float2 i_uv : TEXCOORD0,
+	out float4 o_col : SV_Target0
+) {
+    float4 color = g_texture.Sample(g_sampler, i_uv);
+    o_col = color;
+}
+)";
 
 Renderer::Renderer(DeviceManager* deviceManager, AssetManager* assetManager)
     : m_deviceManager(deviceManager) {
@@ -16,7 +43,42 @@ Renderer::Renderer(DeviceManager* deviceManager, AssetManager* assetManager)
         io.FontDefault = font;
     }
 
-    // m_commandList = deviceManager->getDevice()->createCommandList();
+    auto resize = [this]() { m_gameplayResize = true; };
+    settings::addCallback("display.resolution.width", resize);
+    settings::addCallback("display.resolution.height", resize);
+    settings::addCallback("display.blocks", [this]() { changeViewHeight(); });
+    settings::addCallback("display.auto_resolution", [this]() {
+        if (!settings::get("display.auto_resolution", true)) return;
+        auto& fbi = getSwapchainFramebuffer()->getFramebufferInfo();
+        settings::set("display.resolution.width", fbi.width);
+        settings::set("display.resolution.height", fbi.height);
+    });
+
+    m_vs = assetManager->getShaderFromCode(s_shader, "VSMain", ShaderType::Vertex, ShaderLanguage::HLSL);
+    m_ps = assetManager->getShaderFromCode(s_shader, "PSMain", ShaderType::Pixel, ShaderLanguage::HLSL);
+
+    nvrhi::BindingLayoutDesc layoutDesc;
+    layoutDesc.setVisibility(nvrhi::ShaderType::All)
+        .addItem(nvrhi::BindingLayoutItem::Texture_SRV(0))
+        .addItem(nvrhi::BindingLayoutItem::Sampler(0));
+    m_layout = deviceManager->getDevice()->createBindingLayout(layoutDesc);
+
+    gameplayResize(
+        glm::ivec2(settings::get("display.resolution.width", 320), settings::get("display.resolution.height", 200)),
+        deviceManager);
+
+    nvrhi::InputLayoutHandle inputLayout = deviceManager->getDevice()->createInputLayout(
+        Vertex::attributes.data(), uint32_t(Vertex::attributes.size()), m_vs->getHandle());
+
+    nvrhi::GraphicsPipelineDesc desc;
+    desc.setPrimType(nvrhi::PrimitiveType::TriangleList);
+    desc.renderState.depthStencilState.disableDepthWrite();
+    desc.renderState.depthStencilState.disableDepthTest();
+    desc.renderState.rasterState.cullMode = nvrhi::RasterCullMode::Back;
+    desc.addBindingLayout(m_layout);
+    desc.setInputLayout(inputLayout).setVertexShader(m_vs->getHandle()).setPixelShader(m_ps->getHandle());
+
+    m_gPipeline = deviceManager->getDevice()->createGraphicsPipeline(desc, getFramebuffer()->getFramebufferInfo());
 }
 
 Renderer::~Renderer() {
@@ -29,9 +91,16 @@ void Renderer::beginFrame() {
         m_imguiFrameOpened = false;
     }
 
+    if (m_gameplayResize) {
+        gameplayResize(
+            glm::ivec2(settings::get("display.resolution.width", 320), settings::get("display.resolution.height", 200)),
+            App::get()->getDeviceManager());
+        m_gameplayResize = false;
+    }
+
     m_imgui.updateFontTexture();
 
-    auto fb = getFramebuffer();
+    auto fb = getSwapchainFramebuffer();
 
     ImGuiIO& io = ImGui::GetIO();
     auto info = fb->getFramebufferInfo();
@@ -43,9 +112,22 @@ void Renderer::beginFrame() {
     m_imguiFrameOpened = true;
 }
 
+void Renderer::drawGameplayFramebuffer() {
+    nvrhi::ICommandList* cmd = App::get()->getDeviceManager()->getCommandList();
+    nvrhi::IFramebuffer* fb = getSwapchainFramebuffer();
+
+    cmd->clearState();
+    nvrhi::GraphicsState state;
+    state.pipeline = m_gPipeline;
+    state.bindings = {m_set};
+    state.viewport.addViewportAndScissorRect(fb->getFramebufferInfo().getViewport());
+    state.framebuffer = fb;
+    utils::drawFullScreenQuad(cmd, state);
+}
+
 void Renderer::endFrame() {
     ImGui::Render();
-    m_imgui.render(getFramebuffer());
+    m_imgui.render(getSwapchainFramebuffer());
     m_imguiFrameOpened = false;
 }
 
@@ -66,7 +148,27 @@ static void reduceFraction(uint32_t& num1, uint32_t& num2) {
     num2 /= g;
 }
 
-void Renderer::resizeInternal(glm::vec2 res) {
+void Renderer::resizeInternal(glm::ivec2 res) {
+    m_imgui.backbufferResizing();
+
+    if (settings::get("display.auto_resolution", true)) {
+        settings::set("display.resolution.width", res.x);
+        settings::set("display.resolution.height", res.y);
+    }
+}
+
+void Renderer::changeViewHeight() {
+    auto& fbi = getFramebuffer()->getFramebufferInfo();
+    int blocks = settings::get<int>("display.blocks", 10);
+    if (blocks == 11) {
+        m_viewHeight = fbi.height;
+    } else {
+        m_viewHeight = fbi.height - m_stretch.m_scaledHeight;
+    }
+}
+
+void Renderer::gameplayResize(glm::ivec2 res, DeviceManager* dm) {
+    createGameplayFramebuffer(res, dm);
     m_ratioMultiplier = res.x;
     m_ratioScale = res.y;
     reduceFraction(m_ratioMultiplier, m_ratioScale);
@@ -141,21 +243,41 @@ void Renderer::resizeInternal(glm::vec2 res) {
     m_wideWidth = std::max(1, m_wideWidth);
     m_wideHeight = std::max(1, m_wideHeight);
 
-    for (auto& resize : m_onResizeCallbacks) resize(res);
-    m_imgui.backbufferResizing();
-
     m_stretch.evaluatePatchScale();
     m_stretch.setupParams();
 
-    auto changeViewHeight = [&, res]() {
-        int blocks = settings::get<int>("display.blocks", 10);
-        if (blocks == 11) {
-            m_viewHeight = res.y;
-        } else {
-            m_viewHeight = res.y - m_stretch.m_scaledHeight;
-        }
-    };
     changeViewHeight();
-    settings::addCallback("display.blocks", changeViewHeight);
     m_viewWidth = res.x;
+}
+
+void Renderer::createGameplayFramebuffer(glm::ivec2 res, DeviceManager* dm) {
+    auto device = dm->getDevice();
+
+    nvrhi::TextureDesc texDesc;
+    texDesc.setDimension(nvrhi::TextureDimension::Texture2D)
+        .setWidth(res.x)
+        .setHeight(res.y)
+        .setSampleCount(1)
+        .setIsRenderTarget(true)
+        .enableAutomaticStateTracking(nvrhi::ResourceStates::RenderTarget)
+        .setKeepInitialState(true);
+
+    texDesc.setFormat(nvrhi::Format::RGBA8_UNORM);
+    auto out = device->createTexture(texDesc);
+
+    texDesc.setFormat(nvrhi::Format::D32);
+    texDesc.enableAutomaticStateTracking(nvrhi::ResourceStates::DepthWrite);
+    auto depth = device->createTexture(texDesc);
+
+    nvrhi::FramebufferDesc fbDesc;
+    fbDesc.addColorAttachment(out);
+    fbDesc.setDepthAttachment(depth);
+    m_gameplayFramebuffer = device->createFramebuffer(fbDesc);
+
+    auto sampler = device->createSampler(
+        nvrhi::SamplerDesc().setAllAddressModes(nvrhi::SamplerAddressMode::Wrap).setAllFilters(false));
+    auto setDesc = nvrhi::BindingSetDesc()
+                       .addItem(nvrhi::BindingSetItem::Sampler(0, sampler))
+                       .addItem(nvrhi::BindingSetItem::Texture_SRV(0, out));
+    m_set = device->createBindingSet(setDesc, m_layout);
 }

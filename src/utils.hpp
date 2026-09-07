@@ -2,6 +2,7 @@
 
 #include "BS_thread_pool.hpp"
 #include "doom/map_types.hpp"
+#include "settings.hpp"
 #include "wm_types.hpp"
 
 namespace utils {
@@ -24,5 +25,12 @@ enum class AppDirectory { Config, Data };
 std::filesystem::path getAppDirectory(AppDirectory kind);
 std::filesystem::path getWadDirectory(AppDirectory kind);
 std::filesystem::path saveFilePath(std::string_view name, int idx, int page, int pageMax);
+
+bool isKeybindPressed(Keybind key, Input& input);
+bool isKeybindReleased(Keybind key, Input& input);
+bool isKeybindHeld(Keybind key, Input& input);
+bool isKeybindPressed(Keybind key);
+bool isKeybindReleased(Keybind key);
+bool isKeybindHeld(Keybind key);
 
 }

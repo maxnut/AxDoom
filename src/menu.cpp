@@ -1,4 +1,5 @@
 #include "menu.hpp"
+#include "app.hpp"
 #include "doom/save_deserializer.hpp"
 #include "doom/save_serializer.hpp"
 #include "engine/core/input.hpp"
@@ -428,15 +429,107 @@ SoundMenu::SoundMenu(GUIRenderer* renderer, MenuLayer* menuLayer)
 
 DisplayMenu::DisplayMenu(GUIRenderer* renderer, MenuLayer* menuLayer)
     : Menu(renderer, menuLayer, MenuKind::MainMenu) {
-    auto t = std::make_unique<MenuToggle>();
-    t->m_prefix = "Fullscreen: ";
-    t->m_value = settings::get("display.fullscreen", false);
-    t->m_onChanged = [](bool v) { settings::set("display.fullscreen", v); };
-    m_menuItems.push_back(std::move(t));
+    {
+        auto t = std::make_unique<MenuToggle>();
+        t->m_prefix = "Fullscreen: ";
+        t->m_value = settings::get("display.fullscreen", false);
+        t->m_onChanged = [](bool v) { settings::set("display.fullscreen", v); };
+        m_menuItems.push_back(std::move(t));
+    }
+
+    {
+        auto t = std::make_unique<MenuToggle>();
+        t->m_prefix = "Vsync: ";
+        t->m_value = settings::get("display.vsync", true);
+        t->m_onChanged = [](bool v) { settings::set("display.vsync", v); };
+        m_menuItems.push_back(std::move(t));
+    }
+
+    bool autoRes = settings::get<bool>("display.auto_resolution", true);
+
+    {
+        auto t = std::make_unique<MenuToggle>();
+        t->m_prefix = "Auto resolution: ";
+        t->m_value = autoRes;
+        t->m_onChanged = [](bool v) { settings::set("display.auto_resolution", v); };
+        m_menuItems.push_back(std::move(t));
+    }
+
+    {
+        auto t = std::make_unique<MenuTextInput>();
+        t->m_prefix = "Resolution width: ";
+        t->m_drawBackground = false;
+        t->m_inputMode = MenuTextInput::InputMode::Numeric;
+        t->m_allowDecimal = false;
+        t->m_allowNegative = false;
+        t->m_interactable = !autoRes;
+        t->m_text = std::to_string(settings::get("display.resolution.width", 320));
+        t->m_onStopEditing = [](std::optional<std::string> s) {
+            if (!s) return;
+            uint32_t w;
+            auto res = std::from_chars(s->data(), s->data() + s->size(), w);
+            if (res.ec != std::errc{}) return;
+            settings::set("display.resolution.width", w);
+        };
+        m_menuItems.push_back(std::move(t));
+    }
+
+    {
+        auto t = std::make_unique<MenuTextInput>();
+        t->m_prefix = "Resolution height: ";
+        t->m_drawBackground = false;
+        t->m_inputMode = MenuTextInput::InputMode::Numeric;
+        t->m_allowDecimal = false;
+        t->m_allowNegative = false;
+        t->m_interactable = !autoRes;
+        t->m_text = std::to_string(settings::get("display.resolution.height", 200));
+        t->m_onStopEditing = [](std::optional<std::string> s) {
+            if (!s) return;
+            uint32_t h;
+            auto res = std::from_chars(s->data(), s->data() + s->size(), h);
+            if (res.ec != std::errc{}) return;
+            settings::set("display.resolution.height", h);
+        };
+        m_menuItems.push_back(std::move(t));
+    }
+
+    {
+        auto t = std::make_unique<MenuTextInput>();
+        t->m_prefix = "Max FPS: ";
+        t->m_drawBackground = false;
+        t->m_inputMode = MenuTextInput::InputMode::Numeric;
+        t->m_allowDecimal = false;
+        t->m_allowNegative = false;
+        t->m_text = std::to_string(settings::get("display.fps", 0));
+        t->m_onStopEditing = [](std::optional<std::string> s) {
+            if (!s) return;
+            uint32_t f;
+            auto res = std::from_chars(s->data(), s->data() + s->size(), f);
+            if (res.ec != std::errc{}) return;
+            settings::set("display.fps", f);
+        };
+        m_menuItems.push_back(std::move(t));
+    }
 
     settings::addCallback("display.fullscreen",
-                          [&]() { item<MenuToggle>(0)->m_value = settings::get<bool>("display.fullscreen"); });
+                          [&]() { item<MenuToggle>(0)->m_value = settings::get("display.fullscreen", true); });
+    settings::addCallback("display.vsync",
+                          [&]() { item<MenuToggle>(1)->m_value = settings::get("display.vsync", true); });
+    settings::addCallback("display.auto_resolution", [&]() {
+        bool value = settings::get("display.auto_resolution", true);
+        item<MenuToggle>(2)->m_value = settings::get("display.auto_resolution", true);
+        item<MenuTextInput>(3)->m_interactable = !value;
+        item<MenuTextInput>(4)->m_interactable = !value;
+    });
+    settings::addCallback("display.resolution.width", [&]() {
+        item<MenuTextInput>(3)->m_text = std::to_string(settings::get("display.resolution.width", 320));
+    });
+    settings::addCallback("display.resolution.height", [&]() {
+        item<MenuTextInput>(4)->m_text = std::to_string(settings::get("display.resolution.height", 200));
+    });
+    settings::addCallback("display.fps",
+                          [&]() { item<MenuTextInput>(5)->m_text = std::to_string(settings::get("display.fps", 0)); });
 
     x = 80;
-    y = 80;
+    y = 40;
 }

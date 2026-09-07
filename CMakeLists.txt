@@ -83,7 +83,7 @@ FetchContent_MakeAvailable(glm)
 FetchContent_Declare(
     imgui
     GIT_REPOSITORY https://github.com/ocornut/imgui
-    GIT_TAG docking
+    GIT_TAG 9b4eb24cee2071e61dc1f9ef3e5228097cdde720 #docking v1.92.9
 )
 FetchContent_MakeAvailable(imgui)
 

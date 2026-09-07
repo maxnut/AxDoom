@@ -3,7 +3,6 @@
 #include "events.hpp"
 #include "settings.hpp"
 #include "platform/vulkan/vk_app.hpp"
-#include "utils.hpp"
 #include <chrono>
 
 using Clock = std::chrono::steady_clock;
@@ -16,9 +15,8 @@ App::App() {
     spdlog::set_level(spdlog::level::trace);
     glfwInit();
 
-    events::playSound.subscribe([&](const Sound& s, float v, float pi, float p, bool loop){
-        m_audio.playSound(s, v, pi, p, loop);
-    });
+    events::playSound.subscribe(
+        [&](const Sound& s, float v, float pi, float p, bool loop) { m_audio.playSound(s, v, pi, p, loop); });
 }
 
 void App::setup(GraphicsAPI api) {
@@ -37,9 +35,10 @@ void App::run() {
     m_lastFrameTime = Clock::now();
     TimePoint nextFrameTime = m_lastFrameTime;
 
-    while (!m_window->shouldClose()) {
-        const int targetFPS = m_targetFPS;
+    int targetFPS = settings::get("display.fps", 0);
+    settings::addCallback("display.fps", [&targetFPS]() { targetFPS = settings::get("display.fps", 0); });
 
+    while (!m_window->shouldClose()) {
         if (targetFPS > 0) {
             const auto targetFrameTime = std::chrono::duration<double>(1.0 / static_cast<double>(targetFPS));
 
@@ -115,14 +114,16 @@ void App::draw() {
     nvrhi::ICommandList* cmd = m_deviceManager->m_commandList;
     m_renderer->beginFrame();
 
-    nvrhi::utils::ClearColorAttachment(cmd, m_renderer->getFramebuffer(), 0, nvrhi::Color(0.00f));
-    nvrhi::utils::ClearDepthStencilAttachment(cmd, m_renderer->getFramebuffer(), 1.0f, 0);
+    nvrhi::utils::ClearColorAttachment(cmd, m_renderer->getSwapchainFramebuffer(), 0, nvrhi::Color(0.00f));
+    nvrhi::utils::ClearDepthStencilAttachment(cmd, m_renderer->getSwapchainFramebuffer(), 1.0f, 0);
 
     for (auto& layer : m_currentLayers) layer->draw();
 
     ImGui::DockSpaceOverViewport(0, ImGui::GetMainViewport(), ImGuiDockNodeFlags_PassthruCentralNode);
 
     for (auto& layer : m_currentLayers) layer->gui();
+
+    m_renderer->drawGameplayFramebuffer();
 
     cmd->commitBarriers();
     cmd->close();
@@ -136,10 +137,6 @@ void App::draw() {
 
 App::~App() {
     glfwTerminate();
-}
-
-void App::setTargetFPS(int fps) {
-    m_targetFPS = fps;
 }
 
 void App::exit() {

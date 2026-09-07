@@ -190,5 +190,51 @@ std::filesystem::path utils::saveFilePath(std::string_view name, int idx, int pa
 }
 
 bool utils::partialView() {
-    return App::get()->getRenderer()->getViewHeight() != App::get()->getRenderer()->getFramebuffer()->getFramebufferInfo().height;
+    return App::get()->getRenderer()->getViewHeight() !=
+        App::get()->getRenderer()->getFramebuffer()->getFramebufferInfo().height;
+}
+
+bool utils::isKeybindPressed(Keybind key, Input& input) {
+    auto variant = settings::getKeyFor(key);
+    if (std::holds_alternative<Key>(variant)) {
+        return input.isKeyPressed(std::get<Key>(variant));
+    }
+    if (std::holds_alternative<MouseButton>(variant)) {
+        return input.isMousePressed(std::get<MouseButton>(variant));
+    }
+    return false;
+}
+
+bool utils::isKeybindReleased(Keybind key, Input& input) {
+    auto variant = settings::getKeyFor(key);
+    if (std::holds_alternative<Key>(variant)) {
+        return input.isKeyReleased(std::get<Key>(variant));
+    }
+    if (std::holds_alternative<MouseButton>(variant)) {
+        return input.isMouseReleased(std::get<MouseButton>(variant));
+    }
+    return false;
+}
+
+bool utils::isKeybindHeld(Keybind key, Input& input) {
+    auto variant = settings::getKeyFor(key);
+    if (std::holds_alternative<Key>(variant)) {
+        return input.isKeyHeld(std::get<Key>(variant));
+    }
+    if (std::holds_alternative<MouseButton>(variant)) {
+        return input.isMouseHeld(std::get<MouseButton>(variant));
+    }
+    return false;
+}
+
+bool utils::isKeybindPressed(Keybind key) {
+    return isKeybindPressed(key, App::get()->getInput());
+}
+
+bool utils::isKeybindReleased(Keybind key) {
+    return isKeybindReleased(key, App::get()->getInput());
+}
+
+bool utils::isKeybindHeld(Keybind key) {
+    return isKeybindHeld(key, App::get()->getInput());
 }

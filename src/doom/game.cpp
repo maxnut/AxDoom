@@ -176,7 +176,6 @@ DoomGame::DoomGame()
     }
     m_weaponInfo = std::span<WeaponInfo>(g_doomWeaponInfo);
 
-    
     m_sfx.resize(500);
     // Everything from here up to 500 is reserved for future use.
 
@@ -2958,9 +2957,25 @@ void Game::worldDone() {
 }
 
 void Game::doWorldDone() {
+    std::array<std::vector<uint8_t>, MAX_MAXPLAYERS> saveArr;
+    for (size_t i = 0; i < MAX_MAXPLAYERS; i++) {
+        if(!m_playerInfo[i].m_inGame || !m_playerInfo[i].m_player) continue;
+        auto& save = saveArr[i];
+        save.resize(T_SIZE(Player));
+        std::memcpy(save.data(), T_PTR(Player, m_playerInfo[i].m_player), save.size());
+    }
+
     m_gameState = GS_LEVEL;
     loadMap(m_intermissionScreen.wminfo.nextep + 1, m_intermissionScreen.wminfo.next + 1, false);
     m_gameAction = ga_nothing;
+
+    for (size_t i = 0; i < MAX_MAXPLAYERS; i++) {
+        auto& save = saveArr[i];
+        if(save.empty()) continue;
+        Player* p = m_playerInfo[i].m_player;
+        std::memcpy(T_PTR(Player, p), save.data(), save.size());
+        p->finishLevel();
+    }
 }
 
 void Game::startFinale() {
@@ -3055,7 +3070,7 @@ bool Game::finaleShortcut() const {
 }
 
 void Game::updateSounds() {
-    if(m_loopingSounds.empty()) return;
+    if (m_loopingSounds.empty()) return;
 
     for (auto& pair : m_loopingSounds) {
         if (pair.second <= 0) {

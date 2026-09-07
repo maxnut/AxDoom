@@ -45,10 +45,6 @@ private:
     int getMaxPlayerMove() const { return m_forwardMove[1]; }
     int carryDouble(DoubleCarry c, double value);
 
-    bool isKeybindPressed(Keybind key);
-    bool isKeybindReleased(Keybind key);
-    bool isKeybindHeld(Keybind key);
-
 public:
     std::array<std::array<TicCmd, BACKUPTICS>, MAX_MAXPLAYERS> m_localCmds;
 

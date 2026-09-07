@@ -82,8 +82,6 @@ StatusBar::StatusBar(GUIRenderer& guiRenderer, doom::Game* game)
     // [FG] support widescreen status bar backgrounds
     setScaledWidth();
 
-    App::get()->getRenderer()->addResizeCallback([&](glm::vec2) { setScaledWidth(); });
-
     loadTextColors();
 }
 

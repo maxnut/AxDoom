@@ -88,7 +88,7 @@ void DoomSceneRenderer::resize(const glm::vec2& size) {
     auto device = deviceManager->getDevice();
 
     auto sampler = deviceManager->getDevice()->createSampler(
-        nvrhi::SamplerDesc().setAllAddressModes(nvrhi::SamplerAddressMode::Wrap).setAllFilters(true));
+        nvrhi::SamplerDesc().setAllAddressModes(nvrhi::SamplerAddressMode::Wrap).setAllFilters(false));
     auto setDesc = nvrhi::BindingSetDesc()
                        .addItem(nvrhi::BindingSetItem::Sampler(0, sampler))
                        .addItem(nvrhi::BindingSetItem::Texture_SRV(0, m_pass->getOutput()));
