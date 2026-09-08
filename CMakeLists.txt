@@ -20,6 +20,13 @@ set(GLFW_BUILD_DOCS OFF CACHE BOOL "" FORCE)
 set(GLFW_BUILD_TESTS OFF CACHE BOOL "" FORCE)
 set(GLFW_BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
 
+if (CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
+    find_program(MOLD mold)
+    if (MOLD)
+        add_link_options("-fuse-ld=mold")
+    endif()
+endif()
+
 find_package(Vulkan QUIET)
 
 if(NOT Vulkan_FOUND)

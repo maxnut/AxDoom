@@ -208,7 +208,18 @@ void MenuLayer::startMessage(const std::string& message, std::function<void(Menu
 }
 
 void MenuLayer::responder(Key key) {
-    if (key == Key::Escape) {
+    auto toggleMenu = [this](MenuKind menu) {
+        if (getState() && m_currentMenu == m_menus[(int)menu].get()) {
+            m_gameSession.getGame()->startVoidSound(m_gameSession.getGame()->m_sfxSwtchx);
+            toggle(false);
+        } else {
+            m_gameSession.getGame()->startVoidSound(m_gameSession.getGame()->m_sfxSwtchn);
+            setAndToggleMenu(menu);
+        }
+    };
+
+    switch (key) {
+    case Key::Escape:
         if (getState()) {
             m_gameSession.getGame()->startVoidSound(m_gameSession.getGame()->m_sfxSwtchx);
             toggle(false);
@@ -216,6 +227,18 @@ void MenuLayer::responder(Key key) {
             m_gameSession.getGame()->startVoidSound(m_gameSession.getGame()->m_sfxSwtchn);
             setAndToggleMenu(MenuKind::MainMenu);
         }
+        break;
+    case Key::F2:
+        toggleMenu(MenuKind::SaveMenu);
+        break;
+    case Key::F3:
+        toggleMenu(MenuKind::LoadMenu);
+        break;
+    case Key::F4:
+        toggleMenu(MenuKind::SoundMenu);
+        break;
+    default:
+        break;
     }
 }
 
@@ -277,8 +300,10 @@ void MenuLayer::drawNewItems() {
 
     if (!items.empty()) {
         int skullY = m_currentMenu->y + (m_currentMenu->getItemOn() - first) * LINEHEIGHT;
+        int skullX =
+            (x + SKULLXOFF) - Font::getHudFont().getPixelWidth(items[m_currentMenu->getItemOn()]->m_prefix) - 20;
 
-        m_guiRenderer->drawTexture(x + SKULLXOFF, skullY - 5, skullName[m_whichSkull], false, 0, VPT_STRETCH);
+        m_guiRenderer->drawTexture(skullX, skullY - 5, skullName[m_whichSkull], false, 0, VPT_STRETCH);
     }
 
     if (m_currentMenu->m_visibleItems > 0) drawScrollIndicators();
@@ -300,8 +325,7 @@ void MenuLayer::drawScrollIndicators() {
 
 void MenuLayer::visitor(MenuItem* item, int x, int y, int i) {
     if (!item->m_prefix.empty()) {
-        writeText(x, y, item->m_prefix, CR_DEFAULT);
-        x += Font::getHudFont().getPixelWidth(item->m_prefix) + 20;
+        writeText(x - Font::getHudFont().getPixelWidth(item->m_prefix) - 20, y, item->m_prefix, CR_DEFAULT);
     }
     switch (item->getKind()) {
     case MenuItem::Action:
@@ -354,21 +378,28 @@ void MenuLayer::visitor(MenuTextInput* item, int x, int y, int i) {
 
 void MenuLayer::visitor(MenuSlider* item, int x, int y, int) {
     auto& font = Font::getHudFont();
+    y -= 2;
 
     constexpr int NUM_TICKS = 10;
 
-    int range = item->m_max - item->m_min;
-    int value = std::clamp(item->m_value - item->m_min, 0, range);
+    int cx = x;
+    m_guiRenderer->drawTexture(cx, y, "M_THERML", false, CR_DEFAULT, VPT_STRETCH);
+    cx += 8;
 
-    int filled = (value * NUM_TICKS) / range;
+    for (size_t i = 0; i < NUM_TICKS; i++) {
+        m_guiRenderer->drawTexture(cx, y, "M_THERMM", false, CR_DEFAULT, VPT_STRETCH);
+        cx += 8;
+    }
 
-    if (value != 0 && filled == 0) filled = 1;
+    m_guiRenderer->drawTexture(cx, y, "M_THERMR", false, CR_DEFAULT, VPT_STRETCH);
 
-    std::string bar;
+    float width = (cx - x) - 10;
+    float range = item->m_max - item->m_min;
+    float value = std::clamp(float(item->m_value - item->m_min), 0.f, range);
 
-    for (int i = 0; i < NUM_TICKS; i++) bar += i < filled ? '#' : '-';
+    float opos = x + 5 + (value / range * width);
 
-    writeText(x, y, "< " + bar + " >", CR_DEFAULT);
+    m_guiRenderer->drawTexture(opos, y, "M_THERMO", false, CR_DEFAULT, VPT_STRETCH);
 }
 
 void MenuLayer::visitor(MenuKeybind* item, int x, int y, int) {
@@ -399,7 +430,7 @@ void MenuLayer::visitor(MenuKeybind* item, int x, int y, int) {
 void MenuLayer::visitor(MenuToggle* item, int x, int y, int) {
     auto& font = Font::getHudFont();
 
-    writeText(x, y, item->m_value ? item->m_trueText : item->m_falseText, item->m_value ? CR_DEFAULT : 10);
+    writeText(x, y, item->m_value ? item->m_trueText : item->m_falseText, CR_DEFAULT);
 }
 
 doom::Game* MenuLayer::getGame() {

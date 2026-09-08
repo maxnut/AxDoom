@@ -396,7 +396,7 @@ KeybindsMenu::KeybindsMenu(GUIRenderer* renderer, MenuLayer* menuLayer)
         m_menuItems.push_back(std::move(k));
     }
 
-    x = 80;
+    x = 200;
     y = 25;
     m_visibleItems = 10;
 }
@@ -423,7 +423,7 @@ SoundMenu::SoundMenu(GUIRenderer* renderer, MenuLayer* menuLayer)
         m_menuItems.push_back(std::move(s));
     }
 
-    x = 80;
+    x = 200;
     y = 80;
 }
 
@@ -530,6 +530,6 @@ DisplayMenu::DisplayMenu(GUIRenderer* renderer, MenuLayer* menuLayer)
     settings::addCallback("display.fps",
                           [&]() { item<MenuTextInput>(5)->m_text = std::to_string(settings::get("display.fps", 0)); });
 
-    x = 80;
+    x = 200;
     y = 40;
 }
