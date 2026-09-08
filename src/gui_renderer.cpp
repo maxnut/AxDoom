@@ -211,7 +211,7 @@ GUIRenderer::GUIRenderer() {
 }
 
 void GUIRenderer::drawTexture(float x, float y, const std::string& name, bool center, int cm, PatchTranslation flags) {
-    drawTexture(x, y, WadManager::get()->getTexture(name), center, cm, flags);
+    drawTexture(x, y, WadManager::get()->getTexture(name, true), center, cm, flags);
 }
 
 void GUIRenderer::drawTexture(

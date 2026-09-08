@@ -157,7 +157,7 @@ static Point lnodes[NUMEPISODES][NUMMAPS] = {
     }};
 
 int IntermissionScreen::ngStatsX() {
-    return 32 + WadManager::get()->getTexture(star).m_patch->m_width / 2 + 32 * !dofrags;
+    return 32 + WadManager::get()->getTexture(star, true).m_patch->m_width / 2 + 32 * !dofrags;
 }
 
 void IntermissionScreen::start() {
@@ -203,7 +203,7 @@ void IntermissionScreen::loadData() {
                     if (wminfo.epsd != 1 || j != 8) {
                         // animations
                         snprintf(name, sizeof(name), "WIA%d%.2d%.2d", wminfo.epsd, j, i);
-                        a->p[i] = WadManager::get()->getTexture(name);
+                        a->p[i] = WadManager::get()->getTexture(name, true);
                     } else {
                         // HACK ALERT!
                         if (m_game->m_map.m_mapNum == 8)
@@ -219,7 +219,7 @@ void IntermissionScreen::loadData() {
     for (int i = 0; i < 10; i++) {
         // numbers 0-9
         snprintf(name, sizeof(name), "WINUM%d", i);
-        num[i] = WadManager::get()->getTexture(name);
+        num[i] = WadManager::get()->getTexture(name, true);
     }
 }
 
@@ -671,7 +671,7 @@ void IntermissionScreen::drawLF(GUIRenderer& renderer) {
         if (!WadManager::get()->lumpExists(lname)) return;
 
         // CPhipps - patch drawing updated
-        auto tex = WadManager::get()->getTexture(lname);
+        auto tex = WadManager::get()->getTexture(lname, true);
         renderer.drawTexture((320 - tex.m_patch->m_width) / 2.f, y, tex, true, CR_DEFAULT, VPT_STRETCH);
 
         y += (5 * tex.m_patch->m_height) / 4;
@@ -685,7 +685,7 @@ void IntermissionScreen::drawLF(GUIRenderer& renderer) {
 
     // CPhipps - patch drawing updated
     // draw "Finished!"
-    auto tex = WadManager::get()->getTexture(finished);
+    auto tex = WadManager::get()->getTexture(finished, true);
     renderer.drawTexture((320 - tex.m_patch->m_width) / 2.f, y, tex, false, CR_DEFAULT, VPT_STRETCH);
 }
 
@@ -774,8 +774,8 @@ void IntermissionScreen::drawPercent(GUIRenderer& renderer, int x, int y, int p)
 void IntermissionScreen::drawTime(GUIRenderer& renderer, int x, int y, int t) {
     if (t < 0) return;
 
-    auto colonTex = WadManager::get()->getTexture(colon);
-    auto sucksTex = WadManager::get()->getTexture(sucks);
+    auto colonTex = WadManager::get()->getTexture(colon, true);
+    auto sucksTex = WadManager::get()->getTexture(sucks, true);
 
     if (t < 100 * 60 * 60)
         for (;;) {
@@ -845,7 +845,7 @@ void IntermissionScreen::drawEL(GUIRenderer& renderer) {
     int y = WI_TITLEY;
     char lname[9];
 
-    auto enteringTex = WadManager::get()->getTexture(entering);
+    auto enteringTex = WadManager::get()->getTexture(entering, true);
 
     // draw "Entering"
     // CPhipps - patch drawing updated
@@ -869,7 +869,7 @@ void IntermissionScreen::drawEL(GUIRenderer& renderer) {
 
         if (!WadManager::get()->lumpExists(lname)) return;
 
-        auto tex = WadManager::get()->getTexture(lname);
+        auto tex = WadManager::get()->getTexture(lname, true);
 
         // fullscreen cwilv graphic
         if (tex.m_patch->m_height == 200) y = WI_TITLEY;
@@ -898,7 +898,7 @@ void IntermissionScreen::drawOnLNode(GUIRenderer& renderer, int n, const char* c
         int top;
         int right;
         int bottom;
-        const LumpTexture tex = WadManager::get()->getTexture(c[i]);
+        const LumpTexture tex = WadManager::get()->getTexture(c[i], true);
         const wad::Patch* patch = tex.m_patch;
 
         left = lnodes[wminfo.epsd][n].x - patch->m_leftOffset;

@@ -82,7 +82,7 @@ const std::vector<SpriteEntry>& WadManager::getSprites() {
     return m_cachedSprites;
 }
 
-LumpTexture WadManager::getTexture(const std::string& name) {
+LumpTexture WadManager::getTexture(const std::string& name, bool onlyPatch) {
     assert(m_iwad);
 
     if (m_cachedTextures.count(name) > 0) return m_cachedTextures.at(name);
@@ -90,7 +90,7 @@ LumpTexture WadManager::getTexture(const std::string& name) {
     size_t width, height;
     std::string outname;
     const wad::Patch* outpatch;
-    std::vector<uint16_t> data = getTextureAsIndices(name, &width, &height, &outname, &outpatch);
+    std::vector<uint16_t> data = getTextureAsIndices(name, &width, &height, &outname, &outpatch, onlyPatch);
 
     if (data.empty()) return {};
 
@@ -112,8 +112,12 @@ LumpTexture WadManager::getTexture(const std::string& name) {
     return entry;
 }
 
-std::vector<uint16_t> WadManager::getTextureAsIndices(
-    const std::string& name, size_t* outWidth, size_t* outHeight, std::string* outName, const wad::Patch** outPatch) {
+std::vector<uint16_t> WadManager::getTextureAsIndices(const std::string& name,
+                                                      size_t* outWidth,
+                                                      size_t* outHeight,
+                                                      std::string* outName,
+                                                      const wad::Patch** outPatch,
+                                                      bool onlyPatch) {
     assert(m_iwad);
 
     std::vector<uint16_t> data;
@@ -129,8 +133,21 @@ std::vector<uint16_t> WadManager::getTextureAsIndices(
     for (wad::Wad* wad : getWadList()) {
         bool isLowercase = false;
 
-        if ((isLowercase = wad->getTexture1().m_textures.contains(name), isLowercase) ||
-            wad->getTexture1().m_textures.contains(nameUpper)) {
+        if (onlyPatch) {
+            // this SUCKS but i dont want to move stuff around now so guess it will have to do
+            if ((isLowercase = wad->getPatches().contains(name), isLowercase) ||
+                wad->getPatches().contains(nameUpper)) {
+                const wad::Patch& patch = wad->getPatches().at(isLowercase ? name : nameUpper);
+                width = patch.m_width;
+                height = patch.m_height;
+                data = wad->getPatchAsIndices(patch);
+                foundName = isLowercase ? name : nameUpper;
+                foundPatch = &patch;
+
+                break;
+            }
+        } else if ((isLowercase = wad->getTexture1().m_textures.contains(name), isLowercase) ||
+                   wad->getTexture1().m_textures.contains(nameUpper)) {
             wad::MapTexture texture = wad->getTexture1().m_textures.at(isLowercase ? name : nameUpper);
             width = texture.m_width;
             height = texture.m_height;

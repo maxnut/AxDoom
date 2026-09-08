@@ -29,7 +29,7 @@ public:
     std::vector<AnimationEntry>& getAnimationList();
     std::vector<std::string> getDehackedLumps();
 
-    LumpTexture getTexture(const std::string& name);
+    LumpTexture getTexture(const std::string& name, bool onlyPatch = false);
     std::optional<SoundEntry> getSound(const std::string& name);
 
     std::shared_ptr<Texture> getPalettesTexture();
@@ -53,7 +53,8 @@ private:
                                               size_t* outWidth = nullptr,
                                               size_t* outHeight = nullptr,
                                               std::string* outName = nullptr,
-                                              const wad::Patch** outPatch = nullptr);
+                                              const wad::Patch** outPatch = nullptr,
+                                              bool onlyPatch = false);
     std::vector<uint16_t> getTextureAsIndices(wad::Wad& source, wad::MapTexture& texture);
 
     std::optional<AnimationEntry>
