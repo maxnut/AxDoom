@@ -307,6 +307,7 @@ void CheatsManager::k(Game* game, std::vector<int> args) {
 void CheatsManager::kfa(Game* game, std::vector<int> args) {
     k(game, args);
     fa(game, args);
+    game->m_messageManager.addMessage(s_STSTR_KFAADDED);
 }
 
 void CheatsManager::noclip(Game* game, std::vector<int> args) {

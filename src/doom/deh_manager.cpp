@@ -945,11 +945,11 @@ int DehManager::getData(std::string_view in,
     size_t i = 0;
     for (; i < 32; i++) {
         t.remove_prefix(1);
-        if (t[0] == '=') break;
+        if (t.empty() || t[0] == '=') break;
     }
     key = trimLeft(std::string_view(in.begin(), in.begin() + i));
 
-    if (!t[0]) {
+    if (t.empty() || !t[0]) {
         ret = false;
     } else {
         t.remove_prefix(1);

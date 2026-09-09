@@ -51,6 +51,15 @@ struct PrBoomComp {
     int arg_id = 0;
 };
 
+struct PlayingSound {
+    Sound m_sound{};
+    bool m_looping = false;
+    int m_loopTime = 0;
+    int m_volume = 0;
+    SoundOrigin* m_origin = nullptr;
+    std::shared_ptr<Mobj> m_keepAliveRef = nullptr;
+};
+
 enum {
     PC_MONSTER_AVOID_HAZARDS,
     PC_REMOVE_SLIME_TRAILS,
@@ -90,7 +99,7 @@ class Game {
 public:
     Game();
 
-    void tick();
+    void tick(bool paused);
     void loadMap(int episode, int map, bool newGame);
     void loadMap(wad::Map& map, bool newGame);
     void playerReborn(int player);
@@ -123,6 +132,7 @@ public:
     void playSong(MusicEnum song, bool looping = true);
     bool playSong(const std::string& lumpname, bool looping = true);
     void stopSong();
+    void stopSounds();
 
     Subsector* pointInSubsector(Fixed x, Fixed y);
     Sector* pointInSector(Fixed x, Fixed y) { return pointInSubsector(x, y)->sector; };
@@ -196,7 +206,7 @@ public:
     std::array<PlayerInfo, MAX_MAXPLAYERS> m_playerInfo;
     std::array<std::array<Thing, MAX_PLAYER_STARTS>, MAX_MAXPLAYERS> m_playerStarts;
     std::array<PlayerClass, NUMCLASSES> m_playerClasses;
-    std::vector<std::pair<SfxInfo*, int>> m_loopingSounds;
+    std::vector<PlayingSound> m_playingSounds;
 
     RNG m_rng;
     Map m_map;

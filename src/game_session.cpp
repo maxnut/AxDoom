@@ -186,26 +186,14 @@ void GameSession::update() {
     double dt = std::min(App::get()->getDeltaTime(), 0.25);
     m_doomAccumulator += dt;
 
-    auto tickGame = [&]() {
-        if (m_pauseReasons != 0) {
-            m_game->m_input.update();
-        } else {
-            m_game->tick();
-        }
-    };
-
     while (m_doomAccumulator >= DOOM_DT) {
         switch (m_game->m_gameState) {
         case GS_LEVEL:
             m_statusBar->update();
             updateAnimations();
-            tickGame();
-            break;
-        case GS_FINALE:
-        case GS_INTERMISSION:
-            tickGame();
-            break;
+            // fallthrough
         default:
+            m_game->tick(m_pauseReasons != 0 || m_game->m_gameState != GS_LEVEL);
             break;
         }
 

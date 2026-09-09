@@ -1,6 +1,5 @@
 #include "app.hpp"
 #include "engine/core/window.hpp"
-#include "events.hpp"
 #include "settings.hpp"
 #include "platform/vulkan/vk_app.hpp"
 #include <chrono>
@@ -15,8 +14,8 @@ App::App() {
     spdlog::set_level(spdlog::level::trace);
     glfwInit();
 
-    events::playSound.subscribe(
-        [&](const Sound& s, float v, float pi, float p, bool loop) { m_audio.playSound(s, v, pi, p, loop); });
+    InitAudioDevice();
+    if (!IsAudioDeviceReady()) throw std::runtime_error("Failed to init audio device");
 }
 
 void App::setup(GraphicsAPI api) {
@@ -136,6 +135,7 @@ void App::draw() {
 }
 
 App::~App() {
+    CloseAudioDevice();
     glfwTerminate();
 }
 

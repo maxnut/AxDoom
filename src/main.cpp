@@ -103,6 +103,7 @@ static Args parseDoomArgs(int argc, char** argv) {
             ("complevel", "Compatibility level (9, 21...)", cxxopts::value<int>())("respawn", "Monster respawning")(
                 "fast", "Fast monsters")("nomonsters", "Don't spawn monsters")("h,help", "Print help");
     options.add_options("positional")("files", "file list", cxxopts::value<std::vector<std::string>>());
+    options.add_options()("file", "");
 
     options.parse_positional({"files"});
     auto result = options.parse(argc, argv);

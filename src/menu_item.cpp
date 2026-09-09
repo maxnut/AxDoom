@@ -42,19 +42,20 @@ bool MenuTextInput::keyCallback(Key key, bool down, short item, MenuLayer* layer
     if (!m_selected) return true;
 
     if (m_inputMode == InputMode::Numeric) {
-        if (key >= Key::Zero && key <= Key::Nine) {
+        if ((key >= Key::Zero && key <= Key::Nine) || (key >= Key::Kp_0 && key <= Key::Kp_9)) {
             if (m_text.length() < m_maxLength) m_text += char(key);
-        } else if (m_allowDecimal && key == Key::Period) {
+        } else if (m_allowDecimal && (key == Key::Period || key == Key::Kp_decimal)) {
             if (m_text.length() < m_maxLength) m_text += char(key);
-        } else if (m_allowNegative && key == Key::Minus) {
+        } else if (m_allowNegative && (key == Key::Minus || key == Key::Kp_subtract)) {
             if (m_text.empty() && m_text.length() < m_maxLength) m_text += char(key);
         }
-    } else {
-        if (key >= Key::Zero && key <= Key::Z) {
+    } else if (key != Key::Slash) {
+        if ((key >= Key::First && key <= Key::Z) || (key >= Key::Kp_0 && key <= Key::Kp_equal)) {
             if (m_text.length() < m_maxLength) m_text += std::tolower((char)key);
         }
+        return false;
     }
-    return false;
+    return true;
 }
 
 bool MenuSlider::keyCallback(Key key, bool down, short item, MenuLayer* layer) {

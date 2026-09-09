@@ -9,9 +9,9 @@
 #include "doom/sounds.hpp"
 #include "doom/specials.hpp"
 #include "doom/type.hpp"
-#include "app.hpp"
 #include "events.hpp"
 #include "options.hpp"
+#include "raudio/raudio.h"
 #include "wad_manager.hpp"
 #include <format>
 #include <sstream>
@@ -25,67 +25,73 @@
 
 namespace doom {
 
-void Game::tick() {
-    while (m_gameAction != ga_nothing) {
-        switch (m_gameAction) {
-        case ga_completed: {
-            doCompleted();
-            break;
+void Game::tick(bool paused) {
+    if (paused) {
+        m_input.update();
+        glfwPollEvents();
+    } else {
+        while (m_gameAction != ga_nothing) {
+            switch (m_gameAction) {
+            case ga_completed: {
+                doCompleted();
+                break;
+            }
+            case ga_worlddone: {
+                doWorldDone();
+                break;
+            }
+            case ga_victory: {
+                startFinale();
+                break;
+            }
+            default:
+                break;
+            }
         }
-        case ga_worlddone: {
-            doWorldDone();
-            break;
+
+        if (!m_demoPlayback) {
+            m_ticCmdBuilder.responder();
+            for (auto& event : m_input.getEvents()) {
+                if (!std::holds_alternative<Key>(event.m_button)) continue;
+                Key key = std::get<Key>(event.m_button);
+                m_cheatsManager.responder(key, event.m_down);
+            }
         }
-        case ga_victory: {
-            startFinale();
-            break;
+
+        TicCmd& cmd = m_ticCmdBuilder.m_localCmds[m_consolePlayer][m_gameTic % BACKUPTICS];
+        if (m_demoPlayback) {
+            m_demoManager.tryPlaybackOneTick(cmd);
+        } else {
+            m_ticCmdBuilder.buildTicCmd(cmd);
+            if (m_demoRecording) m_demoManager.writeTicCmd(cmd);
         }
+
+        m_input.update();
+        glfwPollEvents();
+
+        for (size_t i = 0; i < m_playerInfo.size(); i++) {
+            PlayerInfo& playerInfo = m_playerInfo[i];
+            if (!playerInfo.m_inGame || !playerInfo.m_player) continue;
+            playerInfo.m_player->cmd = cmd;
+        }
+
+        switch (m_gameState) {
+        case GS_LEVEL:
+            m_playManager.tick();
+            break;
+        case GS_INTERMISSION:
+            m_intermissionScreen.tick();
+            break;
+        case GS_FINALE:
+            m_finaleScreen.tick();
+            break;
         default:
             break;
         }
+
+        m_messageManager.tick();
     }
 
-    if (!m_demoPlayback) {
-        m_ticCmdBuilder.responder();
-        for (auto& event : m_input.getEvents()) {
-            if (!std::holds_alternative<Key>(event.m_button)) continue;
-            Key key = std::get<Key>(event.m_button);
-            m_cheatsManager.responder(key, event.m_down);
-        }
-    }
-
-    TicCmd& cmd = m_ticCmdBuilder.m_localCmds[m_consolePlayer][m_gameTic % BACKUPTICS];
-    if (m_demoPlayback) {
-        m_demoManager.tryPlaybackOneTick(cmd);
-    } else {
-        m_ticCmdBuilder.buildTicCmd(cmd);
-        if (m_demoRecording) m_demoManager.writeTicCmd(cmd);
-    }
-
-    m_input.update();
-    glfwPollEvents();
-
-    for (size_t i = 0; i < m_playerInfo.size(); i++) {
-        PlayerInfo& playerInfo = m_playerInfo[i];
-        if (!playerInfo.m_inGame || !playerInfo.m_player) continue;
-        playerInfo.m_player->cmd = cmd;
-    }
-
-    switch (m_gameState) {
-    case GS_LEVEL:
-        m_playManager.tick();
-        break;
-    case GS_INTERMISSION:
-        m_intermissionScreen.tick();
-        break;
-    case GS_FINALE:
-        m_finaleScreen.tick();
-        break;
-    default:
-        break;
-    }
-
-    m_messageManager.tick();
     updateSounds();
 
     m_ticCmdBuilder.m_mouseLookY = 0;
@@ -103,6 +109,8 @@ void Game::loadMap(wad::Map& map, bool newGame) {
         leave_data = LeaveData();
         m_rng.clear();
     }
+
+    stopSounds();
 
     m_totalLive = 0;
     m_totalKills = 0;
@@ -2683,15 +2691,31 @@ void Game::startSoundAtVolume(SoundOrigin* origin, int sfxId, int volume, int lo
     Mobj* listener = getSoundListener();
     SfxInfo& info = m_sfx[sfxId];
 
+    auto cloned = LoadSoundAlias(info.data.m_sound);
+
     if (origin) {
         AudioParams params = computeSpatialAudio(listener, origin, volume / 127.f);
         if (params.volume == 0) return;
-        events::playSound.invoke(info.data.m_sound, params.volume, params.pitch, params.pan, loopTimeout > 0);
+        SetSoundVolume(cloned, params.volume);
+        SetSoundPitch(cloned, params.pitch);
+        SetSoundPan(cloned, params.pan);
+        SetSoundLooping(cloned, loopTimeout > 0);
     } else {
-        events::playSound.invoke(info.data.m_sound, volume / 127.f, 1.f, 0.5f, loopTimeout > 0);
+        SetSoundVolume(cloned, volume / 127.f);
+        SetSoundPitch(cloned, 1.f);
+        SetSoundPan(cloned, 0.5f);
+        SetSoundLooping(cloned, loopTimeout > 0);
     }
 
-    if (loopTimeout > 0) m_loopingSounds.emplace_back(&info, loopTimeout);
+    std::shared_ptr<Mobj> keepAliveRef = nullptr;
+    if (origin) {
+        if (auto mobj = dyn_cast<Mobj>(origin)) {
+            keepAliveRef = Mobj::ref(mobj);
+        }
+    }
+
+    PlaySound(cloned);
+    m_playingSounds.emplace_back(cloned, loopTimeout > 0, loopTimeout, volume, origin, keepAliveRef);
 }
 
 void Game::spawnBrainTargets() {
@@ -2959,7 +2983,7 @@ void Game::worldDone() {
 void Game::doWorldDone() {
     std::array<std::vector<uint8_t>, MAX_MAXPLAYERS> saveArr;
     for (size_t i = 0; i < MAX_MAXPLAYERS; i++) {
-        if(!m_playerInfo[i].m_inGame || !m_playerInfo[i].m_player) continue;
+        if (!m_playerInfo[i].m_inGame || !m_playerInfo[i].m_player) continue;
         auto& save = saveArr[i];
         save.resize(T_SIZE(Player));
         std::memcpy(save.data(), T_PTR(Player, m_playerInfo[i].m_player), save.size());
@@ -2971,7 +2995,7 @@ void Game::doWorldDone() {
 
     for (size_t i = 0; i < MAX_MAXPLAYERS; i++) {
         auto& save = saveArr[i];
-        if(save.empty()) continue;
+        if (save.empty()) continue;
         Player* p = m_playerInfo[i].m_player;
         std::memcpy(T_PTR(Player, p), save.data(), save.size());
         p->finishLevel();
@@ -3070,17 +3094,35 @@ bool Game::finaleShortcut() const {
 }
 
 void Game::updateSounds() {
-    if (m_loopingSounds.empty()) return;
+    if (m_playingSounds.empty()) return;
 
-    for (auto& pair : m_loopingSounds) {
-        if (pair.second <= 0) {
-            events::stopSound(pair.first->data.m_sound);
+    for (auto& sound : m_playingSounds) {
+        if (sound.m_looping && --sound.m_loopTime < 0) {
+            StopSound(sound.m_sound);
+        }
+
+        if (!IsSoundPlaying(sound.m_sound)) {
+            UnloadSoundAlias(sound.m_sound);
             continue;
         }
-        pair.second--;
+
+        if (!sound.m_origin) continue;
+
+        AudioParams params = computeSpatialAudio(getSoundListener(), sound.m_origin, sound.m_volume / 127.f);
+        SetSoundVolume(sound.m_sound, params.volume);
+        SetSoundPitch(sound.m_sound, params.pitch);
+        SetSoundPan(sound.m_sound, params.pan);
     }
 
-    std::erase_if(m_loopingSounds, [](const std::pair<SfxInfo*, int>& l) { return l.second <= 0; });
+    std::erase_if(m_playingSounds, [](const PlayingSound& s) { return !IsSoundPlaying(s.m_sound); });
+}
+
+void Game::stopSounds() {
+    for (auto& sound : m_playingSounds) {
+        StopSound(sound.m_sound);
+        UnloadSoundAlias(sound.m_sound);
+    }
+    m_playingSounds.clear();
 }
 
 }
