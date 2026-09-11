@@ -4717,4 +4717,12 @@ void Mobj::nightmareRespawn() {
     m_game->m_playManager.removeMobj(Mobj::ref(this));
 }
 
+bool Mobj::isInvisible() const {
+    if (isTeleportDestination() || type == MT_BOSSTARGET || (flags & MF_NOSECTOR) || (flags2 & MF_NOSECTOR)) {
+        return true;
+    }
+
+    return player && m_game->getPlayerID(player) != -1;
+}
+
 }

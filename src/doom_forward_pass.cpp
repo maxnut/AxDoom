@@ -34,21 +34,15 @@ DoomForwardPass::DoomForwardPass(
     createInstanceGroups(mobjs, game);
 
     m_addMobjSubscription = events::mobjAdded.subscribe([&](Mobj* mobj) {
-        if (mobj->isTeleportDestination() || mobj->type == MT_BOSSTARGET)
+        if (mobj->isInvisible())
             return;
-        else if (mobj->player) {
-            if (m_game->getPlayerID(mobj->player) != -1) return;
-        }
         m_groups.back().m_mobjs.push_back({mobj});
         m_groups.back().m_instances.emplace_back();
     });
 
     m_removeMobjSubscription = events::mobjRemoved.subscribe([&](Mobj* mobj) {
-        if (mobj->isTeleportDestination() || mobj->type == MT_BOSSTARGET)
+        if (mobj->isInvisible())
             return;
-        else if (mobj->player) {
-            if (m_game->getPlayerID(mobj->player) != -1) return;
-        }
         for (auto rit = m_groups.rbegin(); rit != m_groups.rend(); rit++) {
             auto& group = *rit;
 

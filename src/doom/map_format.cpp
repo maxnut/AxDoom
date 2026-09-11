@@ -733,13 +733,13 @@ void DoomMapFormat::crossSpecialLine(Linedef* line, int side, Mobj* thing, bool 
                 break;
 
             case 264: //jff 4/14/98 add monster-only silent line-line reversed
-                // if (!thingPlayer && EV_SilentLineTeleport(line, side, thing, line->special_args[0], true))
-                //     line->special = 0;
+                if (!thingPlayer && p.silentLineTeleport(line, side, thing, line->special_args[0], true))
+                    line->special = 0;
                 break;
 
             case 266: //jff 4/14/98 add monster-only silent line-line
-                // if (!thingPlayer && EV_SilentLineTeleport(line, side, thing, line->special_args[0], false))
-                //     line->special = 0;
+                if (!thingPlayer && p.silentLineTeleport(line, side, thing, line->special_args[0], false))
+                    line->special = 0;
                 break;
 
             case 268: //jff 4/14/98 add monster-only silent
@@ -887,21 +887,21 @@ void DoomMapFormat::crossSpecialLine(Linedef* line, int side, Mobj* thing, bool 
 
             case 244: //jff 3/6/98 make fit within DCK's 256 linedef types
                 // killough 2/16/98: WR silent teleporter (linedef-linedef kind)
-                // EV_SilentLineTeleport(line, side, thing, line->special_args[0], false);
+                p.silentLineTeleport(line, side, thing, line->special_args[0], false);
                 break;
 
             case 263: //jff 4/14/98 add silent line-line reversed
-                // EV_SilentLineTeleport(line, side, thing, line->special_args[0], true);
+                p.silentLineTeleport(line, side, thing, line->special_args[0], true);
                 break;
 
             case 265: //jff 4/14/98 add monster-only silent line-line reversed
-                // if (!thingPlayer)
-                //     EV_SilentLineTeleport(line, side, thing, line->special_args[0], true);
+                if (!thingPlayer)
+                    p.silentLineTeleport(line, side, thing, line->special_args[0], true);
                 break;
 
             case 267: //jff 4/14/98 add monster-only silent line-line
-                // if (!thingPlayer)
-                //     EV_SilentLineTeleport(line, side, thing, line->special_args[0], false);
+                if (!thingPlayer)
+                    p.silentLineTeleport(line, side, thing, line->special_args[0], false);
                 break;
 
             case 269: //jff 4/14/98 add monster-only silent

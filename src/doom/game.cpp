@@ -2688,9 +2688,10 @@ void Game::startSoundAtVolume(SoundOrigin* origin, int sfxId, int volume, int lo
 
     if (sfxId == sfx_None) return;
 
-    Mobj* listener = getSoundListener();
     SfxInfo& info = m_sfx[sfxId];
+    if (!info.data.m_sound.frameCount) return;
 
+    Mobj* listener = getSoundListener();
     auto cloned = LoadSoundAlias(info.data.m_sound);
 
     if (origin) {
@@ -2700,6 +2701,17 @@ void Game::startSoundAtVolume(SoundOrigin* origin, int sfxId, int volume, int lo
         SetSoundPitch(cloned, params.pitch);
         SetSoundPan(cloned, params.pan);
         SetSoundLooping(cloned, loopTimeout > 0);
+
+        // only allow one sound per origin.
+        // i wonder if ribbiks intentionally used this in jumpwad
+        // or it was an accident, but without it you can hear
+        // the archvile explosion
+        std::erase_if(m_playingSounds, [origin](PlayingSound& ps) {
+            if (ps.m_origin != origin) return false;
+            StopSound(ps.m_sound);
+            UnloadSoundAlias(ps.m_sound);
+            return true;
+        });
     } else {
         SetSoundVolume(cloned, volume / 127.f);
         SetSoundPitch(cloned, 1.f);
@@ -2715,6 +2727,7 @@ void Game::startSoundAtVolume(SoundOrigin* origin, int sfxId, int volume, int lo
     }
 
     PlaySound(cloned);
+
     m_playingSounds.emplace_back(cloned, loopTimeout > 0, loopTimeout, volume, origin, keepAliveRef);
 }
 
@@ -3094,27 +3107,26 @@ bool Game::finaleShortcut() const {
 }
 
 void Game::updateSounds() {
-    if (m_playingSounds.empty()) return;
-
-    for (auto& sound : m_playingSounds) {
+    std::erase_if(m_playingSounds, [&](PlayingSound& sound) {
         if (sound.m_looping && --sound.m_loopTime < 0) {
             StopSound(sound.m_sound);
         }
 
         if (!IsSoundPlaying(sound.m_sound)) {
             UnloadSoundAlias(sound.m_sound);
-            continue;
+            return true;
         }
 
-        if (!sound.m_origin) continue;
+        if (sound.m_origin) {
+            AudioParams params = computeSpatialAudio(getSoundListener(), sound.m_origin, sound.m_volume / 127.f);
 
-        AudioParams params = computeSpatialAudio(getSoundListener(), sound.m_origin, sound.m_volume / 127.f);
-        SetSoundVolume(sound.m_sound, params.volume);
-        SetSoundPitch(sound.m_sound, params.pitch);
-        SetSoundPan(sound.m_sound, params.pan);
-    }
+            SetSoundVolume(sound.m_sound, params.volume);
+            SetSoundPitch(sound.m_sound, params.pitch);
+            SetSoundPan(sound.m_sound, params.pan);
+        }
 
-    std::erase_if(m_playingSounds, [](const PlayingSound& s) { return !IsSoundPlaying(s.m_sound); });
+        return false;
+    });
 }
 
 void Game::stopSounds() {

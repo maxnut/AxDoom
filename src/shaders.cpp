@@ -375,7 +375,10 @@ static std::string s_skyShaderCode = R"(
 
 #pragma pack_matrix(column_major)
 
-#define TILED_BAND_SIZE 0.186f
+#define DOOM_SKY_WIDTH 256.0
+#define DOOM_SKY_HEIGHT 128.0
+#define TILED_BAND_SIZE 1.f
+#define PI 3.14159265358
 
 cbuffer SceneConstants : register(b0) {
     float4x4 view;
@@ -461,12 +464,10 @@ Texture2D g_palettes : register(t3);
 Texture2D<uint> g_colormaps : register(t4);
 Texture2D<uint> g_textures[] : register(t0, space1);
 
-uint indexColor(float2 uv, uint index) {
-    uint2 texSize;
-    g_textures[NonUniformResourceIndex(index)].GetDimensions(texSize.x, texSize.y);
+uint indexColor(float2 uv, uint index, uint2 texSize) {
     uint2 pixel = uint2(uv * texSize);
     uint colormapValue = g_textures[NonUniformResourceIndex(index)].Load(int3(pixel, 0));
-    bool transparent = (colormapValue & 0x100) == 0;
+    // bool transparent = (colormapValue & 0x100) == 0;
     // if(transparent) discard;
     return colormapValue & 0xFF;
 }
@@ -482,20 +483,44 @@ float mod(float x, float y)
     return x - y * floor(x / y);
 }
 
-float2 calculateUVs(float4 p, float2 r) {
+float2 calculateUVs(float4 p, float2 r, uint2 texSize)
+{
     float2 uv = float2(p.x, p.y) / p.w * float2(1, -1);
-    uv = float2(uv.x - 4.0 * r.x / 3.14159265358, uv.y + 1.0 + r.y);
+
+    float skyScaleX = DOOM_SKY_WIDTH / float(texSize.x);
+    float skyScaleY = DOOM_SKY_HEIGHT / float(texSize.y);
+
+    float skyOffsetY = 1.0 - skyScaleY;
+
+    uv.x -= 4.0 * r.x / PI;
+    uv.y += 1.0 + r.y;
+
+    uv.x *= skyScaleX;
+    uv.y = skyOffsetY + uv.y * skyScaleY;
+
     if (uv.y < 0.0) {
-        uv.y = abs(mod(-uv.y + TILED_BAND_SIZE,
-                       TILED_BAND_SIZE * 2.0) - TILED_BAND_SIZE);
-    } else if (uv.y >= 2.0) {
-        uv.y = abs(mod(uv.y - 2.0 + TILED_BAND_SIZE,
-                       TILED_BAND_SIZE * 2.0) - TILED_BAND_SIZE);
-    } else if (uv.y >= 1.0) {
+        uv.y = abs(
+            mod(
+                -uv.y + TILED_BAND_SIZE,
+                TILED_BAND_SIZE * 2.0
+            ) - TILED_BAND_SIZE
+        );
+    }
+    else if (uv.y >= 2.0) {
+        uv.y = abs(
+            mod(
+                uv.y - 2.0 + TILED_BAND_SIZE,
+                TILED_BAND_SIZE * 2.0
+            ) - TILED_BAND_SIZE
+        );
+    }
+    else if (uv.y >= 1.0) {
         uv.y = 1.0 - uv.y;
     }
+    
     return uv;
 }
+
 
 void PSMain(
 	in float4 i_pos : SV_Position,
@@ -504,8 +529,11 @@ void PSMain(
     nointerpolation in uint i_textureIndex : TEXCOORD2,
 	out float4 o_col : SV_Target0
 ) {
-    float2 uvs = calculateUVs(i_p, i_r);
-    uint colormapIndex = indexColor(frac(uvs), i_textureIndex);
+    uint2 texSize;
+    g_textures[NonUniformResourceIndex(i_textureIndex)].GetDimensions(texSize.x, texSize.y);
+
+    float2 uvs = calculateUVs(i_p, i_r, texSize);
+    uint colormapIndex = indexColor(frac(uvs), i_textureIndex, texSize);
     o_col = indexRGB(colormapIndex);
 }
 )";

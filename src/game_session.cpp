@@ -148,11 +148,8 @@ void GameSession::reloadMapInternal() {
 
     std::vector<Mobj*> mobjs;
     for (auto& mobj : m_game->m_mobjList) {
-        if (mobj->isTeleportDestination() || mobj->type == MT_BOSSTARGET)
+        if (mobj->isInvisible())
             continue;
-        else if (mobj->player) {
-            if (m_game->getPlayerID(mobj->player) != -1) continue;
-        }
         mobjs.push_back(mobj.get());
     }
 

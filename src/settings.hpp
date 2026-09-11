@@ -37,32 +37,34 @@ enum class Keybind {
 };
 
 namespace settings {
-    nlohmann::json& getStorage();
+nlohmann::json& getStorage();
 
-    std::variant<std::monostate, Key, MouseButton> getKeyFor(Keybind keybind);
-    void setKeyFor(Keybind keybind, std::variant<std::monostate, Key, MouseButton> key);
-    const std::array<std::variant<std::monostate, Key, MouseButton>, (size_t)Keybind::Count>& getKeybinds();
+const std::vector<std::variant<Key, MouseButton>>& getKeyFor(Keybind keybind);
+void setKeysFor(Keybind keybind, std::vector<std::variant<Key, MouseButton>> key);
+const std::array<std::vector<std::variant<Key, MouseButton>>, (size_t)Keybind::Count>& getKeybinds();
 
-    void runCallbacks(const std::string& key);
+void runCallbacks(const std::string& key);
 
-    template <typename T> T get(const std::string& key, const T& defaultValue) {
-        if (auto it = getStorage().find(key); it != getStorage().end()) {
-            return it->get<T>();
-        }
-        return defaultValue;
+template <typename T> T get(const std::string& key, const T& defaultValue) {
+    if (auto it = getStorage().find(key); it != getStorage().end()) {
+        return it->get<T>();
     }
+    return defaultValue;
+}
 
-    template <typename T> T get(const std::string& key) { return getStorage()[key].get<T>(); }
+template <typename T> T get(const std::string& key) {
+    return getStorage()[key].get<T>();
+}
 
-    template <typename T> void set(const std::string& key, const T& value) {
-        getStorage()[key] = value;
-        runCallbacks(key);
-    }
+template <typename T> void set(const std::string& key, const T& value) {
+    getStorage()[key] = value;
+    runCallbacks(key);
+}
 
-    void addCallback(const std::string& key, std::function<void()> callback);
+void addCallback(const std::string& key, std::function<void()> callback);
 
-    void loadSettings(const std::filesystem::path& path);
-    void saveSettings(const std::filesystem::path& path);
-    
-    const std::string& getKeybindName(Keybind key);
+void loadSettings(const std::filesystem::path& path);
+void saveSettings(const std::filesystem::path& path);
+
+const std::string& getKeybindName(Keybind key);
 }

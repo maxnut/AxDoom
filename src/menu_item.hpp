@@ -87,11 +87,11 @@ public:
     MenuKeybind()
         : MenuItem(Kind::Keybind) {}
 
-    std::variant<std::monostate, Key, MouseButton> m_binding;
+    std::vector<std::variant<Key, MouseButton>> m_bindings;
 
     bool m_waitingForInput = false;
 
-    std::function<void(decltype(m_binding))> m_onChanged;
+    std::function<void(const std::vector<std::variant<Key, MouseButton>>&)> m_onChanged;
 
     bool keyCallback(Key key, bool down, short item, MenuLayer* layer) override;
     bool mouseCallback(MouseButton button, bool down, short item, MenuLayer* layer) override;

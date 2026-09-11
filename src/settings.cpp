@@ -3,16 +3,34 @@
 
 #include <variant>
 
-static std::array<std::variant<std::monostate, Key, MouseButton>, (size_t)Keybind::Count> s_keybinds{
-    Key::W,        Key::S,           Key::A,
-    Key::D,        Key::Left,        Key::Right,
-    Key::Left_alt, Key::Left_shift,  MouseButton::Left,
-    Key::Space,    Key::One,         Key::Two,
-    Key::Three,    Key::Four,        Key::Five,
-    Key::Six,      Key::Seven,       Key::Eight,
-    Key::Nine,     std::monostate{}, Key::Page_up,
-    Key::Page_down,  std::monostate{}, std::monostate{},
-    Key::Home,     Key::Equal,       Key::Minus,
+static std::array<std::vector<std::variant<Key, MouseButton>>, (size_t)Keybind::Count> s_keybinds{
+    std::vector<std::variant<Key, MouseButton>>{Key::W},
+    {Key::S},
+    {Key::A},
+    {Key::D},
+    {Key::Left},
+    {Key::Right},
+    {Key::Left_alt},
+    {Key::Left_shift},
+    {MouseButton::Left},
+    {Key::Space},
+    {Key::One},
+    {Key::Two},
+    {Key::Three},
+    {Key::Four},
+    {Key::Five},
+    {Key::Six},
+    {Key::Seven},
+    {Key::Eight},
+    {Key::Nine},
+    {},
+    {Key::Page_up},
+    {Key::Page_down},
+    {},
+    {},
+    {Key::Home},
+    {Key::Equal},
+    {Key::Minus},
 };
 
 static nlohmann::json s_settings;
@@ -69,19 +87,20 @@ void settings::loadSettings(const std::filesystem::path& path) {
             auto it = keys.find(s_keybindNames[i]);
             if (it == keys.end() || !it->is_object()) continue;
 
-            const auto& bj = *it;
+            const auto& bsj = *it;
+            s_keybinds[i].clear();
 
-            if (!bj.contains("kind") || !bj.contains("value")) continue;
+            for (auto bj : bsj) {
+                if (!bj.contains("kind") || !bj.contains("value")) continue;
 
-            int kind = bj["kind"].get<int>();
-            int value = bj["value"].get<int>();
+                int kind = bj["kind"].get<int>();
+                int value = bj["value"].get<int>();
 
-            if (kind == 1) {
-                s_keybinds[i] = static_cast<Key>(value);
-            } else if (kind == 2) {
-                s_keybinds[i] = static_cast<MouseButton>(value);
-            } else {
-                s_keybinds[i] = std::monostate{};
+                if (kind == 1) {
+                    s_keybinds[i].push_back(static_cast<Key>(value));
+                } else if (kind == 2) {
+                    s_keybinds[i].push_back(static_cast<MouseButton>(value));
+                }
             }
         }
     }
@@ -97,26 +116,30 @@ void settings::saveSettings(const std::filesystem::path& path) {
     output["settings"] = s_settings;
     nlohmann::json keys;
     for (size_t i = 0; i < s_keybinds.size(); i++) {
-        auto& bind = s_keybinds[i];
-        if (std::holds_alternative<std::monostate>(bind)) continue;
-        nlohmann::json bj;
-        bj["kind"] = bind.index();
-        bj["value"] = std::holds_alternative<Key>(bind) ? (int)std::get<Key>(bind) : (int)std::get<MouseButton>(bind);
-        keys[s_keybindNames[i]] = bj;
+        auto& binds = s_keybinds[i];
+        nlohmann::json bsj = nlohmann::json::array();
+        for (auto& bind : binds) {
+            nlohmann::json bj;
+            bj["kind"] = bind.index();
+            bj["value"] =
+                std::holds_alternative<Key>(bind) ? (int)std::get<Key>(bind) : (int)std::get<MouseButton>(bind);
+            bsj.push_back(bj);
+        }
+        keys[s_keybindNames[i]] = bsj;
     }
     output["keybinds"] = keys;
     file << output;
 }
 
-std::variant<std::monostate, Key, MouseButton> settings::getKeyFor(Keybind keybind) {
+const std::vector<std::variant<Key, MouseButton>>& settings::getKeyFor(Keybind keybind) {
     return s_keybinds[(size_t)keybind];
 }
 
-void settings::setKeyFor(Keybind keybind, std::variant<std::monostate, Key, MouseButton> key) {
-    s_keybinds[(size_t)keybind] = key;
+void settings::setKeysFor(Keybind keybind, std::vector<std::variant<Key, MouseButton>> keys) {
+    s_keybinds[(size_t)keybind] = keys;
 }
 
-const std::array<std::variant<std::monostate, Key, MouseButton>, (size_t)Keybind::Count>& settings::getKeybinds() {
+const std::array<std::vector<std::variant<Key, MouseButton>>, (size_t)Keybind::Count>& settings::getKeybinds() {
     return s_keybinds;
 }
 

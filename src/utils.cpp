@@ -22,8 +22,12 @@ LumpTexture utils::tryGetSkyLine(const doom::Map& map, const doom::Sector* sec, 
     } else if (sec->ceilingsky & doom::PL_SKYFLAT_LINE) {
         skyline = &map.m_linedefs[sec->ceilingsky & ~doom::PL_SKYFLAT_LINE];
     }
-    return skyline ? map.m_sidedefs[skyline->sidenum[0]].toptexture
-                   : WadManager::get()->getTexture(s_skyFlatToTexture[fallback]);
+    auto res = skyline ? map.m_sidedefs[skyline->sidenum[0]].toptexture
+                       : WadManager::get()->getTexture(s_skyFlatToTexture[fallback]);
+    if (!res.m_texture) {
+        return WadManager::get()->getTexture(s_skyFlatToTexture[fallback]);
+    }
+    return res;
 }
 
 LumpTexture utils::tryGetFloorSkyLine(const doom::Map& map, const doom::Sector* sec, const std::string& fallback) {
@@ -31,8 +35,12 @@ LumpTexture utils::tryGetFloorSkyLine(const doom::Map& map, const doom::Sector* 
     if (sec->floorsky & doom::PL_SKYFLAT_LINE) {
         skyline = &map.m_linedefs[sec->floorsky & ~doom::PL_SKYFLAT_LINE];
     }
-    return skyline ? map.m_sidedefs[skyline->sidenum[0]].toptexture
-                   : WadManager::get()->getTexture(s_skyFlatToTexture[fallback]);
+    auto res = skyline ? map.m_sidedefs[skyline->sidenum[0]].toptexture
+                       : WadManager::get()->getTexture(s_skyFlatToTexture[fallback]);
+    if (!res.m_texture) {
+        return WadManager::get()->getTexture(s_skyFlatToTexture[fallback]);
+    }
+    return res;
 }
 
 LumpTexture utils::tryGetCeilingSkyLine(const doom::Map& map, const doom::Sector* sec, const std::string& fallback) {
@@ -40,8 +48,12 @@ LumpTexture utils::tryGetCeilingSkyLine(const doom::Map& map, const doom::Sector
     if (sec->ceilingsky & doom::PL_SKYFLAT_LINE) {
         skyline = &map.m_linedefs[sec->ceilingsky & ~doom::PL_SKYFLAT_LINE];
     }
-    return skyline ? map.m_sidedefs[skyline->sidenum[0]].toptexture
-                   : WadManager::get()->getTexture(s_skyFlatToTexture[fallback]);
+    auto res = skyline ? map.m_sidedefs[skyline->sidenum[0]].toptexture
+                       : WadManager::get()->getTexture(s_skyFlatToTexture[fallback]);
+    if (!res.m_texture) {
+        return WadManager::get()->getTexture(s_skyFlatToTexture[fallback]);
+    }
+    return res;
 }
 
 bool utils::isSky(const std::string& name) {
@@ -195,34 +207,40 @@ bool utils::partialView() {
 }
 
 bool utils::isKeybindPressed(Keybind key, Input& input) {
-    auto variant = settings::getKeyFor(key);
-    if (std::holds_alternative<Key>(variant)) {
-        return input.isKeyPressed(std::get<Key>(variant));
-    }
-    if (std::holds_alternative<MouseButton>(variant)) {
-        return input.isMousePressed(std::get<MouseButton>(variant));
+    auto& v = settings::getKeyFor(key);
+    for (auto variant : v) {
+        if (std::holds_alternative<Key>(variant) && input.isKeyPressed(std::get<Key>(variant))) {
+            return true;
+        }
+        if (std::holds_alternative<MouseButton>(variant) && input.isMousePressed(std::get<MouseButton>(variant))) {
+            return true;
+        }
     }
     return false;
 }
 
 bool utils::isKeybindReleased(Keybind key, Input& input) {
-    auto variant = settings::getKeyFor(key);
-    if (std::holds_alternative<Key>(variant)) {
-        return input.isKeyReleased(std::get<Key>(variant));
-    }
-    if (std::holds_alternative<MouseButton>(variant)) {
-        return input.isMouseReleased(std::get<MouseButton>(variant));
+    auto& v = settings::getKeyFor(key);
+    for (auto variant : v) {
+        if (std::holds_alternative<Key>(variant) && input.isKeyReleased(std::get<Key>(variant))) {
+            return true;
+        }
+        if (std::holds_alternative<MouseButton>(variant) && input.isMouseReleased(std::get<MouseButton>(variant))) {
+            return true;
+        }
     }
     return false;
 }
 
 bool utils::isKeybindHeld(Keybind key, Input& input) {
-    auto variant = settings::getKeyFor(key);
-    if (std::holds_alternative<Key>(variant)) {
-        return input.isKeyHeld(std::get<Key>(variant));
-    }
-    if (std::holds_alternative<MouseButton>(variant)) {
-        return input.isMouseHeld(std::get<MouseButton>(variant));
+    auto& v = settings::getKeyFor(key);
+    for (auto variant : v) {
+        if (std::holds_alternative<Key>(variant) && input.isKeyHeld(std::get<Key>(variant))) {
+            return true;
+        }
+        if (std::holds_alternative<MouseButton>(variant) && input.isMouseHeld(std::get<MouseButton>(variant))) {
+            return true;
+        }
     }
     return false;
 }

@@ -1,6 +1,7 @@
 #include "menu_item.hpp"
 #include "menu_layer.hpp"
 #include "doom/game.hpp"
+#include <variant>
 
 bool MenuActionable::keyCallback(Key key, bool down, short item, MenuLayer* layer) {
     if (key == Key::Enter && down) {
@@ -96,17 +97,20 @@ bool MenuKeybind::keyCallback(Key key, bool down, short item, MenuLayer* layer) 
     }
 
     if (key == Key::Delete) {
-        m_binding = std::monostate{};
+        m_bindings.clear();
 
-        if (m_onChanged) m_onChanged(m_binding);
+        if (m_onChanged) m_onChanged(m_bindings);
 
         m_waitingForInput = false;
         return false;
     }
 
-    m_binding = key;
-
-    if (m_onChanged) m_onChanged(m_binding);
+    if (std::find_if(m_bindings.begin(), m_bindings.end(), [key](auto variant) {
+            return std::holds_alternative<Key>(variant) && std::get<Key>(variant) == key;
+        }) == m_bindings.end()) {
+        m_bindings.push_back(key);
+        if (m_onChanged) m_onChanged(m_bindings);
+    }
     layer->getGame()->startVoidSound(layer->getGame()->m_sfxPistol);
 
     m_waitingForInput = false;
@@ -117,9 +121,13 @@ bool MenuKeybind::keyCallback(Key key, bool down, short item, MenuLayer* layer) 
 bool MenuKeybind::mouseCallback(MouseButton button, bool down, short, MenuLayer* layer) {
     if (!m_waitingForInput || !down) return true;
 
-    m_binding = button;
+    if (std::find_if(m_bindings.begin(), m_bindings.end(), [button](auto variant) {
+            return std::holds_alternative<MouseButton>(variant) && std::get<MouseButton>(variant) == button;
+        }) == m_bindings.end()) {
+        m_bindings.push_back(button);
+        if (m_onChanged) m_onChanged(m_bindings);
+    }
 
-    if (m_onChanged) m_onChanged(m_binding);
     layer->getGame()->startVoidSound(layer->getGame()->m_sfxPistol);
 
     m_waitingForInput = false;

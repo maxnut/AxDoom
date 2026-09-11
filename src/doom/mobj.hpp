@@ -78,6 +78,7 @@ public:
     bool healCorpse(int radius, Statenum healstate, SfxEnum healsound);
     bool checkBossDeath();
     bool seekerMissile(Mobj** seekTarget, Angle thresh, Angle turnMax, bool seekcenter);
+    bool isInvisible() const;
 
     void linkFromPosition();
     void unlinkFromPosition();

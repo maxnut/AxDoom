@@ -103,7 +103,7 @@ static Args parseDoomArgs(int argc, char** argv) {
             ("complevel", "Compatibility level (9, 21...)", cxxopts::value<int>())("respawn", "Monster respawning")(
                 "fast", "Fast monsters")("nomonsters", "Don't spawn monsters")("h,help", "Print help");
     options.add_options("positional")("files", "file list", cxxopts::value<std::vector<std::string>>());
-    options.add_options()("file", "");
+    options.add_options()("file", "File list", cxxopts::value<std::vector<std::string>>());
 
     options.parse_positional({"files"});
     auto result = options.parse(argc, argv);
@@ -117,15 +117,23 @@ static Args parseDoomArgs(int argc, char** argv) {
 
     if (result.count("iwad")) args.iwad = result["iwad"].as<std::string>();
 
+    std::vector<std::string> allFiles;
+
     if (result.count("files")) {
         auto list = result["files"].as<std::vector<std::string>>();
-        for (auto& file : list) {
-            if (file.ends_with(".wad"))
-                args.pwads.push_back(file);
-            else if (file.ends_with(".lmp")) {
-                if (args.demo) throw std::runtime_error("Cannot play more than 1 demo!");
-                args.demo = file;
-            }
+        allFiles.insert(allFiles.begin(), list.begin(), list.end());
+    }
+    if (result.count("file")) {
+        auto list = result["file"].as<std::vector<std::string>>();
+        allFiles.insert(allFiles.begin(), list.begin(), list.end());
+    }
+
+    for (auto& file : allFiles) {
+        if (file.ends_with(".wad"))
+            args.pwads.push_back(file);
+        else if (file.ends_with(".lmp")) {
+            if (args.demo) throw std::runtime_error("Cannot play more than 1 demo!");
+            args.demo = file;
         }
     }
 
@@ -183,6 +191,8 @@ static const std::vector<std::string> s_searchIwadsEpisode{
 int main(int argc, char** argv) {
     WadManager* wm = WadManager::get();
     Args args = parseDoomArgs(argc, argv);
+    
+    settings::loadSettings(utils::getAppDirectory(utils::AppDirectory::Config) / "settings.json");
 
     for (const auto& pwad : args.pwads) {
         wm->loadPWAD(pwad);
@@ -216,8 +226,6 @@ int main(int argc, char** argv) {
         }
         wm->loadIWAD(path->string());
     }
-
-    settings::loadSettings(utils::getAppDirectory(utils::AppDirectory::Config) / "settings.json");
 
     App::setup(GraphicsAPI::Vulkan);
     App* app = App::get();

@@ -325,7 +325,6 @@ void SaveDeserializer::deserializeThinkers() {
 
 void SaveDeserializer::deserializeBlocklinks() {
     auto& links = m_game->m_map.m_blockmap.m_blocklinks;
-    auto& list = m_game->m_mobjList;
 
     for (size_t i = 0; i < links.size(); i++) {
         size_t count = read<size_t>();
@@ -475,7 +474,7 @@ void SaveDeserializer::deserializeSecNodes() {
 doom::Mobj* SaveDeserializer::getMobj(int64_t i) {
     if (i == -1) return nullptr;
     if (i >= m_game->m_mobjList.size()) {
-        throw std::runtime_error("Corrupted savegae");
+        throw std::runtime_error("Corrupted savegame");
     }
     return m_game->m_mobjList[i].get();
 }
@@ -483,7 +482,7 @@ doom::Mobj* SaveDeserializer::getMobj(int64_t i) {
 std::shared_ptr<doom::Mobj> SaveDeserializer::getMobjRef(int64_t i) {
     if (i == -1) return nullptr;
     if (i >= m_game->m_mobjList.size()) {
-        throw std::runtime_error("Corrupted savegae");
+        throw std::runtime_error("Corrupted savegame");
     }
     return m_game->m_mobjList[i];
 }

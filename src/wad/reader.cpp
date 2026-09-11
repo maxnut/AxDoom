@@ -58,9 +58,9 @@ void Reader::readBytes(char* out, size_t count) {
     m_stream.read(out, count);
 }
 
-void Reader::seek(std::streamoff offset) {
+void Reader::seek(std::streamoff offset, std::ios::seekdir dir) {
     m_stream.clear();
-    m_stream.seekg(offset, std::ios::beg);
+    m_stream.seekg(offset, dir);
 }
 
 std::streampos Reader::position() {

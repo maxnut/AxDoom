@@ -10,7 +10,18 @@ constexpr int SKULLXOFF = -32;
 constexpr int LINEHEIGHT = 16;
 static const char skullName[2][9] = {"M_SKULL1", "M_SKULL2"};
 
-enum class MenuKind { MainMenu, EpisodeMenu, SkillMenu, SaveMenu, LoadMenu, OptionsMenu, KeybindsMenu, SoundMenu, DisplayMenu, Count };
+enum class MenuKind {
+    MainMenu,
+    EpisodeMenu,
+    SkillMenu,
+    SaveMenu,
+    LoadMenu,
+    OptionsMenu,
+    KeybindsMenu,
+    SoundMenu,
+    DisplayMenu,
+    Count
+};
 enum LoadEntries { load1, load2, load3, load4, load5, load6, load7, load_end, load_count };
 
 class Menu {

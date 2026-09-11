@@ -73,6 +73,8 @@ private:
     LumpEntry* m_zNodesLump = nullptr;
     int m_episode = 1;
     int m_mapNum = 1;
+    size_t m_positionInFile = 0;
+    size_t m_sizeInFile = 0;
 
 friend class Wad;
 };
@@ -122,13 +124,13 @@ public:
 private:
     void addLump(const std::string& name, LumpEntry& lump);
 
-    template <typename T> void addLumpToArray(size_t lumpEntrySize, std::vector<T>& array, size_t size);
+    template <typename T> void addLumpToArray(size_t lumpEntrySize, std::vector<T>& array, size_t size, Reader& reader);
 
     template <typename T>
     void addLumpToArray(size_t lumpEntrySize, std::vector<T>& array, size_t size, std::function<void(T&)> readFn);
 
     void determineNodeVersion(Map& map);
-    void loadZNodes(Map& map, LumpEntry* lump, int glnodes);
+    void loadZNodes(Map& map, LumpEntry* lump, int glnodes, Reader& reader);
     bool checkForIdentifier(LumpEntry* lump, const std::string& id);
 
 private:

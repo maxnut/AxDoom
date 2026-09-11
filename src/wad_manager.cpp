@@ -94,7 +94,6 @@ LumpTexture WadManager::getTexture(const std::string& name, bool onlyPatch) {
 
     if (data.empty()) return {};
 
-    if (!m_textureTable) getTextureTable();
     size_t index = m_cachedTextures.size();
 
     if (index > UINT16_MAX) {
@@ -107,7 +106,9 @@ LumpTexture WadManager::getTexture(const std::string& name, bool onlyPatch) {
     m_cachedTextures.insert({name, entry});
 
     nvrhi::BindingSetItem item = nvrhi::BindingSetItem::Texture_SRV(index, texture->getHandle());
-    App::get()->getDeviceManager()->getDevice()->writeDescriptorTable(m_textureTable, item);
+    if (!App::get()->getDeviceManager()->getDevice()->writeDescriptorTable(getTextureTable(), item)) {
+        throw std::runtime_error("Failed to write texture to table");
+    }
 
     return entry;
 }
@@ -416,11 +417,11 @@ nvrhi::DescriptorTableHandle WadManager::getTextureTable() {
     if (m_textureTable) return m_textureTable;
     auto device = App::get()->getDeviceManager()->getDevice();
 
-    size_t maxCapacity = m_iwad->getTexture1().m_textures.size() + m_iwad->getTexture2().m_textures.size();
+    size_t maxCapacity = m_iwad->getTexture1().m_textures.size() + m_iwad->getTexture2().m_textures.size() + m_iwad->getPatches().size();
     maxCapacity += m_iwad->getFlats().size();
     for (auto& pwad : m_pwads) {
         maxCapacity += pwad.getTexture1().m_textures.size() + pwad.getTexture2().m_textures.size();
-        maxCapacity += pwad.getFlats().size();
+        maxCapacity += pwad.getFlats().size() + pwad.getPatches().size();
     }
 
     nvrhi::BindlessLayoutDesc bindlessDesc;
@@ -438,20 +439,33 @@ std::vector<AnimationEntry>& WadManager::getAnimationList() {
         return m_cachedAnimations;
     }
 
-    ankerl::unordered_dense::map<std::string, const wad::MapTexture*> allTextures;
-    ankerl::unordered_dense::map<std::string, const wad::Flat*> allFlats;
+    std::vector<const wad::MapTexture*> allTextures;
+    std::vector<std::pair<std::string, const wad::Flat*>> allFlats;
     std::vector<wad::AnimDef> animations;
+
+    {
+        size_t ntextures = 0, nflats = 0, nanimations = 0;
+        for (wad::Wad* wad : getWadList()) {
+            ntextures += wad->getTexture1().m_textures.size();
+            ntextures += wad->getTexture2().m_textures.size();
+            nflats += wad->getFlats().size();
+            nanimations += wad->getAnimations().size();
+        }
+        allTextures.reserve(ntextures);
+        allFlats.reserve(nflats);
+        animations.reserve(nanimations == 0 ? s_defaultAnimList.size() : nanimations);
+    }
 
     for (auto it = getWadList().rbegin(); it != getWadList().rend(); it++) {
         const wad::Wad* wad = *it;
         for (auto& pair : wad->getTexture1().m_textures) {
-            allTextures.insert({pair.first, &pair.second});
+            allTextures.push_back(&pair.second);
         }
         for (auto& pair : wad->getTexture2().m_textures) {
-            allTextures.insert({pair.first, &pair.second});
+            allTextures.push_back(&pair.second);
         }
         for (auto& pair : wad->getFlats()) {
-            allFlats.insert({pair.first, &pair.second});
+            allFlats.push_back({pair.first, &pair.second});
         }
         animations.insert(animations.begin(), wad->getAnimations().begin(), wad->getAnimations().end());
     }
@@ -469,42 +483,47 @@ std::vector<AnimationEntry>& WadManager::getAnimationList() {
     return m_cachedAnimations;
 }
 
+template <typename T, typename Pred> std::optional<size_t> findLast(const std::vector<T>& v, Pred cond) {
+    auto rit = std::find_if(v.rbegin(), v.rend(), cond);
+    if (rit == v.rend()) return std::nullopt;
+    return static_cast<size_t>(std::distance(rit, v.rend())) - 1;
+}
+
 std::optional<AnimationEntry>
 WadManager::getAnimation(const wad::AnimDef& anim,
-                         ankerl::unordered_dense::map<std::string, const wad::MapTexture*> allTextures,
-                         ankerl::unordered_dense::map<std::string, const wad::Flat*> allFlats) {
+                         const std::vector<const wad::MapTexture*>& allTextures,
+                         const std::vector<std::pair<std::string, const wad::Flat*>>& allFlats) {
     if (anim.m_isTexture) {
-        auto itFirst = allTextures.find(anim.m_startName);
-        auto itLast = allTextures.find(anim.m_endName);
-        if (itFirst == allTextures.end() || itLast == allTextures.end()) {
+        auto first = findLast(allTextures, [&](const wad::MapTexture* e) { return e->m_name == anim.m_startName; });
+        auto last = findLast(allTextures, [&](const wad::MapTexture* e) { return e->m_name == anim.m_endName; });
+        if (!first || !last) {
             return std::nullopt;
         }
-        itLast++;
 
         AnimationEntry entry;
         entry.m_isTexture = true;
         entry.m_speed = anim.m_speed;
 
-        for (; itFirst != itLast; itFirst++) {
-            entry.m_frames.push_back(getTexture(itFirst->first));
+        for (size_t i = first.value(); i <= last.value(); i++) {
+            entry.m_frames.push_back(getTexture(allTextures[i]->m_name));
             entry.m_previousFrames.push_back(entry.m_previousFrames.size());
         }
 
         return entry;
     }
-    auto itFirst = allFlats.find(anim.m_startName);
-    auto itLast = allFlats.find(anim.m_endName);
-    if (itFirst == allFlats.end() || itLast == allFlats.end()) {
+
+    auto first = findLast(allFlats, [&](auto& pair) { return pair.first == anim.m_startName; });
+    auto last = findLast(allFlats, [&](auto& pair) { return pair.first == anim.m_endName; });
+    if (!first || !last) {
         return std::nullopt;
     }
-    itLast++;
 
     AnimationEntry entry;
     entry.m_isTexture = false;
     entry.m_speed = anim.m_speed;
 
-    for (; itFirst != itLast; itFirst++) {
-        entry.m_frames.push_back(getTexture(itFirst->first));
+    for (size_t i = first.value(); i <= last.value(); i++) {
+        entry.m_frames.push_back(getTexture(allFlats[i].first));
         entry.m_previousFrames.push_back(entry.m_previousFrames.size());
     }
 
@@ -534,9 +553,10 @@ std::optional<SoundEntry> WadManager::getSound(const std::string& name) {
     for (wad::Wad* wad : getWadList()) {
         if (wad->getSounds().contains(name)) {
             sound = &wad->getSounds().at(name);
-        }
-        if (wad->getSounds().contains(nameUpper)) {
+            break;
+        } else if (wad->getSounds().contains(nameUpper)) {
             sound = &wad->getSounds().at(nameUpper);
+            break;
         }
     }
 

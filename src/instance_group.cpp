@@ -132,6 +132,7 @@ void MobjData::updateTexture(InstanceData& instance) {
     constexpr int FF_FRAMEMASK = 0x7fff;
 
     doom::SpriteDef& def = m_mobj->getGame()->m_spriteDefs[m_mobj->spritenum];
+    if(def.m_spriteFrames.empty()) return;
     doom::SpriteFrame& frame = def.m_spriteFrames[m_mobj->frame & FF_FRAMEMASK];
 
     uint32_t idx = 0;

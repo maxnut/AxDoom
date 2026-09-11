@@ -386,12 +386,12 @@ void OptionsMenu::draw() {
 KeybindsMenu::KeybindsMenu(GUIRenderer* renderer, MenuLayer* menuLayer)
     : Menu(renderer, menuLayer, MenuKind::MainMenu) {
     for (size_t i = 0; i < settings::getKeybinds().size(); i++) {
-        auto& bind = settings::getKeybinds()[i];
+        auto& binds = settings::getKeybinds()[i];
         auto k = std::make_unique<MenuKeybind>();
-        k->m_binding = bind;
+        k->m_bindings = binds;
         k->m_prefix = settings::getKeybindName((Keybind)i) + ": ";
-        k->m_onChanged = [i](std::variant<std::monostate, Key, MouseButton> bind) {
-            settings::setKeyFor((Keybind)i, bind);
+        k->m_onChanged = [i](const std::vector<std::variant<Key, MouseButton>>& binds) {
+            settings::setKeysFor((Keybind)i, binds);
         };
         m_menuItems.push_back(std::move(k));
     }

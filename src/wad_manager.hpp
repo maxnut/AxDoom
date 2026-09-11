@@ -59,8 +59,8 @@ private:
 
     std::optional<AnimationEntry>
     getAnimation(const wad::AnimDef& anim,
-                 ankerl::unordered_dense::map<std::string, const wad::MapTexture*> allTextures,
-                 ankerl::unordered_dense::map<std::string, const wad::Flat*> allFlats);
+                 const std::vector<const wad::MapTexture*>& allTextures,
+                 const std::vector<std::pair<std::string, const wad::Flat*>>& allFlats);
 
     void clearInternal();
 

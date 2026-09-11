@@ -409,12 +409,19 @@ void MenuLayer::visitor(MenuKeybind* item, int x, int y, int) {
 
     if (item->m_waitingForInput) {
         text = "<PRESS KEY>";
-    } else if (std::holds_alternative<Key>(item->m_binding)) {
-        int displayKeyIndex = Input::keyToImGuiKey(std::get<Key>(item->m_binding));
-        if (displayKeyIndex < 0) displayKeyIndex = 0;
-        text = ImGui::GetKeyName((ImGuiKey)displayKeyIndex);
-    } else if (std::holds_alternative<MouseButton>(item->m_binding)) {
-        text = "Mouse" + std::to_string((int)std::get<MouseButton>(item->m_binding));
+    } else if (!item->m_bindings.empty()) {
+        for (auto bind : item->m_bindings) {
+            if (std::holds_alternative<Key>(bind)) {
+                int displayKeyIndex = Input::keyToImGuiKey(std::get<Key>(bind));
+                if (displayKeyIndex < 0) displayKeyIndex = 0;
+                text += ImGui::GetKeyName((ImGuiKey)displayKeyIndex);
+            } else if (std::holds_alternative<MouseButton>(bind)) {
+                text += "Mouse" + std::to_string((int)std::get<MouseButton>(bind));
+            }
+            text += ", ";
+        }
+        text.pop_back();
+        text.pop_back();
     } else {
         text = "None";
     }

@@ -7,11 +7,12 @@
 
 namespace wad {
 
-template <typename T> void Wad::addLumpToArray(size_t lumpEntrySize, std::vector<T>& array, size_t size) {
+template <typename T>
+void Wad::addLumpToArray(size_t lumpEntrySize, std::vector<T>& array, size_t size, Reader& reader) {
     const size_t number = size / lumpEntrySize;
     array.reserve(number);
     for (size_t i = 0; i < number; i++) {
-        array.push_back(T(m_reader));
+        array.push_back(T(reader));
     }
 }
 
@@ -27,12 +28,22 @@ void Wad::addLumpToArray(size_t lumpEntrySize, std::vector<T>& array, size_t siz
 Wad::Wad(const std::string& path)
     : m_reader(path)
     , m_path(path) {
-    m_header = Header(m_reader);
+    std::stringstream ss(std::ios::in | std::ios::out | std::ios::binary);
+    {
+        m_reader.seek(0, std::ios::end);
+        size_t size = m_reader.position();
+        m_reader.seek(0, std::ios::beg);
+        std::vector<char> data = m_reader.readBytes(size);
+        ss.write(data.data(), data.size());
+    }
+    Reader memoryReader(ss);
 
-    m_reader.seek(m_header.m_directoryOffset);
+    m_header = Header(memoryReader);
+
+    memoryReader.seek(m_header.m_directoryOffset);
 
     for (int i = 0; i < m_header.m_numLumps; i++) {
-        LumpEntry entry(m_reader);
+        LumpEntry entry(memoryReader);
         addLump(entry.m_name, entry);
     }
 
@@ -43,17 +54,20 @@ Wad::Wad(const std::string& path)
 
     for (size_t i = 0; i < m_directoryFastAccess.size(); i++) {
         auto& lumpEntry = m_directoryFastAccess[i];
-        m_reader.seek(lumpEntry.m_pos);
+        memoryReader.seek(lumpEntry.m_pos);
 
         // markers
         if (lumpEntry.m_size == 0) {
             if ((lumpEntry.m_name.starts_with("MAP") && lumpEntry.m_name != "MAPINFO") ||
                 (lumpEntry.m_name.size() == 4 && lumpEntry.m_name.at(0) == 'E' && lumpEntry.m_name.at(2) == 'M')) {
-                if (currentMap)
+                if (currentMap) {
+                    currentMap->m_sizeInFile = (size_t)memoryReader.position() - currentMap->m_sizeInFile;
                     m_maps.push_back(currentMap.value());
+                }
 
                 currentMap = Map(lumpEntry.m_name);
                 currentMap->m_lump = &lumpEntry;
+                currentMap->m_positionInFile = currentMap->m_sizeInFile = memoryReader.position();
 
                 if (lumpEntry.m_name.starts_with("MAP")) {
                     int u = (int(lumpEntry.m_name[4]) - '0');
@@ -87,38 +101,37 @@ Wad::Wad(const std::string& path)
         } else if (lumpEntry.m_name.starts_with("SECTORS")) {
             currentMap->m_sectorsLump = &lumpEntry;
         } else if (lumpEntry.m_name.starts_with("PLAYPAL")) {
-            addLumpToArray<Playpal>(768, m_palettes, lumpEntry.m_size);
+            addLumpToArray<Playpal>(768, m_palettes, lumpEntry.m_size, memoryReader);
         } else if (lumpEntry.m_name.starts_with("COLORMAP")) {
-            addLumpToArray<Colormap>(256, m_colomaps, lumpEntry.m_size);
+            addLumpToArray<Colormap>(256, m_colomaps, lumpEntry.m_size, memoryReader);
         } else if (lumpEntry.m_name == "BLOCKMAP") {
             currentMap->m_blockmapLump = &lumpEntry;
         } else if (lumpEntry.m_name == "REJECT") {
             currentMap->m_rejectLump = &lumpEntry;
         } else if (lumpEntry.m_name == "PNAMES") {
-            m_patchNames = PatchNames(m_reader);
+            m_patchNames = PatchNames(memoryReader);
         } else if (lumpEntry.m_name == "TEXTURE1") {
-            m_texture1 = TextureX(m_reader);
+            m_texture1 = TextureX(memoryReader);
         } else if (lumpEntry.m_name == "TEXTURE2") {
-            m_texture2 = TextureX(m_reader);
+            m_texture2 = TextureX(memoryReader);
         } else if (lumpEntry.m_name == "SWITCHES") {
-            addLumpToArray<Switch>(20, m_switches, lumpEntry.m_size);
+            addLumpToArray<Switch>(20, m_switches, lumpEntry.m_size, memoryReader);
         } else if (lumpEntry.m_name == "ANIMATED") {
-            addLumpToArray<AnimDef>(23, m_animations, lumpEntry.m_size);
+            addLumpToArray<AnimDef>(23, m_animations, lumpEntry.m_size, memoryReader);
         } else if (lumpEntry.m_name == "DEHACKED") {
-            m_reader.seek(lumpEntry.m_pos);
-            auto bytes = m_reader.readBytes(lumpEntry.m_size);
+            memoryReader.seek(lumpEntry.m_pos);
+            auto bytes = memoryReader.readBytes(lumpEntry.m_size);
             m_dehacked.emplace_back(bytes.begin(), bytes.end());
         } else {
-            if (Patch::checkValid(lumpEntry, m_reader)) {
-                Patch patch(m_reader);
+            if (Patch::checkValid(lumpEntry, memoryReader)) {
+                Patch patch(memoryReader);
                 m_patches.insert({lumpEntry.m_name, patch});
-                if (isSprites)
-                    spriteLumpIdx.push_back(i);
-            } else if (Flat::checkValid(lumpEntry, m_reader)) {
-                Flat flat(m_reader);
+                if (isSprites) spriteLumpIdx.push_back(i);
+            } else if (Flat::checkValid(lumpEntry, memoryReader)) {
+                Flat flat(memoryReader);
                 m_flats.insert({lumpEntry.m_name, flat});
-            } else if (Sound::checkValid(lumpEntry, m_reader)) {
-                m_sounds.insert({lumpEntry.m_name, Sound(m_reader)});
+            } else if (Sound::checkValid(lumpEntry, memoryReader)) {
+                m_sounds.insert({lumpEntry.m_name, Sound(memoryReader)});
             }
         }
     }
@@ -137,15 +150,14 @@ Wad::Wad(const std::string& path)
     }
 
     for (const std::string& patchName : m_patchNames.m_patches) {
-        if (m_patches.contains(patchName))
-            continue;
+        if (m_patches.contains(patchName)) continue;
 
         auto patchLump = getLump(patchName);
 
-        if (patchLump && patchLump->m_pos > 0 && Patch::checkValid(*patchLump, m_reader)) {
-            m_reader.seek(patchLump->m_pos);
+        if (patchLump && patchLump->m_pos > 0 && Patch::checkValid(*patchLump, memoryReader)) {
+            memoryReader.seek(patchLump->m_pos);
 
-            Patch patch(m_reader);
+            Patch patch(memoryReader);
             m_patches.insert({patchName, patch});
         }
     }
@@ -155,8 +167,7 @@ void Wad::addLump(const std::string& name, LumpEntry& entry) {
     std::string newName = name;
 
     if (m_directory.find(newName) != m_directory.end()) {
-        if (m_foundCount.find(name) == m_foundCount.end())
-            m_foundCount[name] = 0;
+        if (m_foundCount.find(name) == m_foundCount.end()) m_foundCount[name] = 0;
 
         m_foundCount[name]++;
         newName = name + "_" + std::to_string(m_foundCount[name]);
@@ -286,8 +297,7 @@ void Wad::determineNodeVersion(Map& map) {
 }
 
 bool Wad::checkForIdentifier(LumpEntry* lump, const std::string& id) {
-    if (!lump)
-        return false;
+    if (!lump) return false;
     std::streamoff org = m_reader.position();
     m_reader.seek(lump->m_pos);
     auto comp = m_reader.readBytes(id.size());
@@ -315,8 +325,7 @@ static int inflateMemoryWithHint(
     d_stream.avail_out = static_cast<unsigned int>(bufferSize);
 
     /* window size to hold 256k */
-    if ((err = inflateInit2(&d_stream, 15 + 32)) != Z_OK)
-        return err;
+    if ((err = inflateInit2(&d_stream, 15 + 32)) != Z_OK) return err;
 
     for (;;) {
         err = inflate(&d_stream, Z_NO_FLUSH);
@@ -386,18 +395,18 @@ static int64_t inflateMemory(unsigned char* in, int64_t inLength, unsigned char*
     return inflateMemoryWithHint(in, inLength, out, (size_t)256 * (size_t)1024);
 }
 
-void Wad::loadZNodes(Map& map, LumpEntry* lump, int glnodes) {
-    m_reader.seek(lump->m_pos + 4);
+void Wad::loadZNodes(Map& map, LumpEntry* lump, int glnodes, Reader& reader) {
+    reader.seek(lump->m_pos + 4 - map.m_positionInFile);
     std::stringstream ss(std::ios::in | std::ios::out | std::ios::binary);
 
     if (map.m_nodeVersion == NodeVersion::ZDoomZNODNodes || map.m_nodeVersion == NodeVersion::ZDoomZGLNNodes ||
         map.m_nodeVersion == NodeVersion::ZDoomZGL2Nodes || map.m_nodeVersion == NodeVersion::ZDoomZGL3Nodes) {
-        std::vector<char> data = m_reader.readBytes(lump->m_size - 4);
+        std::vector<char> data = reader.readBytes(lump->m_size - 4);
         unsigned char* a = nullptr;
         int64_t len = inflateMemory((unsigned char*)data.data(), data.size(), &a);
         ss.write((char*)a, len);
     } else {
-        std::vector<char> data = m_reader.readBytes(lump->m_size - 4);
+        std::vector<char> data = reader.readBytes(lump->m_size - 4);
         ss.write(data.data(), data.size());
     }
 
@@ -463,66 +472,74 @@ void Wad::loadZNodes(Map& map, LumpEntry* lump, int glnodes) {
 
 void Wad::loadMap(Map& map) {
     m_reader.seek(map.m_thingsLump->m_pos);
-    addLumpToArray<Thing>(10, map.m_things, map.m_thingsLump->m_size);
-    m_reader.seek(map.m_linedefsLump->m_pos);
-    addLumpToArray<Linedef>(14, map.m_linedefs, map.m_linedefsLump->m_size);
-    m_reader.seek(map.m_sidedefsLump->m_pos);
-    addLumpToArray<Sidedef>(30, map.m_sidedefs, map.m_sidedefsLump->m_size);
-    m_reader.seek(map.m_verticesLump->m_pos);
-    addLumpToArray<Vertex>(4, map.m_vertices, map.m_verticesLump->m_size);
-    map.m_originalVerticesSize = map.m_vertices.size();
-    m_reader.seek(map.m_sectorsLump->m_pos);
-    addLumpToArray<Sector>(26, map.m_sectors, map.m_sectorsLump->m_size);
+
+    std::stringstream ss(std::ios::in | std::ios::out | std::ios::binary);
     {
-        m_reader.seek(map.m_rejectLump->m_pos);
-        auto rejectData = m_reader.readBytes(map.m_rejectLump->m_size);
+        std::vector<char> data = m_reader.readBytes(map.m_sizeInFile);
+        ss.write(data.data(), data.size());
+    }
+    Reader memoryReader(ss);
+
+    addLumpToArray<Thing>(10, map.m_things, map.m_thingsLump->m_size, memoryReader);
+    memoryReader.seek(map.m_linedefsLump->m_pos - map.m_positionInFile);
+    addLumpToArray<Linedef>(14, map.m_linedefs, map.m_linedefsLump->m_size, memoryReader);
+    memoryReader.seek(map.m_sidedefsLump->m_pos - map.m_positionInFile);
+    addLumpToArray<Sidedef>(30, map.m_sidedefs, map.m_sidedefsLump->m_size, memoryReader);
+    memoryReader.seek(map.m_verticesLump->m_pos - map.m_positionInFile);
+    addLumpToArray<Vertex>(4, map.m_vertices, map.m_verticesLump->m_size, memoryReader);
+    map.m_originalVerticesSize = map.m_vertices.size();
+    memoryReader.seek(map.m_sectorsLump->m_pos - map.m_positionInFile);
+    addLumpToArray<Sector>(26, map.m_sectors, map.m_sectorsLump->m_size, memoryReader);
+    {
+        memoryReader.seek(map.m_rejectLump->m_pos - map.m_positionInFile);
+        auto rejectData = memoryReader.readBytes(map.m_rejectLump->m_size);
         map.m_reject.resize(rejectData.size());
         std::transform(rejectData.begin(), rejectData.end(), map.m_reject.begin(), [](char c) { return (uint8_t)c; });
     }
     if (map.m_blockmapLump->m_size > 0 &&
         !(map.m_blockmapLump->m_size < 8 || (map.m_blockmapLump->m_size / 2) >= 0x10000)) {
-        m_reader.seek(map.m_blockmapLump->m_pos);
-        map.m_blockmap.read(m_reader, map.m_blockmapLump->m_size);
+        memoryReader.seek(map.m_blockmapLump->m_pos - map.m_positionInFile);
+        map.m_blockmap.read(memoryReader, map.m_blockmapLump->m_size);
     }
     switch (map.m_nodeVersion) {
     case NodeVersion::DefaultBspNodes: {
-        m_reader.seek(map.m_subsectorsLump->m_pos);
+        memoryReader.seek(map.m_subsectorsLump->m_pos - map.m_positionInFile);
         addLumpToArray<Subsector>(
-            4, map.m_subsectors, map.m_subsectorsLump->m_size, [&](Subsector& e) { e.readDefault(m_reader); });
-        m_reader.seek(map.m_nodesLump->m_pos);
-        addLumpToArray<Node>(28, map.m_nodes, map.m_nodesLump->m_size, [&](Node& e) { e.readDefault(m_reader); });
-        m_reader.seek(map.m_segsLump->m_pos);
-        addLumpToArray<Seg>(12, map.m_segs, map.m_segsLump->m_size, [&](Seg& e) { e.readDefault(m_reader); });
+            4, map.m_subsectors, map.m_subsectorsLump->m_size, [&](Subsector& e) { e.readDefault(memoryReader); });
+        memoryReader.seek(map.m_nodesLump->m_pos - map.m_positionInFile);
+        addLumpToArray<Node>(28, map.m_nodes, map.m_nodesLump->m_size, [&](Node& e) { e.readDefault(memoryReader); });
+        memoryReader.seek(map.m_segsLump->m_pos - map.m_positionInFile);
+        addLumpToArray<Seg>(12, map.m_segs, map.m_segsLump->m_size, [&](Seg& e) { e.readDefault(memoryReader); });
         break;
     }
     case NodeVersion::DeepBspV4Nodes: {
-        m_reader.seek(map.m_subsectorsLump->m_pos + 8);
+        memoryReader.seek(map.m_subsectorsLump->m_pos + 8 - map.m_positionInFile);
         addLumpToArray<Subsector>(
-            6, map.m_subsectors, map.m_subsectorsLump->m_size, [&](Subsector& e) { e.readV4(m_reader); });
-        m_reader.seek(map.m_nodesLump->m_pos + 8);
-        addLumpToArray<Node>(32, map.m_nodes, map.m_nodesLump->m_size, [&](Node& e) { e.readV4(m_reader); });
-        m_reader.seek(map.m_segsLump->m_pos);
-        addLumpToArray<Seg>(16, map.m_segs, map.m_segsLump->m_size, [&](Seg& e) { e.readV4(m_reader); });
+            6, map.m_subsectors, map.m_subsectorsLump->m_size, [&](Subsector& e) { e.readV4(memoryReader); });
+        memoryReader.seek(map.m_nodesLump->m_pos + 8 - map.m_positionInFile);
+        addLumpToArray<Node>(32, map.m_nodes, map.m_nodesLump->m_size, [&](Node& e) { e.readV4(memoryReader); });
+        memoryReader.seek(map.m_segsLump->m_pos - map.m_positionInFile);
+        addLumpToArray<Seg>(16, map.m_segs, map.m_segsLump->m_size, [&](Seg& e) { e.readV4(memoryReader); });
         break;
     }
     case NodeVersion::ZDoomXNODNodes:
     case NodeVersion::ZDoomZNODNodes: {
-        loadZNodes(map, map.m_nodesLump, 0);
+        loadZNodes(map, map.m_nodesLump, 0, memoryReader);
         break;
     }
     case NodeVersion::ZDoomXGLNNodes:
     case NodeVersion::ZDoomZGLNNodes: {
-        loadZNodes(map, map.m_zNodesLump, 1);
+        loadZNodes(map, map.m_zNodesLump, 1, memoryReader);
         break;
     }
     case NodeVersion::ZDoomXGL2Nodes:
     case NodeVersion::ZDoomZGL2Nodes: {
-        loadZNodes(map, map.m_zNodesLump, 2);
+        loadZNodes(map, map.m_zNodesLump, 2, memoryReader);
         break;
     }
     case NodeVersion::ZDoomXGL3Nodes:
     case NodeVersion::ZDoomZGL3Nodes: {
-        loadZNodes(map, map.m_zNodesLump, 3);
+        loadZNodes(map, map.m_zNodesLump, 3, memoryReader);
         break;
     }
     case NodeVersion::Unknown:

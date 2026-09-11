@@ -4866,7 +4866,7 @@ int PlayManager::silentLineTeleport(Linedef* line, int side, Mobj* thing, int ta
     if (side || thing->flags & MF_MISSILE) return 0;
 
     for (Linedef* l : m_game->m_map.getLinesForTag(tag))
-        if (l->backsector) {
+        if (l != line && l->backsector) {
             // Get the thing's position along the source linedef
             Fixed pos = std::abs(line->dx) > std::abs(line->dy) ? Fixed::div(thing->x - line->v1->m_x, line->dx)
                                                                 : Fixed::div(thing->y - line->v1->m_y, line->dy);
