@@ -34,15 +34,13 @@ DoomForwardPass::DoomForwardPass(
     createInstanceGroups(mobjs, game);
 
     m_addMobjSubscription = events::mobjAdded.subscribe([&](Mobj* mobj) {
-        if (mobj->isInvisible())
-            return;
+        if (mobj->isInvisible()) return;
         m_groups.back().m_mobjs.push_back({mobj});
         m_groups.back().m_instances.emplace_back();
     });
 
     m_removeMobjSubscription = events::mobjRemoved.subscribe([&](Mobj* mobj) {
-        if (mobj->isInvisible())
-            return;
+        if (mobj->isInvisible()) return;
         for (auto rit = m_groups.rbegin(); rit != m_groups.rend(); rit++) {
             auto& group = *rit;
 
@@ -90,7 +88,9 @@ void DoomForwardPass::resize(glm::vec2 res) {
 
 void DoomForwardPass::draw(const DoomRenderContext& ctx, std::span<std::shared_ptr<DoomMesh>> meshes) {
     nvrhi::ICommandList* cmd = ctx.m_cmd;
-    nvrhi::utils::ClearColorAttachment(cmd, m_framebuffer, 0, nvrhi::Color(0, 0, 0, 1));
+    if (settings::get("video.clear_screen", false)) {
+        nvrhi::utils::ClearColorAttachment(cmd, m_framebuffer, 0, nvrhi::Color(0, 0, 0, 1));
+    }
     nvrhi::utils::ClearDepthStencilAttachment(cmd, m_framebuffer, 1.0f, 0);
 
     auto fbi = m_framebuffer->getFramebufferInfo();

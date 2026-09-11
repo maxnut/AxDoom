@@ -35,12 +35,13 @@ GameSession::GameSession(const Args& args) {
 }
 
 void GameSession::handleArgs(const Args& args) {
-    if (args.complevel) m_game->m_compLevel = (CompLevel)args.complevel.value();
-    if (args.skill) m_game->setGameSkill(args.skill.value());
-
-    if (auto opt = WadManager::get()->getWadCompLevel()) {
+    if (args.complevel)
+        m_game->m_compLevel = (CompLevel)args.complevel.value();
+    else if (auto opt = WadManager::get()->getWadCompLevel()) {
         m_game->m_compLevel = opt.value();
     }
+    if (args.skill) m_game->setGameSkill(args.skill.value());
+
     if (args.demo) {
         m_game->m_demoManager.loadDemo(args.demo.value());
         m_game->m_demoPlayback = true;
@@ -148,8 +149,7 @@ void GameSession::reloadMapInternal() {
 
     std::vector<Mobj*> mobjs;
     for (auto& mobj : m_game->m_mobjList) {
-        if (mobj->isInvisible())
-            continue;
+        if (mobj->isInvisible()) continue;
         mobjs.push_back(mobj.get());
     }
 
@@ -174,6 +174,7 @@ void GameSession::reloadMapInternal() {
 
 void GameSession::update() {
     if (m_resizeRequested) {
+        auto r = App::get()->getRenderer();
         if (m_sceneRenderer) m_sceneRenderer->resize({m_viewportSize.x, m_viewportSize.y});
         if (m_statusBar) m_statusBar->setScaledWidth();
         m_doomCamera.resize({m_viewportSize.x, m_viewportSize.y});

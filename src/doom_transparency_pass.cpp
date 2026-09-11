@@ -27,10 +27,10 @@ void DoomTransparencyPass::resize(glm::vec2 res, nvrhi::TextureHandle depth) {
         .enableAutomaticStateTracking(nvrhi::ResourceStates::RenderTarget)
         .setKeepInitialState(true);
 
-    texDesc.setFormat(nvrhi::Format::RGBA16_FLOAT);
+    texDesc.setFormat(nvrhi::Format::RGBA8_UNORM);
     m_accum = device->createTexture(texDesc);
 
-    texDesc.setFormat(nvrhi::Format::R16_FLOAT);
+    texDesc.setFormat(nvrhi::Format::R8_UNORM);
     m_reveal = device->createTexture(texDesc);
 
     nvrhi::FramebufferDesc fbDesc;
@@ -38,6 +38,7 @@ void DoomTransparencyPass::resize(glm::vec2 res, nvrhi::TextureHandle depth) {
     fbDesc.addColorAttachment(m_reveal);
     fbDesc.setDepthAttachment(depth);
     m_framebuffer = device->createFramebuffer(fbDesc);
+    m_emptyClear = false;
 }
 
 void DoomTransparencyPass::draw(const DoomRenderContext& ctx, std::span<std::shared_ptr<DoomMesh>> meshes) {
@@ -50,6 +51,7 @@ void DoomTransparencyPass::draw(const DoomRenderContext& ctx, std::span<std::sha
         }
         return;
     }
+
     nvrhi::utils::ClearColorAttachment(cmd, m_framebuffer, 0, nvrhi::Color(0, 0, 0, 0));
     nvrhi::utils::ClearColorAttachment(cmd, m_framebuffer, 1, nvrhi::Color(1));
 
@@ -109,8 +111,8 @@ void DoomTransparencyPass::createPipelines() {
     fbInfo.sampleCount = 1;
     fbInfo.sampleQuality = 0;
     fbInfo.depthFormat = nvrhi::Format::D32;
-    fbInfo.addColorFormat(nvrhi::Format::RGBA16_FLOAT);
-    fbInfo.addColorFormat(nvrhi::Format::R16_FLOAT);
+    fbInfo.addColorFormat(nvrhi::Format::RGBA8_UNORM);
+    fbInfo.addColorFormat(nvrhi::Format::R8_UNORM);
 
     nvrhi::GraphicsPipelineDesc base;
     base.setPrimType(nvrhi::PrimitiveType::TriangleList);
