@@ -28,9 +28,13 @@ void DoomTransparencyPass::resize(glm::vec2 res, nvrhi::TextureHandle depth) {
         .setKeepInitialState(true);
 
     texDesc.setFormat(nvrhi::Format::RGBA8_UNORM);
+    texDesc.setUseClearValue(true);
+    texDesc.setClearValue(nvrhi::Color(0.0f, 0.0f, 0.0f, 0.0f));
     m_accum = device->createTexture(texDesc);
 
     texDesc.setFormat(nvrhi::Format::R8_UNORM);
+    texDesc.setUseClearValue(true);
+    texDesc.setClearValue(nvrhi::Color(1.0f, 1.0f, 1.0f, 1.0f));
     m_reveal = device->createTexture(texDesc);
 
     nvrhi::FramebufferDesc fbDesc;
@@ -45,15 +49,13 @@ void DoomTransparencyPass::draw(const DoomRenderContext& ctx, std::span<std::sha
     nvrhi::ICommandList* cmd = ctx.m_cmd;
     if (meshes.empty()) {
         if (!m_emptyClear) {
+            // manual clear once, since we don't begin the render pass, clearValue will not work
             nvrhi::utils::ClearColorAttachment(cmd, m_framebuffer, 0, nvrhi::Color(0, 0, 0, 0));
             nvrhi::utils::ClearColorAttachment(cmd, m_framebuffer, 1, nvrhi::Color(1, 1, 1, 1));
             m_emptyClear = true;
         }
         return;
     }
-
-    nvrhi::utils::ClearColorAttachment(cmd, m_framebuffer, 0, nvrhi::Color(0, 0, 0, 0));
-    nvrhi::utils::ClearColorAttachment(cmd, m_framebuffer, 1, nvrhi::Color(1));
 
     auto fbi = m_framebuffer->getFramebufferInfo();
     Renderer* r = App::get()->getRenderer();

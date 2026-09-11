@@ -61,7 +61,7 @@ FetchContent_MakeAvailable(fetch_vk_bootstrap)
 
 FetchContent_Declare(
     fetch_nvrhi
-    GIT_REPOSITORY https://github.com/NVIDIA-RTX/NVRHI
+    GIT_REPOSITORY https://github.com/maxnut/NVRHI
     GIT_TAG main
 )
 FetchContent_MakeAvailable(fetch_nvrhi)
