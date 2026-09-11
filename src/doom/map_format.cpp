@@ -7,6 +7,7 @@
 #include "doom/play/floor.hpp"
 #include "doom/play/plat.hpp"
 #include "doom/specials.hpp"
+#include "wad_manager.hpp"
 
 namespace doom {
 
@@ -895,13 +896,11 @@ void DoomMapFormat::crossSpecialLine(Linedef* line, int side, Mobj* thing, bool 
                 break;
 
             case 265: //jff 4/14/98 add monster-only silent line-line reversed
-                if (!thingPlayer)
-                    p.silentLineTeleport(line, side, thing, line->special_args[0], true);
+                if (!thingPlayer) p.silentLineTeleport(line, side, thing, line->special_args[0], true);
                 break;
 
             case 267: //jff 4/14/98 add monster-only silent line-line
-                if (!thingPlayer)
-                    p.silentLineTeleport(line, side, thing, line->special_args[0], false);
+                if (!thingPlayer) p.silentLineTeleport(line, side, thing, line->special_args[0], false);
                 break;
 
             case 269: //jff 4/14/98 add monster-only silent
@@ -2008,4 +2007,33 @@ void DoomMapFormat::playerInSpecialSector(Player* player, Sector* sector) {
         sector->collectSecretBoom(player);
     }
 }
+
+void DoomMapFormat::postProcessSidedefSpecial(Sidedef* sd, const std::string& midtex) {
+    switch (sd->special) {
+    case 260: {
+        if (midtex != "TRANMAP" && WadManager::get()->getLumpSize(midtex) == 65536) {
+            sd->special = 0;
+            sd->midtexture = {};
+        } else {
+            sd->special = 0;
+        }
+        break;
+    }
+    }
+}
+
+void DoomMapFormat::postProcessLineSpecial(Linedef* ld, Map& map) {
+    if (ld->special != 260) return;
+
+    int tmap = map.m_sidedefs[ld->sidenum[0]].special; // translucency from sidedef
+
+    if (!ld->special_args[0]) {
+        ld->alpha = 0.66f;
+    } else {
+        for (Linedef* l : map.getLinesForTag(ld->special_args[0])) {
+            l->alpha = 0.66f;
+        }
+    }
+}
+
 }

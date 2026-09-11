@@ -1,6 +1,7 @@
 #include "doom_scene_renderer.hpp"
 #include "doom_forward_pass.hpp"
 #include "app.hpp"
+#include "doom_transparency_pass.hpp"
 #include "engine/render/vertex.hpp"
 #include "utils.hpp"
 #include "doom/game.hpp"
@@ -18,6 +19,8 @@ void VSMain(
 }
 
 Texture2D g_texture : register(t0);
+Texture2D g_accum : register(t1);
+Texture2D g_reveal : register(t2);
 SamplerState g_sampler : register(s0);
 
 void PSMain(
@@ -25,20 +28,50 @@ void PSMain(
 	in float2 i_uv : TEXCOORD0,
 	out float4 o_col : SV_Target0
 ) {
-    float4 color = g_texture.Sample(g_sampler, i_uv);
+    float4 accum = g_accum.Sample(
+        g_sampler,
+        i_uv
+    );
+
+    float reveal = g_reveal.Sample(
+        g_sampler,
+        i_uv
+    );
+
+    float3 transparentColor = 0;
+
+    if (accum.a > 0.00001)
+    {
+        transparentColor =
+            accum.rgb / accum.a;
+    }
+
+    float transparentAlpha =
+        1.0 - reveal;
+
+    float4 opaque =
+        g_texture.Sample(
+            g_sampler,
+            i_uv
+        );
+
+    float3 color =
+        transparentColor * transparentAlpha +
+        opaque.rgb * (1.0 - transparentAlpha);
+
     const float gamma = 1.1f;
     const float brightness = 1.0f;
     const float contrast = 1.0f;
     const float saturation = 1.0f;
 
-    color.rgb *= brightness;
-    color.rgb = (color.rgb - 0.5) * contrast + 0.5;
-    float luminance = dot(color.rgb, float3(0.299, 0.587, 0.114));
-    color.rgb = lerp(luminance.xxx, color.rgb, saturation);
+    color *= brightness;
+    color = (color - 0.5) * contrast + 0.5;
+    float luminance = dot(color, float3(0.299, 0.587, 0.114));
+    color = lerp(luminance.xxx, color, saturation);
 
-    color.rgb = pow(max(color.rgb, 0.0), 1.0 / gamma);
+    color = pow(max(color, 0.0), 1.0 / gamma);
 
-    o_col = color;
+    o_col = float4(color, 1.f);
 }
 )";
 
@@ -53,12 +86,15 @@ DoomSceneRenderer::DoomSceneRenderer(const std::vector<doom::Mobj*>& mobjs,
 
     m_sceneConstants = deviceManager->getConstantBuffer(sizeof(SceneConstants));
     m_pass = std::make_unique<DoomForwardPass>(mobjs, game, m_sceneConstants, sectorBuffer, sidedefBuffer);
+    m_tranPass = std::make_unique<DoomTransparencyPass>(m_sceneConstants, sectorBuffer, sidedefBuffer);
     m_vs = assetManager->getShaderFromCode(s_shader, "VSMain", ShaderType::Vertex, ShaderLanguage::HLSL);
     m_ps = assetManager->getShaderFromCode(s_shader, "PSMain", ShaderType::Pixel, ShaderLanguage::HLSL);
 
     nvrhi::BindingLayoutDesc layoutDesc;
     layoutDesc.setVisibility(nvrhi::ShaderType::All)
         .addItem(nvrhi::BindingLayoutItem::Texture_SRV(0))
+        .addItem(nvrhi::BindingLayoutItem::Texture_SRV(1))
+        .addItem(nvrhi::BindingLayoutItem::Texture_SRV(2))
         .addItem(nvrhi::BindingLayoutItem::Sampler(0));
 
     nvrhi::InputLayoutHandle inputLayout = deviceManager->getDevice()->createInputLayout(
@@ -76,13 +112,18 @@ DoomSceneRenderer::DoomSceneRenderer(const std::vector<doom::Mobj*>& mobjs,
         desc, App::get()->getRenderer()->getFramebuffer()->getFramebufferInfo());
 
     std::sort(meshes.begin(), meshes.end(), [](auto& a, auto& b) { return a->getKind() < b->getKind(); });
-    m_renderContext.m_meshes = std::move(meshes);
+    m_meshes = std::move(meshes);
+    auto it = std::find_if(
+        m_meshes.begin(), m_meshes.end(), [](auto& m) { return m->getKind() == DoomMesh::Kind::TranWall; });
+    m_firstTranIndex = std::distance(m_meshes.begin(), it);
+    m_totalTran = std::distance(it, m_meshes.end());
 
     resize({100, 100});
 }
 
 void DoomSceneRenderer::resize(const glm::vec2& size) {
     m_pass->resize(size);
+    m_tranPass->resize(size, m_pass->getDepth());
 
     auto deviceManager = App::get()->getDeviceManager();
     auto device = deviceManager->getDevice();
@@ -91,7 +132,9 @@ void DoomSceneRenderer::resize(const glm::vec2& size) {
         nvrhi::SamplerDesc().setAllAddressModes(nvrhi::SamplerAddressMode::Wrap).setAllFilters(false));
     auto setDesc = nvrhi::BindingSetDesc()
                        .addItem(nvrhi::BindingSetItem::Sampler(0, sampler))
-                       .addItem(nvrhi::BindingSetItem::Texture_SRV(0, m_pass->getOutput()));
+                       .addItem(nvrhi::BindingSetItem::Texture_SRV(0, m_pass->getOutput()))
+                       .addItem(nvrhi::BindingSetItem::Texture_SRV(1, m_tranPass->getAccum()))
+                       .addItem(nvrhi::BindingSetItem::Texture_SRV(2, m_tranPass->getReveal()));
     m_set = deviceManager->getDevice()->createBindingSet(setDesc, m_gPipeline->getDesc().bindingLayouts.at(0));
 }
 
@@ -111,7 +154,8 @@ void DoomSceneRenderer::draw(Camera& camera, bool paused) {
     con.m_extraLight = m_game->m_playerInfo[m_game->m_displayPlayer].m_player->extralight << 4;
     m_sceneConstants.write(cmd, &con);
 
-    m_pass->draw(m_renderContext);
+    m_pass->draw(m_renderContext, {m_meshes.data(), m_firstTranIndex});
+    m_tranPass->draw(m_renderContext, {m_meshes.data() + m_firstTranIndex, m_totalTran});
 
     cmd->clearState();
     nvrhi::GraphicsState state;

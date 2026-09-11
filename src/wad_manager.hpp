@@ -39,6 +39,7 @@ public:
     std::vector<wad::Wad*>& getWadList();
 
     std::vector<char> getLumpData(const std::string& name);
+    size_t getLumpSize(const std::string& name);
 
     doom::GameMode getGameMode();
     doom::Mission getMission();

@@ -146,7 +146,7 @@ private:
                               glm::vec2 texRes,
                               glm::vec2 texOff,
                               bool unpegged,
-                              bool sky,
+                              DoomMesh::Kind kind,
                               WallType type,
                               uint32_t sectorIdx,
                               uint32_t sidedefIndex,

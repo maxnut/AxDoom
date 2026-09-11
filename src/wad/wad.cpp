@@ -396,7 +396,7 @@ static int64_t inflateMemory(unsigned char* in, int64_t inLength, unsigned char*
 }
 
 void Wad::loadZNodes(Map& map, LumpEntry* lump, int glnodes, Reader& reader) {
-    reader.seek(lump->m_pos + 4 - map.m_positionInFile);
+    reader.seek(lump->m_pos + 4);
     std::stringstream ss(std::ios::in | std::ios::out | std::ios::binary);
 
     if (map.m_nodeVersion == NodeVersion::ZDoomZNODNodes || map.m_nodeVersion == NodeVersion::ZDoomZGLNNodes ||
@@ -472,74 +472,66 @@ void Wad::loadZNodes(Map& map, LumpEntry* lump, int glnodes, Reader& reader) {
 
 void Wad::loadMap(Map& map) {
     m_reader.seek(map.m_thingsLump->m_pos);
-
-    std::stringstream ss(std::ios::in | std::ios::out | std::ios::binary);
-    {
-        std::vector<char> data = m_reader.readBytes(map.m_sizeInFile);
-        ss.write(data.data(), data.size());
-    }
-    Reader memoryReader(ss);
-
-    addLumpToArray<Thing>(10, map.m_things, map.m_thingsLump->m_size, memoryReader);
-    memoryReader.seek(map.m_linedefsLump->m_pos - map.m_positionInFile);
-    addLumpToArray<Linedef>(14, map.m_linedefs, map.m_linedefsLump->m_size, memoryReader);
-    memoryReader.seek(map.m_sidedefsLump->m_pos - map.m_positionInFile);
-    addLumpToArray<Sidedef>(30, map.m_sidedefs, map.m_sidedefsLump->m_size, memoryReader);
-    memoryReader.seek(map.m_verticesLump->m_pos - map.m_positionInFile);
-    addLumpToArray<Vertex>(4, map.m_vertices, map.m_verticesLump->m_size, memoryReader);
+    addLumpToArray<Thing>(10, map.m_things, map.m_thingsLump->m_size, m_reader);
+    m_reader.seek(map.m_linedefsLump->m_pos);
+    addLumpToArray<Linedef>(14, map.m_linedefs, map.m_linedefsLump->m_size, m_reader);
+    m_reader.seek(map.m_sidedefsLump->m_pos);
+    addLumpToArray<Sidedef>(30, map.m_sidedefs, map.m_sidedefsLump->m_size, m_reader);
+    m_reader.seek(map.m_verticesLump->m_pos);
+    addLumpToArray<Vertex>(4, map.m_vertices, map.m_verticesLump->m_size, m_reader);
     map.m_originalVerticesSize = map.m_vertices.size();
-    memoryReader.seek(map.m_sectorsLump->m_pos - map.m_positionInFile);
-    addLumpToArray<Sector>(26, map.m_sectors, map.m_sectorsLump->m_size, memoryReader);
+    m_reader.seek(map.m_sectorsLump->m_pos);
+    addLumpToArray<Sector>(26, map.m_sectors, map.m_sectorsLump->m_size, m_reader);
     {
-        memoryReader.seek(map.m_rejectLump->m_pos - map.m_positionInFile);
-        auto rejectData = memoryReader.readBytes(map.m_rejectLump->m_size);
+        m_reader.seek(map.m_rejectLump->m_pos);
+        auto rejectData = m_reader.readBytes(map.m_rejectLump->m_size);
         map.m_reject.resize(rejectData.size());
         std::transform(rejectData.begin(), rejectData.end(), map.m_reject.begin(), [](char c) { return (uint8_t)c; });
     }
     if (map.m_blockmapLump->m_size > 0 &&
         !(map.m_blockmapLump->m_size < 8 || (map.m_blockmapLump->m_size / 2) >= 0x10000)) {
-        memoryReader.seek(map.m_blockmapLump->m_pos - map.m_positionInFile);
-        map.m_blockmap.read(memoryReader, map.m_blockmapLump->m_size);
+        m_reader.seek(map.m_blockmapLump->m_pos);
+        map.m_blockmap.read(m_reader, map.m_blockmapLump->m_size);
     }
     switch (map.m_nodeVersion) {
     case NodeVersion::DefaultBspNodes: {
-        memoryReader.seek(map.m_subsectorsLump->m_pos - map.m_positionInFile);
+        m_reader.seek(map.m_subsectorsLump->m_pos);
         addLumpToArray<Subsector>(
-            4, map.m_subsectors, map.m_subsectorsLump->m_size, [&](Subsector& e) { e.readDefault(memoryReader); });
-        memoryReader.seek(map.m_nodesLump->m_pos - map.m_positionInFile);
-        addLumpToArray<Node>(28, map.m_nodes, map.m_nodesLump->m_size, [&](Node& e) { e.readDefault(memoryReader); });
-        memoryReader.seek(map.m_segsLump->m_pos - map.m_positionInFile);
-        addLumpToArray<Seg>(12, map.m_segs, map.m_segsLump->m_size, [&](Seg& e) { e.readDefault(memoryReader); });
+            4, map.m_subsectors, map.m_subsectorsLump->m_size, [&](Subsector& e) { e.readDefault(m_reader); });
+        m_reader.seek(map.m_nodesLump->m_pos);
+        addLumpToArray<Node>(28, map.m_nodes, map.m_nodesLump->m_size, [&](Node& e) { e.readDefault(m_reader); });
+        m_reader.seek(map.m_segsLump->m_pos);
+        addLumpToArray<Seg>(12, map.m_segs, map.m_segsLump->m_size, [&](Seg& e) { e.readDefault(m_reader); });
         break;
     }
     case NodeVersion::DeepBspV4Nodes: {
-        memoryReader.seek(map.m_subsectorsLump->m_pos + 8 - map.m_positionInFile);
+        m_reader.seek(map.m_subsectorsLump->m_pos + 8);
         addLumpToArray<Subsector>(
-            6, map.m_subsectors, map.m_subsectorsLump->m_size, [&](Subsector& e) { e.readV4(memoryReader); });
-        memoryReader.seek(map.m_nodesLump->m_pos + 8 - map.m_positionInFile);
-        addLumpToArray<Node>(32, map.m_nodes, map.m_nodesLump->m_size, [&](Node& e) { e.readV4(memoryReader); });
-        memoryReader.seek(map.m_segsLump->m_pos - map.m_positionInFile);
-        addLumpToArray<Seg>(16, map.m_segs, map.m_segsLump->m_size, [&](Seg& e) { e.readV4(memoryReader); });
+            6, map.m_subsectors, map.m_subsectorsLump->m_size, [&](Subsector& e) { e.readV4(m_reader); });
+        m_reader.seek(map.m_nodesLump->m_pos + 8);
+        addLumpToArray<Node>(32, map.m_nodes, map.m_nodesLump->m_size, [&](Node& e) { e.readV4(m_reader); });
+        m_reader.seek(map.m_segsLump->m_pos);
+        addLumpToArray<Seg>(16, map.m_segs, map.m_segsLump->m_size, [&](Seg& e) { e.readV4(m_reader); });
         break;
     }
     case NodeVersion::ZDoomXNODNodes:
     case NodeVersion::ZDoomZNODNodes: {
-        loadZNodes(map, map.m_nodesLump, 0, memoryReader);
+        loadZNodes(map, map.m_nodesLump, 0, m_reader);
         break;
     }
     case NodeVersion::ZDoomXGLNNodes:
     case NodeVersion::ZDoomZGLNNodes: {
-        loadZNodes(map, map.m_zNodesLump, 1, memoryReader);
+        loadZNodes(map, map.m_zNodesLump, 1, m_reader);
         break;
     }
     case NodeVersion::ZDoomXGL2Nodes:
     case NodeVersion::ZDoomZGL2Nodes: {
-        loadZNodes(map, map.m_zNodesLump, 2, memoryReader);
+        loadZNodes(map, map.m_zNodesLump, 2, m_reader);
         break;
     }
     case NodeVersion::ZDoomXGL3Nodes:
     case NodeVersion::ZDoomZGL3Nodes: {
-        loadZNodes(map, map.m_zNodesLump, 3, memoryReader);
+        loadZNodes(map, map.m_zNodesLump, 3, m_reader);
         break;
     }
     case NodeVersion::Unknown:

@@ -1,7 +1,6 @@
 #pragma once
 
-#include "doom_vertex.hpp"
-#include "engine/world/camera.hpp"
+#include "doom_render_context.hpp"
 #include "events.hpp"
 #include "instance_group.hpp"
 
@@ -12,24 +11,17 @@ struct PspInterpolate {
     int texturemid_prev = 0;
     int lump = 0;
 };
-
-struct DoomRenderContext {
-    nvrhi::ICommandList* m_cmd = nullptr;
-    std::vector<std::shared_ptr<DoomMesh>> m_meshes;
-    Camera m_camera;
-    bool m_paused = false;
-};
-
 class DoomForwardPass {
 public:
     DoomForwardPass(const std::vector<doom::Mobj*>& mobjs, doom::Game* game, Buffer sceneConstants, Buffer sectorBuffer, Buffer sidedefBuffer);
     ~DoomForwardPass();
 
-    void draw(const DoomRenderContext& ctx);
+    void draw(const DoomRenderContext& ctx, std::span<std::shared_ptr<DoomMesh>> meshes);
     void resize(glm::vec2 resolution);
 
     nvrhi::FramebufferHandle getFramebuffer() { return m_framebuffer; }
     nvrhi::TextureHandle getOutput() { return m_out; }
+    nvrhi::TextureHandle getDepth() { return m_depth; }
 
     std::vector<InstanceGroup>& getGroups() { return m_groups; }
 

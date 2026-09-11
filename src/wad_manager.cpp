@@ -61,7 +61,7 @@ const std::vector<SpriteEntry>& WadManager::getSprites() {
         for (auto& sprite : wad->getSprites()) {
             std::vector<uint16_t> indices = wad->getPatchAsIndices(*sprite.second);
             auto texture = App::get()->getAssetManager()->getTexture(
-                (uint8_t*)indices.data(), sprite.second->m_width, sprite.second->m_height, nvrhi::Format::R16_UINT, 2);
+                (uint8_t*)indices.data(), sprite.second->m_width, sprite.second->m_height, nvrhi::Format::R16_UINT);
             sprites[sprite.first->m_name] = SpriteEntry{sprite.first, sprite.second, texture};
         }
     }
@@ -71,7 +71,7 @@ const std::vector<SpriteEntry>& WadManager::getSprites() {
     s_tntEntry.m_name = "TNT1A0";
     std::vector<uint16_t> indices = {0x00};
     auto texture =
-        App::get()->getAssetManager()->getTexture((uint8_t*)indices.data(), 1, 1, nvrhi::Format::R16_UINT, 2);
+        App::get()->getAssetManager()->getTexture((uint8_t*)indices.data(), 1, 1, nvrhi::Format::R16_UINT);
     sprites["TNT1"] = {&s_tntEntry, &s_tntPatch, texture};
 
     m_cachedSprites.resize(sprites.size());
@@ -101,7 +101,7 @@ LumpTexture WadManager::getTexture(const std::string& name, bool onlyPatch) {
     }
 
     auto texture =
-        App::get()->getAssetManager()->getTexture((uint8_t*)data.data(), width, height, nvrhi::Format::R16_UINT, 2);
+        App::get()->getAssetManager()->getTexture((uint8_t*)data.data(), width, height, nvrhi::Format::R16_UINT);
     LumpTexture entry = {outname, texture, outpatch, (uint16_t)index};
     m_cachedTextures.insert({name, entry});
 
@@ -363,7 +363,7 @@ std::shared_ptr<Texture> WadManager::getPalettesTexture() {
     }
 
     m_palettesTexture = App::get()->getAssetManager()->getTexture(
-        pixels, 256, selected->getPalettes().size(), nvrhi::Format::RGBA8_UNORM, 4);
+        pixels, 256, selected->getPalettes().size(), nvrhi::Format::RGBA8_UNORM);
 
     return m_palettesTexture;
 }
@@ -387,7 +387,7 @@ std::shared_ptr<Texture> WadManager::getColormapTexture() {
     }
 
     m_colormapTexture = App::get()->getAssetManager()->getTexture(
-        pixels, 256, selected->getColormaps().size(), nvrhi::Format::R8_UINT, 1);
+        pixels, 256, selected->getColormaps().size(), nvrhi::Format::R8_UINT);
 
     return m_colormapTexture;
 }
@@ -596,6 +596,15 @@ std::vector<char> WadManager::getLumpData(const std::string& name) {
         return wad->getLumpData(*opt);
     }
     return {};
+}
+
+size_t WadManager::getLumpSize(const std::string& name) {
+    for (wad::Wad* wad : getWadList()) {
+        auto opt = wad->getLump(name);
+        if (!opt) continue;
+        return opt->m_size;
+    }
+    return 0;
 }
 
 doom::GameMode WadManager::getGameMode() {

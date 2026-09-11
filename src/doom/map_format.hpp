@@ -31,8 +31,8 @@ public:
     virtual void shootSpecialLine(Mobj *, Linedef *) = 0;
     virtual bool testActivateLine(Linedef *, Mobj *, int, LineActivation) = 0;
     virtual bool executeLineSpecial(int, int *, Linedef *, int, Mobj *) = 0;
-    virtual void postProcessLineSpecial(Linedef *) = 0;
-    virtual void postProcessSidedefSpecial(Sidedef *, const char*, const char*, const char*, Sector *, int) = 0;
+    virtual void postProcessLineSpecial(Linedef *, Map&) = 0;
+    virtual void postProcessSidedefSpecial(Sidedef *, const std::string& midtex) = 0;
     virtual void animateSurfaces(void) = 0;
     virtual void checkImpact(Mobj *) = 0;
     virtual void translateLineFlags(unsigned int *, LineActivation *) = 0;
@@ -95,8 +95,8 @@ public:
     void shootSpecialLine(Mobj *, Linedef *) override;
     bool testActivateLine(Linedef *, Mobj *, int, LineActivation) override { return false; };
     bool executeLineSpecial(int, int *, Linedef *, int, Mobj *) override { return false; };
-    void postProcessLineSpecial(Linedef *) override {};
-    void postProcessSidedefSpecial(Sidedef *, const char*, const char*, const char*, Sector *, int) override {};
+    void postProcessLineSpecial(Linedef *, Map&) override;
+    void postProcessSidedefSpecial(Sidedef *, const std::string& midtex) override;
     void animateSurfaces(void) override {};
     void checkImpact(Mobj *) override {}; // nothing in doom
     void translateLineFlags(unsigned int *, LineActivation *) override {};

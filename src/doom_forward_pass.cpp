@@ -88,7 +88,7 @@ void DoomForwardPass::resize(glm::vec2 res) {
     m_framebuffer = device->createFramebuffer(fbDesc);
 }
 
-void DoomForwardPass::draw(const DoomRenderContext& ctx) {
+void DoomForwardPass::draw(const DoomRenderContext& ctx, std::span<std::shared_ptr<DoomMesh>> meshes) {
     nvrhi::ICommandList* cmd = ctx.m_cmd;
     nvrhi::utils::ClearColorAttachment(cmd, m_framebuffer, 0, nvrhi::Color(0, 0, 0, 1));
     nvrhi::utils::ClearDepthStencilAttachment(cmd, m_framebuffer, 1.0f, 0);
@@ -104,7 +104,7 @@ void DoomForwardPass::draw(const DoomRenderContext& ctx) {
     state.viewport.addScissorRect({0, (int)fbi.width, 0, r->getViewHeight()});
     state.bindings = {m_sceneBindingSet, WadManager::get()->getTextureTable()};
 
-    for (auto& mesh : ctx.m_meshes) {
+    for (auto& mesh : meshes) {
         if (mesh->getKind() <= DoomMesh::Kind::Ceiling) {
             state.pipeline = m_pipeline;
         } else {

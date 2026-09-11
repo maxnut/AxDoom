@@ -340,15 +340,19 @@ Map::Map(Game* game, const wad::Map& map)
     }
 
     for (uint32_t i = 0; i < map.getSidedefs().size(); i++) {
+        int pSpecial = m_sidedefs[i].special;
         (m_sidedefs[i] = Sidedef(map.getSidedefs()[i], *this)).m_index = i;
+        m_sidedefs[i].special = pSpecial;
+        m_game->m_mapFormat->postProcessSidedefSpecial(&m_sidedefs[i], map.getSidedefs()[i].m_middleTextureName);
     }
 
     for (auto& line : m_linedefs) {
         line.frontsector = m_sidedefs[line.sidenum[0]].sector;
         line.backsector = line.sidenum[1] != NO_INDEX ? m_sidedefs[line.sidenum[1]].sector : 0;
+        m_game->m_mapFormat->postProcessLineSpecial(&line, *this);
     }
 
-    if (!map.getBlockmap().m_blocklist.empty()) {
+    if (!map.getBlockmap().m_blocklist.empty() && map.getBlockmap().m_rows != -1 && map.getBlockmap().m_columns != -1) {
         m_blockmap = Blockmap(map.getBlockmap());
     } else {
         m_blockmap = createBlockMap(*this, map.getOriginalVerticesSize());

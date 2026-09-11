@@ -35,7 +35,7 @@ template <> struct hash<DoomVertex> {
 
 class DoomMesh : public MeshTemplate<DoomVertex> {
 public:
-    enum class Kind : uint32_t { Wall = 0, Floor, Ceiling, SkyWall, SkyFloor, SkyCeiling };
+    enum class Kind : uint32_t { Wall = 0, Floor, Ceiling, SkyWall, SkyFloor, SkyCeiling, TranWall };
 
     DoomMesh(Kind kind) : m_kind(kind) {}
 

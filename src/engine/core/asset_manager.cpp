@@ -1,4 +1,5 @@
 #include "engine/core/asset_manager.hpp"
+#include "nvrhi/nvrhi.h"
 #include <iterator>
 #define STB_IMAGE_IMPLEMENTATION
 #include "stb/stb_image.h"
@@ -62,23 +63,20 @@ std::shared_ptr<Shader> AssetManager::getShader(const std::filesystem::path& fil
     return shader;
 }
 
-std::shared_ptr<Texture> AssetManager::getTexture(uint8_t* data,
-                                                  uint32_t textureWidth,
-                                                  uint32_t textureHeight,
-                                                  nvrhi::Format format,
-                                                  size_t components,
-                                                  const std::string& debugName) {
+std::shared_ptr<Texture> AssetManager::getTexture(
+    uint8_t* data, uint32_t textureWidth, uint32_t textureHeight, nvrhi::Format format, size_t arraySize, const std::string& debugName) {
     auto textureDesc = nvrhi::TextureDesc()
                            .setDimension(nvrhi::TextureDimension::Texture2D)
                            .setWidth(textureWidth)
                            .setHeight(textureHeight)
+                           .setArraySize(arraySize)
                            .setFormat(format)
                            .enableAutomaticStateTracking(nvrhi::ResourceStates::ShaderResource)
                            .setDebugName(debugName);
 
     nvrhi::TextureHandle handle = m_deviceManager->getDevice()->createTexture(textureDesc);
 
-    size_t textureRowPitch = textureWidth * components;
+    size_t textureRowPitch = textureHeight == 1 ? 0 : textureWidth * nvrhi::getFormatInfo(format).bytesPerBlock;
     auto cmd = m_deviceManager->getCommandList();
     cmd->writeTexture(handle, 0, 0, data, textureRowPitch);
     std::shared_ptr<Texture> texture = std::shared_ptr<Texture>(new Texture(handle, textureWidth, textureHeight));
@@ -92,8 +90,7 @@ std::shared_ptr<Texture> AssetManager::getTexture(const std::filesystem::path& f
     std::shared_ptr<Texture> texture = nullptr;
 
     if (pixels) {
-        texture =
-            getTexture(pixels, textureWidth, textureHeight, nvrhi::Format::RGBA8_UNORM, 4, file.filename().string());
+        texture = getTexture(pixels, textureWidth, textureHeight, nvrhi::Format::RGBA8_UNORM, 1, file.filename().string());
     } else {
         const char* errorMessage = stbi_failure_reason();
         throw std::runtime_error(std::string(errorMessage) + " (" + file.string() + ")");
@@ -102,7 +99,6 @@ std::shared_ptr<Texture> AssetManager::getTexture(const std::filesystem::path& f
     stbi_image_free(pixels);
     return texture;
 }
-
 
 nvrhi::ShaderType AssetManager::toNvrhiShaderType(ShaderType type) {
     switch (type) {

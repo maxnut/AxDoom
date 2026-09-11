@@ -1,6 +1,7 @@
 #pragma once
 
 #include "doom_forward_pass.hpp"
+#include "doom_transparency_pass.hpp"
 
 class Scene;
 class MeshRenderer;
@@ -19,7 +20,9 @@ private:
 
 public:
     std::unique_ptr<DoomForwardPass> m_pass = nullptr;
+    std::unique_ptr<DoomTransparencyPass> m_tranPass = nullptr;
     DoomRenderContext m_renderContext;
+    std::vector<std::shared_ptr<DoomMesh>> m_meshes;
 
 private:
     nvrhi::GraphicsPipelineHandle m_gPipeline = nullptr;
@@ -28,4 +31,6 @@ private:
     std::shared_ptr<Shader> m_ps = nullptr;
     doom::Game* m_game = nullptr;
     Buffer m_sceneConstants;
+    size_t m_firstTranIndex = 0;
+    size_t m_totalTran = 0;
 };

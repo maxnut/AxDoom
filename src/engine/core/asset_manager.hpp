@@ -16,8 +16,8 @@ public:
     std::shared_ptr<Shader> getShaderFromCode(const std::string& code, const std::string& entrypoint, ShaderType type, ShaderLanguage language);
     std::shared_ptr<Shader> getShader(const std::filesystem::path& file, const std::string& entrypoint, ShaderType type, ShaderLanguage language);
 
-    std::shared_ptr<Texture> getTexture(uint8_t* data, uint32_t width, uint32_t height, nvrhi::Format format = nvrhi::Format::RGBA8_UNORM, size_t pixelSize = 4, const std::string& debugName = "");
-    std::shared_ptr<Texture> getTexture(std::span<uint8_t> data, uint32_t width, uint32_t height, nvrhi::Format format = nvrhi::Format::RGBA8_UNORM, size_t pixelSize = 4, const std::string& debugName = "") { return getTexture(data.data(), width, height, format, pixelSize, debugName); }
+    std::shared_ptr<Texture> getTexture(uint8_t* data, uint32_t width, uint32_t height, nvrhi::Format format = nvrhi::Format::RGBA8_UNORM, size_t arraySize = 1, const std::string& debugName = "");
+    std::shared_ptr<Texture> getTexture(std::span<uint8_t> data, uint32_t width, uint32_t height, nvrhi::Format format = nvrhi::Format::RGBA8_UNORM, size_t arraySize = 1, const std::string& debugName = "") { return getTexture(data.data(), width, height, format, arraySize, debugName); }
     std::shared_ptr<Texture> getTexture(const std::filesystem::path& file);
 
 private:

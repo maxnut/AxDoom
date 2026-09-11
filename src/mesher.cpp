@@ -119,12 +119,12 @@ WallResult Mesher::wallFromHeight(float floorHeight,
                                   glm::vec2 texRes,
                                   glm::vec2 texOff,
                                   bool unpegged,
-                                  bool sky,
+                                  DoomMesh::Kind kind,
                                   WallType type,
                                   uint32_t sectorIdx,
                                   uint32_t sidedefIndex,
                                   const doom::Sector* lowerUnpeggedSector) {
-    std::shared_ptr<DoomMesh> mesh = std::make_shared<DoomMesh>(sky ? DoomMesh::Kind::SkyWall : DoomMesh::Kind::Wall);
+    std::shared_ptr<DoomMesh> mesh = std::make_shared<DoomMesh>(kind);
 
     if (type == WallType::MIDDLE_FLOATING) {
         if (!unpegged)
@@ -251,7 +251,7 @@ std::vector<WallResult> Mesher::wallsFromLinedef(const doom::Linedef& linedef, s
                                              {tex->getWidth(), tex->getHeight()},
                                              texOffset,
                                              lowerUnpegged,
-                                             false,
+                                             DoomMesh::Kind::Wall,
                                              WallType::MIDDLE,
                                              frontSector->m_sectorIndex,
                                              frontSide->m_index);
@@ -311,7 +311,7 @@ std::vector<WallResult> Mesher::wallsFromLinedef(const doom::Linedef& linedef, s
             {texture->getWidth(), texture->getHeight()},
             texOffset,
             upperUnpegged,
-            sky,
+            sky ? DoomMesh::Kind::SkyWall : DoomMesh::Kind::Wall,
             WallType::UPPER,
             frontSector->m_sectorIndex,
             frontSide->m_index);
@@ -344,7 +344,7 @@ std::vector<WallResult> Mesher::wallsFromLinedef(const doom::Linedef& linedef, s
             {texture->getWidth(), texture->getHeight()},
             texOffset,
             upperUnpegged,
-            sky,
+            sky ? DoomMesh::Kind::SkyWall : DoomMesh::Kind::Wall,
             WallType::UPPER,
             backSector->m_sectorIndex,
             backSide->m_index);
@@ -377,7 +377,7 @@ std::vector<WallResult> Mesher::wallsFromLinedef(const doom::Linedef& linedef, s
                            {texture->getWidth(), texture->getHeight()},
                            texOffset,
                            lowerUnpegged,
-                           sky,
+                           sky ? DoomMesh::Kind::SkyWall : DoomMesh::Kind::Wall,
                            WallType::LOWER,
                            frontSector->m_sectorIndex,
                            frontSide->m_index,
@@ -411,7 +411,7 @@ std::vector<WallResult> Mesher::wallsFromLinedef(const doom::Linedef& linedef, s
                            {texture->getWidth(), texture->getHeight()},
                            texOffset,
                            lowerUnpegged,
-                           sky,
+                           sky ? DoomMesh::Kind::SkyWall : DoomMesh::Kind::Wall,
                            WallType::LOWER,
                            backSector->m_sectorIndex,
                            backSide->m_index,
@@ -444,7 +444,7 @@ std::vector<WallResult> Mesher::wallsFromLinedef(const doom::Linedef& linedef, s
                                          {tex->getWidth(), tex->getHeight()},
                                          texOffset,
                                          lowerUnpegged,
-                                         false,
+                                         linedef.alpha < 1.f ? DoomMesh::Kind::TranWall : DoomMesh::Kind::Wall,
                                          WallType::MIDDLE_FLOATING,
                                          frontSector->m_sectorIndex,
                                          frontSide->m_index);
@@ -472,7 +472,7 @@ std::vector<WallResult> Mesher::wallsFromLinedef(const doom::Linedef& linedef, s
                                          {tex->getWidth(), tex->getHeight()},
                                          texOffset,
                                          lowerUnpegged,
-                                         false,
+                                         linedef.alpha < 1.f ? DoomMesh::Kind::TranWall : DoomMesh::Kind::Wall,
                                          WallType::MIDDLE_FLOATING,
                                          backSector->m_sectorIndex,
                                          backSide->m_index);
@@ -525,7 +525,9 @@ std::pair<GroundResult, GroundResult> Mesher::makeGroundResult(std::shared_ptr<D
 }
 
 struct WallKey {
-    bool operator==(const WallKey& other) const { return m_kind == other.m_kind; }
+    bool operator==(const WallKey& other) const {
+        return m_kind == other.m_kind;
+    }
 
     DoomMesh::Kind m_kind = DoomMesh::Kind::Wall;
 };
