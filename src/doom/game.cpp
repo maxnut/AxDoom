@@ -480,7 +480,7 @@ DoomGame::DoomGame()
 
     loadMapInfo();
     initSkills(g_doomSkillInfos);
-    m_skillInfo = &m_skillInfos[3];
+    setGameSkill(3);
 }
 
 Game::Game()
@@ -2836,6 +2836,7 @@ void Game::addOriginalEpisodes() {
 
 void Game::setGameSkill(int skill) {
     m_skillInfo = &m_skillInfos[skill];
+    m_skillInfoIdx = skill;
     if (m_respawnParam && !m_skillInfo->respawn_time) m_skillInfo->respawn_time = 12;
 
     if (m_fastParam) m_skillInfo->flags |= SI_FAST_MONSTERS;

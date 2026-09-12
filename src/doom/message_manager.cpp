@@ -19,7 +19,7 @@ void MessageManager::queueMessage(std::string_view text, Message::Priority prior
         }
     }
 
-    m_messages.emplace_back(text, priority, MESSAGE_LIFETIME);
+    m_messages.emplace_back(std::string(text), priority, MESSAGE_LIFETIME);
 }
 
 const Message* MessageManager::getCurrentMessage() {

@@ -1,4 +1,5 @@
 #include "strings.hpp"
+#include "doom/type.hpp"
 
 namespace doom {
 
@@ -338,5 +339,15 @@ const char* bgflat30 = "RROCK17"; // DOOM2 after MAP30
 const char* bgflat15 = "RROCK13"; // DOOM2 going MAP15 to MAP31
 const char* bgflat31 = "RROCK19"; // DOOM2 going MAP31 to MAP32
 const char* bgcastcall = "BOSSBACK"; // Panel behind cast call
+
+const char * comp_lev_str[MAX_COMPATIBILITY_LEVEL] =
+{ "Doom v1.2", "Doom v1.666", "Doom/Doom2 v1.9", "Ultimate Doom/Doom95", "Final Doom",
+  "early DosDoom", "TASDoom", "\"boom compatibility\"", "boom v2.01", "boom v2.02", "lxdoom v1.3.2+",
+  "MBF", "PrBoom 2.03beta", "PrBoom v2.1.0-2.1.1", "PrBoom v2.1.2-v2.2.6",
+  "PrBoom v2.3.x", "PrBoom 2.4.0", "Current PrBoom", "", "", "", "MBF21" };
+
+const char * hexen_skill_fighter[5] = { "SQUIRE", "KNIGHT", "WARRIOR", "BERSERKER", "TITAN" };
+const char * hexen_skill_cleric[5] = { "ALTAR BOY", "ACOLYTE", "PRIEST", "CARDINAL", "POPE" };
+const char * hexen_skill_mage[5] = { "APPRENTICE", "ENCHANTER", "SORCERER", "WARLOCK", "ARCHIMAGE" };
 
 }

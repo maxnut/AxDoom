@@ -5,6 +5,7 @@
 #include "wm_types.hpp"
 
 namespace doom {
+class PlayerInfo;
 class Player;
 class Game;
 };
@@ -118,8 +119,8 @@ constexpr int ST_ARMORX = (ST_X + 221);
 constexpr int ST_ARMORY = (ST_Y + 3);
 //constexpr int ST_ARMORX =               221;
 //constexpr int ST_ARMORY =               171;
-
 // Key icon positions.
+
 constexpr int ST_KEY0WIDTH = 8;
 constexpr int ST_KEY0HEIGHT = 5;
 // proff 08/18/98: Changed for high-res
@@ -314,6 +315,8 @@ private:
     int calcPainOffset();
     int healthColor(int health);
 
+    doom::Player* getPlayer();
+
 private:
     std::array<LumpTexture, 10> m_tallnum;
     LumpTexture m_tallPercent;
@@ -385,7 +388,7 @@ private:
     int m_randomNumber;
 
     bool m_firstTime = false;
-    doom::Player* m_player = nullptr;
+    doom::PlayerInfo* m_playerInfo = nullptr;
     unsigned int m_clock = 0;
 
     // whether left-side main status bar is active

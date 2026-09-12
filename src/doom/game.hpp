@@ -152,6 +152,7 @@ public:
     int trueLogicTic() const { return m_gameTic - m_trueBaseTic; }
     int getTerrainType(const std::string& flat) const;
     int getPlayerID(Player* player);
+    int getSkillIdx() const { return m_skillInfoIdx; }
 
     // math
     Angle pointToAngleSlope(Fixed x1, Fixed y1, Fixed x, Fixed y, SlopeDivFn fn);
@@ -383,6 +384,7 @@ public:
 
 private:
     std::unordered_map<std::string, int> m_terrainTypes;
+    int m_skillInfoIdx = -1;
 };
 
 class DoomGame : public Game {

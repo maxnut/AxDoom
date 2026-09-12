@@ -10,7 +10,7 @@ class Game;
 struct Message {
     enum Priority { alert, normal };
 
-    std::string_view m_msg;
+    std::string m_msg;
     Priority m_priority = normal;
     int m_tics = 0;
 };
