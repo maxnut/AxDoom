@@ -31,6 +31,7 @@ GameSession::GameSession(const Args& args) {
     m_doomCamera.setFOV(90.f);
 
     m_statusBar.emplace(m_guiRenderer, m_game.get());
+    m_automap.emplace(m_game.get());
     handleArgs(args);
 }
 
@@ -169,7 +170,11 @@ void GameSession::reloadMapInternal() {
     m_bgTexture = WadManager::get()->getTexture(m_game->m_mapInfoManager.getBorderTexture());
     m_statusBar->start();
 
+    m_automap.emplace(m_game.get());
+
     m_game->m_input.update();
+
+    m_doomAccumulator = DOOM_DT;
 }
 
 void GameSession::update() {
@@ -181,17 +186,22 @@ void GameSession::update() {
         m_resizeRequested = false;
     }
 
-    double dt = std::min(App::get()->getDeltaTime(), 0.25);
+    double dt = App::get()->getDeltaTime();
     m_doomAccumulator += dt;
 
     while (m_doomAccumulator >= DOOM_DT) {
         switch (m_game->m_gameState) {
         case GS_LEVEL:
+            m_game->tick(m_pauseReasons != 0);
             m_statusBar->update();
             updateAnimations();
-            // fallthrough
+            break;
+        case GS_INTERMISSION:
+        case GS_FINALE:
+            m_game->tick(m_pauseReasons != 0);
+            break;
         default:
-            m_game->tick(m_pauseReasons != 0 || m_game->m_gameState != GS_LEVEL);
+            m_game->tick(true);
             break;
         }
 
@@ -220,12 +230,13 @@ void GameSession::update() {
     auto& tr = m_doomCamera.getTransform();
     tr.setPosition({m_game->m_viewX.toFloat(), m_game->m_viewZ.toFloat(), m_game->m_viewY.toFloat()});
 
-    float yAng = (90.f - (float)(m_game->m_viewAngle.m_value >> ANGLETOFINESHIFT) * 360.f / FINEANGLES);
-    float xAng = ((float)(m_game->m_viewPitch.m_value >> ANGLETOFINESHIFT) * 360.f / FINEANGLES);
+    float yAng = 90.f - m_game->m_viewAngle.toFixed().toFloat();
+    float xAng = m_game->m_viewPitch.toFixed().toFloat();
 
     tr.setEulerAngles({xAng, yAng, 0});
 
     m_doomCamera.update();
+    if (m_game->m_gameState == GS_LEVEL) m_automap->update(m_automapOpen);
 
     if (utils::isKeybindPressed(Keybind::VertMouseMovement)) {
         m_game->m_verticalMouseMovement = !m_game->m_verticalMouseMovement;
@@ -250,6 +261,8 @@ void GameSession::update() {
         if (wad::Map* map = m_game->m_mapInfoManager.prevMap()) {
             m_game->loadMap(*map, false);
         }
+    } else if (utils::isKeybindPressed(Keybind::Automap)) {
+        m_automapOpen = !m_automapOpen;
     }
 }
 
@@ -261,7 +274,12 @@ void GameSession::draw() {
         if (m_bgTexture.m_texture) m_guiRenderer.fillTexture(0, 0, m_bgTexture, fbi.width, fbi.height, VPT_STRETCH);
         m_statusBar->draw();
         m_guiRenderer.draw();
-        if (m_sceneRenderer) m_sceneRenderer->draw(m_doomCamera.getCamera(), m_pauseReasons != 0);
+
+        if (!m_automapOpen && m_sceneRenderer)
+            m_sceneRenderer->draw(m_doomCamera.getCamera(), m_pauseReasons != 0);
+        else if (m_automap && m_automapOpen)
+            m_automap->draw();
+
         drawMessage();
         m_guiRenderer.draw();
         break;

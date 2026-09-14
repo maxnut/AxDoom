@@ -33,6 +33,15 @@ enum class Keybind {
     ReloadMap,
     BlockUp,
     BlockDown,
+    Automap,
+    AutomapForward,
+    AutomapBackward,
+    AutomapLeft,
+    AutomapRight,
+    AutomapFollow,
+    AutomapRotate,
+    AutomapZoomIn,
+    AutomapZoomOut,
     Count
 };
 

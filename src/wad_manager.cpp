@@ -70,8 +70,7 @@ const std::vector<SpriteEntry>& WadManager::getSprites() {
     static wad::Patch s_tntPatch;
     s_tntEntry.m_name = "TNT1A0";
     std::vector<uint16_t> indices = {0x00};
-    auto texture =
-        App::get()->getAssetManager()->getTexture((uint8_t*)indices.data(), 1, 1, nvrhi::Format::R16_UINT);
+    auto texture = App::get()->getAssetManager()->getTexture((uint8_t*)indices.data(), 1, 1, nvrhi::Format::R16_UINT);
     sprites["TNT1"] = {&s_tntEntry, &s_tntPatch, texture};
 
     m_cachedSprites.resize(sprites.size());
@@ -386,8 +385,8 @@ std::shared_ptr<Texture> WadManager::getColormapTexture() {
         pixels.insert(pixels.end(), map.m_indices.begin(), map.m_indices.end());
     }
 
-    m_colormapTexture = App::get()->getAssetManager()->getTexture(
-        pixels, 256, selected->getColormaps().size(), nvrhi::Format::R8_UINT);
+    m_colormapTexture =
+        App::get()->getAssetManager()->getTexture(pixels, 256, selected->getColormaps().size(), nvrhi::Format::R8_UINT);
 
     return m_colormapTexture;
 }
@@ -417,7 +416,8 @@ nvrhi::DescriptorTableHandle WadManager::getTextureTable() {
     if (m_textureTable) return m_textureTable;
     auto device = App::get()->getDeviceManager()->getDevice();
 
-    size_t maxCapacity = m_iwad->getTexture1().m_textures.size() + m_iwad->getTexture2().m_textures.size() + m_iwad->getPatches().size();
+    size_t maxCapacity =
+        m_iwad->getTexture1().m_textures.size() + m_iwad->getTexture2().m_textures.size() + m_iwad->getPatches().size();
     maxCapacity += m_iwad->getFlats().size();
     for (auto& pwad : m_pwads) {
         maxCapacity += pwad.getTexture1().m_textures.size() + pwad.getTexture2().m_textures.size();
@@ -570,21 +570,66 @@ std::optional<SoundEntry> WadManager::getSound(const std::string& name) {
 }
 
 SoundEntry::SoundEntry(const wad::Sound& sound) {
+    constexpr size_t DMXHDRSIZE = 8;
+    constexpr size_t DMXPADSIZE = 16;
+    constexpr uint32_t OUTPUT_SAMPLE_RATE = AUDIO_DEVICE_SAMPLE_RATE;
+
+    const uint8_t* src = reinterpret_cast<const uint8_t*>(sound.m_samples.data()) + DMXHDRSIZE + DMXPADSIZE;
+    const size_t srcSampleCount = sound.m_sampleCount - DMXPADSIZE * 2;
+    const uint32_t srcRate = sound.m_sampleRate;
+
+    if (srcRate == OUTPUT_SAMPLE_RATE) {
+        std::vector<int16_t> samples(srcSampleCount);
+
+        for (size_t i = 0; i < srcSampleCount; ++i) {
+            samples[i] = (int16_t(src[i]) - 128) << 8;
+        }
+
+        Wave wave;
+        wave.frameCount = samples.size();
+        wave.sampleRate = OUTPUT_SAMPLE_RATE;
+        wave.sampleSize = 16;
+        wave.channels = 1;
+        wave.data = samples.data();
+
+        m_sound = LoadSoundFromWave(wave);
+        return;
+    }
+
+    // emulate dsda-doom's runtime sound interpolation at load time
+    // because i could not figure out at all how to do it using miniaudio resamplers :)
+    // and don't want to swap audio library just to use a different resampler that might not even be close
+    // this improves doom sfx audio quality by a bit at the cost of some extra memory
+
+    const size_t outputSampleCount = (srcSampleCount * OUTPUT_SAMPLE_RATE + srcRate - 1) / srcRate;
+
+    std::vector<int16_t> samples(outputSampleCount);
+    const uint32_t step = (uint32_t(srcRate) << 16) / OUTPUT_SAMPLE_RATE;
+
+    uint32_t position = 0;
+
+    for (size_t i = 0; i < outputSampleCount; ++i) {
+        const size_t srcIndex = position >> 16;
+        const uint32_t fraction = position & 0xffff;
+
+        const size_t nextIndex = std::min(srcIndex + 1, srcSampleCount - 1);
+
+        const uint32_t s0 = src[srcIndex];
+        const uint32_t s1 = src[nextIndex];
+
+        const int32_t interpolated = int32_t(s0) * (65536 - fraction) + int32_t(s1) * fraction - 0x800000;
+
+        samples[i] = int16_t(interpolated >> 8);
+
+        position += step;
+    }
+
     Wave wave;
-    wave.frameCount = sound.m_sampleCount;
-    wave.sampleRate = sound.m_sampleRate;
+    wave.frameCount = samples.size();
+    wave.sampleRate = OUTPUT_SAMPLE_RATE;
     wave.sampleSize = 16;
     wave.channels = 1;
-
-    size_t pad = 16;
-    size_t total = sound.m_sampleCount + pad * 2;
-
-    std::vector<int16_t> pcm16;
-    pcm16.resize(total);
-    std::transform(sound.m_samples.begin(), sound.m_samples.end(), pcm16.begin(), [](uint8_t sample) {
-        return (int16_t(sample) - 128) << 8;
-    });
-    wave.data = pcm16.data();
+    wave.data = samples.data();
 
     m_sound = LoadSoundFromWave(wave);
 }

@@ -423,7 +423,7 @@ SoundMenu::SoundMenu(GUIRenderer* renderer, MenuLayer* menuLayer)
         m_menuItems.push_back(std::move(s));
     }
 
-    x = 200;
+    x = 160;
     y = 80;
 }
 

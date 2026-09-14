@@ -20,6 +20,13 @@ enum CheatWhen {
     not_classic_demo = 4, // allowed in dsda demo format
 };
 
+enum class IDDTState {
+    Disabled,
+    Linedefs,
+    All,
+    Count
+};
+
 struct CheatSequence {
     std::string cheat;
     const char* deh_cheat;
@@ -40,6 +47,7 @@ public:
     CheatsManager(Game* game);
 
     void responder(Key key, bool down);
+    IDDTState getIDDTState() const { return m_iddtState; }
 
 private:
     bool findCheats(int key);
@@ -103,6 +111,7 @@ public:
     std::vector<CheatSequence> m_cheats;
 
 private:
+    IDDTState m_iddtState = IDDTState::Disabled;
     Game* m_game = nullptr;
 };
 

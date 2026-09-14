@@ -11,7 +11,6 @@
 #include "doom/type.hpp"
 #include "events.hpp"
 #include "options.hpp"
-#include "raudio/raudio.h"
 #include "wad_manager.hpp"
 #include <format>
 #include <sstream>
@@ -1950,10 +1949,6 @@ Subsector* Game::pointInSubsector(Fixed x, Fixed y) {
     while (!(nodenum & NF_SUBSECTOR)) {
         nodenum = m_map.m_nodes[nodenum].children[m_mapFormat->pointOnSide(x, y, m_map.m_nodes.at(nodenum))];
         i++;
-        if (i > 10000) {
-            std::cout << nodenum << " ";
-            if (i > 10020) abort();
-        }
     }
     return &m_map.m_subsectors[nodenum & ~NF_SUBSECTOR];
 }

@@ -39,3 +39,6 @@
 #include <ankerl/unordered_dense.h>
 #include <GLFW/glfw3.h>
 #include <spdlog/spdlog.h>
+#undef PlaySound
+#define AUDIO_DEVICE_SAMPLE_RATE           48000
+#include "raudio/raudio.h"

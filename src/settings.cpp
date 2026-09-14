@@ -1,5 +1,6 @@
 #include "settings.hpp"
 #include "json.hpp"
+#include "json_fwd.hpp"
 
 #include <variant>
 
@@ -31,6 +32,15 @@ static std::array<std::vector<std::variant<Key, MouseButton>>, (size_t)Keybind::
     {Key::Home},
     {Key::Equal},
     {Key::Minus},
+    {Key::Tab},
+    {Key::I},
+    {Key::K},
+    {Key::J},
+    {Key::L},
+    {Key::F},
+    {Key::R},
+    {Key::P},
+    {Key::O},
 };
 
 static nlohmann::json s_settings;
@@ -63,6 +73,15 @@ static std::array<std::string, (size_t)Keybind::Count> s_keybindNames = {
     "Reload Map",
     "Increase Display Blocks",
     "Decrease Display Blocks",
+    "Toggle Automap",
+    "Automap Forward",
+    "Automap Backward",
+    "Automap Left",
+    "Automap Right",
+    "Automap Follow",
+    "Automap Rotate",
+    "Automap Zoom In",
+    "Automap Zoom Out",
 };
 
 nlohmann::json& settings::getStorage() {
@@ -73,36 +92,44 @@ void settings::loadSettings(const std::filesystem::path& path) {
     std::ifstream file(path);
     if (!file.is_open()) return;
 
-    nlohmann::json input;
-    file >> input;
+    file.seekg(0, std::ios::end);
+    if (file.tellg() == 0) return;
+    file.seekg(0, std::ios::beg);
 
-    if (input.contains("settings")) {
-        s_settings = input["settings"];
-    }
+    try {
+        nlohmann::json input;
+        file >> input;
 
-    if (input.contains("keybinds") && input["keybinds"].is_object()) {
-        const auto& keys = input["keybinds"];
+        if (input.contains("settings")) {
+            s_settings = input["settings"];
+        }
 
-        for (size_t i = 0; i < s_keybinds.size(); i++) {
-            auto it = keys.find(s_keybindNames[i]);
-            if (it == keys.end() || !it->is_object()) continue;
+        if (input.contains("keybinds") && input["keybinds"].is_object()) {
+            const auto& keys = input["keybinds"];
 
-            const auto& bsj = *it;
-            s_keybinds[i].clear();
+            for (size_t i = 0; i < s_keybinds.size(); i++) {
+                auto it = keys.find(s_keybindNames[i]);
+                if (it == keys.end() || !it->is_object()) continue;
 
-            for (auto bj : bsj) {
-                if (!bj.contains("kind") || !bj.contains("value")) continue;
+                const auto& bsj = *it;
+                s_keybinds[i].clear();
 
-                int kind = bj["kind"].get<int>();
-                int value = bj["value"].get<int>();
+                for (auto bj : bsj) {
+                    if (!bj.contains("kind") || !bj.contains("value")) continue;
 
-                if (kind == 1) {
-                    s_keybinds[i].push_back(static_cast<Key>(value));
-                } else if (kind == 2) {
-                    s_keybinds[i].push_back(static_cast<MouseButton>(value));
+                    int kind = bj["kind"].get<int>();
+                    int value = bj["value"].get<int>();
+
+                    if (kind == 1) {
+                        s_keybinds[i].push_back(static_cast<Key>(value));
+                    } else if (kind == 2) {
+                        s_keybinds[i].push_back(static_cast<MouseButton>(value));
+                    }
                 }
             }
         }
+    } catch (nlohmann::json::exception e) {
+        spdlog::error("Failed to load settings: {}", e.what());
     }
 }
 

@@ -19,6 +19,8 @@ void MeshBase::build(void* vertexData, size_t vertexByteSize, void* indexData, s
     commandList->writeBuffer(m_vertexBuffer, vertexData, vertexByteSize);
     // commandList->setPermanentBufferState(m_vertexBuffer, nvrhi::ResourceStates::VertexBuffer);
 
+    if(!indexData || indexByteSize <= 0) return;
+
     nvrhi::BufferDesc indexBufferDesc;
     indexBufferDesc.byteSize = indexByteSize;
     indexBufferDesc.isIndexBuffer = true;

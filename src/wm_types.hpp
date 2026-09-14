@@ -4,8 +4,6 @@
 #include "doom/type.hpp"
 #include "engine/render/texture.hpp"
 #include "wad/wad.hpp"
-#undef PlaySound
-#include "raudio/raudio.h"
 
 struct SpriteEntry {
     wad::LumpEntry* m_lump = nullptr;

@@ -464,10 +464,8 @@ void Sound::read(Reader& reader) {
     m_format = reader.readUShort();
     m_sampleRate = reader.readUShort();
     m_sampleCount = reader.readUInt();
-    // reader.seek((size_t)reader.position() + 16);
     m_samples.resize(m_sampleCount);
     reader.readBytes(reinterpret_cast<char*>(m_samples.data()), m_sampleCount);
-    // reader.seek((size_t)reader.position() + 16);
 }
 
 bool Sound::checkValid(LumpEntry& lump, Reader& reader) {

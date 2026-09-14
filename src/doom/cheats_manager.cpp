@@ -493,7 +493,21 @@ void CheatsManager::massacre(Game* game, std::vector<int> args) {
     game->m_messageManager.addMessage(std::format("{} Monster{} Killed", killcount, killcount == 1 ? "" : "s"));
 }
 
-void CheatsManager::ddt(Game* game, std::vector<int> args) {}
+void CheatsManager::ddt(Game* game, std::vector<int> args) {
+    switch (game->m_cheatsManager.m_iddtState) {
+    case IDDTState::Disabled:
+        game->m_cheatsManager.m_iddtState = IDDTState::Linedefs;
+        break;
+    case IDDTState::Linedefs:
+        game->m_cheatsManager.m_iddtState = IDDTState::All;
+        break;
+    case IDDTState::All:
+        game->m_cheatsManager.m_iddtState = IDDTState::Disabled;
+        break;
+    default:
+        break;
+    }
+}
 
 void CheatsManager::revealSecret(Game* game, std::vector<int> args) {}
 

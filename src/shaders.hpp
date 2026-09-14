@@ -45,6 +45,7 @@ struct alignas(16) InstanceData {
 
 
 namespace Shaders {
+    const std::string& getCodeHeader();
     std::shared_ptr<Shader> getBaseVertexShader();
     std::shared_ptr<Shader> getBasePixelShader();
     std::shared_ptr<Shader> getInstanceVertexShader();

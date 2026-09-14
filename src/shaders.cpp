@@ -1,7 +1,8 @@
 #include "shaders.hpp"
 #include "app.hpp"
 
-static std::string s_baseShaderCode = R"(
+const std::string& Shaders::getCodeHeader() {
+    static std::string s_codeHeader = R"(
 #ifndef BINDING_HELPERS_HLSLI
 #define BINDING_HELPERS_HLSLI
 
@@ -61,7 +62,11 @@ static std::string s_baseShaderCode = R"(
 #define DECLARE_PUSH_CONSTANTS(ty,name,reg,space) VK_PUSH_CONSTANT DECLARE_CBUFFER(ty,name,reg,space)
 
 #endif // BINDING_HELPERS_HLSLI
+)";
+    return s_codeHeader;
+}
 
+static std::string s_baseShaderCode = Shaders::getCodeHeader() + R"(
 #pragma pack_matrix(column_major)
 #define DOOMLIGHTFACTOR 200.0
 
@@ -312,67 +317,7 @@ void PSMain(
 }
 )";
 
-static std::string s_skyShaderCode = R"(
-#ifndef BINDING_HELPERS_HLSLI
-#define BINDING_HELPERS_HLSLI
-
-#if defined(SPIRV) || defined(TARGET_VULKAN) // Support old-style and new-style platform macros
-
-#define VK_PUSH_CONSTANT [[vk::push_constant]]
-#define VK_BINDING(reg,dset) [[vk::binding(reg,dset)]]
-#define VK_DESCRIPTOR_SET(dset) ,space##dset
-#define VK_IMAGE_FORMAT(format) [[vk::image_format(format)]]
-
-// To use dual-source blending on Vulkan, a pixel shader must specify the same Location but different Index
-// decorations for two outputs. In HLSL, that can only be achieved with explicit attributes.
-// Use on the declarations of pixel shader outputs.
-#define VK_LOCATION(loc) [[vk::location(loc)]]
-#define VK_LOCATION_INDEX(loc,idx) [[vk::location(loc)]] [[vk::index(idx)]]
-
-// Allows RWTexture2D<float4> to map to any compatible type
-// see https://registry.khronos.org/vulkan/specs/latest/html/vkspec.html#formats-without-shader-storage-format
-// shaderStorageImageWriteWithoutFormat and shaderStorageImageReadWithoutFormat 
-#define VK_IMAGE_FORMAT_UNKNOWN [[vk::image_format("unknown")]]
-
-#else
-
-#define VK_PUSH_CONSTANT
-#define VK_BINDING(reg,dset) 
-#define VK_DESCRIPTOR_SET(dset)
-#define VK_IMAGE_FORMAT(format)
-#define VK_LOCATION(loc)
-#define VK_LOCATION_INDEX(loc,idx)
-#define VK_IMAGE_FORMAT_UNKNOWN
-
-#endif
-
-// Helper macro to expand the register and space macros before concatenating tokens.
-// Declares a register space explicitly on DX12 and Vulkan, skips it on DX11.
-#ifdef TARGET_D3D11
-#define REGISTER_HELPER(TY,REG,SPACE) register(TY##REG)
-#else
-#define REGISTER_HELPER(TY,REG,SPACE) register(TY##REG, space##SPACE)
-#endif
-
-// Macros to declare bindings for various resource types in a cross-platform way
-// using register and space indices coming from other preprocessor macros.
-#define REGISTER_CBUFFER(reg,space) REGISTER_HELPER(b,reg,space)
-#define REGISTER_SAMPLER(reg,space) REGISTER_HELPER(s,reg,space)
-#define REGISTER_SRV(reg,space)     REGISTER_HELPER(t,reg,space)
-#define REGISTER_UAV(reg,space)     REGISTER_HELPER(u,reg,space)
-
-// Macro to declare a constant buffer in a cross-platform way, compatible with the VK_PUSH_CONSTANT attribute.
-#ifdef TARGET_D3D11
-#define DECLARE_CBUFFER(ty,name,reg,space) cbuffer c_##name : REGISTER_CBUFFER(reg,space) { ty name; }
-#else
-#define DECLARE_CBUFFER(ty,name,reg,space) ConstantBuffer<ty> name : REGISTER_CBUFFER(reg,space)
-#endif
-
-// Macro to declare a push constant block on Vulkan and a regular cbuffer on other platforms.
-#define DECLARE_PUSH_CONSTANTS(ty,name,reg,space) VK_PUSH_CONSTANT DECLARE_CBUFFER(ty,name,reg,space)
-
-#endif // BINDING_HELPERS_HLSLI
-
+static std::string s_skyShaderCode = Shaders::getCodeHeader() + R"(
 #pragma pack_matrix(column_major)
 
 #define DOOM_SKY_WIDTH 256.0
@@ -538,67 +483,7 @@ void PSMain(
 }
 )";
 
-static std::string s_pspriteShaderCode = R"(
-#ifndef BINDING_HELPERS_HLSLI
-#define BINDING_HELPERS_HLSLI
-
-#if defined(SPIRV) || defined(TARGET_VULKAN) // Support old-style and new-style platform macros
-
-#define VK_PUSH_CONSTANT [[vk::push_constant]]
-#define VK_BINDING(reg,dset) [[vk::binding(reg,dset)]]
-#define VK_DESCRIPTOR_SET(dset) ,space##dset
-#define VK_IMAGE_FORMAT(format) [[vk::image_format(format)]]
-
-// To use dual-source blending on Vulkan, a pixel shader must specify the same Location but different Index
-// decorations for two outputs. In HLSL, that can only be achieved with explicit attributes.
-// Use on the declarations of pixel shader outputs.
-#define VK_LOCATION(loc) [[vk::location(loc)]]
-#define VK_LOCATION_INDEX(loc,idx) [[vk::location(loc)]] [[vk::index(idx)]]
-
-// Allows RWTexture2D<float4> to map to any compatible type
-// see https://registry.khronos.org/vulkan/specs/latest/html/vkspec.html#formats-without-shader-storage-format
-// shaderStorageImageWriteWithoutFormat and shaderStorageImageReadWithoutFormat 
-#define VK_IMAGE_FORMAT_UNKNOWN [[vk::image_format("unknown")]]
-
-#else
-
-#define VK_PUSH_CONSTANT
-#define VK_BINDING(reg,dset) 
-#define VK_DESCRIPTOR_SET(dset)
-#define VK_IMAGE_FORMAT(format)
-#define VK_LOCATION(loc)
-#define VK_LOCATION_INDEX(loc,idx)
-#define VK_IMAGE_FORMAT_UNKNOWN
-
-#endif
-
-// Helper macro to expand the register and space macros before concatenating tokens.
-// Declares a register space explicitly on DX12 and Vulkan, skips it on DX11.
-#ifdef TARGET_D3D11
-#define REGISTER_HELPER(TY,REG,SPACE) register(TY##REG)
-#else
-#define REGISTER_HELPER(TY,REG,SPACE) register(TY##REG, space##SPACE)
-#endif
-
-// Macros to declare bindings for various resource types in a cross-platform way
-// using register and space indices coming from other preprocessor macros.
-#define REGISTER_CBUFFER(reg,space) REGISTER_HELPER(b,reg,space)
-#define REGISTER_SAMPLER(reg,space) REGISTER_HELPER(s,reg,space)
-#define REGISTER_SRV(reg,space)     REGISTER_HELPER(t,reg,space)
-#define REGISTER_UAV(reg,space)     REGISTER_HELPER(u,reg,space)
-
-// Macro to declare a constant buffer in a cross-platform way, compatible with the VK_PUSH_CONSTANT attribute.
-#ifdef TARGET_D3D11
-#define DECLARE_CBUFFER(ty,name,reg,space) cbuffer c_##name : REGISTER_CBUFFER(reg,space) { ty name; }
-#else
-#define DECLARE_CBUFFER(ty,name,reg,space) ConstantBuffer<ty> name : REGISTER_CBUFFER(reg,space)
-#endif
-
-// Macro to declare a push constant block on Vulkan and a regular cbuffer on other platforms.
-#define DECLARE_PUSH_CONSTANTS(ty,name,reg,space) VK_PUSH_CONSTANT DECLARE_CBUFFER(ty,name,reg,space)
-
-#endif // BINDING_HELPERS_HLSLI
-
+static std::string s_pspriteShaderCode = Shaders::getCodeHeader() + R"(
 #pragma pack_matrix(column_major)
 #define DOOMLIGHTFACTOR 200.0
 
@@ -716,67 +601,7 @@ void PSMain(
 }
 )";
 
-static std::string s_tranShaderCode = R"(
-#ifndef BINDING_HELPERS_HLSLI
-#define BINDING_HELPERS_HLSLI
-
-#if defined(SPIRV) || defined(TARGET_VULKAN) // Support old-style and new-style platform macros
-
-#define VK_PUSH_CONSTANT [[vk::push_constant]]
-#define VK_BINDING(reg,dset) [[vk::binding(reg,dset)]]
-#define VK_DESCRIPTOR_SET(dset) ,space##dset
-#define VK_IMAGE_FORMAT(format) [[vk::image_format(format)]]
-
-// To use dual-source blending on Vulkan, a pixel shader must specify the same Location but different Index
-// decorations for two outputs. In HLSL, that can only be achieved with explicit attributes.
-// Use on the declarations of pixel shader outputs.
-#define VK_LOCATION(loc) [[vk::location(loc)]]
-#define VK_LOCATION_INDEX(loc,idx) [[vk::location(loc)]] [[vk::index(idx)]]
-
-// Allows RWTexture2D<float4> to map to any compatible type
-// see https://registry.khronos.org/vulkan/specs/latest/html/vkspec.html#formats-without-shader-storage-format
-// shaderStorageImageWriteWithoutFormat and shaderStorageImageReadWithoutFormat 
-#define VK_IMAGE_FORMAT_UNKNOWN [[vk::image_format("unknown")]]
-
-#else
-
-#define VK_PUSH_CONSTANT
-#define VK_BINDING(reg,dset) 
-#define VK_DESCRIPTOR_SET(dset)
-#define VK_IMAGE_FORMAT(format)
-#define VK_LOCATION(loc)
-#define VK_LOCATION_INDEX(loc,idx)
-#define VK_IMAGE_FORMAT_UNKNOWN
-
-#endif
-
-// Helper macro to expand the register and space macros before concatenating tokens.
-// Declares a register space explicitly on DX12 and Vulkan, skips it on DX11.
-#ifdef TARGET_D3D11
-#define REGISTER_HELPER(TY,REG,SPACE) register(TY##REG)
-#else
-#define REGISTER_HELPER(TY,REG,SPACE) register(TY##REG, space##SPACE)
-#endif
-
-// Macros to declare bindings for various resource types in a cross-platform way
-// using register and space indices coming from other preprocessor macros.
-#define REGISTER_CBUFFER(reg,space) REGISTER_HELPER(b,reg,space)
-#define REGISTER_SAMPLER(reg,space) REGISTER_HELPER(s,reg,space)
-#define REGISTER_SRV(reg,space)     REGISTER_HELPER(t,reg,space)
-#define REGISTER_UAV(reg,space)     REGISTER_HELPER(u,reg,space)
-
-// Macro to declare a constant buffer in a cross-platform way, compatible with the VK_PUSH_CONSTANT attribute.
-#ifdef TARGET_D3D11
-#define DECLARE_CBUFFER(ty,name,reg,space) cbuffer c_##name : REGISTER_CBUFFER(reg,space) { ty name; }
-#else
-#define DECLARE_CBUFFER(ty,name,reg,space) ConstantBuffer<ty> name : REGISTER_CBUFFER(reg,space)
-#endif
-
-// Macro to declare a push constant block on Vulkan and a regular cbuffer on other platforms.
-#define DECLARE_PUSH_CONSTANTS(ty,name,reg,space) VK_PUSH_CONSTANT DECLARE_CBUFFER(ty,name,reg,space)
-
-#endif // BINDING_HELPERS_HLSLI
-
+static std::string s_tranShaderCode = Shaders::getCodeHeader() + R"(
 #pragma pack_matrix(column_major)
 #define DOOMLIGHTFACTOR 200.0
 
