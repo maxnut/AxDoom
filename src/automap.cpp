@@ -304,7 +304,9 @@ void Automap::drawMobjs() {
     auto deviceManager = App::get()->getDeviceManager();
 
     if (m_instanceData.size() < m_game->m_mobjList.size()) {
-        m_instanceData.resize(std::max(m_game->m_mobjList.size(), 100ul) * 2);
+        size_t size = m_game->m_mobjList.size();
+        if(size < 100) size = 100;
+        m_instanceData.resize(size * 2);
         m_instanceBuffer = deviceManager->getStructuredBuffer<AutomapInstanceData>(m_instanceData.size());
 
         nvrhi::BindingSetDesc setDesc;
