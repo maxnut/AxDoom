@@ -474,7 +474,7 @@ void Automap::update() {
             m_zoom /= zoomScrollFactor;
 
         float z = utils::isKeybindHeld(Keybind::AutomapZoomIn) - utils::isKeybindHeld(Keybind::AutomapZoomOut);
-        m_zoom *= std::pow(zoomFactor, z * App::get()->getDeltaTime() * 60.0f);
+        if (z != 0) m_zoom *= std::pow(zoomFactor, z * App::get()->getDeltaTime() * 60.0f);
 
         if (utils::isKeybindPressed(Keybind::AutomapFollow)) {
             settings::set("automap.follow", !settings::get("automap.follow", false));
