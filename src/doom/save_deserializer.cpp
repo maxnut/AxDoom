@@ -50,7 +50,8 @@ void SaveDeserializer::deserializeContext() {
 }
 
 void SaveDeserializer::deserializePlayerInfo() {
-    for (auto& info : m_game->m_playerInfo) {
+    for (size_t i = 0; i < m_game->m_maxPlayers; i++) {
+        auto& info = m_game->m_playerInfo[i];
         info.m_inGame = readByte();
         if (!info.m_inGame) continue;
         read(info.m_class);
@@ -167,15 +168,6 @@ void SaveDeserializer::deserializeThinkers() {
         if (tc == tc_end) break;
 
         switch (tc) {
-        case tc_player: {
-            auto player = std::make_shared<Player>(m_game);
-            read(player.get());
-            read((Mobj*)player.get());
-            player->player = player.get();
-            pl.addThinker(player);
-            mlist.push_back(player);
-            break;
-        }
         case tc_mobj: {
             auto mobj = std::make_shared<Mobj>(m_game);
             read(mobj.get());
@@ -305,14 +297,18 @@ void SaveDeserializer::deserializeThinkers() {
             mobj->special1.m = getMobjRef(std::get<1>(mobj->special1.m.m_data));
             mobj->special2.m = getMobjRef(std::get<1>(mobj->special2.m.m_data));
         }
+    }
 
-        if (!mobj->player) continue;
+    for(size_t i = 0; i < m_game->m_maxPlayers; i++) {
+        if(!m_game->m_playerInfo[i].m_inGame) continue;
 
-        Player* pl = mobj->player;
-        pl->attacker = getMobjRef(std::get<1>(pl->attacker.m_data));
-        pl->rain1 = getMobjRef(std::get<1>(pl->rain1.m_data));
-        pl->rain2 = getMobjRef(std::get<1>(pl->rain2.m_data));
-        pl->poisoner = getMobjRef(std::get<1>(pl->poisoner.m_data));
+        Player& pl = m_game->m_players[i];
+        read(&pl);
+        pl.attacker = getMobjRef(std::get<1>(pl.attacker.m_data));
+        pl.rain1 = getMobjRef(std::get<1>(pl.rain1.m_data));
+        pl.rain2 = getMobjRef(std::get<1>(pl.rain2.m_data));
+        pl.poisoner = getMobjRef(std::get<1>(pl.poisoner.m_data));
+        pl.mo = getMobjRef(std::get<1>(pl.mo.m_data));
     }
 
     deserializeBlocklinks();
@@ -516,12 +512,7 @@ template <typename T> void SaveDeserializer::read(T& t) {
 }
 
 void SaveDeserializer::read(doom::Player* player) {
-    int id = read<int>();
-    read(T_PTR(Player, player), T_SIZE(Player));
-
-    if (id != -1) {
-        m_game->m_playerInfo[id].m_player = player;
-    }
+    read(player, sizeof(Player));
 
     for (auto& psp : player->psprites) {
         if (!psp.state) continue;
@@ -541,6 +532,7 @@ void SaveDeserializer::read(doom::Mobj* mobj) {
     mobj->linkFromPosition();
     mobj->bprev = nullptr;
     mobj->bnext = nullptr;
+    if (int64_t(mobj->player) > 0) mobj->player = &m_game->m_players[int64_t(mobj->player) - 1];
 }
 
 LumpTexture SaveDeserializer::readLumpTexture() {

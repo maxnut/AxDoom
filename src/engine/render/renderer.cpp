@@ -31,6 +31,7 @@ void PSMain(
 
 Renderer::Renderer(DeviceManager* deviceManager, AssetManager* assetManager)
     : m_deviceManager(deviceManager) {
+#ifdef DSDAPP_DEBUG
     IMGUI_CHECKVERSION();
     ImGui::CreateContext();
     m_imgui.init(deviceManager->getDevice(), assetManager);
@@ -42,6 +43,7 @@ Renderer::Renderer(DeviceManager* deviceManager, AssetManager* assetManager)
         ImFont* font = io.Fonts->AddFontFromFileTTF("robotomono-regular.ttf", 18.0f);
         io.FontDefault = font;
     }
+#endif
 
     auto resize = [this]() { m_gameplayResize = true; };
     settings::addCallback("display.resolution.width", resize);
@@ -82,22 +84,17 @@ Renderer::Renderer(DeviceManager* deviceManager, AssetManager* assetManager)
 }
 
 Renderer::~Renderer() {
+#ifdef DSDAPP_DEBUG
     ImGui::DestroyContext();
+#endif
 }
 
 void Renderer::beginFrame() {
+#ifdef DSDAPP_DEBUG
     if (m_imguiFrameOpened) {
         ImGui::EndFrame();
         m_imguiFrameOpened = false;
     }
-
-    if (m_gameplayResize) {
-        gameplayResize(
-            glm::ivec2(settings::get("display.resolution.width", 320), settings::get("display.resolution.height", 200)),
-            App::get()->getDeviceManager());
-        m_gameplayResize = false;
-    }
-
     m_imgui.updateFontTexture();
 
     auto fb = getSwapchainFramebuffer();
@@ -110,6 +107,14 @@ void Renderer::beginFrame() {
 
     ImGui::NewFrame();
     m_imguiFrameOpened = true;
+#endif
+
+    if (m_gameplayResize) {
+        gameplayResize(
+            glm::ivec2(settings::get("display.resolution.width", 320), settings::get("display.resolution.height", 200)),
+            App::get()->getDeviceManager());
+        m_gameplayResize = false;
+    }
 }
 
 void Renderer::drawGameplayFramebuffer() {
@@ -126,9 +131,11 @@ void Renderer::drawGameplayFramebuffer() {
 }
 
 void Renderer::endFrame() {
+#ifdef DSDAPP_DEBUG
     ImGui::Render();
     m_imgui.render(getSwapchainFramebuffer());
     m_imguiFrameOpened = false;
+#endif
 }
 
 // DWF 2012-05-10
@@ -149,7 +156,9 @@ static void reduceFraction(uint32_t& num1, uint32_t& num2) {
 }
 
 void Renderer::resizeInternal(glm::ivec2 res) {
+#ifdef DSDAPP_DEBUG
     m_imgui.backbufferResizing();
+#endif
 
     if (settings::get("display.auto_resolution", true)) {
         settings::set("display.resolution.width", res.x);

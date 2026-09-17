@@ -35,8 +35,10 @@ DoomForwardPass::DoomForwardPass(
 
     m_addMobjSubscription = events::mobjAdded.subscribe([&](Mobj* mobj) {
         if (mobj->isInvisible()) return;
-        m_groups.back().m_mobjs.push_back({mobj});
-        m_groups.back().m_instances.emplace_back();
+        auto& group = m_groups.back();
+        assert(group.m_mobjs.size() == group.m_instances.size());
+        group.m_mobjs.push_back({mobj});
+        group.m_instances.emplace_back();
     });
 
     m_removeMobjSubscription = events::mobjRemoved.subscribe([&](Mobj* mobj) {
@@ -47,6 +49,7 @@ DoomForwardPass::DoomForwardPass(
             auto it = std::find_if(
                 group.m_mobjs.begin(), group.m_mobjs.end(), [mobj](MobjData& data) { return data.m_mobj == mobj; });
             if (it != group.m_mobjs.end()) {
+                assert(group.m_mobjs.size() == group.m_instances.size());
                 int64_t index = std::distance(group.m_mobjs.begin(), it);
                 group.m_mobjs.erase(group.m_mobjs.begin() + index);
                 group.m_instances.erase(group.m_instances.begin() + index);
@@ -138,15 +141,12 @@ void DoomForwardPass::draw(const DoomRenderContext& ctx, std::span<std::shared_p
 }
 
 void DoomForwardPass::drawPsprites(nvrhi::ICommandList* cmd, bool paused) {
-    Player* player = m_game->m_playerInfo[m_game->m_displayPlayer].m_player;
+    if (!m_game->m_playerInfo[m_game->m_displayPlayer].m_inGame) return;
+    Player& player = m_game->m_players[m_game->m_displayPlayer];
 
-    if (!player) return;
-
-    Game* game = player->getGame();
-
-    m_realFrame = (!game->m_movementSmooth) || (game->m_gameTic > m_savedGametic);
+    m_realFrame = (!m_game->m_movementSmooth) || (m_game->m_gameTic > m_savedGametic);
     if (m_realFrame) {
-        m_savedGametic = game->m_gameTic;
+        m_savedGametic = m_game->m_gameTic;
     }
 
     auto device = App::get()->getDeviceManager()->getDevice();
@@ -195,11 +195,11 @@ void DoomForwardPass::drawPsprites(nvrhi::ICommandList* cmd, bool paused) {
     float pspriteXScaleF = (float)wideCenterX / 160.0f;
     float pspriteYScaleF = (float)cHeight / 200.0f;
 
-    for (auto& psp : player->psprites) {
+    for (auto& psp : player.psprites) {
         if (!psp.state) continue;
         Spritenum num = psp.state->m_sprite;
 
-        SpriteDef& def = game->m_spriteDefs.at(num);
+        SpriteDef& def = m_game->m_spriteDefs.at(num);
         SpriteFrame& frame = def.m_spriteFrames.at(psp.state->m_frame & FF_FRAMEMASK);
 
         uint32_t idx = frame.m_idx[0];
@@ -215,7 +215,7 @@ void DoomForwardPass::drawPsprites(nvrhi::ICommandList* cmd, bool paused) {
         x1 = x1 < 0 ? 0 : x1;
         Fixed textureMid = (100 << FRACBITS) - (pspSy - (entry.m_patch->m_topOffset << FRACBITS));
 
-        if (game->m_movementSmooth && !paused) {
+        if (m_game->m_movementSmooth && !paused) {
             if (m_realFrame) {
                 m_pspInterpolate.x1 = m_pspInterpolate.x1_prev;
                 m_pspInterpolate.texturemid = m_pspInterpolate.texturemid_prev;
@@ -224,11 +224,11 @@ void DoomForwardPass::drawPsprites(nvrhi::ICommandList* cmd, bool paused) {
             m_pspInterpolate.x1_prev = x1;
             m_pspInterpolate.texturemid_prev = textureMid;
 
-            if (game->m_playManager.m_levelTime > 1) {
+            if (m_game->m_playManager.m_levelTime > 1) {
                 if (idx == m_pspInterpolate.lump) {
-                    x1 = m_pspInterpolate.x1 + Fixed::mul(game->m_ticVars.frac, (x1 - m_pspInterpolate.x1));
+                    x1 = m_pspInterpolate.x1 + Fixed::mul(m_game->m_ticVars.frac, (x1 - m_pspInterpolate.x1));
                     textureMid = m_pspInterpolate.texturemid +
-                        Fixed::mul(game->m_ticVars.frac, (textureMid - m_pspInterpolate.texturemid));
+                        Fixed::mul(m_game->m_ticVars.frac, (textureMid - m_pspInterpolate.texturemid));
                 } else {
                     m_pspInterpolate.x1 = x1;
                     m_pspInterpolate.texturemid = textureMid;
@@ -264,7 +264,7 @@ void DoomForwardPass::drawPsprites(nvrhi::ICommandList* cmd, bool paused) {
         cmd->setGraphicsState(state);
 
         PspritePushConstants pc{
-            {toNdcX(vx1), toNdcX(vx2), toNdcY(vy1), toNdcY(vy2)}, idx, player->subsector->sector->m_sectorIndex};
+            {toNdcX(vx1), toNdcX(vx2), toNdcY(vy1), toNdcY(vy2)}, idx, player.mo->subsector->sector->m_sectorIndex};
         cmd->setPushConstants(&pc, sizeof(PspritePushConstants));
         cmd->drawIndexed(args);
     }
@@ -295,6 +295,8 @@ void DoomForwardPass::createInstanceGroups(const std::vector<doom::Mobj*>& mobjs
         m_groups.push_back(group);
     }
     m_groups.push_back(InstanceGroup(m_sectorBuffer, game, set));
+
+    for (auto& group : m_groups) group.resize();
 }
 
 void DoomForwardPass::createBindingSets() {

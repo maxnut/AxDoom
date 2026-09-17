@@ -118,7 +118,9 @@ void App::draw() {
 
     for (auto& layer : m_currentLayers) layer->draw();
 
+#ifdef DSDAPP_DEBUG
     ImGui::DockSpaceOverViewport(0, ImGui::GetMainViewport(), ImGuiDockNodeFlags_PassthruCentralNode);
+#endif
 
     for (auto& layer : m_currentLayers) layer->gui();
 

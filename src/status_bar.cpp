@@ -233,7 +233,7 @@ void StatusBar::drawMultiIcon(StMultiIcon& m, bool refresh) {
 
 void StatusBar::start() {
     m_firstTime = true;
-    m_playerInfo = &m_game->m_playerInfo[m_game->m_displayPlayer]; // killough 3/7/98
+    m_player = &m_game->m_players[m_game->m_displayPlayer]; // killough 3/7/98
 
     m_clock = 0;
 
@@ -244,7 +244,7 @@ void StatusBar::start() {
 
     m_oldHealth = -1;
 
-    for (size_t i = 0; i < NUMWEAPONS; i++) m_oldWeaponsOwned[i] = getPlayer()->weaponowned[i];
+    for (size_t i = 0; i < NUMWEAPONS; i++) m_oldWeaponsOwned[i] = m_player->weaponowned[i];
 
     for (size_t i = 0; i < 3; i++) m_keyBoxes[i] = -1;
 
@@ -255,18 +255,18 @@ void StatusBar::createWidgets() {
     m_ready = StNumber(ST_AMMOX,
                        ST_AMMOY,
                        m_tallnum,
-                       &getPlayer()->ammo[m_game->m_weaponInfo[getPlayer()->readyweapon].ammo],
+                       &m_player->ammo[m_game->m_weaponInfo[m_player->readyweapon].ammo],
                        &m_statusBarOn,
                        ST_AMMOWIDTH);
-    m_ready.data = getPlayer()->readyweapon;
-    m_health = StPercent(ST_HEALTHX, ST_HEALTHY, m_tallnum, &getPlayer()->playerHealth, &m_statusBarOn, &m_tallPercent);
+    m_ready.data = m_player->readyweapon;
+    m_health = StPercent(ST_HEALTHX, ST_HEALTHY, m_tallnum, &m_player->playerHealth, &m_statusBarOn, &m_tallPercent);
 
     // weapons owned
     for (size_t i = 0; i < 6; i++) {
         m_wArms[i] = StMultiIcon(ST_ARMSX + (i % 3) * ST_ARMSXSPACE,
                                  ST_ARMSY + (i / 3) * ST_ARMSYSPACE,
                                  m_arms[i],
-                                 (int*)&getPlayer()->weaponowned[i + 1],
+                                 (int*)&m_player->weaponowned[i + 1],
                                  &m_armsOn);
     }
 
@@ -278,7 +278,7 @@ void StatusBar::createWidgets() {
 
     // armor percentage - should be colored later
     m_armor = StPercent(
-        ST_ARMORX, ST_ARMORY, m_tallnum, &getPlayer()->armorpoints[ARMOR_ARMOR], &m_statusBarOn, &m_tallPercent);
+        ST_ARMORX, ST_ARMORY, m_tallnum, &m_player->armorpoints[ARMOR_ARMOR], &m_statusBarOn, &m_tallPercent);
 
     // keyboxes 0-2
     m_wKeyBoxes[0] = StMultiIcon(ST_KEY0X, ST_KEY0Y, m_keys, &m_keyBoxes[0], &m_statusBarOn);
@@ -288,24 +288,24 @@ void StatusBar::createWidgets() {
     m_wKeyBoxes[2] = StMultiIcon(ST_KEY2X, ST_KEY2Y, m_keys, &m_keyBoxes[2], &m_statusBarOn);
 
     // ammo count (all four kinds)
-    m_ammo[0] = StNumber(ST_AMMO0X, ST_AMMO0Y, m_shortnum, &getPlayer()->ammo[0], &m_statusBarOn, ST_AMMO0WIDTH);
-    m_ammo[1] = StNumber(ST_AMMO1X, ST_AMMO1Y, m_shortnum, &getPlayer()->ammo[1], &m_statusBarOn, ST_AMMO1WIDTH);
-    m_ammo[2] = StNumber(ST_AMMO2X, ST_AMMO2Y, m_shortnum, &getPlayer()->ammo[2], &m_statusBarOn, ST_AMMO2WIDTH);
-    m_ammo[3] = StNumber(ST_AMMO3X, ST_AMMO3Y, m_shortnum, &getPlayer()->ammo[3], &m_statusBarOn, ST_AMMO3WIDTH);
+    m_ammo[0] = StNumber(ST_AMMO0X, ST_AMMO0Y, m_shortnum, &m_player->ammo[0], &m_statusBarOn, ST_AMMO0WIDTH);
+    m_ammo[1] = StNumber(ST_AMMO1X, ST_AMMO1Y, m_shortnum, &m_player->ammo[1], &m_statusBarOn, ST_AMMO1WIDTH);
+    m_ammo[2] = StNumber(ST_AMMO2X, ST_AMMO2Y, m_shortnum, &m_player->ammo[2], &m_statusBarOn, ST_AMMO2WIDTH);
+    m_ammo[3] = StNumber(ST_AMMO3X, ST_AMMO3Y, m_shortnum, &m_player->ammo[3], &m_statusBarOn, ST_AMMO3WIDTH);
 
     // max ammo count (all four kinds)
     m_maxammo[0] =
-        StNumber(ST_MAXAMMO0X, ST_MAXAMMO0Y, m_shortnum, &getPlayer()->maxammo[0], &m_statusBarOn, ST_MAXAMMO0WIDTH);
+        StNumber(ST_MAXAMMO0X, ST_MAXAMMO0Y, m_shortnum, &m_player->maxammo[0], &m_statusBarOn, ST_MAXAMMO0WIDTH);
     m_maxammo[1] =
-        StNumber(ST_MAXAMMO1X, ST_MAXAMMO1Y, m_shortnum, &getPlayer()->maxammo[1], &m_statusBarOn, ST_MAXAMMO1WIDTH);
+        StNumber(ST_MAXAMMO1X, ST_MAXAMMO1Y, m_shortnum, &m_player->maxammo[1], &m_statusBarOn, ST_MAXAMMO1WIDTH);
     m_maxammo[2] =
-        StNumber(ST_MAXAMMO2X, ST_MAXAMMO2Y, m_shortnum, &getPlayer()->maxammo[2], &m_statusBarOn, ST_MAXAMMO2WIDTH);
+        StNumber(ST_MAXAMMO2X, ST_MAXAMMO2Y, m_shortnum, &m_player->maxammo[2], &m_statusBarOn, ST_MAXAMMO2WIDTH);
     m_maxammo[3] =
-        StNumber(ST_MAXAMMO3X, ST_MAXAMMO3Y, m_shortnum, &getPlayer()->maxammo[3], &m_statusBarOn, ST_MAXAMMO3WIDTH);
+        StNumber(ST_MAXAMMO3X, ST_MAXAMMO3Y, m_shortnum, &m_player->maxammo[3], &m_statusBarOn, ST_MAXAMMO3WIDTH);
 }
 
 int StatusBar::calcPainOffset() {
-    int health = getPlayer()->playerHealth > 100 ? 100 : getPlayer()->playerHealth;
+    int health = m_player->playerHealth > 100 ? 100 : m_player->playerHealth;
 
     if (health != m_oldHealth) {
         m_lastCalc = ST_FACESTRIDE * (((100 - health) * ST_NUMPAINFACES) / 101);
@@ -322,7 +322,7 @@ void StatusBar::updateFaceWidget() {
 
     if (m_priority < 10) {
         // dead
-        if (!getPlayer()->playerHealth) {
+        if (!m_player->playerHealth) {
             m_priority = 9;
             painoffset = 0;
             m_faceIndex = ST_DEADFACE;
@@ -331,14 +331,14 @@ void StatusBar::updateFaceWidget() {
     }
 
     if (m_priority < 9) {
-        if (getPlayer()->bonuscount) {
+        if (m_player->bonuscount) {
             // picking up bonus
             doevilgrin = false;
 
             for (size_t i = 0; i < NUMWEAPONS; i++) {
-                if (m_oldWeaponsOwned[i] != getPlayer()->weaponowned[i]) {
+                if (m_oldWeaponsOwned[i] != m_player->weaponowned[i]) {
                     doevilgrin = true;
-                    m_oldWeaponsOwned[i] = getPlayer()->weaponowned[i];
+                    m_oldWeaponsOwned[i] = m_player->weaponowned[i];
                 }
             }
             if (doevilgrin) {
@@ -351,16 +351,16 @@ void StatusBar::updateFaceWidget() {
     }
 
     if (m_priority < 8) {
-        if (getPlayer()->damagecount && getPlayer()->attacker && getPlayer()->attacker != getPlayer()) {
+        if (m_player->damagecount && m_player->attacker && m_player->attacker.get() != m_player->mo.get()) {
             // being attacked
             m_priority = 7;
 
             // haleyjd 10/12/03: classic DOOM problem of missing OUCH face
             // was due to inversion of this test:
-            // if(getPlayer()->playerHealth - st_oldhealth > ST_MUCHPAIN)
+            // if(m_player->playerHealth - st_oldhealth > ST_MUCHPAIN)
             // e6y: compatibility optioned
-            if ((m_game->m_comp[comp_ouchface] ? (getPlayer()->playerHealth - m_stOldHealth)
-                                               : (m_stOldHealth - getPlayer()->playerHealth)) > ST_MUCHPAIN) {
+            if ((m_game->m_comp[comp_ouchface] ? (m_player->playerHealth - m_stOldHealth)
+                                               : (m_stOldHealth - m_player->playerHealth)) > ST_MUCHPAIN) {
                 // e6y
                 // There are TWO bugs in the ouch face code.
                 // Not only was the condition reversed, but the m_priority system is
@@ -371,16 +371,16 @@ void StatusBar::updateFaceWidget() {
                 m_faceIndex = ST_OUCHOFFSET;
             } else {
                 badguyangle = m_game->pointToAngle2(
-                    getPlayer()->x, getPlayer()->y, getPlayer()->attacker->x, getPlayer()->attacker->y);
+                    m_player->mo->x, m_player->mo->y, m_player->attacker->x, m_player->attacker->y);
 
                 int i;
-                if (badguyangle > getPlayer()->angle) {
+                if (badguyangle > m_player->mo->angle) {
                     // whether right or left
-                    diffang = badguyangle - getPlayer()->angle;
+                    diffang = badguyangle - m_player->mo->angle;
                     i = diffang > ANG180;
                 } else {
                     // whether left or right
-                    diffang = getPlayer()->angle - badguyangle;
+                    diffang = m_player->mo->angle - badguyangle;
                     i = diffang <= ANG180;
                 } // confusing, aint it?
 
@@ -402,13 +402,13 @@ void StatusBar::updateFaceWidget() {
 
     if (m_priority < 7) {
         // getting hurt because of your own damn stupidity
-        if (getPlayer()->damagecount) {
+        if (m_player->damagecount) {
             // haleyjd 10/12/03: classic DOOM problem of missing OUCH face
             // was due to inversion of this test:
-            // if(getPlayer()->playerHealth - st_oldhealth > ST_MUCHPAIN)
+            // if(m_player->playerHealth - st_oldhealth > ST_MUCHPAIN)
             // e6y: compatibility optioned
-            if ((m_game->m_comp[comp_ouchface] ? (getPlayer()->playerHealth - m_stOldHealth)
-                                               : (m_stOldHealth - getPlayer()->playerHealth)) > ST_MUCHPAIN) {
+            if ((m_game->m_comp[comp_ouchface] ? (m_player->playerHealth - m_stOldHealth)
+                                               : (m_stOldHealth - m_player->playerHealth)) > ST_MUCHPAIN) {
                 m_priority = 7;
                 m_faceCount = ST_TURNCOUNT;
                 m_faceIndex = ST_OUCHOFFSET;
@@ -422,7 +422,7 @@ void StatusBar::updateFaceWidget() {
 
     if (m_priority < 6) {
         // rapid firing
-        if (getPlayer()->attackdown) {
+        if (m_player->attackdown) {
             if (m_lastAttackDown == -1)
                 m_lastAttackDown = ST_RAMPAGEDELAY;
             else if (!--m_lastAttackDown) {
@@ -437,7 +437,7 @@ void StatusBar::updateFaceWidget() {
 
     if (m_priority < 5) {
         // invulnerability
-        if ((getPlayer()->cheats & CF_GODMODE) || getPlayer()->powers[pw_invulnerability]) {
+        if ((m_player->cheats & CF_GODMODE) || m_player->powers[pw_invulnerability]) {
             m_priority = 4;
 
             painoffset = 0;
@@ -463,22 +463,22 @@ void StatusBar::updateWidgets() {
     static int largeammo = 1994; // means "n/a"
 
     // must redirect the pointer if the ready weapon has changed.
-    //  if (w_ready.data != getPlayer()->readyweapon)
+    //  if (w_ready.data != m_player->readyweapon)
     //  {
-    if (m_game->m_weaponInfo[getPlayer()->readyweapon].ammo == am_noammo)
+    if (m_game->m_weaponInfo[m_player->readyweapon].ammo == am_noammo)
         m_ready.num = &largeammo;
     else
-        m_ready.num = &getPlayer()->ammo[m_game->m_weaponInfo[getPlayer()->readyweapon].ammo];
+        m_ready.num = &m_player->ammo[m_game->m_weaponInfo[m_player->readyweapon].ammo];
     //{
     // static int tic=0;
     // static int dir=-1;
     // if (!(tic&15))
-    //   getPlayer()->ammo[weaponinfo[getPlayer()->readyweapon].ammo]+=dir;
-    // if (getPlayer()->ammo[weaponinfo[getPlayer()->readyweapon].ammo] == -100)
+    //   m_player->ammo[weaponinfo[m_player->readyweapon].ammo]+=dir;
+    // if (m_player->ammo[weaponinfo[m_player->readyweapon].ammo] == -100)
     //   dir = 1;
     // tic++;
     // }
-    m_ready.data = getPlayer()->readyweapon;
+    m_ready.data = m_player->readyweapon;
 
     // if (*w_ready.on)
     //  STlib_updateNum(&w_ready, true);
@@ -489,12 +489,12 @@ void StatusBar::updateWidgets() {
 
     // update keycard multiple widgets
     for (size_t i = 0; i < 3; i++) {
-        m_keyBoxes[i] = getPlayer()->cards[i] ? i : -1;
+        m_keyBoxes[i] = m_player->cards[i] ? i : -1;
 
         //jff 2/24/98 select double key
         //killough 2/28/98: preserve traditional keys by config option
 
-        if (getPlayer()->cards[i + 3]) m_keyBoxes[i] = m_keyBoxes[i] == -1 || sts_traditional_keys ? i + 3 : i + 6;
+        if (m_player->cards[i + 3]) m_keyBoxes[i] = m_keyBoxes[i] == -1 || sts_traditional_keys ? i + 3 : i + 6;
     }
 
     // refresh everything if this is him coming back to life
@@ -512,9 +512,9 @@ void StatusBar::updateWidgets() {
 
     for (size_t i = 0; i < m_game->m_maxPlayers; i++) {
         if (i != m_game->m_displayPlayer) // killough 3/7/98
-            m_fragsCount += getPlayer()->frags[i];
+            m_fragsCount += m_player->frags[i];
         else
-            m_fragsCount -= getPlayer()->frags[i];
+            m_fragsCount -= m_player->frags[i];
     }
 }
 
@@ -552,10 +552,10 @@ void StatusBar::drawWidgets(bool refresh) {
     m_fragsOn = m_game->m_deathmatch && m_statusBarOn;
 
     //jff 2/16/98 make color of ammo depend on amount
-    if (*m_ready.num == getPlayer()->maxammo[m_game->m_weaponInfo[m_ready.data].ammo])
+    if (*m_ready.num == m_player->maxammo[m_game->m_weaponInfo[m_ready.data].ammo])
         drawNum(m_ready, m_crAmmoFull, refresh);
     else {
-        int ammopct = ammoPercent(m_game->m_weaponInfo, getPlayer(), m_ready.data);
+        int ammopct = ammoPercent(m_game->m_weaponInfo, m_player, m_ready.data);
 
         if (ammopct < hud_ammo_red)
             drawNum(m_ready, m_crAmmoBad, refresh);
@@ -574,11 +574,11 @@ void StatusBar::drawWidgets(bool refresh) {
     drawPercent(m_health, healthColor(*m_health.num), refresh);
 
     // armor color dictated by type (Status Bar)
-    if (getPlayer()->armortype >= 2)
+    if (m_player->armortype >= 2)
         drawPercent(m_armor, m_crArmorTwo, refresh);
-    else if (getPlayer()->armortype == 1)
+    else if (m_player->armortype == 1)
         drawPercent(m_armor, m_crArmorOne, refresh);
-    else if (getPlayer()->armortype == 0)
+    else if (m_player->armortype == 0)
         drawPercent(m_armor, m_crArmorZero, refresh);
 
     for (size_t i = 0; i < 6; i++) drawMultiIcon(m_wArms[i], refresh);
@@ -619,7 +619,7 @@ void StatusBar::update() {
     m_clock++;
     m_randomNumber = m_game->m_rng.mrandom();
     updateWidgets();
-    m_stOldHealth = getPlayer()->playerHealth;
+    m_stOldHealth = m_player->playerHealth;
 }
 
 void StatusBar::draw() {
@@ -638,8 +638,4 @@ void StatusBar::draw() {
         refreshBackground(); // draw status bar background to off-screen buff
         drawWidgets(true); // and refresh all widgets
     }
-}
-
-doom::Player* StatusBar::getPlayer() {
-    return m_playerInfo->m_player;
 }

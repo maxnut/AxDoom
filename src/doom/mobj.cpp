@@ -257,11 +257,11 @@ void Mobj::kill(Mobj* source) {
             sourcePlayer->frags[m_game->getPlayerID(this->player)]++;
 
             if (m_game->isHeretic() && this != source) {
-                if (sourcePlayer == m_game->m_playerInfo[m_game->m_consolePlayer].m_player) {
+                if (sourcePlayer == &m_game->m_players[m_game->m_consolePlayer]) {
                     m_game->startVoidSound(heretic_sfx_gfrag);
                 }
                 if (source->player->chickenTics) { // Make a super chicken
-                    sourcePlayer->player->givePower(pw_weaponlevel2);
+                    sourcePlayer->givePower(pw_weaponlevel2);
                 }
             }
         }
@@ -269,16 +269,16 @@ void Mobj::kill(Mobj* source) {
         if ((m_game->m_compLevel < lxdoom_1_compatibility) || !m_game->m_netGame) {
             if (!m_game->m_netGame) {
                 // dsda_WatchKill(&players[0], target);
-                m_game->m_playerInfo[0].m_player->killcount++;
+                m_game->m_players[0].killcount++;
             } else if (!m_game->m_deathmatch) {
                 if (lastenemy && lastenemy->health > 0) {
                     if (auto lastPlayer = dyn_cast<Player>(lastenemy.get())) lastPlayer->killcount++;
                     // dsda_WatchKill(lastPlayer, target);
                 } else {
-                    for (auto& info : m_game->m_playerInfo) {
-                        if (info.m_inGame) {
+                    for (size_t i = 0; i < m_game->m_maxPlayers; i++) {
+                        if (m_game->m_playerInfo[i].m_inGame) {
                             // dsda_WatchKill(info.m_player, target);
-                            info.m_player->killcount++;
+                            m_game->m_players[i].killcount++;
                             break;
                         }
                     }
@@ -298,7 +298,7 @@ void Mobj::kill(Mobj* source) {
 
                 for (size_t player = 0; player < m_game->m_maxPlayers; player++) {
                     auto& info = m_game->m_playerInfo[player];
-                    if (info.m_inGame && info.m_player) activeplayers++;
+                    if (info.m_inGame) activeplayers++;
                 }
 
                 if (activeplayers) {
@@ -306,15 +306,17 @@ void Mobj::kill(Mobj* source) {
 
                     for (size_t i = 0; i < m_game->m_maxPlayers; i++) {
                         auto& info = m_game->m_playerInfo[i];
-                        if (info.m_inGame && info.m_player && !player--) {
+                        if (info.m_inGame && !player--) {
                             // dsda_WatchKill(&players[i], target);
-                            info.m_player->killcount++;
+                            m_game->m_players[i].killcount++;
                         }
                     }
                 }
             }
         }
     }
+
+    if (player) player->kill(source);
 
     if (m_game->isHexen()) {
         if (flags2 & MF2_FIREDAMAGE) {
@@ -713,7 +715,7 @@ void Mobj::dealDamage(Mobj* inflictor, Mobj* source, int damage) {
         if (intflags & MIF_FALLING && gear >= MAXGEAR) gear = 0;
     }
 
-    if (player && !player->dealDamagePlayer(inflictor, source, damage)) {
+    if (player && !player->dealDamage(inflictor, source, damage)) {
         return;
     }
 
@@ -916,7 +918,6 @@ int Mobj::getFriction(int* frictionFactor) {
 }
 
 void Mobj::XYMovement() {
-    Player* player = nullptr;
     Map& map = m_game->m_map;
 
     Fixed xmove, ymove;
@@ -947,9 +948,6 @@ void Mobj::XYMovement() {
 
     special = subsector->sector->special;
     m_game->m_mapFormat->applySectorMovementSpecial(this, special);
-
-    player = this->player;
-    int playerId = player ? m_game->getPlayerID(player) : -1;
 
     if (momx > MAXMOVE)
         momx = MAXMOVE;
@@ -1187,7 +1185,7 @@ void Mobj::XYMovement() {
     if (momx > -STOPSPEED && momx < STOPSPEED && momy > -STOPSPEED && momy < STOPSPEED &&
         !(m_game->m_mapFormat->zdoom && intflags & MIF_SCROLLING) &&
         (!player || !(player->cmd.forwardmove | player->cmd.sidemove) ||
-         (playerId == -1 && m_game->m_compLevel >= lxdoom_1_compatibility &&
+         (player->mo != this && m_game->m_compLevel >= lxdoom_1_compatibility &&
           (m_game->m_comp[comp_voodooscroller] || !(intflags & MIF_SCROLLING))))) {
         // if in a walking frame, stop moving
 
@@ -1196,14 +1194,14 @@ void Mobj::XYMovement() {
 
         if (player) {
             if (player->chickenTics) {
-                if ((unsigned)(player->state - m_game->m_states.data() - HERETIC_S_CHICPLAY_RUN1) < 4) {
-                    player->setState(HERETIC_S_CHICPLAY);
+                if ((unsigned)(player->mo->state - m_game->m_states.data() - HERETIC_S_CHICPLAY_RUN1) < 4) {
+                    player->mo->setState(HERETIC_S_CHICPLAY);
                 }
             } else {
-                if ((unsigned)(player->state - m_game->m_states.data() -
+                if ((unsigned)(player->mo->state - m_game->m_states.data() -
                                m_game->m_playerClasses[player->pclass].m_runState) < 4) {
-                    if (m_game->isRaven() || player == this || m_game->m_compLevel >= lxdoom_1_compatibility) {
-                        player->setState((Statenum)m_game->m_playerClasses[player->pclass].m_normalState);
+                    if (m_game->isRaven() || player->mo == this || m_game->m_compLevel >= lxdoom_1_compatibility) {
+                        player->mo->setState((Statenum)m_game->m_playerClasses[player->pclass].m_normalState);
                     }
                 }
             }
@@ -1214,7 +1212,7 @@ void Mobj::XYMovement() {
         /* killough 10/98: kill any bobbing momentum too (except in voodoo dolls)
         * cph - DEMOSYNC - needs compatibility check?
         */
-        if (!m_game->isRaven() && player && playerId != -1) {
+        if (!m_game->isRaven() && player && player->mo == this) {
             player->playerMomx = player->playerMomy = 0;
         }
     } else {
@@ -1278,7 +1276,7 @@ void Mobj::XYMovement() {
             * reduced fast enough, leading to all sorts of kludges being developed.
             */
 
-            if (player && playerId != -1) { /* Not voodoo dolls */
+            if (player && player->mo == this) { /* Not voodoo dolls */
                 player->playerMomx = Fixed::mul(player->playerMomx, ORIG_FRICTION);
                 player->playerMomy = Fixed::mul(player->playerMomy, ORIG_FRICTION);
             }
@@ -1399,8 +1397,6 @@ Fixed Mobj::getGravity() const {
 void Mobj::ZMovement() {
     Fixed gravity = getGravity();
     auto& map = m_game->m_map;
-    Player* player = this->player;
-    int playerID = m_game->getPlayerID(player);
 
     /* killough 7/11/98:
    * BFG fireballs bounced on floors and ceilings in Pre-Beta Doom
@@ -1479,7 +1475,7 @@ void Mobj::ZMovement() {
     // check for smooth step up
 
     if (player && //e6y: restoring original visual behaviour for demo_compatibility
-        (m_game->hasDemoCompatibility() || playerID != -1) && // killough 5/12/98: exclude voodoo dolls
+        (m_game->hasDemoCompatibility() || player->mo == this) && // killough 5/12/98: exclude voodoo dolls
         z < floorz) {
         player->viewheight -= floorz - z;
         player->deltaviewheight = (m_game->m_viewHeight - player->viewheight) >> 3;
@@ -1599,7 +1595,7 @@ floater:
                     // but can be applied globally for all demo_compatibility complevels,
                     // because original sources do not exclude voodoo dolls from condition above,
                     // but Boom does it.
-                    (m_game->hasDemoCompatibility() || playerID != -1) && momz < -gravity * 8 && !(flags2 & MF2_FLY)) {
+                    (m_game->hasDemoCompatibility() || player->mo == this) && momz < -gravity * 8 && !(flags2 & MF2_FLY)) {
                     // Squat down.
                     // Decrease viewheight for a moment
                     // after hitting the ground (hard),
@@ -1739,7 +1735,6 @@ void Mobj::think() {
 
     auto& map = m_game->m_map;
     Player* player = this->player;
-    int playerID = m_game->getPlayerID(player);
 
     // momentum movement
     map.m_blockingMobj = nullptr;
@@ -1900,10 +1895,10 @@ bool Mobj::isVisible(Mobj* mo, bool allAround) {
 }
 
 bool Mobj::lookForPlayers(bool allAround) {
-    Player* player;
     int stop, stopc, c;
     std::array<bool, MAX_MAXPLAYERS> unseen{0};
 
+    auto& players = m_game->m_players;
     auto& pinfo = m_game->m_playerInfo;
 
     // if (raven)
@@ -1915,9 +1910,9 @@ bool Mobj::lookForPlayers(bool allAround) {
         // Go back to a player, no matter whether it's visible or not
         for (anyone = 0; anyone <= 1; anyone++)
             for (c = 0; c < m_game->m_maxPlayers; c++)
-                if (pinfo[c].m_inGame && pinfo[c].m_player->playerstate == PST_LIVE &&
-                    (anyone || isVisible(pinfo[c].m_player, allAround))) {
-                    target = Mobj::ref(pinfo[c].m_player);
+                if (pinfo[c].m_inGame && players[c].playerstate == PST_LIVE &&
+                    (anyone || isVisible(players[c].mo.get(), allAround))) {
+                    target = players[c].mo;
 
                     // killough 12/98:
                     // get out of refiring loop, to avoid hitting player accidentally
@@ -1964,18 +1959,18 @@ bool Mobj::lookForPlayers(bool allAround) {
             return false;
         }
 
-        player = pinfo[lastlook].m_player;
+        auto& player = players[lastlook];
 
-        if (player->cheats & CF_NOTARGET) continue; // no target
+        if (player.cheats & CF_NOTARGET) continue; // no target
 
-        if (player->health <= 0) continue; // dead
+        if (player.playerHealth <= 0) continue; // dead
 
-        if (unseen[lastlook] || !isVisible(player, allAround)) {
+        if (unseen[lastlook] || !isVisible(player.mo.get(), allAround)) {
             unseen[lastlook] = true;
             continue;
         }
 
-        target = Mobj::ref(player);
+        target = player.mo;
 
         /* killough 9/9/98: give monsters a threshold towards getting players
        * (we don't want it to be too easy for a player with dogs :)
@@ -2609,7 +2604,7 @@ void Mobj::newChaseDir() {
             } else if (target->health > 0 && (flags ^ target->flags) & MF_FRIEND) { // Live enemy target
                 if (m_game->m_monsterBacking && info->m_missilestate && type != MT_SKULL &&
                     ((!target->info->m_missilestate && dist < target->info->m_meleerange * 2) ||
-                     (targetPlayer && dist < targetPlayer->info->m_meleerange * 3 &&
+                     (targetPlayer && dist < targetPlayer->mo->info->m_meleerange * 3 &&
                       m_game->m_weaponInfo[targetPlayer->readyweapon].flags &
                           WPF_FLEEMELEE))) { // Back away from melee attacker
                     strafecount = m_game->m_rng.random(pr_enemystrafe) & 15;
@@ -3912,7 +3907,7 @@ bool Mobj::checkBossDeath() {
     // make sure there is a player alive for victory
     size_t i = 0;
     for (; i < m_game->m_maxPlayers; i++)
-        if (m_game->m_playerInfo[i].m_inGame && m_game->m_playerInfo[i].m_player->playerHealth > 0) break;
+        if (m_game->m_playerInfo[i].m_inGame && m_game->m_players[i].playerHealth > 0) break;
 
     if (i == m_game->m_maxPlayers) return false; // no one left alive, so do not end game
 
@@ -4267,10 +4262,10 @@ void Mobj::lineEffect(Mobj& mo) {
         return;
 
     Linedef junk;
-    Player player{game};
+    Player player;
     Player* oldplayer = mo.player;
     mo.player = &player;
-    player.health = 100;
+    player.playerHealth = 100;
     junk.special = (short)mo.state->m_misc1;
     if (!junk.special) return;
     junk.special_args[0] = (short)mo.state->m_misc2;
@@ -4722,7 +4717,7 @@ bool Mobj::isInvisible() const {
         return true;
     }
 
-    return player && m_game->getPlayerID(player) != -1;
+    return player && player->mo.get() == this;
 }
 
 }

@@ -315,8 +315,6 @@ private:
     int calcPainOffset();
     int healthColor(int health);
 
-    doom::Player* getPlayer();
-
 private:
     std::array<LumpTexture, 10> m_tallnum;
     LumpTexture m_tallPercent;
@@ -388,7 +386,7 @@ private:
     int m_randomNumber;
 
     bool m_firstTime = false;
-    doom::PlayerInfo* m_playerInfo = nullptr;
+    doom::Player* m_player = nullptr;
     unsigned int m_clock = 0;
 
     // whether left-side main status bar is active

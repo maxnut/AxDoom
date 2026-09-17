@@ -244,7 +244,7 @@ bool SaveMenu::keyCallback(Key key, bool down) {
         else if (m_currentPage >= save_page_limit)
             m_currentPage = 0;
 
-        readSaveStrings(m_menuItems, 0);
+        readSaveStrings(m_menuItems, m_currentPage);
     }
 
     if (!m_menuItems[m_itemOn]->keyCallback(key, down, m_itemOn, m_menuLayer)) {
@@ -259,8 +259,6 @@ constexpr int VERIFYBOXYORG = 88;
 
 void SaveMenu::draw() {
     int i;
-    auto& font = Font::getHudFont();
-
     // current_save_page = current_page;
     // current_save_item = itemOn;
 
@@ -283,7 +281,7 @@ void SaveMenu::draw() {
 }
 
 void SaveMenu::onOpen() {
-    readSaveStrings(m_menuItems, 0);
+    readSaveStrings(m_menuItems, m_currentPage);
 }
 
 LoadMenu::LoadMenu(GUIRenderer* renderer, MenuLayer* menuLayer)
@@ -341,14 +339,12 @@ bool LoadMenu::keyCallback(Key key, bool down) {
         else if (m_currentPage >= save_page_limit)
             m_currentPage = 0;
 
-        readSaveStrings(m_menuItems, 0);
+        readSaveStrings(m_menuItems, m_currentPage);
     }
     return Menu::keyCallback(key, down);
 }
 
 void LoadMenu::draw() {
-    auto& font = Font::getHudFont();
-
     m_renderer->drawTexture(72, LOADGRAPHIC_Y, "M_LOADG", false, CR_DEFAULT, VPT_STRETCH);
 
     m_menuLayer->drawTabs(saves_pages, m_currentPage, 5, 145);
@@ -363,7 +359,7 @@ void LoadMenu::draw() {
 }
 
 void LoadMenu::onOpen() {
-    readSaveStrings(m_menuItems, 0);
+    readSaveStrings(m_menuItems, m_currentPage);
 }
 
 OptionsMenu::OptionsMenu(GUIRenderer* renderer, MenuLayer* menuLayer)
@@ -374,6 +370,8 @@ OptionsMenu::OptionsMenu(GUIRenderer* renderer, MenuLayer* menuLayer)
         "", "Sound", [](MenuLayer* ml, short) { ml->setCurrentMenu(MenuKind::SoundMenu); }));
     m_menuItems.push_back(std::make_unique<MenuActionable>(
         "", "Display", [](MenuLayer* ml, short) { ml->setCurrentMenu(MenuKind::DisplayMenu); }));
+    m_menuItems.push_back(std::make_unique<MenuActionable>(
+        "", "Hud", [](MenuLayer* ml, short) { ml->setCurrentMenu(MenuKind::HudMenu); }));
 
     x = 80;
     y = 38;
@@ -530,6 +528,43 @@ DisplayMenu::DisplayMenu(GUIRenderer* renderer, MenuLayer* menuLayer)
     settings::addCallback("display.fps",
                           [&]() { item<MenuTextInput>(5)->m_text = std::to_string(settings::get("display.fps", 0)); });
 
+    x = 200;
+    y = 40;
+}
+
+HudMenu::HudMenu(GUIRenderer* renderer, MenuLayer* menuLayer)
+    : Menu(renderer, menuLayer, MenuKind::MainMenu) {
+
+    {
+        auto t = std::make_unique<MenuToggle>();
+        t->m_prefix = "Show fps: ";
+        t->m_value = settings::get("hud.show_fps", false);
+        t->m_onChanged = [](bool v) { settings::set("hud.show_fps", v); };
+        m_menuItems.push_back(std::move(t));
+    }
+
+    {
+        auto t = std::make_unique<MenuToggle>();
+        t->m_prefix = "Show timer: ";
+        t->m_value = settings::get("hud.show_timer", false);
+        t->m_onChanged = [](bool v) { settings::set("hud.show_timer", v); };
+        m_menuItems.push_back(std::move(t));
+    }
+
+    {
+        auto t = std::make_unique<MenuToggle>();
+        t->m_prefix = "Show kills: ";
+        t->m_value = settings::get("hud.show_kills", false);
+        t->m_onChanged = [](bool v) { settings::set("hud.show_kills", v); };
+        m_menuItems.push_back(std::move(t));
+    }
+
+    settings::addCallback("hud.show_fps",
+                          [&]() { item<MenuToggle>(0)->m_value = settings::get("hud.show_fps", false); });
+    settings::addCallback("hud.show_timer",
+                          [&]() { item<MenuToggle>(1)->m_value = settings::get("hud.show_timer", false); });
+    settings::addCallback("hud.show_kills",
+                          [&]() { item<MenuToggle>(2)->m_value = settings::get("hud.show_kills", false); });
     x = 200;
     y = 40;
 }

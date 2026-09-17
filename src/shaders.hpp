@@ -41,6 +41,7 @@ struct alignas(16) InstanceData {
     uint32_t m_leftOffset = 0;
     uint32_t m_topOffset = 0;
     bool m_flip = false;
+    bool m_skip = false;
 };
 
 

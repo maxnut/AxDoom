@@ -22,9 +22,9 @@ namespace doom {
 
 void PlayManager::tick() {
     m_game->m_map.mapStart();
-    for (auto& pinfo : m_game->m_playerInfo) {
-        if (!pinfo.m_player || !pinfo.m_inGame) continue;
-        pinfo.m_player->playerThink();
+    for (size_t i = 0; i < m_game->m_maxPlayers; i++) {
+        if (!m_game->m_playerInfo[i].m_inGame) continue;
+        m_game->m_players[i].playerThink();
     }
 
     runThinkers();
@@ -377,6 +377,8 @@ void PlayManager::spawnPlayer(const Thing& mthing, int player) {
 
     if (!m_game->m_playerInfo[player].m_inGame) return;
 
+    Player& p = m_game->m_players[player];
+
     /* cph 2001/08/14 - use the options field of memorised player starts to
     * indicate whether the start really exists in the level.
     */
@@ -388,7 +390,7 @@ void PlayManager::spawnPlayer(const Thing& mthing, int player) {
     Fixed y = mthing.y;
     Fixed z = ONFLOORZ;
 
-    std::shared_ptr<Player> pptr = nullptr;
+    std::shared_ptr<Mobj> mobj = nullptr;
 
     // if (hexen)
     // {
@@ -423,14 +425,11 @@ void PlayManager::spawnPlayer(const Thing& mthing, int player) {
     //     }
     // }
     // else
-    pptr = spawnMobj<Player>(x, y, z, m_game->m_mtPlayer);
+    mobj = spawnMobj<Mobj>(x, y, z, m_game->m_mtPlayer);
 
-    m_game->m_playerInfo[player].m_player = pptr.get();
-    m_game->m_playerInfo[player].m_mo = pptr.get();
+    if (p.playerstate == PST_REBORN) m_game->playerReborn(player);
 
-    m_game->playerReborn(player);
-
-    if (m_game->m_mapInfoManager.flags & MI_USE_PLAYER_START_Z) pptr->z += mthing.height;
+    if (m_game->m_mapInfoManager.flags & MI_USE_PLAYER_START_Z) mobj->z += mthing.height;
 
     // if (map_format.zdoom)
     //     P_AdjustZLimits(mobj);
@@ -458,33 +457,46 @@ void PlayManager::spawnPlayer(const Thing& mthing, int player) {
     // if (leave_data.flags & LF_SET_ANGLE)
     //     pptr->angle = leave_data.angle;
     // else
-    pptr->angle = ANG45 * (mthing.angle / 45);
+    mobj->angle = ANG45 * (mthing.angle / 45);
 
-    pptr->player = pptr.get();
-    // pptr->health     = p->health;
-    pptr->prev_viewangle = pptr->angle;
+    mobj->player = &p;
+    mobj->health = p.playerHealth;
+    mobj->player->prev_viewangle = mobj->angle;
 
-    // pptr->mo            = mobj;
-    pptr->viewheight = m_game->m_viewHeight;
+    p.mo = mobj;
+    p.playerstate = PST_LIVE;
+    p.refire = 0;
+    p.damagecount = 0;
+    p.bonuscount = 0;
+    p.poisoncount = 0;
+    p.chickenTics = 0;
+    p.morphTics = 0;
+    p.rain1 = NULL;
+    p.rain2 = NULL;
+    p.extralight = 0;
+    p.fixedcolormap = 0;
+    p.viewheight = m_game->m_viewHeight;
+
+    p.playerMomx = p.playerMomy = 0; // killough 10/98: initialize bobbing to 0.
 
     // setup gun psprite
 
-    pptr->setupPsprites();
+    p.setupPsprites();
 
     // give all cards in death match mode
 
     if (m_game->m_deathmatch) {
         for (size_t i = 0; i < NUMCARDS; i++) {
-            pptr->cards[i] = true;
+            p.cards[i] = true;
         }
-        if (pptr.get() == m_game->m_playerInfo[m_game->m_consolePlayer].m_player) {
-            pptr->ravenkeys = 7;
+        if (player == m_game->m_consolePlayer) {
+            p.ravenkeys = 7;
         }
-    } else if (pptr.get() == m_game->m_playerInfo[m_game->m_consolePlayer].m_player && !m_game->isHexen()) {
-        pptr->ravenkeys = 0;
+    } else if (player == m_game->m_consolePlayer && !m_game->isHexen()) {
+        p.ravenkeys = 0;
     }
 
-    events::mobjAdded(pptr.get());
+    events::mobjAdded(mobj.get());
 
     // R_SmoothPlaying_Reset(p); // e6y
 }
@@ -778,11 +790,11 @@ std::shared_ptr<Mobj> PlayManager::spawnMapThing(const Thing& mthing) {
         if (m_game->m_mapInfoManager.flags & MI_FILTER_STARTS)
             if (!shouldSpawnMapThing(options)) return NULL;
 
-        Player* pptr = m_game->m_playerInfo[player].m_player;
+        Player& p = m_game->m_players[player];
         // killough 7/19/98: Marine's best friend :)
         if (!m_game->m_netGame && player > 0 && player <= (int)m_game->m_dogs &&
-            !pptr->secretcount) { // use secretcount to avoid multiple dogs in case of multiple starts
-            pptr->secretcount = 1;
+            !p.secretcount) { // use secretcount to avoid multiple dogs in case of multiple starts
+            p.secretcount = 1;
 
             int i;
             // killough 10/98: force it to be a friend
@@ -1172,7 +1184,7 @@ int PlayManager::verticalDoor(Linedef* line, Mobj* thing) {
         if (!player) return 0;
         if (!player->cards[it_bluecard] && !player->cards[it_blueskull]) {
             m_game->m_messageManager.addPlayerMessage(s_PD_BLUEK, player);
-            player->startSound(sfx_oof);
+            player->mo->startSound(sfx_oof);
             return 0;
         }
         break;
@@ -1182,7 +1194,7 @@ int PlayManager::verticalDoor(Linedef* line, Mobj* thing) {
         if (!player) return 0;
         if (!player->cards[it_yellowcard] && !player->cards[it_yellowskull]) {
             m_game->m_messageManager.addPlayerMessage(s_PD_YELLOWK, player);
-            player->startSound(sfx_oof);
+            player->mo->startSound(sfx_oof);
             return 0;
         }
         break;
@@ -1192,7 +1204,7 @@ int PlayManager::verticalDoor(Linedef* line, Mobj* thing) {
         if (!player) return 0;
         if (!player->cards[it_redcard] && !player->cards[it_redskull]) {
             m_game->m_messageManager.addPlayerMessage(s_PD_REDK, player);
-            player->startSound(sfx_oof);
+            player->mo->startSound(sfx_oof);
             return 0;
         }
         break;
@@ -1204,7 +1216,7 @@ int PlayManager::verticalDoor(Linedef* line, Mobj* thing) {
     // if the wrong side of door is pushed, give oof sound
     if (line->sidenum[1] == NO_INDEX) // killough
     {
-        player->startSound(sfx_oof);
+        player->mo->startSound(sfx_oof);
         return 0;
     }
 
@@ -1994,7 +2006,7 @@ bool PlayManager::useSpecialLine(Mobj* thing, Linedef* line, int side, bool boss
         /* Exit level
        * killough 10/98: prevent zombies from exiting levels
        */
-        if (!bossaction && thingPlayer && thingPlayer->health <= 0 && !m_game->m_comp[comp_zombie]) {
+        if (!bossaction && thingPlayer && thingPlayer->playerHealth <= 0 && !m_game->m_comp[comp_zombie]) {
             thing->startSound(sfx_noway);
             return false;
         }
@@ -2062,7 +2074,7 @@ bool PlayManager::useSpecialLine(Mobj* thing, Linedef* line, int side, bool boss
         /* Secret EXIT
        * killough 10/98: prevent zombies from exiting levels
        */
-        if (!bossaction && thingPlayer && thingPlayer->health <= 0 && !m_game->m_comp[comp_zombie]) {
+        if (!bossaction && thingPlayer && thingPlayer->playerHealth <= 0 && !m_game->m_comp[comp_zombie]) {
             thing->startSound(sfx_noway);
             return false;
         }
@@ -2654,49 +2666,49 @@ bool PlayManager::canUnlockGenDoor(Linedef* line, Player* player) {
         if (!player->cards[it_redcard] && !player->cards[it_redskull] && !player->cards[it_bluecard] &&
             !player->cards[it_blueskull] && !player->cards[it_yellowcard] && !player->cards[it_yellowskull]) {
             m_game->m_messageManager.addPlayerMessage(s_PD_ANY, player);
-            player->startSound(sfx_oof);
+            player->mo->startSound(sfx_oof);
             return false;
         }
         break;
     case RCard:
         if (!player->cards[it_redcard] && (!skulliscard || !player->cards[it_redskull])) {
             m_game->m_messageManager.addPlayerMessage(skulliscard ? s_PD_REDK : s_PD_REDC, player);
-            player->startSound(sfx_oof);
+            player->mo->startSound(sfx_oof);
             return false;
         }
         break;
     case BCard:
         if (!player->cards[it_bluecard] && (!skulliscard || !player->cards[it_blueskull])) {
             m_game->m_messageManager.addPlayerMessage(skulliscard ? s_PD_BLUEK : s_PD_BLUEC, player);
-            player->startSound(sfx_oof);
+            player->mo->startSound(sfx_oof);
             return false;
         }
         break;
     case YCard:
         if (!player->cards[it_yellowcard] && (!skulliscard || !player->cards[it_yellowskull])) {
             m_game->m_messageManager.addPlayerMessage(skulliscard ? s_PD_YELLOWK : s_PD_YELLOWC, player);
-            player->startSound(sfx_oof);
+            player->mo->startSound(sfx_oof);
             return false;
         }
         break;
     case RSkull:
         if (!player->cards[it_redskull] && (!skulliscard || !player->cards[it_redcard])) {
             m_game->m_messageManager.addPlayerMessage(skulliscard ? s_PD_REDK : s_PD_REDS, player);
-            player->startSound(sfx_oof);
+            player->mo->startSound(sfx_oof);
             return false;
         }
         break;
     case BSkull:
         if (!player->cards[it_blueskull] && (!skulliscard || !player->cards[it_bluecard])) {
             m_game->m_messageManager.addPlayerMessage(skulliscard ? s_PD_BLUEK : s_PD_BLUES, player);
-            player->startSound(sfx_oof);
+            player->mo->startSound(sfx_oof);
             return false;
         }
         break;
     case YSkull:
         if (!player->cards[it_yellowskull] && (!skulliscard || !player->cards[it_yellowcard])) {
             m_game->m_messageManager.addPlayerMessage(skulliscard ? s_PD_YELLOWK : s_PD_YELLOWS, player);
-            player->startSound(sfx_oof);
+            player->mo->startSound(sfx_oof);
             return false;
         }
         break;
@@ -2705,7 +2717,7 @@ bool PlayManager::canUnlockGenDoor(Linedef* line, Player* player) {
             (!player->cards[it_redcard] || !player->cards[it_redskull] || !player->cards[it_bluecard] ||
              !player->cards[it_blueskull] || !player->cards[it_yellowcard] || !player->cards[it_yellowskull])) {
             m_game->m_messageManager.addPlayerMessage(s_PD_ALL6, player);
-            player->startSound(sfx_oof);
+            player->mo->startSound(sfx_oof);
             return false;
         }
         if (skulliscard &&
@@ -2721,7 +2733,7 @@ bool PlayManager::canUnlockGenDoor(Linedef* line, Player* player) {
                    ? player->cards[it_yellowskull]
                    : !player->cards[it_yellowskull])))) {
             m_game->m_messageManager.addPlayerMessage(s_PD_ALL3, player);
-            player->startSound(sfx_oof);
+            player->mo->startSound(sfx_oof);
             return false;
         }
         break;
@@ -3711,7 +3723,7 @@ int PlayManager::doLockedDoor(Linedef* line, DoorType type, Mobj* thing) {
     case 133:
         if (!p->cards[it_bluecard] && !p->cards[it_blueskull]) {
             m_game->m_messageManager.addPlayerMessage(s_PD_BLUEO, p);
-            p->startSound(sfx_oof);
+            p->mo->startSound(sfx_oof);
             return 0;
         }
         break;
@@ -3720,7 +3732,7 @@ int PlayManager::doLockedDoor(Linedef* line, DoorType type, Mobj* thing) {
     case 135:
         if (!p->cards[it_redcard] && !p->cards[it_redskull]) {
             m_game->m_messageManager.addPlayerMessage(s_PD_REDO, p);
-            p->startSound(sfx_oof);
+            p->mo->startSound(sfx_oof);
             return 0;
         }
         break;
@@ -3729,7 +3741,7 @@ int PlayManager::doLockedDoor(Linedef* line, DoorType type, Mobj* thing) {
     case 137:
         if (!p->cards[it_yellowcard] && !p->cards[it_yellowskull]) {
             m_game->m_messageManager.addPlayerMessage(s_PD_YELLOWO, p);
-            p->startSound(sfx_oof);
+            p->mo->startSound(sfx_oof);
             return 0;
         }
         break;
@@ -4496,7 +4508,7 @@ int PlayManager::teleportToDestination(Mobj* destination, Linedef* line, Mobj* t
     }
 
     // killough 5/12/98: exclude voodoo dolls:
-    if (player && m_game->getPlayerID(player) == -1) player = nullptr;
+    if (player && player->mo != thing) player = nullptr;
 
     if (!m_game->m_map.teleportMove(thing, destination->x, destination->y, false)) /* killough 8/9/98 */
         return 0;
@@ -4891,10 +4903,7 @@ int PlayManager::silentLineTeleport(Linedef* line, int side, Mobj* thing, int ta
 
             // Whether this is a player, and if so, a pointer to its player_t.
             // Voodoo dolls are excluded by making sure thing->player->mo==thing.
-            Player* player = nullptr;
-            if (auto p = thing->player) {
-                player = m_game->getPlayerID(p) != -1 ? p : nullptr;
-            }
+            Player* player = thing->player && thing->player->mo == thing ? thing->player : nullptr;
 
             // Whether walking towards first side of exit linedef steps down
             int stepdown = l->frontsector->floorheight < l->backsector->floorheight;
@@ -4938,7 +4947,7 @@ int PlayManager::silentLineTeleport(Linedef* line, int side, Mobj* thing, int ta
                 return 0;
 
             // e6y
-            if (player && player == thing) player->resetAfterTeleport();
+            if (player && player->mo == thing) player->resetAfterTeleport();
 
             // Adjust z position to be same height above ground as before.
             // Ground level at the exit is measured as the higher of the
@@ -4973,7 +4982,7 @@ int PlayManager::silentLineTeleport(Linedef* line, int side, Mobj* thing, int ta
             }
 
             // e6y
-            if (player && player == thing) player->resetAfterTeleport();
+            if (player && player->mo == thing) player->resetAfterTeleport();
 
             return 1;
         }

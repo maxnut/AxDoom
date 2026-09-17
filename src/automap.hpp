@@ -1,11 +1,9 @@
 #pragma once
 
 #include "doom/angle.hpp"
-#include "doom/bounding_box.hpp"
 #include "doom/cheats_manager.hpp"
 #include "engine/render/buffer.hpp"
 #include "engine/render/mesh.hpp"
-#include "engine/render/shader.hpp"
 #include <future>
 
 namespace doom {
@@ -14,6 +12,7 @@ class Linedef;
 };
 
 class Clipper;
+class GUIRenderer;
 
 struct LineVertex {
     glm::vec2 m_position{};
@@ -22,11 +21,14 @@ struct LineVertex {
 
 class Automap {
 public:
-    Automap(doom::Game* game);
+    Automap(GUIRenderer& guiRenderer, doom::Game* game, float zoom = 0.5f, glm::vec2 offset = {0,0});
     ~Automap();
 
-    void update(bool open);
+    void update();
     void draw();
+    
+    glm::vec2 getOffset() const { return m_offset; }
+    float getZoom() const { return m_zoom; }
 
 private:
     void clearScreen();
@@ -43,7 +45,8 @@ private:
     reallocateBuffer(nvrhi::BufferHandle& buffer, size_t requiredSize, size_t reallocateSize, const bool indexBuffer);
     void testAngleInterval();
 
-    bool isOccluder(doom::Linedef* ll);
+    bool isOccluder(doom::Linedef& ll);
+    bool dontDraw(doom::Linedef& ll);
 
 private:
     struct alignas(16) AutomapInstanceData {
@@ -70,7 +73,9 @@ private:
     MeshTemplate<LineVertex> m_playerMesh;
     MeshTemplate<LineVertex> m_thingMesh;
     doom::IDDTState m_prevIDDTState = doom::IDDTState::Count;
-    glm::vec2 m_automapOffset{};
+    glm::vec2 m_offset{};
     bool m_rebuild = false;
     float m_zoom = 0.5f;
+    bool m_prevComputerMap = false;
+    GUIRenderer& m_guiRenderer;
 };

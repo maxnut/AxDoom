@@ -71,6 +71,7 @@ public:
     void startFinale();
     bool finaleTicker();
     bool finaleDrawer(GUIRenderer& renderer);
+    void mapName(std::string& out);
 
     int showNextLocBehaviour();
 
@@ -149,6 +150,10 @@ private:
 
     bool doomStartFinale();
     bool uStartFinale();
+
+    bool doomMapName(std::string& out);
+    bool uMapName(std::string& out);
+    bool legacyMapName(std::string& out);
 
     wad::Map* doomNameToMap(std::string_view name);
     wad::Map* legacyNameToMap(std::string_view name);

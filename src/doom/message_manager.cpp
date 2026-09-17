@@ -32,7 +32,7 @@ void MessageManager::addMessage(std::string_view text) {
 }
 
 void MessageManager::addPlayerMessage(std::string_view text, Player* player) {
-    if (player == m_game->m_playerInfo[m_game->m_displayPlayer].m_player) {
+    if (player == &m_game->m_players[m_game->m_displayPlayer]) {
         queueMessage(text, Message::normal);
     }
 }

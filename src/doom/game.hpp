@@ -204,6 +204,7 @@ public:
     std::vector<MusicInfo> m_music;
     std::vector<Episode> m_episodes;
     GameType m_gameType = GameType::Doom;
+    std::array<Player, MAX_MAXPLAYERS> m_players;
     std::array<PlayerInfo, MAX_MAXPLAYERS> m_playerInfo;
     std::array<std::array<Thing, MAX_PLAYER_STARTS>, MAX_MAXPLAYERS> m_playerStarts;
     std::array<PlayerClass, NUMCLASSES> m_playerClasses;
@@ -318,14 +319,15 @@ public:
     bool m_wasFast = false;
     bool m_secretExit = false;
     bool m_pwadHelp2Check = false;
+    bool m_automapActive = false;
     std::array<int, MBF_COMP_TOTAL> m_comp{};
     std::array<int, COMPERR_NUM> m_comperr{};
     std::array<int, NUMAMMO> m_maxAmmo = {200, 50, 300, 50, 0, 0};
     std::array<int, NUMAMMO> m_clipAmmo = {10, 4, 20, 1, 0, 0};
 
-    std::vector<Fixed> m_fineTangent;
-    std::vector<Fixed> m_fineSine;
-    std::vector<Angle> m_tanToAngle;
+    std::span<Fixed> m_fineTangent;
+    std::span<Fixed> m_fineSine;
+    std::span<Angle> m_tanToAngle;
     Fixed* m_fineCosine = nullptr;
 
     int m_zmtMapspot = ZMT_UNDEFINED;

@@ -17,8 +17,11 @@ struct MobjHandle {
 
     bool operator==(Mobj* other) const { return std::get<0>(m_data).get() == other; }
     operator bool() const { return std::get<0>(m_data) != nullptr; }
-    operator std::shared_ptr<Mobj>() const { return std::get<0>(m_data); }
+    operator std::shared_ptr<Mobj>() { return std::get<0>(m_data); }
     std::shared_ptr<Mobj> operator->() { return std::get<0>(m_data); }
+    Mobj* get() { return std::get<0>(m_data).get(); }
+    operator std::shared_ptr<Mobj>() const { return std::get<0>(m_data); }
+    std::shared_ptr<Mobj> operator->() const { return std::get<0>(m_data); }
     Mobj* get() const { return std::get<0>(m_data).get(); }
 
     std::variant<std::shared_ptr<Mobj>, int64_t> m_data;

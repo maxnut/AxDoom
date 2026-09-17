@@ -21,6 +21,7 @@ public:
     InstanceGroup(Buffer sectorBuffer, doom::Game* game, nvrhi::BindingSetHandle sceneSet);
 
     void draw(nvrhi::ICommandList* cmd, nvrhi::GraphicsState& state);
+    void resize();
 
 public:
     std::vector<MobjData> m_mobjs;

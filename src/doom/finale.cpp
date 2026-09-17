@@ -223,7 +223,7 @@ void FinaleScreen::tick() {
         checkForAccelerate(); // killough 3/28/98: check for acceleration
     else if (gamemode == commercial && finalecount > 50) // check for skipping
         for (size_t i = 0; i < m_game->m_maxPlayers; i++)
-            if (m_game->m_playerInfo[i].m_player && m_game->m_playerInfo[i].m_player->cmd.buttons)
+            if (m_game->m_playerInfo[i].m_inGame && m_game->m_players[i].cmd.buttons)
                 goto next_level; // go on to the next level
 
     // advance animation
@@ -272,20 +272,20 @@ float FinaleScreen::getTextSpeed() {
 
 void FinaleScreen::checkForAccelerate() {
     // check for button presses to skip delays
-    for (auto& playerInfo : m_game->m_playerInfo) {
-        if (!playerInfo.m_inGame || !playerInfo.m_player) continue;
-        Player* player = playerInfo.m_player;
-        if (player->cmd.buttons & BT_ATTACK) {
-            if (!player->attackdown) acceleratestage = 1;
-            player->attackdown = true;
+    for (size_t i = 0; i < m_game->m_maxPlayers; i++) {
+        if (!m_game->m_playerInfo[i].m_inGame) continue;
+        Player& player = m_game->m_players[i];
+        if (player.cmd.buttons & BT_ATTACK) {
+            if (!player.attackdown) acceleratestage = 1;
+            player.attackdown = true;
         } else
-            player->attackdown = false;
+            player.attackdown = false;
 
-        if (player->cmd.buttons & BT_USE) {
-            if (!player->usedown) acceleratestage = 1;
-            player->usedown = true;
+        if (player.cmd.buttons & BT_USE) {
+            if (!player.usedown) acceleratestage = 1;
+            player.usedown = true;
         } else
-            player->usedown = false;
+            player.usedown = false;
     }
 }
 
@@ -678,7 +678,7 @@ bool FinaleScreen::doomTicker() {
         checkForAccelerate();
     else {
         for (size_t i = 0; i < m_game->m_maxPlayers; i++) {
-            if (m_game->m_playerInfo[i].m_player && m_game->m_playerInfo[i].m_player->cmd.buttons) {
+            if (m_game->m_playerInfo[i].m_inGame && m_game->m_players[i].cmd.buttons) {
                 next_level = true;
             }
         }
@@ -731,7 +731,7 @@ bool FinaleScreen::uTicker() {
         checkForAccelerate();
     else {
         for (size_t i = 0; i < m_game->m_maxPlayers; i++) {
-            if (m_game->m_playerInfo[i].m_player && m_game->m_playerInfo[i].m_player->cmd.buttons) {
+            if (m_game->m_playerInfo[i].m_inGame && m_game->m_players[i].cmd.buttons) {
                 next_level = true;
             }
         }

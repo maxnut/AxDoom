@@ -109,7 +109,7 @@ void settings::loadSettings(const std::filesystem::path& path) {
 
             for (size_t i = 0; i < s_keybinds.size(); i++) {
                 auto it = keys.find(s_keybindNames[i]);
-                if (it == keys.end() || !it->is_object()) continue;
+                if (it == keys.end() || !it->is_array()) continue;
 
                 const auto& bsj = *it;
                 s_keybinds[i].clear();
@@ -120,9 +120,9 @@ void settings::loadSettings(const std::filesystem::path& path) {
                     int kind = bj["kind"].get<int>();
                     int value = bj["value"].get<int>();
 
-                    if (kind == 1) {
+                    if (kind == 0) {
                         s_keybinds[i].push_back(static_cast<Key>(value));
-                    } else if (kind == 2) {
+                    } else if (kind == 1) {
                         s_keybinds[i].push_back(static_cast<MouseButton>(value));
                     }
                 }

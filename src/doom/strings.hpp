@@ -1077,11 +1077,17 @@ extern const char* s_STSTR_COMPON;
 extern const char* s_STSTR_COMPOFF;
 
 /* cph - compatibility level strings */
-extern const char * comp_lev_str[];
+extern const char* comp_lev_str[];
 
 // Hexen Skill Strings
-extern const char * hexen_skill_fighter[5];
-extern const char * hexen_skill_cleric[5];
-extern const char * hexen_skill_mage[5];
+extern const char* hexen_skill_fighter[5];
+extern const char* hexen_skill_cleric[5];
+extern const char* hexen_skill_mage[5];
+
+extern const char** const mapnames[];
+extern const char** const mapnames2[];
+extern const char** const mapnamesp[];
+extern const char** const mapnamest[];
+extern const char* LevelNames[];
 
 }

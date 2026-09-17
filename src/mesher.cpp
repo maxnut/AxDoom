@@ -840,7 +840,7 @@ std::vector<GroundResult> Mesher::generateGround() {
             for (auto& shapeWithHoles : pairs) {
                 auto mesh = triangulateShape(shapeWithHoles.first, shapeWithHoles.second);
                 if (!mesh) {
-                    std::cout << "Failed to triangulate shape!" << std::endl;
+                    // std::cout << "Failed to triangulate shape!" << std::endl;
                     continue;
                 }
                 auto pair = makeGroundResult(mesh, secIdx);
@@ -970,12 +970,12 @@ void Mesher::determineUselessShapes(std::vector<Shape>& shapes, Graph& graph, ui
     for (auto& shape : shapes) {
         if (shape.m_vertices.size() < 3) {
             shape.m_kind = Shape::Kind::Useless;
-            std::cout << std::format("Shape has less than 3 vertices! Sector: {}\n", sectorIdx);
-            for (uint16_t vertex : shape.m_vertices) {
-                const doom::Vertex& v = m_map.m_vertices[vertex];
-                std::cout << std::format("{} {}, ", v.m_x.toFloat(), v.m_y.toFloat());
-            }
-            std::cout << std::endl;
+            // std::cout << std::format("Shape has less than 3 vertices! Sector: {}\n", sectorIdx);
+            // for (uint16_t vertex : shape.m_vertices) {
+                // const doom::Vertex& v = m_map.m_vertices[vertex];
+                // std::cout << std::format("{} {}, ", v.m_x.toFloat(), v.m_y.toFloat());
+            // }
+            // std::cout << std::endl;
             continue;
         }
         uint32_t from = shape.m_vertices.back();

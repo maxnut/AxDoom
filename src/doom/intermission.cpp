@@ -307,20 +307,20 @@ void IntermissionScreen::tick() {
 
 void IntermissionScreen::checkForAccelerate() {
     // check for button presses to skip delays
-    for (auto& playerInfo : m_game->m_playerInfo) {
-        if (!playerInfo.m_inGame || !playerInfo.m_player) continue;
-        Player* player = playerInfo.m_player;
-        if (player->cmd.buttons & BT_ATTACK) {
-            if (!player->attackdown) acceleratestage = 1;
-            player->attackdown = true;
+    for (size_t i = 0; i < m_game->m_maxPlayers; i++) {
+        if (!m_game->m_playerInfo[i].m_inGame) continue;
+        Player& player = m_game->m_players[i];
+        if (player.cmd.buttons & BT_ATTACK) {
+            if (!player.attackdown) acceleratestage = 1;
+            player.attackdown = true;
         } else
-            player->attackdown = false;
+            player.attackdown = false;
 
-        if (player->cmd.buttons & BT_USE) {
-            if (!player->usedown) acceleratestage = 1;
-            player->usedown = true;
+        if (player.cmd.buttons & BT_USE) {
+            if (!player.usedown) acceleratestage = 1;
+            player.usedown = true;
         } else
-            player->usedown = false;
+            player.usedown = false;
     }
 }
 
@@ -500,7 +500,8 @@ int IntermissionScreen::secretLimit(int i) {
 
 void IntermissionScreen::wait() {
     bool showCast = m_game->m_map.m_mapNum == 30 ||
-        (WadManager::get()->getMission() == Mission::pack_nerve && m_game->allowIncompatibility() && m_game->m_map.m_mapNum == 8) ||
+        (WadManager::get()->getMission() == Mission::pack_nerve && m_game->allowIncompatibility() &&
+         m_game->m_map.m_mapNum == 8) ||
         (m_game->finaleShortcut());
 
     if ((m_game->allowIncompatibility() && gamemode == commercial && !m_game->m_netGame) && !showCast)

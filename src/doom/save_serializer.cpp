@@ -40,7 +40,8 @@ void SaveSerializer::serializeContext() {
 }
 
 void SaveSerializer::serializePlayerInfo() {
-    for (auto& info : m_game->m_playerInfo) {
+    for (size_t i = 0; i < m_game->m_maxPlayers; i++) {
+        auto& info = m_game->m_playerInfo[i];
         writeByte(info.m_inGame);
         if (!info.m_inGame) continue;
         write(info.m_class);
@@ -145,10 +146,7 @@ void SaveSerializer::serializeThinkers() {
         Thinker* thinker = thinkerU.get();
 
         if (auto mobj = dyn_cast<Mobj>(thinker)) {
-            auto player = dyn_cast<Player>(mobj);
-            writeByte(player ? tc_player : tc_mobj);
-
-            if (player) write(player);
+            writeByte(tc_mobj);
             write(mobj);
             continue;
         }
@@ -284,6 +282,11 @@ void SaveSerializer::serializeThinkers() {
     }
 
     writeByte(tc_end);
+    
+    for (size_t i = 0; i < m_game->m_maxPlayers; i++) {
+        if(!m_game->m_playerInfo[i].m_inGame) continue;
+        write(&m_game->m_players[i]);
+    }
 
     serializeBlocklinks();
 
@@ -419,18 +422,19 @@ void SaveSerializer::write(Player* player) {
     auto tmp3 = replaceMobjWithIndex(player->rain1);
     auto tmp4 = replaceMobjWithIndex(player->rain2);
     auto tmp5 = replaceMobjWithIndex(player->poisoner);
+    auto tmp6 = replaceMobjWithIndex(player->mo);
     for (auto& psp : player->psprites) {
         if (!psp.state) continue;
         psp.state = (State*)(psp.state - m_game->m_states.data());
     }
 
-    writeCopy<int>(m_game->getPlayerID(player));
-    write(T_PTR(Player, player), T_SIZE(Player));
+    write(player, sizeof(Player));
     player->psprites = tmp1;
     player->attacker = tmp2;
     player->rain1 = tmp3;
     player->rain2 = tmp4;
     player->poisoner = tmp5;
+    player->mo = tmp6;
 }
 
 void SaveSerializer::write(Mobj* mobj) {
@@ -447,6 +451,9 @@ void SaveSerializer::write(Mobj* mobj) {
         tmp6 = replaceMobjWithIndex(mobj->special2.m);
     }
 
+    auto tmp7 = mobj->player;
+    mobj->player = (Player*)int64_t(m_game->getPlayerID(mobj->player) + 1);
+
     mobj->state = (State*)(mobj->state - m_game->m_states.data());
     write(T_PTR(Mobj, mobj), T_SIZE(Mobj));
     write(mobj->floorpic);
@@ -459,6 +466,8 @@ void SaveSerializer::write(Mobj* mobj) {
         mobj->special1.m = tmp5;
         mobj->special2.m = tmp6;
     }
+
+    mobj->player = tmp7;
 }
 
 void SaveSerializer::write(LumpTexture& lumpTexture) {

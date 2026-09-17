@@ -31,7 +31,8 @@ GameSession::GameSession(const Args& args) {
     m_doomCamera.setFOV(90.f);
 
     m_statusBar.emplace(m_guiRenderer, m_game.get());
-    m_automap.emplace(m_game.get());
+    m_automap.emplace(m_guiRenderer, m_game.get());
+    m_extraHud.emplace(m_guiRenderer, m_game.get());
     handleArgs(args);
 }
 
@@ -92,6 +93,7 @@ void GameSession::handleArgs(const Args& args) {
 
 void GameSession::reloadMap() {
     m_sceneRenderer = nullptr;
+    for (auto& p : m_game->m_players) p.playerstate = PST_REBORN;
     m_game->loadMap(m_game->m_map.m_episode, m_game->m_map.m_mapNum, false);
 }
 
@@ -105,6 +107,8 @@ void GameSession::loadFromSave(const std::filesystem::path& path) {
 }
 
 void GameSession::reloadMapInternal() {
+    m_automap = std::nullopt;
+
     auto deviceManager = App::get()->getDeviceManager();
     m_sectorData.clear();
     m_sectorData.reserve(m_game->m_map.m_sectors.size());
@@ -170,7 +174,9 @@ void GameSession::reloadMapInternal() {
     m_bgTexture = WadManager::get()->getTexture(m_game->m_mapInfoManager.getBorderTexture());
     m_statusBar->start();
 
-    m_automap.emplace(m_game.get());
+    float save1 = m_automap->getZoom();
+    glm::vec2 save2 = m_automap->getOffset();
+    m_automap.emplace(m_guiRenderer, m_game.get(), save1, save2);
 
     m_game->m_input.update();
 
@@ -218,7 +224,7 @@ void GameSession::update() {
         return;
     }
 
-    m_game->interpolateView(m_game->m_playerInfo[m_game->m_displayPlayer].m_player, m_game->getTimeFrac(frac));
+    m_game->interpolateView(&m_game->m_players[m_game->m_displayPlayer], m_game->getTimeFrac(frac));
     updateWallHeigts();
     updateSectorData();
     updateSidedefData();
@@ -236,7 +242,7 @@ void GameSession::update() {
     tr.setEulerAngles({xAng, yAng, 0});
 
     m_doomCamera.update();
-    if (m_game->m_gameState == GS_LEVEL) m_automap->update(m_automapOpen);
+    if (m_game->m_gameState == GS_LEVEL) m_automap->update();
 
     if (utils::isKeybindPressed(Keybind::VertMouseMovement)) {
         m_game->m_verticalMouseMovement = !m_game->m_verticalMouseMovement;
@@ -255,14 +261,16 @@ void GameSession::update() {
         if (cur > 10) settings::set("display.blocks", cur - 1);
     } else if (utils::isKeybindPressed(Keybind::NextMap)) {
         if (wad::Map* map = m_game->m_mapInfoManager.nextMap()) {
+            for (auto& p : m_game->m_players) p.playerstate = PST_REBORN;
             m_game->loadMap(*map, false);
         }
     } else if (utils::isKeybindPressed(Keybind::PrevMap)) {
         if (wad::Map* map = m_game->m_mapInfoManager.prevMap()) {
+            for (auto& p : m_game->m_players) p.playerstate = PST_REBORN;
             m_game->loadMap(*map, false);
         }
     } else if (utils::isKeybindPressed(Keybind::Automap)) {
-        m_automapOpen = !m_automapOpen;
+        m_game->m_automapActive = !m_game->m_automapActive;
     }
 }
 
@@ -275,12 +283,13 @@ void GameSession::draw() {
         m_statusBar->draw();
         m_guiRenderer.draw();
 
-        if (!m_automapOpen && m_sceneRenderer)
+        if (!m_game->m_automapActive && m_sceneRenderer)
             m_sceneRenderer->draw(m_doomCamera.getCamera(), m_pauseReasons != 0);
-        else if (m_automap && m_automapOpen)
+        else if (m_automap && m_game->m_automapActive)
             m_automap->draw();
 
         drawMessage();
+        m_extraHud->draw();
         m_guiRenderer.draw();
         break;
     }

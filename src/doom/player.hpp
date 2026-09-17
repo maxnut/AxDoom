@@ -115,17 +115,12 @@ struct Aim {
     Fixed m_zOffset = 0;
 };
 
-class Player : public Mobj {
+class Player {
 public:
-    Player(Game* game)
-        : Mobj(game) {}
-    Player(Player* reborn)
-        : Mobj(*reborn) {}
-
-    void playerThink(); // separate function because it needs to run before any thinker
+    void playerThink();
     void deathThink();
-    void kill(Mobj* source) override;
-    bool dealDamagePlayer(Mobj* inflictor, Mobj* source, int& damage);
+    void kill(Mobj* source);
+    bool dealDamage(Mobj* inflictor, Mobj* source, int& damage);
     void applySectorDamage(int damage, int leak);
     void applySectorDamageEndLevel();
     void setupPsprites();
@@ -134,7 +129,7 @@ public:
     void setPsprite(int position, Statenum stnum);
     void setPspritePtr(PspDef& psp, Statenum stnum);
     void movePsprites();
-    void setInitialInventory();
+    void setInitialInventory(Game* game);
     void bob(Angle angle, Fixed move);
     void forwardThrust(Angle angle, Fixed move);
     void thrust(Angle angle, Fixed move);
@@ -210,9 +205,11 @@ public:
 
 #undef PSP_FN
 
-public:
-    T_BEGIN(Player);
+private:
+    Game* getGame() const { return mo->getGame(); }
 
+public:
+    MobjHandle mo = nullptr;
     PlayerState playerstate = PST_REBORN;
     TicCmd cmd;
 
@@ -338,16 +335,12 @@ public:
 
     bool m_onGround = false;
 
-    T_END(Player);
-
     static Fixed s_bulletSlope;
 };
 
 struct PlayerInfo {
     PlayerClassType m_class = PCLASS_NULL;
     bool m_inGame = false;
-    Player* m_player = nullptr;
-    Mobj* m_mo = nullptr;
 };
 
 }

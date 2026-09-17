@@ -372,13 +372,13 @@ static int64_t inflateMemoryWithHint(unsigned char* in, int64_t inLength, unsign
 
     if (err != Z_OK || *out == nullptr) {
         if (err == Z_MEM_ERROR) {
-            std::cout << "Out of memory while decompressing map data!";
+            spdlog::error("Out of memory while decompressing map data!");
         } else if (err == Z_VERSION_ERROR) {
-            std::cout << "Incompatible zlib version!";
+            spdlog::error("Incompatible zlib version!");
         } else if (err == Z_DATA_ERROR) {
-            std::cout << "Incorrect zlib compressed data!";
+            spdlog::error("Incorrect zlib compressed data!");
         } else {
-            std::cout << "Unknown error while decompressing map data! " << err;
+            spdlog::error("Unknown error while decompressing map data! {}", err);
         }
 
         if (*out) {

@@ -1,11 +1,13 @@
 #include "automap.hpp"
 #include "app.hpp"
 #include "doom/cheats_manager.hpp"
+#include "doom/defs.hpp"
 #include "doom/game.hpp"
 #include "doom/map_types.hpp"
 #include "engine/render/vertex.hpp"
 #include "glm/ext.hpp"
 #include "glm/trigonometric.hpp"
+#include "gui_renderer.hpp"
 #include "nvrhi/nvrhi.h"
 #include "shaders.hpp"
 #include "utils.hpp"
@@ -119,8 +121,11 @@ struct alignas(16) AutomapPushConstants {
 
 constexpr double TIMER = 0.1;
 
-Automap::Automap(Game* game)
-    : m_game(game) {
+Automap::Automap(GUIRenderer& guiRenderer, Game* game, float zoom, glm::vec2 offset)
+    : m_guiRenderer(guiRenderer)
+    , m_game(game)
+    , m_zoom(zoom)
+    , m_offset(offset) {
     DeviceManager* deviceManager = App::get()->getDeviceManager();
     AssetManager* assetManager = App::get()->getAssetManager();
     auto vs = assetManager->getShaderFromCode(s_shader, "VSMain", ShaderType::Vertex, ShaderLanguage::HLSL);
@@ -261,7 +266,7 @@ void Automap::draw() {
     AutomapConstants con;
 
     con.m_viewProjection = makeAutomapViewProjection(
-        m_automapOffset,
+        m_offset,
         settings::get("automap.rotate", false) ? 90.f - m_game->m_viewAngle.toFixed().toFloat() : 0.f,
         m_zoom,
         fbi.width,
@@ -274,6 +279,10 @@ void Automap::draw() {
     if (m_game->m_cheatsManager.getIDDTState() == IDDTState::All) {
         drawMobjs();
     }
+
+    std::string mapName;
+    m_game->m_mapInfoManager.mapName(mapName);
+    utils::drawString(m_guiRenderer, 0, 160, PatchTranslation(VPT_TRANS | VPT_STRETCH | VPT_ALIGN_LEFT), mapName);
 }
 
 void Automap::drawLinedefs() {
@@ -305,7 +314,7 @@ void Automap::drawMobjs() {
 
     if (m_instanceData.size() < m_game->m_mobjList.size()) {
         size_t size = m_game->m_mobjList.size();
-        if(size < 100) size = 100;
+        if (size < 100) size = 100;
         m_instanceData.resize(size * 2);
         m_instanceBuffer = deviceManager->getStructuredBuffer<AutomapInstanceData>(m_instanceData.size());
 
@@ -319,13 +328,13 @@ void Automap::drawMobjs() {
         Mobj* mobj = m_game->m_mobjList[i].get();
         auto& data = m_instanceData[i];
 
-        int playerid = mobj->player ? m_game->getPlayerID(mobj->player) : -1;
+        bool isPlayer = mobj->player && mobj->player->mo == mobj;
 
         data.m_angle = -glm::radians(90.f - mobj->angle.toFixed().toFloat());
         data.m_radius = mobj->radius.toFloat();
         data.m_x = mobj->x.toFloat();
         data.m_y = mobj->y.toFloat();
-        data.m_overrideColor = glm::vec4(1, 0, 0, playerid == m_game->m_displayPlayer ? 0 : 1);
+        data.m_overrideColor = glm::vec4(1, 0, 0, isPlayer ? 0 : 1);
     }
 
     nvrhi::ICommandList* cmd = deviceManager->getCommandList();
@@ -391,9 +400,7 @@ void Automap::rebuild() {
     m_vertices.clear();
 
     for (auto& ll : m_game->m_map.m_linedefs) {
-        if (m_game->m_cheatsManager.getIDDTState() == IDDTState::Disabled) {
-            if (!(ll.flags & ML_MAPPED)) continue;
-        }
+        if (dontDraw(ll)) continue;
         m_vertices.emplace_back(glm::vec2{ll.v1->m_x.toFloat(), ll.v1->m_y.toFloat()});
         m_vertices.emplace_back(glm::vec2{ll.v2->m_x.toFloat(), ll.v2->m_y.toFloat()});
     }
@@ -403,6 +410,25 @@ void Automap::rebuild() {
 
     nvrhi::ICommandList* cmd = App::get()->getDeviceManager()->getCommandList();
     cmd->writeBuffer(m_vtxBuffer, m_vertices.data(), m_vertices.size() * sizeof(LineVertex));
+}
+
+bool Automap::dontDraw(Linedef& ll) {
+    if (ll.flags & ML_DONTDRAW) return true;
+    if (m_game->m_cheatsManager.getIDDTState() == IDDTState::Disabled &&
+        !m_game->m_players[m_game->m_displayPlayer].powers[pw_allmap]) {
+        if (!(ll.flags & ML_MAPPED)) return true;
+    }
+
+    if (ll.frontsector && ll.backsector) {
+        Sector* front =
+            ll.frontsector->heightsec != -1 ? &m_game->m_map.m_sectors[ll.frontsector->heightsec] : ll.frontsector;
+        Sector* back =
+            ll.backsector->heightsec != -1 ? &m_game->m_map.m_sectors[ll.backsector->heightsec] : ll.backsector;
+
+        return front->floorheight == back->floorheight && front->ceilingheight == back->ceilingheight;
+    }
+
+    return false;
 }
 
 void Automap::reallocateBuffer(nvrhi::BufferHandle& buffer,
@@ -430,14 +456,14 @@ void Automap::reallocateBuffer(nvrhi::BufferHandle& buffer,
     }
 }
 
-void Automap::update(bool open) {
+void Automap::update() {
     m_timer -= App::get()->getDeltaTime();
     if (m_timer <= 0) {
         m_timer = TIMER;
         startDiscovery();
     }
 
-    if (open) {
+    if (m_game->m_automapActive) {
         auto& input = App::get()->getInput();
         constexpr float zoomScrollFactor = 1.07f;
         constexpr float zoomFactor = 1.03f;
@@ -460,23 +486,25 @@ void Automap::update(bool open) {
     }
 
     if (!settings::get("automap.follow", false)) {
-        if (open) {
+        if (m_game->m_automapActive) {
             float h = utils::isKeybindHeld(Keybind::AutomapRight) - utils::isKeybindHeld(Keybind::AutomapLeft);
             float v = utils::isKeybindHeld(Keybind::AutomapForward) - utils::isKeybindHeld(Keybind::AutomapBackward);
 
             float speed = 700.f / m_zoom;
 
-            m_automapOffset += glm::vec2{h, v} * speed * App::get()->getDeltaTime();
+            m_offset += glm::vec2{h, v} * speed * App::get()->getDeltaTime();
         }
     } else {
-        m_automapOffset = glm::vec2{m_game->m_viewX.toFloat(), m_game->m_viewY.toFloat()};
+        m_offset = glm::vec2{m_game->m_viewX.toFloat(), m_game->m_viewY.toFloat()};
     }
 
     auto ciddt = m_game->m_cheatsManager.getIDDTState();
-    if (m_prevIDDTState != ciddt) {
+    bool ccm = m_game->m_players[m_game->m_displayPlayer].powers[pw_allmap];
+    if (m_prevIDDTState != ciddt || m_prevComputerMap != ccm) {
         m_rebuild = true;
     }
     m_prevIDDTState = ciddt;
+    m_prevComputerMap = ccm;
 }
 
 void Automap::startDiscovery() {
@@ -733,14 +761,13 @@ AngleInterval getInterval(Linedef* ll, glm::dvec2 point) {
     return cw < ccw ? AngleInterval{a1, a2} : AngleInterval{a2, a1};
 }
 
-bool Automap::isOccluder(Linedef* ll) {
-    if (!ll->backsector) return true;
-    if (!ll->frontsector) return true;
+bool Automap::isOccluder(Linedef& ll) {
+    if (!ll.backsector) return true;
+    if (!ll.frontsector) return true;
 
     Sector* front =
-        ll->frontsector->heightsec != -1 ? &m_game->m_map.m_sectors[ll->frontsector->heightsec] : ll->frontsector;
-    Sector* back =
-        ll->backsector->heightsec != -1 ? &m_game->m_map.m_sectors[ll->backsector->heightsec] : ll->backsector;
+        ll.frontsector->heightsec != -1 ? &m_game->m_map.m_sectors[ll.frontsector->heightsec] : ll.frontsector;
+    Sector* back = ll.backsector->heightsec != -1 ? &m_game->m_map.m_sectors[ll.backsector->heightsec] : ll.backsector;
 
     return front->floorheight >= back->ceilingheight || back->floorheight >= front->ceilingheight ||
         front->ceilingheight <= back->floorheight || back->ceilingheight <= front->floorheight;
@@ -762,9 +789,9 @@ void Automap::processSubsector(int ssi, Fixed x, Fixed y, Angle a, float fov, Cl
         interval.shrinkToFit(cameraInterval);
         glm::vec2 range = cameraInterval.intervalLiesIn(interval);
         if (clipper.isFullyInside(range)) continue;
-        if (isOccluder(seg.linedef)) clipper.add(range);
+        if (isOccluder(*seg.linedef)) clipper.add(range);
 
-        if (seg.linedef->flags & ML_MAPPED) continue;
+        if (seg.linedef->flags & ML_MAPPED || seg.linedef->flags & ML_DONTDRAW) continue;
 
         m_discoveredFrame.push_back(seg.linedef);
     }

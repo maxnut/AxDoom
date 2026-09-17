@@ -151,7 +151,7 @@ void DoomSceneRenderer::draw(Camera& camera, bool paused) {
     con.m_position = camera.m_cameraPosition;
     con.m_right = camera.m_cameraRight;
     con.m_palette = getPalette(paused);
-    con.m_extraLight = m_game->m_playerInfo[m_game->m_displayPlayer].m_player->extralight << 4;
+    con.m_extraLight = m_game->m_players[m_game->m_displayPlayer].extralight << 4;
     m_sceneConstants.write(cmd, &con);
 
     m_pass->draw(m_renderContext, {m_meshes.data(), m_firstTranIndex});
@@ -182,15 +182,15 @@ uint32_t DoomSceneRenderer::getPalette(bool paused) {
     // Radiation suit, green shift.
     constexpr int RADIATIONPAL = 13;
 
-    Player* plyr = m_game->m_playerInfo[m_game->m_displayPlayer].m_player;
+    Player& plyr = m_game->m_players[m_game->m_displayPlayer];
     uint32_t palette = 0;
     // int cnt = dsda_PainPalette() ? plyr->damagecount : 0;
-    int cnt = plyr->damagecount;
+    int cnt = plyr.damagecount;
 
-    // if (dsda_PowerPalette() && plyr->powers[pw_strength]) {
-    if (plyr->powers[pw_strength]) {
+    // if (dsda_PowerPalette() && plyr.powers[pw_strength]) {
+    if (plyr.powers[pw_strength]) {
         // slowly fade the berzerk out
-        int bzc = 12 - (plyr->powers[pw_strength] >> 6);
+        int bzc = 12 - (plyr.powers[pw_strength] >> 6);
         if (bzc > cnt) cnt = bzc;
     }
 
@@ -211,13 +211,13 @@ uint32_t DoomSceneRenderer::getPalette(bool paused) {
 
             palette += STARTREDPALS;
         }
-        // } else if (dsda_BonusPalette() && plyr->bonuscount) {
-    } else if (plyr->bonuscount) {
-        palette = (plyr->bonuscount + 7) >> 3;
+        // } else if (dsda_BonusPalette() && plyr.bonuscount) {
+    } else if (plyr.bonuscount) {
+        palette = (plyr.bonuscount + 7) >> 3;
         if (palette >= NUMBONUSPALS) palette = NUMBONUSPALS - 1;
         palette += STARTBONUSPALS;
-        // } else if (dsda_PowerPalette() && (plyr->powers[pw_ironfeet] > 4 * 32 || plyr->powers[pw_ironfeet] & 8))
-    } else if ((plyr->powers[pw_ironfeet] > 4 * 32 || plyr->powers[pw_ironfeet] & 8)) {
+        // } else if (dsda_PowerPalette() && (plyr.powers[pw_ironfeet] > 4 * 32 || plyr.powers[pw_ironfeet] & 8))
+    } else if ((plyr.powers[pw_ironfeet] > 4 * 32 || plyr.powers[pw_ironfeet] & 8)) {
         palette = RADIATIONPAL;
     }
 

@@ -5,12 +5,11 @@
 #include "doom/game.hpp"
 #include "doom/play/thinker.hpp"
 #include "doom/strings.hpp"
-#include "spdlog/fmt/bundled/ranges.h"
 #include "wad_manager.hpp"
 #include <cctype>
 #include <format>
 
-#define PLAYER Player* plyr = game->m_playerInfo[game->m_consolePlayer].m_player
+#define PLAYER Player* plyr = &game->m_players[game->m_consolePlayer]
 
 namespace doom {
 
@@ -222,24 +221,24 @@ void CheatsManager::god(Game* game, std::vector<int> args) {
         Thing mt = {};
 
         game->m_map.mapStart();
-        mt.x = plyr->x;
-        mt.y = plyr->y;
-        mt.angle = (plyr->angle + ANG45 / 2) * (uint64_t)45 / ANG45;
+        mt.x = plyr->mo->x;
+        mt.y = plyr->mo->y;
+        mt.angle = (plyr->mo->angle + ANG45 / 2) * (uint64_t)45 / ANG45;
         mt.type = game->m_consolePlayer + 1;
         mt.options = 1; // arbitrary non-zero value
         game->m_playManager.spawnPlayer(mt, game->m_consolePlayer);
-        plyr = game->m_playerInfo[game->m_consolePlayer].m_player;
+        // plyr = game->m_playerInfo[game->m_consolePlayer].m_player;
 
         // reset view to center (heretic / hexen)
         plyr->lookdir = 0;
 
         // spawn a teleport fog
-        an = plyr->angle >> ANGLETOFINESHIFT;
-        game->m_playManager.spawnMobj(plyr->x + 20 * game->m_fineCosine[an],
-                                      plyr->y + 20 * game->m_fineSine[an],
-                                      plyr->z + TELEFOGHEIGHT,
+        an = plyr->mo->angle >> ANGLETOFINESHIFT;
+        game->m_playManager.spawnMobj(plyr->mo->x + 20 * game->m_fineCosine[an],
+                                      plyr->mo->y + 20 * game->m_fineSine[an],
+                                      plyr->mo->z + TELEFOGHEIGHT,
                                       game->m_mtTfog);
-        plyr->startSound(game->m_sfxRevive);
+        plyr->mo->startSound(game->m_sfxRevive);
         game->m_map.mapEnd();
     }
 
@@ -247,7 +246,7 @@ void CheatsManager::god(Game* game, std::vector<int> args) {
     if (plyr->cheats & CF_GODMODE) {
         plyr->playerHealth = game->m_godHealth; // Ty 03/09/98 - deh
 
-        plyr->health = game->m_godHealth;
+        plyr->mo->health = game->m_godHealth;
         game->m_messageManager.addMessage(s_STSTR_DQDON);
     } else {
         game->m_messageManager.addMessage(s_STSTR_DQDOFF);
@@ -258,7 +257,7 @@ void CheatsManager::god(Game* game, std::vector<int> args) {
 }
 
 void CheatsManager::fa(Game* game, std::vector<int> args) {
-    Player* plyr = game->m_playerInfo[game->m_consolePlayer].m_player;
+    PLAYER;
     GameMode gameMode = WadManager::get()->getGameMode();
     int i;
 
@@ -295,7 +294,7 @@ void CheatsManager::fa(Game* game, std::vector<int> args) {
 }
 
 void CheatsManager::k(Game* game, std::vector<int> args) {
-    Player* plyr = game->m_playerInfo[game->m_consolePlayer].m_player;
+    PLAYER;
     for (size_t i = 0; i < NUMCARDS; i++)
         if (!plyr->cards[i]) // only print message if at least one key added
         { // however, caller may overwrite message anyway
@@ -605,7 +604,7 @@ void CheatsManager::megaarmour(Game* game, std::vector<int> args) {
 void CheatsManager::health(Game* game, std::vector<int> args) {
     PLAYER;
     if (!(plyr->cheats & CF_GODMODE)) {
-        plyr->health = game->m_megaHealth;
+        plyr->mo->health = game->m_megaHealth;
         plyr->playerHealth = game->m_megaHealth;
         game->m_messageManager.addMessage(s_STSTR_BEHOLDX);
     }
@@ -637,12 +636,12 @@ void CheatsManager::fly(Game* game, std::vector<int> args) {
     } else {
         plyr->cheats ^= CF_FLY;
         if (plyr->cheats & CF_FLY) {
-            plyr->flags |= MF_NOGRAVITY;
-            plyr->flags |= MF_FLY;
+            plyr->mo->flags |= MF_NOGRAVITY;
+            plyr->mo->flags |= MF_FLY;
             game->m_messageManager.addMessage("Fly mode ON");
         } else {
-            plyr->flags &= ~MF_NOGRAVITY;
-            plyr->flags &= ~MF_FLY;
+            plyr->mo->flags &= ~MF_NOGRAVITY;
+            plyr->mo->flags &= ~MF_FLY;
             game->m_messageManager.addMessage("Fly mode OFF");
         }
     }

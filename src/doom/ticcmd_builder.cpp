@@ -46,7 +46,8 @@ void TicCmdBuilder::buildTicCmd(TicCmd& cmd) {
         return;
     }
 
-    PlayerInfo& consolePlayer = m_game->m_playerInfo[m_game->m_consolePlayer];
+    PlayerInfo& cinfo = m_game->m_playerInfo[m_game->m_consolePlayer];
+    Player& cplayer = m_game->m_players[m_game->m_consolePlayer];
 
     auto& input = m_game->m_input;
 
@@ -245,7 +246,7 @@ void TicCmdBuilder::buildTicCmd(TicCmd& cmd) {
     //     }
     // }
 
-    if (consolePlayer.m_player && consolePlayer.m_player->pitch && !m_game->m_freeAim) {
+    if (cinfo.m_inGame && cplayer.mo->pitch && !m_game->m_freeAim) {
         queueExCmdLook(XC_LOOK_RESET);
     }
 
@@ -350,8 +351,8 @@ void TicCmdBuilder::buildTicCmd(TicCmd& cmd) {
             // the fist is already in use, or the player does not
             // have the berserker strength.
 
-            if (newweapon == wp_fist && consolePlayer.m_player->weaponowned[wp_chainsaw] && consolePlayer.m_player->readyweapon != wp_chainsaw &&
-                    (consolePlayer.m_player->readyweapon == wp_fist || !consolePlayer.m_player->powers[pw_strength]/* ||
+            if (newweapon == wp_fist && cplayer.weaponowned[wp_chainsaw] && cplayer.readyweapon != wp_chainsaw &&
+                    (cplayer.readyweapon == wp_fist || !cplayer.powers[pw_strength]/* ||
                      P_WeaponPreferred(wp_chainsaw, wp_fist)*/))
                 newweapon = wp_chainsaw;
 
@@ -361,10 +362,10 @@ void TicCmdBuilder::buildTicCmd(TicCmd& cmd) {
             // player prefers it.
 
             if (newweapon == wp_shotgun && gameMode == commercial &&
-                consolePlayer.m_player->weaponowned[wp_supershotgun] &&
-                (!consolePlayer.m_player->weaponowned[wp_shotgun] ||
-                 consolePlayer.m_player->readyweapon == wp_shotgun ||
-                 (consolePlayer.m_player->readyweapon !=
+                cplayer.weaponowned[wp_supershotgun] &&
+                (!cplayer.weaponowned[wp_shotgun] ||
+                 cplayer.readyweapon == wp_shotgun ||
+                 (cplayer.readyweapon !=
                   wp_supershotgun /*&& P_WeaponPreferred(wp_supershotgun, wp_shotgun)*/)))
                 newweapon = wp_supershotgun;
         }
@@ -373,7 +374,7 @@ void TicCmdBuilder::buildTicCmd(TicCmd& cmd) {
 
     // next_weapon = 0;
 
-    if (newweapon != wp_nochange && consolePlayer.m_player->chickenTics == 0) {
+    if (newweapon != wp_nochange && cplayer.chickenTics == 0) {
         cmd.buttons |= BT_CHANGE;
         cmd.buttons |= newweapon << BT_WEAPONSHIFT;
     }
@@ -470,8 +471,8 @@ void TicCmdBuilder::buildTicCmd(TicCmd& cmd) {
     //     }
     // }
 
-    if (consolePlayer.m_player && consolePlayer.m_player->powers[pw_speed] &&
-        !consolePlayer.m_player->morphTics) { // Adjust for a player with a speed artifact
+    if (cinfo.m_inGame && cplayer.powers[pw_speed] &&
+        !cplayer.morphTics) { // Adjust for a player with a speed artifact
         forward = (3 * forward) >> 1;
         side = (3 * side) >> 1;
     }

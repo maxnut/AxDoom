@@ -1,8 +1,11 @@
 #include "utils.hpp"
+#include "color_range.hpp"
 #include "doom/map.hpp"
 #include "doom/specials.hpp"
 #include "app.hpp"
+#include "font.hpp"
 #include "wad_manager.hpp"
+#include "gui_renderer.hpp"
 
 #ifdef _WIN32
 #include <windows.h>
@@ -255,4 +258,28 @@ bool utils::isKeybindReleased(Keybind key) {
 
 bool utils::isKeybindHeld(Keybind key) {
     return isKeybindHeld(key, App::get()->getInput());
+}
+
+void utils::drawString(GUIRenderer& guiRenderer, int cx, int cy, PatchTranslation flags, std::string_view string, int spacing) {
+    auto& font = Font::getHudFont();
+
+    for (char c : string) {
+        c = toupper(c) - HU_FONTSTART;
+        if (c < 0 || c > HU_FONTSIZE) {
+            cx += font.m_spaceWidth;
+            continue;
+        }
+        int w = font.m_textures[c].m_patch->m_width;
+        if (cx + w > 320) break;
+
+        // V_DrawpatchTranslated() will draw the string in the
+        // desired color, colrngs[color]
+
+        // CPhipps - patch drawing updated
+        guiRenderer.drawTexture(cx, cy, font.m_textures[c], false, CR_DEFAULT, flags);
+        // The screen is cramped, so trim one unit from each
+        // character so they butt up against each other.
+        // cx += w + g_menu_font_spacing;
+        cx += w + spacing;
+    }
 }

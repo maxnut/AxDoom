@@ -1421,7 +1421,7 @@ bool Map::checkPosition(Mobj* thing, Fixed x, Fixed y) {
 
     // Whether object can get out of a sticky situation:
     m_tmUnstuck = thingPlayer && /* only players */
-        m_game->getPlayerID(thingPlayer) != -1 && /* not voodoo dolls */
+        thingPlayer->mo == thing && /* not voodoo dolls */
         m_game->hasMBFFeatures(); /* not under old demos */
 
     // The base floor / ceiling is from the sector
@@ -2241,7 +2241,7 @@ void Map::slideMove(Mobj* mo) {
 
         /* killough 10/98: affect the bobbing the same way (but not voodoo dolls)
         * cph - DEMOSYNC? */
-        if (!m_game->isRaven() && moPlayer && m_game->getPlayerID(moPlayer) != -1) {
+        if (!m_game->isRaven() && moPlayer && moPlayer->mo == mo) {
             if (std::abs(moPlayer->playerMomx) > std::abs(m_tmXMove)) moPlayer->playerMomx = m_tmXMove;
             if (std::abs(moPlayer->playerMomy) > std::abs(m_tmYMove)) moPlayer->playerMomy = m_tmYMove;
         }
@@ -2657,12 +2657,13 @@ bool Map::checkSector(Sector* sector, int crunch) {
 }
 
 void Map::useLines(Player* player) {
-    m_useThing = player;
+    Mobj* mo = player->mo.get();
+    m_useThing = mo;
 
-    int angle = player->angle >> ANGLETOFINESHIFT;
+    int angle = mo->angle >> ANGLETOFINESHIFT;
 
-    Fixed x1 = player->x;
-    Fixed y1 = player->y;
+    Fixed x1 = mo->x;
+    Fixed y1 = mo->y;
     Fixed x2 = x1 + (USERANGE >> FRACBITS) * m_game->m_fineCosine[angle];
     Fixed y2 = y1 + (USERANGE >> FRACBITS) * m_game->m_fineSine[angle];
 

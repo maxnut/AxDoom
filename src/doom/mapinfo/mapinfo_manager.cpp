@@ -5,6 +5,7 @@
 #include "doom/mapinfo/doom/parser.hpp"
 #include "doom/skill_info.hpp"
 #include "doom/stat.hpp"
+#include "doom/strings.hpp"
 #include "doom/type.hpp"
 #include "utils.hpp"
 #include "wad_manager.hpp"
@@ -624,12 +625,12 @@ bool MapInfoManager::doomPrepareIntermission(int& behavior) {
         int i;
 
         for (i = 0; i < m_game->m_maxPlayers; i++) {
-            if (!m_game->m_playerInfo[i].m_player) continue;
-            m_game->m_playerInfo[i].m_player->didsecret = false;
+            if (!m_game->m_playerInfo[i].m_inGame) continue;
+            m_game->m_players[i].didsecret = false;
         }
     }
 
-    iinfo.didsecret = m_game->m_playerInfo[m_game->m_consolePlayer].m_player->didsecret;
+    iinfo.didsecret = m_game->m_players[m_game->m_consolePlayer].didsecret;
 
     if (!map) {
         m_doomEndData = next;
@@ -683,12 +684,12 @@ bool MapInfoManager::uPrepareIntermission(int& behavior) {
 
         if (iinfo.nextep != iinfo.epsd) {
             for (size_t i = 0; i < m_game->m_maxPlayers; i++) {
-                if (!m_game->m_playerInfo[i].m_player) continue;
-                m_game->m_playerInfo[i].m_player->didsecret = false;
+                if (!m_game->m_playerInfo[i].m_inGame) continue;
+                m_game->m_players[i].didsecret = false;
             }
         }
 
-        iinfo.didsecret = m_game->m_playerInfo[m_game->m_consolePlayer].m_player->didsecret;
+        iinfo.didsecret = m_game->m_players[m_game->m_consolePlayer].didsecret;
 
         behavior = 0;
 
@@ -710,13 +711,13 @@ bool MapInfoManager::legacyPrepareIntermission(int& behavior) {
             int i;
 
             for (size_t i = 0; i < m_game->m_maxPlayers; i++) {
-                if (!m_game->m_playerInfo[i].m_player) continue;
-                m_game->m_playerInfo[i].m_player->didsecret = false;
+                if (!m_game->m_playerInfo[i].m_inGame) continue;
+                m_game->m_players[i].didsecret = false;
             }
         }
     }
 
-    iinfo.didsecret = m_game->m_playerInfo[m_game->m_consolePlayer].m_player->didsecret;
+    iinfo.didsecret = m_game->m_players[m_game->m_consolePlayer].didsecret;
 
     // iinfo.next is 0 biased, unlike gamemap
     if (gamemode == commercial) {
@@ -1218,6 +1219,78 @@ bool MapInfoManager::finaleDrawer(GUIRenderer& renderer) {
     }
 
     return false;
+}
+
+void MapInfoManager::mapName(std::string& out) {
+    if (doomMapName(out)) return;
+    if (uMapName(out)) return;
+    legacyMapName(out);
+}
+
+bool MapInfoManager::doomMapName(std::string& out) {
+    if (!m_doomCurrentMap) return false;
+    out = std::format("{}: {}", m_doomCurrentMap->lump_name, m_doomCurrentMap->nice_name);
+    return true;
+}
+
+bool MapInfoManager::uMapName(std::string& out) {
+    if (!m_uCurrentMap || !m_uCurrentMap->levelname) return false;
+
+    const char* s;
+
+    if (m_uCurrentMap->label)
+        s = m_uCurrentMap->label;
+    else
+        s = m_uCurrentMap->mapname;
+
+    if (s == m_uCurrentMap->mapname || strcmp(s, "-") != 0)
+        out = std::format("{}: {}", s, m_uCurrentMap->levelname);
+    else
+        out = std::format("{}", m_uCurrentMap->levelname);
+
+    return true;
+}
+
+bool MapInfoManager::legacyMapName(std::string& out) {
+    int gamemap = m_game->m_map.m_mapNum;
+    int gameepisode = m_game->m_map.m_episode;
+    auto gamemode = WadManager::get()->getGameMode();
+    auto gamemission = WadManager::get()->getMission();
+
+    if (m_game->m_gameState == GS_LEVEL && gamemap > 0 && gameepisode > 0) {
+        if (m_game->isHeretic()) {
+            if (gameepisode < 6 && gamemap < 10) out += LevelNames[(gameepisode - 1) * 9 + gamemap - 1];
+        } else {
+            switch (gamemode) {
+            case shareware:
+            case registered:
+            case retail:
+                // Chex.exe always uses the episode 1 level title
+                // eg. E2M1 gives the title for E1M1
+                if (gamemission == Mission::tc_chex && gamemap < 10)
+                    out += *mapnames[gamemap - 1];
+                else if (gameepisode < 6 && gamemap < 10)
+                    out += *mapnames[(gameepisode - 1) * 9 + gamemap - 1];
+                break;
+
+            default: // Ty 08/27/98 - modified to check mission for TNT/Plutonia
+                if (gamemission == Mission::pack_tnt && gamemap < 33)
+                    out += *mapnamest[gamemap - 1];
+                else if (gamemission == Mission::pack_plut && gamemap < 33)
+                    out += *mapnamesp[gamemap - 1];
+                else if (gamemap < 34)
+                    out += *mapnames2[gamemap - 1];
+                break;
+            }
+        }
+    }
+
+    if (out.empty()) {
+        out += gamemode == doom::commercial ? std::format("MAP{:02d}", gamemap)
+                                            : std::format("E{}M{}", gameepisode, gamemap);
+    }
+
+    return true;
 }
 
 }

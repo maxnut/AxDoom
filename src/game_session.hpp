@@ -5,6 +5,7 @@
 #include "doom_camera.hpp"
 #include "doom_scene_renderer.hpp"
 #include "events.hpp"
+#include "extended_hud.hpp"
 #include "status_bar.hpp"
 #include "doom/game.hpp"
 
@@ -46,6 +47,7 @@ private:
     std::unique_ptr<doom::Game> m_game = nullptr;
     std::optional<StatusBar> m_statusBar = std::nullopt;
     std::optional<Automap> m_automap = std::nullopt;
+    std::optional<ExtendedHud> m_extraHud = std::nullopt;
     GUIRenderer m_guiRenderer;
     DoomCamera m_doomCamera;
     Buffer m_sectorBuffer;
@@ -54,7 +56,6 @@ private:
     std::vector<SidedefData> m_sidedefData;
     bool m_canMove = true;
     bool m_resizeRequested = false;
-    bool m_automapOpen = false;
     glm::vec2 m_viewportSize = {0, 0};
     double m_doomAccumulator = 0.0f;
     uint8_t m_pauseReasons = 0;

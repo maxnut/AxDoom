@@ -38,7 +38,6 @@ enum TrueThinkerclass {
     tc_quake,
     tc_ambient_source,
     tc_button,
-    tc_player,
     tc_end
 };
 

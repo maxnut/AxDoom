@@ -20,6 +20,7 @@ enum class MenuKind {
     KeybindsMenu,
     SoundMenu,
     DisplayMenu,
+    HudMenu,
     Count
 };
 enum LoadEntries { load1, load2, load3, load4, load5, load6, load7, load_end, load_count };
@@ -131,4 +132,9 @@ public:
 class DisplayMenu : public Menu {
 public:
     DisplayMenu(GUIRenderer* renderer, MenuLayer* menuLayer);
+};
+
+class HudMenu : public Menu {
+public:
+    HudMenu(GUIRenderer* renderer, MenuLayer* menuLayer);
 };

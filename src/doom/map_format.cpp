@@ -365,7 +365,7 @@ void DoomMapFormat::crossSpecialLine(Linedef* line, int side, Mobj* thing, bool 
     case 52:
         // EXIT!
         // killough 10/98: prevent zombies from exiting levels
-        if (bossaction || (!(thingPlayer && thingPlayer->health <= 0 && !m_game->m_comp[comp_zombie])))
+        if (bossaction || (!(thingPlayer && thingPlayer->playerHealth <= 0 && !m_game->m_comp[comp_zombie])))
             m_game->exitLevel(0);
         break;
 
@@ -438,7 +438,7 @@ void DoomMapFormat::crossSpecialLine(Linedef* line, int side, Mobj* thing, bool 
         // Secret EXIT
         // killough 10/98: prevent zombies from exiting levels
         // CPhipps - change for lxdoom's compatibility handling
-        if (bossaction || (!(thingPlayer && thingPlayer->health <= 0 && !m_game->m_comp[comp_zombie])))
+        if (bossaction || (!(thingPlayer && thingPlayer->playerHealth <= 0 && !m_game->m_comp[comp_zombie])))
             m_game->secretExitLevel(0);
         break;
 
@@ -1034,7 +1034,7 @@ void DoomMapFormat::shootSpecialLine(Mobj* thing, Linedef* line) {
             case 197:
                 // Exit to next level
                 // killough 10/98: prevent zombies from exiting levels
-                if (thingPlayer && thingPlayer->health <= 0 && !m_game->m_comp[comp_zombie]) break;
+                if (thingPlayer && thingPlayer->playerHealth <= 0 && !m_game->m_comp[comp_zombie]) break;
                 p.changeSwitchTexture(line, 0);
                 m_game->exitLevel(0);
                 break;
@@ -1042,7 +1042,7 @@ void DoomMapFormat::shootSpecialLine(Mobj* thing, Linedef* line) {
             case 198:
                 // Exit to secret level
                 // killough 10/98: prevent zombies from exiting levels
-                if (thingPlayer && thingPlayer->health <= 0 && !m_game->m_comp[comp_zombie]) break;
+                if (thingPlayer && thingPlayer->playerHealth <= 0 && !m_game->m_comp[comp_zombie]) break;
                 p.changeSwitchTexture(line, 0);
                 m_game->secretExitLevel(0);
                 break;
@@ -1078,8 +1078,8 @@ bool DoomMapFormat::mobjInSpecialSector(Mobj* mobj) {
 }
 
 void DoomMapFormat::playerThrust(Player* player, Angle angle, Fixed move) {
-    player->momx += Fixed::mul(move, m_game->m_fineCosine[angle]);
-    player->momy += Fixed::mul(move, m_game->m_fineSine[angle]);
+    player->mo->momx += Fixed::mul(move, m_game->m_fineCosine[angle]);
+    player->mo->momy += Fixed::mul(move, m_game->m_fineSine[angle]);
 }
 
 void DoomMapFormat::verticalDoor(Door* door) {
@@ -1982,19 +1982,19 @@ void DoomMapFormat::playerInSpecialSector(Player* player, Sector* sector) {
             switch ((sector->special & DAMAGE_MASK) >> DAMAGE_SHIFT) {
             case 0:
                 if (!player->powers[pw_invulnerability] && !player->powers[pw_ironfeet])
-                    player->dealDamage(nullptr, nullptr, 10000);
+                    player->mo->dealDamage(nullptr, nullptr, 10000);
                 break;
             case 1:
-                player->dealDamage(nullptr, nullptr, 10000);
+                player->mo->dealDamage(nullptr, nullptr, 10000);
                 break;
             case 2:
                 for (auto& info : m_game->m_playerInfo)
-                    if (info.m_inGame) player->dealDamage(nullptr, nullptr, 10000);
+                    if (info.m_inGame) player->mo->dealDamage(nullptr, nullptr, 10000);
                 m_game->exitLevel(0);
                 break;
             case 3:
                 for (auto& info : m_game->m_playerInfo)
-                    if (info.m_inGame) player->dealDamage(nullptr, nullptr, 10000);
+                    if (info.m_inGame) player->mo->dealDamage(nullptr, nullptr, 10000);
                 m_game->secretExitLevel(0);
                 break;
             }

@@ -340,14 +340,157 @@ const char* bgflat15 = "RROCK13"; // DOOM2 going MAP15 to MAP31
 const char* bgflat31 = "RROCK19"; // DOOM2 going MAP31 to MAP32
 const char* bgcastcall = "BOSSBACK"; // Panel behind cast call
 
-const char * comp_lev_str[MAX_COMPATIBILITY_LEVEL] =
-{ "Doom v1.2", "Doom v1.666", "Doom/Doom2 v1.9", "Ultimate Doom/Doom95", "Final Doom",
-  "early DosDoom", "TASDoom", "\"boom compatibility\"", "boom v2.01", "boom v2.02", "lxdoom v1.3.2+",
-  "MBF", "PrBoom 2.03beta", "PrBoom v2.1.0-2.1.1", "PrBoom v2.1.2-v2.2.6",
-  "PrBoom v2.3.x", "PrBoom 2.4.0", "Current PrBoom", "", "", "", "MBF21" };
+const char* comp_lev_str[MAX_COMPATIBILITY_LEVEL] = {"Doom v1.2",
+                                                     "Doom v1.666",
+                                                     "Doom/Doom2 v1.9",
+                                                     "Ultimate Doom/Doom95",
+                                                     "Final Doom",
+                                                     "early DosDoom",
+                                                     "TASDoom",
+                                                     "\"boom compatibility\"",
+                                                     "boom v2.01",
+                                                     "boom v2.02",
+                                                     "lxdoom v1.3.2+",
+                                                     "MBF",
+                                                     "PrBoom 2.03beta",
+                                                     "PrBoom v2.1.0-2.1.1",
+                                                     "PrBoom v2.1.2-v2.2.6",
+                                                     "PrBoom v2.3.x",
+                                                     "PrBoom 2.4.0",
+                                                     "Current PrBoom",
+                                                     "",
+                                                     "",
+                                                     "",
+                                                     "MBF21"};
 
-const char * hexen_skill_fighter[5] = { "SQUIRE", "KNIGHT", "WARRIOR", "BERSERKER", "TITAN" };
-const char * hexen_skill_cleric[5] = { "ALTAR BOY", "ACOLYTE", "PRIEST", "CARDINAL", "POPE" };
-const char * hexen_skill_mage[5] = { "APPRENTICE", "ENCHANTER", "SORCERER", "WARLOCK", "ARCHIMAGE" };
+const char* hexen_skill_fighter[5] = {"SQUIRE", "KNIGHT", "WARRIOR", "BERSERKER", "TITAN"};
+const char* hexen_skill_cleric[5] = {"ALTAR BOY", "ACOLYTE", "PRIEST", "CARDINAL", "POPE"};
+const char* hexen_skill_mage[5] = {"APPRENTICE", "ENCHANTER", "SORCERER", "WARLOCK", "ARCHIMAGE"};
+
+const char* deh_newlevel = "NEWLEVEL"; // CPhipps - const
+
+// DOOM shareware/registered/retail (Ultimate) names.
+// CPhipps - const**const
+const char** const mapnames[] = {&s_HUSTR_E1M1, &s_HUSTR_E1M2, &s_HUSTR_E1M3, &s_HUSTR_E1M4, &s_HUSTR_E1M5,
+                                 &s_HUSTR_E1M6, &s_HUSTR_E1M7, &s_HUSTR_E1M8, &s_HUSTR_E1M9,
+
+                                 &s_HUSTR_E2M1, &s_HUSTR_E2M2, &s_HUSTR_E2M3, &s_HUSTR_E2M4, &s_HUSTR_E2M5,
+                                 &s_HUSTR_E2M6, &s_HUSTR_E2M7, &s_HUSTR_E2M8, &s_HUSTR_E2M9,
+
+                                 &s_HUSTR_E3M1, &s_HUSTR_E3M2, &s_HUSTR_E3M3, &s_HUSTR_E3M4, &s_HUSTR_E3M5,
+                                 &s_HUSTR_E3M6, &s_HUSTR_E3M7, &s_HUSTR_E3M8, &s_HUSTR_E3M9,
+
+                                 &s_HUSTR_E4M1, &s_HUSTR_E4M2, &s_HUSTR_E4M3, &s_HUSTR_E4M4, &s_HUSTR_E4M5,
+                                 &s_HUSTR_E4M6, &s_HUSTR_E4M7, &s_HUSTR_E4M8, &s_HUSTR_E4M9,
+
+                                 &deh_newlevel, // spares?  Unused.
+                                 &deh_newlevel, &deh_newlevel, &deh_newlevel, &deh_newlevel, &deh_newlevel,
+                                 &deh_newlevel, &deh_newlevel, &deh_newlevel,
+
+                                 &deh_newlevel, // spares?  Unused.
+                                 &deh_newlevel, &deh_newlevel, &deh_newlevel, &deh_newlevel, &deh_newlevel,
+                                 &deh_newlevel, &deh_newlevel, &deh_newlevel};
+
+// CPhipps - const**const
+const char** const mapnames2[] = // DOOM 2 map names.
+    {
+        &s_HUSTR_1,  &s_HUSTR_2,  &s_HUSTR_3,  &s_HUSTR_4,  &s_HUSTR_5,  &s_HUSTR_6,  &s_HUSTR_7,
+        &s_HUSTR_8,  &s_HUSTR_9,  &s_HUSTR_10, &s_HUSTR_11,
+
+        &s_HUSTR_12, &s_HUSTR_13, &s_HUSTR_14, &s_HUSTR_15, &s_HUSTR_16, &s_HUSTR_17, &s_HUSTR_18,
+        &s_HUSTR_19, &s_HUSTR_20,
+
+        &s_HUSTR_21, &s_HUSTR_22, &s_HUSTR_23, &s_HUSTR_24, &s_HUSTR_25, &s_HUSTR_26, &s_HUSTR_27,
+        &s_HUSTR_28, &s_HUSTR_29, &s_HUSTR_30, &s_HUSTR_31, &s_HUSTR_32, &s_HUSTR_33,
+};
+
+// CPhipps - const**const
+const char** const mapnamesp[] = // Plutonia WAD map names.
+    {
+        &s_PHUSTR_1,  &s_PHUSTR_2,  &s_PHUSTR_3,  &s_PHUSTR_4,  &s_PHUSTR_5,  &s_PHUSTR_6,
+        &s_PHUSTR_7,  &s_PHUSTR_8,  &s_PHUSTR_9,  &s_PHUSTR_10, &s_PHUSTR_11,
+
+        &s_PHUSTR_12, &s_PHUSTR_13, &s_PHUSTR_14, &s_PHUSTR_15, &s_PHUSTR_16, &s_PHUSTR_17,
+        &s_PHUSTR_18, &s_PHUSTR_19, &s_PHUSTR_20,
+
+        &s_PHUSTR_21, &s_PHUSTR_22, &s_PHUSTR_23, &s_PHUSTR_24, &s_PHUSTR_25, &s_PHUSTR_26,
+        &s_PHUSTR_27, &s_PHUSTR_28, &s_PHUSTR_29, &s_PHUSTR_30, &s_PHUSTR_31, &s_PHUSTR_32,
+};
+
+// CPhipps - const**const
+const char** const mapnamest[] = // TNT WAD map names.
+    {
+        &s_THUSTR_1,  &s_THUSTR_2,  &s_THUSTR_3,  &s_THUSTR_4,  &s_THUSTR_5,  &s_THUSTR_6,
+        &s_THUSTR_7,  &s_THUSTR_8,  &s_THUSTR_9,  &s_THUSTR_10, &s_THUSTR_11,
+
+        &s_THUSTR_12, &s_THUSTR_13, &s_THUSTR_14, &s_THUSTR_15, &s_THUSTR_16, &s_THUSTR_17,
+        &s_THUSTR_18, &s_THUSTR_19, &s_THUSTR_20,
+
+        &s_THUSTR_21, &s_THUSTR_22, &s_THUSTR_23, &s_THUSTR_24, &s_THUSTR_25, &s_THUSTR_26,
+        &s_THUSTR_27, &s_THUSTR_28, &s_THUSTR_29, &s_THUSTR_30, &s_THUSTR_31, &s_THUSTR_32,
+};
+
+const char* LevelNames[] = {
+    // EPISODE 1 - THE CITY OF THE DAMNED
+    "E1M1:  THE DOCKS",
+    "E1M2:  THE DUNGEONS",
+    "E1M3:  THE GATEHOUSE",
+    "E1M4:  THE GUARD TOWER",
+    "E1M5:  THE CITADEL",
+    "E1M6:  THE CATHEDRAL",
+    "E1M7:  THE CRYPTS",
+    "E1M8:  HELL'S MAW",
+    "E1M9:  THE GRAVEYARD",
+    // EPISODE 2 - HELL'S MAW
+    "E2M1:  THE CRATER",
+    "E2M2:  THE LAVA PITS",
+    "E2M3:  THE RIVER OF FIRE",
+    "E2M4:  THE ICE GROTTO",
+    "E2M5:  THE CATACOMBS",
+    "E2M6:  THE LABYRINTH",
+    "E2M7:  THE GREAT HALL",
+    "E2M8:  THE PORTALS OF CHAOS",
+    "E2M9:  THE GLACIER",
+    // EPISODE 3 - THE DOME OF D'SPARIL
+    "E3M1:  THE STOREHOUSE",
+    "E3M2:  THE CESSPOOL",
+    "E3M3:  THE CONFLUENCE",
+    "E3M4:  THE AZURE FORTRESS",
+    "E3M5:  THE OPHIDIAN LAIR",
+    "E3M6:  THE HALLS OF FEAR",
+    "E3M7:  THE CHASM",
+    "E3M8:  D'SPARIL'S KEEP",
+    "E3M9:  THE AQUIFER",
+    // EPISODE 4: THE OSSUARY
+    "E4M1:  CATAFALQUE",
+    "E4M2:  BLOCKHOUSE",
+    "E4M3:  AMBULATORY",
+    "E4M4:  SEPULCHER",
+    "E4M5:  GREAT STAIR",
+    "E4M6:  HALLS OF THE APOSTATE",
+    "E4M7:  RAMPARTS OF PERDITION",
+    "E4M8:  SHATTERED BRIDGE",
+    "E4M9:  MAUSOLEUM",
+    // EPISODE 5: THE STAGNANT DEMESNE
+    "E5M1:  OCHRE CLIFFS",
+    "E5M2:  RAPIDS",
+    "E5M3:  QUAY",
+    "E5M4:  COURTYARD",
+    "E5M5:  HYDRATYR",
+    "E5M6:  COLONNADE",
+    "E5M7:  FOETID MANSE",
+    "E5M8:  FIELD OF JUDGEMENT",
+    "E5M9:  SKEIN OF D'SPARIL",
+    // EPISODE 6: unnamed
+    "E6M1:  UNKNOWN",
+    "E6M2:  UNKNOWN",
+    "E6M3:  UNKNOWN",
+    "E6M4:  UNKNOWN",
+    "E6M5:  UNKNOWN",
+    "E6M6:  UNKNOWN",
+    "E6M7:  UNKNOWN",
+    "E6M8:  UNKNOWN",
+    "E6M9:  UNKNOWN",
+};
 
 }
