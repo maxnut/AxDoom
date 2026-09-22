@@ -823,3 +823,25 @@ bool WadManager::pwadLumpExists(const std::string& name) {
     }
     return false;
 }
+
+std::shared_ptr<Texture> WadManager::getFuzzyTexture() {
+    if (m_fuzzyTexture) return m_fuzzyTexture;
+
+    // Darkness values for 1 to 5 iterations of fuzz darkening, derived from
+    // dcolors.c by lovely847
+    constexpr float FUZZ1 = 0.188235294117647058824;
+    constexpr float FUZZ2 = 0.341176470588235294118;
+    constexpr float FUZZ3 = 0.462745098039215686275;
+    constexpr float FUZZ4 = 0.564705882352941176471;
+    constexpr float FUZZ5 = 0.647058823529411764706;
+
+    static std::array<float, 50> FUZZ = {
+        FUZZ1, FUZZ2, FUZZ1, FUZZ2, FUZZ1, FUZZ1, FUZZ2, FUZZ1, FUZZ1, FUZZ2, FUZZ1, FUZZ1, FUZZ1,
+        FUZZ2, FUZZ1, FUZZ1, FUZZ1, FUZZ2, FUZZ3, FUZZ4, FUZZ5, FUZZ1, FUZZ2, FUZZ3, FUZZ1, FUZZ1,
+        FUZZ1, FUZZ1, FUZZ2, FUZZ1, FUZZ2, FUZZ1, FUZZ1, FUZZ2, FUZZ3, FUZZ1, FUZZ1, FUZZ2, FUZZ3,
+        FUZZ4, FUZZ5, FUZZ1, FUZZ1, FUZZ1, FUZZ1, FUZZ2, FUZZ1, FUZZ1, FUZZ2, FUZZ1};
+
+    m_fuzzyTexture = App::get()->getAssetManager()->getTexture(reinterpret_cast<uint8_t*>(FUZZ.data()), FUZZ.size(), 1, nvrhi::Format::R32_FLOAT);
+
+    return m_fuzzyTexture;
+}

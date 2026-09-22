@@ -98,15 +98,19 @@ void Game::tick(bool paused) {
     m_gameTic++;
 }
 
-void Game::loadMap(int episode, int map, bool newGame) {
-    loadMap(*WadManager::get()->getMap(episode, map), newGame);
+void Game::loadMap(int episode, int map, bool newGame, bool reborn) {
+    loadMap(*WadManager::get()->getMap(episode, map), newGame, reborn);
 }
 
-void Game::loadMap(wad::Map& map, bool newGame) {
+void Game::loadMap(wad::Map& map, bool newGame, bool reborn) {
     if (!map.isLoaded()) WadManager::get()->loadMap(map);
+
     if (newGame) {
         leave_data = LeaveData();
         m_rng.clear();
+    }
+
+    if (reborn) {
         for (auto& p : m_players) p.playerstate = PST_REBORN;
     }
 
@@ -1331,12 +1335,26 @@ void Game::startVoidSound(int sfxId, int loopTimeout) {
 }
 
 void Game::startSoundAtVolume(SoundOrigin* origin, int sfxId, int volume, int loopTimeout) {
+    if (m_soundsThisFrame >= settings::get("sfx.max_per_frame", 32)) return;
+
     sfxId &= ~PICKUP_SOUND;
 
     if (sfxId == sfx_None) return;
 
     SfxInfo& info = m_sfx[sfxId];
     if (!info.data.m_sound.frameCount) return;
+
+    if (m_playingSounds.size() >= settings::get("sfx.max_playing", 32)) {
+        if (auto it = std::find_if(m_playingSounds.begin(),
+                                   m_playingSounds.end(),
+                                   [origin, &info](PlayingSound& ps) { return ps.m_priority < info.priority; });
+            it != m_playingSounds.end()) {
+            StopSound(it->m_sound);
+            UnloadSoundAlias(it->m_sound);
+        } else {
+            return;
+        }
+    }
 
     Mobj* listener = getSoundListener();
     auto cloned = LoadSoundAlias(info.data.m_sound);
@@ -1349,10 +1367,7 @@ void Game::startSoundAtVolume(SoundOrigin* origin, int sfxId, int volume, int lo
         SetSoundPan(cloned, params.pan);
         SetSoundLooping(cloned, loopTimeout > 0);
 
-        // only allow one sound per origin.
-        // i wonder if ribbiks intentionally used this in jumpwad
-        // or it was an accident, but without it you can hear
-        // the archvile explosion
+        // only allow one sound per origin
         std::erase_if(m_playingSounds, [origin](PlayingSound& ps) {
             if (ps.m_origin != origin) return false;
             StopSound(ps.m_sound);
@@ -1375,7 +1390,8 @@ void Game::startSoundAtVolume(SoundOrigin* origin, int sfxId, int volume, int lo
 
     PlaySound(cloned);
 
-    m_playingSounds.emplace_back(cloned, loopTimeout > 0, loopTimeout, volume, origin, keepAliveRef);
+    m_playingSounds.emplace_back(cloned, loopTimeout > 0, loopTimeout, volume, info.priority, origin, keepAliveRef);
+    m_soundsThisFrame++;
 }
 
 void Game::spawnBrainTargets() {
@@ -1641,7 +1657,7 @@ void Game::worldDone() {
 
 void Game::doWorldDone() {
     m_gameState = GS_LEVEL;
-    loadMap(m_intermissionScreen.wminfo.nextep + 1, m_intermissionScreen.wminfo.next + 1, false);
+    loadMap(m_intermissionScreen.wminfo.nextep + 1, m_intermissionScreen.wminfo.next + 1, false, false);
     m_gameAction = ga_nothing;
 }
 
@@ -1757,6 +1773,8 @@ void Game::updateSounds() {
 
         return false;
     });
+
+    m_soundsThisFrame = 0;
 }
 
 void Game::stopSounds() {

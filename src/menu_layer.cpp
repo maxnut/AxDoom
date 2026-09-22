@@ -62,7 +62,7 @@ void MenuLayer::selectSkill(MenuLayer* menuLayer, int choice) {
         map = game->m_episodes[episode].m_map->getMapNumber();
         episode = game->m_episodes[episode].m_map->getEpisode();
     }
-    game->loadMap(episode, map, true);
+    game->loadMap(episode, map, true, true);
     menuLayer->toggle(false);
 }
 

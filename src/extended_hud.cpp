@@ -24,10 +24,53 @@ void ExtendedHud::draw() {
 
     if (settings::get("hud.show_fps", false)) {
         std::string fpsString = std::format("{}", m_fps);
-        utils::drawString(m_guiRenderer, 320 - font.getStringWidth(fpsString),
-                   0,
-                   PatchTranslation(VPT_TRANS | VPT_STRETCH | VPT_ALIGN_RIGHT_TOP),
-                   fpsString);
+        utils::drawString(m_guiRenderer,
+                          320 - font.getStringWidth(fpsString),
+                          0,
+                          PatchTranslation(VPT_TRANS | VPT_STRETCH | VPT_ALIGN_RIGHT_TOP),
+                          fpsString);
+    }
+
+    uint32_t x = 0;
+    uint32_t y = 160;
+
+    if (settings::get("hud.show_kills", false) && !m_game->m_automapActive && partial) {
+        std::string killsString =
+            std::format("k {}/{}", m_game->m_totalKills - m_game->m_totalLive, m_game->m_totalKills);
+
+        utils::drawString(m_guiRenderer, x, 160, PatchTranslation(VPT_TRANS | VPT_STRETCH | VPT_ALIGN_LEFT), killsString);
+        x += Font::getHudFont().getStringWidth(killsString) + 10;
+        if (y == 160) y -= 10;
+    }
+
+    if (settings::get("hud.show_items", false) && !m_game->m_automapActive && partial) {
+        size_t itemcount = 0;
+        for(size_t i = 0; i < m_game->m_maxPlayers; i++) {
+            if(!m_game->m_playerInfo[i].m_inGame) continue;
+            itemcount += m_game->m_players[i].itemcount;
+        }
+
+        std::string itemsString =
+            std::format("i {}/{}", itemcount, m_game->m_totalItems);
+
+        utils::drawString(m_guiRenderer, x, 160, PatchTranslation(VPT_TRANS | VPT_STRETCH | VPT_ALIGN_LEFT), itemsString);
+        x += Font::getHudFont().getStringWidth(itemsString) + 10;
+        if (y == 160) y -= 10;
+    }
+
+    if (settings::get("hud.show_secrets", false) && !m_game->m_automapActive && partial) {
+        size_t secretcount = 0;
+        for(size_t i = 0; i < m_game->m_maxPlayers; i++) {
+            if(!m_game->m_playerInfo[i].m_inGame) continue;
+            secretcount += m_game->m_players[i].secretcount;
+        }
+
+        std::string secretsString =
+            std::format("s {}/{}", secretcount, m_game->m_totalSecret);
+
+        utils::drawString(m_guiRenderer, x, 160, PatchTranslation(VPT_TRANS | VPT_STRETCH | VPT_ALIGN_LEFT), secretsString);
+        x += Font::getHudFont().getStringWidth(secretsString) + 10;
+        if (y == 160) y -= 10;
     }
 
     if (settings::get("hud.show_timer", false) && !m_game->m_automapActive && partial) {
@@ -43,17 +86,11 @@ void ExtendedHud::draw() {
         std::string timerString;
 
         if (hours > 0)
-            timerString = std::format("{}:{:02}:{:02}.{:03}", hours, minutes, seconds, milliseconds);
+            timerString = std::format("{}:{:02}:{:02}.{:02}", hours, minutes, seconds, milliseconds);
         else
-            timerString = std::format("{}:{:02}.{:03}", minutes, seconds, milliseconds);
+            timerString = std::format("{}:{:02}.{:02}", minutes, seconds, milliseconds);
 
-        utils::drawString(m_guiRenderer, 0, 150, PatchTranslation(VPT_TRANS | VPT_STRETCH | VPT_ALIGN_LEFT), timerString);
-    }
-
-    if (settings::get("hud.show_kills", false) && !m_game->m_automapActive && partial) {
-        std::string killsString =
-            std::format("kills: {}/{}", m_game->m_totalKills - m_game->m_totalLive, m_game->m_totalKills);
-
-        utils::drawString(m_guiRenderer, 0, 160, PatchTranslation(VPT_TRANS | VPT_STRETCH | VPT_ALIGN_LEFT), killsString);
+        utils::drawString(m_guiRenderer, 0, y, PatchTranslation(VPT_TRANS | VPT_STRETCH | VPT_ALIGN_LEFT), timerString);
+        y -= 10;
     }
 }

@@ -1044,7 +1044,7 @@ void Player::deathThink() {
 
     if (this->cmd.buttons & BT_USE) {
         // dsda_DeathUse(player);
-        getGame()->loadMap(getGame()->m_map.m_episode, getGame()->m_map.m_mapNum, false);
+        getGame()->loadMap(getGame()->m_map.m_episode, getGame()->m_map.m_mapNum, false, true);
     }
 
     // R_SmoothPlaying_Reset(player); // e6y TODO smooth playing

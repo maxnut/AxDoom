@@ -13,7 +13,11 @@ struct PspInterpolate {
 };
 class DoomForwardPass {
 public:
-    DoomForwardPass(const std::vector<doom::Mobj*>& mobjs, doom::Game* game, Buffer sceneConstants, Buffer sectorBuffer, Buffer sidedefBuffer);
+    DoomForwardPass(const std::vector<doom::Mobj*>& mobjs,
+                    doom::Game* game,
+                    Buffer sceneConstants,
+                    Buffer sectorBuffer,
+                    Buffer sidedefBuffer);
     ~DoomForwardPass();
 
     void draw(const DoomRenderContext& ctx, std::span<std::shared_ptr<DoomMesh>> meshes);
@@ -23,7 +27,8 @@ public:
     nvrhi::TextureHandle getOutput() { return m_out; }
     nvrhi::TextureHandle getDepth() { return m_depth; }
 
-    std::vector<InstanceGroup>& getGroups() { return m_groups; }
+    InstanceGroup& getDynamicGroup() { return m_groups[m_groups.size() - 2]; }
+    InstanceGroup& getFuzzGroup() { return m_groups[m_groups.size() - 1]; }
 
 private:
     void createBindingSets();

@@ -34,6 +34,7 @@ public:
 
     std::shared_ptr<Texture> getPalettesTexture();
     std::shared_ptr<Texture> getColormapTexture();
+    std::shared_ptr<Texture> getFuzzyTexture();
     nvrhi::DescriptorTableHandle getSpriteTable();
     nvrhi::DescriptorTableHandle getTextureTable();
     std::vector<wad::Wad*>& getWadList();
@@ -77,6 +78,7 @@ private:
     std::vector<wad::Map*> m_mapList;
     std::shared_ptr<Texture> m_palettesTexture = nullptr;
     std::shared_ptr<Texture> m_colormapTexture = nullptr;
+    std::shared_ptr<Texture> m_fuzzyTexture = nullptr;
     nvrhi::DescriptorTableHandle m_spriteTable = nullptr;
     nvrhi::DescriptorTableHandle m_textureTable = nullptr;
     doom::GameMode m_gameMode = doom::indetermined;

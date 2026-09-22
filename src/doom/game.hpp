@@ -56,6 +56,7 @@ struct PlayingSound {
     bool m_looping = false;
     int m_loopTime = 0;
     int m_volume = 0;
+    int m_priority = 127;
     SoundOrigin* m_origin = nullptr;
     std::shared_ptr<Mobj> m_keepAliveRef = nullptr;
 };
@@ -100,8 +101,8 @@ public:
     Game();
 
     void tick(bool paused);
-    void loadMap(int episode, int map, bool newGame);
-    void loadMap(wad::Map& map, bool newGame);
+    void loadMap(int episode, int map, bool newGame, bool reborn);
+    void loadMap(wad::Map& map, bool newGame, bool reborn);
     void playerReborn(int player);
     void initSpriteDefs();
     void initSounds();
@@ -209,6 +210,7 @@ public:
     std::array<std::array<Thing, MAX_PLAYER_STARTS>, MAX_MAXPLAYERS> m_playerStarts;
     std::array<PlayerClass, NUMCLASSES> m_playerClasses;
     std::vector<PlayingSound> m_playingSounds;
+    size_t m_soundsThisFrame = 0;
 
     RNG m_rng;
     Map m_map;

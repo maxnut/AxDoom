@@ -210,6 +210,10 @@ void PSMain(
 static std::string s_instanceShaderCode = R"(
 #pragma pack_matrix(column_major)
 #define DOOMLIGHTFACTOR 200.0
+#define FULLBRIGHT -1.f
+
+#define FLAG_FLIP (1 << 0)
+#define FLAG_FULLBRIGHT (1 << 1)
 
 cbuffer SceneConstants : register(b0) {
     float4x4 view;
@@ -226,7 +230,7 @@ struct SData {
     uint sectorIndex;
     uint leftOffset;
     uint topOffset;
-    bool flip;
+    uint flags;
 };
 StructuredBuffer<SData> g_buf : register(t1, space1);
 
@@ -269,9 +273,9 @@ void VSMain(
         float3(0,1,0) * y;
 
     o_pos = mul(proj, mul(view, float4(worldPos, 1)));
-    o_uv = data.flip ? float2(1.f - i_uv.x, i_uv.y) : i_uv;
+    o_uv = (data.flags & FLAG_FLIP) ? float2(1.f - i_uv.x, i_uv.y) : i_uv;
     o_index = data.index;
-    o_lightLevel = (g_sectorBuf[data.sectorIndex].floorLightLevel + extraLight) / 256.0f;
+    o_lightLevel = (data.flags & FLAG_FULLBRIGHT) ? FULLBRIGHT : (g_sectorBuf[data.sectorIndex].floorLightLevel + extraLight) / 256.0f;
 }
 
 Texture2D g_palettes : register(t3);
@@ -311,9 +315,138 @@ void PSMain(
     nointerpolation in float i_lightLevel : TEXCOORD2,
 	out float4 o_col : SV_Target0
 ) {
-    float light = indexLight(linearizeDepth(i_pos.z, 0.01f, 1.f), i_lightLevel);
+    float light = i_lightLevel == FULLBRIGHT ? 0.0 : indexLight(linearizeDepth(i_pos.z, 0.01f, 1.f), i_lightLevel);
     uint colormapIndex = indexColor(frac(i_uv), i_index);
     o_col = indexRGB(colormapIndex, light);
+}
+)";
+
+static std::string s_fuzzShaderCode = Shaders::getCodeHeader() + R"(
+#pragma pack_matrix(column_major)
+#define DOOMLIGHTFACTOR 200.0
+#define FULLBRIGHT -1.f
+
+#define FLAG_FLIP (1 << 0)
+#define FLAG_FULLBRIGHT (1 << 1)
+
+cbuffer SceneConstants : register(b0) {
+    float4x4 view;
+    float4x4 proj;
+    float3 position;
+    float3 right;
+    uint palette;
+    uint extraLight;
+};
+
+struct SData {
+    float3 position;
+    uint index;
+    uint sectorIndex;
+    uint leftOffset;
+    uint topOffset;
+    uint flags;
+};
+StructuredBuffer<SData> g_buf : register(t1, space1);
+
+struct SectorData {
+    uint floorLightLevel;
+    uint ceilingLightLevel;
+    uint floorPic;
+    uint ceilingPic;
+    float baseFloorHeight;
+    float baseCeilingHeight;
+    float floorHeight;
+    float ceilingHeight;
+    float2 floorOffset;
+    float2 ceilingOffset;
+};
+StructuredBuffer<SectorData> g_sectorBuf : register(t2, space1);
+
+struct FuzzConstants {
+    float ratio;
+    float seed;
+};
+DECLARE_PUSH_CONSTANTS(FuzzConstants, g_obj, 1, 2);
+
+Texture2D<uint> g_textures[] : register(t0, space3);
+
+void VSMain(
+	float3 i_pos : POSITION,
+    float2 i_uv : TEXCOORD0,
+    uint instanceID : SV_InstanceID,
+	out float4 o_pos : SV_Position,
+	out float2 o_uv : TEXCOORD0,
+    nointerpolation out uint o_index : TEXCOORD1
+) {
+    SData data = g_buf[instanceID];
+
+    uint2 texSize;
+    g_textures[NonUniformResourceIndex(data.index)].GetDimensions(texSize.x, texSize.y);
+    
+    float x = i_pos.x * texSize.x - data.leftOffset;
+    float y = i_pos.y * texSize.y + data.topOffset;
+
+    float3 worldPos =
+        data.position +
+        right * x +
+        float3(0,1,0) * y;
+
+    o_pos = mul(proj, mul(view, float4(worldPos, 1)));
+    o_uv = (data.flags & FLAG_FLIP) ? float2(1.f - i_uv.x, i_uv.y) : i_uv;
+    o_index = data.index;
+}
+
+Texture2D g_palettes : register(t3);
+Texture2D<uint> g_colormaps : register(t4);
+Texture2D<float> g_fuzz : register(t5, space2);
+
+float random(float2 n) {
+    return frac(sin(dot(n, float2(12.9898, 78.233))) * 143758.5453);
+}
+
+float darkness(float2 c) {
+    // Compute random offset based on seed and x coordinate
+    float r = random(float2(g_obj.seed, c.x));
+    // Sample fuzz lookup texture at y coordinate plus random offset modulo size
+    float u = frac(c.y / 50.0 + r);
+
+    return g_fuzz.Load(int3(u * 50.0, 0, 0));
+}
+
+void clip(float2 uv, uint index) {
+    uint2 texSize;
+    g_textures[NonUniformResourceIndex(index)].GetDimensions(texSize.x, texSize.y);
+    uint2 pixel = uint2(uv * texSize);
+    uint colormapValue = g_textures[NonUniformResourceIndex(index)].Load(int3(pixel, 0));
+    bool transparent = (colormapValue & 0x100) == 0;
+    if(transparent) discard;
+}
+
+void PSMain(
+	in float4 i_pos : SV_Position,
+	in float2 i_uv : TEXCOORD0,
+    nointerpolation in uint i_index : TEXCOORD1,
+	out float4 o_col : SV_Target0
+) {
+    clip(frac(i_uv), i_index);
+
+    // Ensure fuzz coordinate is identical for each fragment in fuzz macro-pixel
+    float2 c;
+
+    uint2 texSize;
+    g_textures[NonUniformResourceIndex(i_index)].GetDimensions(texSize.x, texSize.y);
+
+    // Use window coordinates if ratio is non-zero
+    if (g_obj.ratio != 0.0)
+        // Invert y coordinate since GL convention is opposite Doom's
+        c = floor(float2(i_pos.x / g_obj.ratio, -i_pos.y / g_obj.ratio));
+    else
+        // Use texture coordinates
+        c = floor(i_uv * texSize);
+
+    // [XA] new for 0.25: use darkness as an alpha value so the game can
+    // pass in a non-black gl_color for pain/gamma support in indexed lightmode
+    o_col = float4(0.f, 0.f, 0.f, darkness(c));
 }
 )";
 
@@ -784,5 +917,17 @@ std::shared_ptr<Shader> Shaders::getTranVertexShader() {
 std::shared_ptr<Shader> Shaders::getTranPixelShader() {
     static std::shared_ptr<Shader> instance = App::get()->getAssetManager()->getShaderFromCode(
         s_tranShaderCode, "PSMain", ShaderType::Pixel, ShaderLanguage::HLSL);
+    return instance;
+}
+
+std::shared_ptr<Shader> Shaders::getFuzzVertexShader() {
+    static std::shared_ptr<Shader> instance = App::get()->getAssetManager()->getShaderFromCode(
+        s_fuzzShaderCode, "VSMain", ShaderType::Vertex, ShaderLanguage::HLSL);
+    return instance;
+}
+
+std::shared_ptr<Shader> Shaders::getFuzzPixelShader() {
+    static std::shared_ptr<Shader> instance = App::get()->getAssetManager()->getShaderFromCode(
+        s_fuzzShaderCode, "PSMain", ShaderType::Pixel, ShaderLanguage::HLSL);
     return instance;
 }

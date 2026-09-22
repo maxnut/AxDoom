@@ -46,7 +46,7 @@ void SaveDeserializer::deserializeContext() {
     m_game->m_boomBaseTic = m_game->m_gameTic - boomLogicTic;
     m_game->m_trueBaseTic = m_game->m_gameTic - trueLogicTic;
 
-    m_game->loadMap(episode, mapNum, false);
+    m_game->loadMap(episode, mapNum, false, false);
 }
 
 void SaveDeserializer::deserializePlayerInfo() {

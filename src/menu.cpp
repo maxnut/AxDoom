@@ -410,6 +410,7 @@ SoundMenu::SoundMenu(GUIRenderer* renderer, MenuLayer* menuLayer)
         settings::addCallback("music.volume",
                               [&]() { item<MenuSlider>(0)->m_value = settings::get<float>("music.volume"); });
     }
+
     {
         auto s = std::make_unique<MenuSlider>();
         s->m_prefix = "Sound Volume: ";
@@ -420,6 +421,50 @@ SoundMenu::SoundMenu(GUIRenderer* renderer, MenuLayer* menuLayer)
         settings::addCallback("sfx.volume", [&]() { item<MenuSlider>(1)->m_value = settings::get<int>("sfx.volume"); });
         m_menuItems.push_back(std::move(s));
     }
+
+    {
+        auto t = std::make_unique<MenuTextInput>();
+        t->m_prefix = "Max Sfx per frame: ";
+        t->m_drawBackground = false;
+        t->m_inputMode = MenuTextInput::InputMode::Numeric;
+        t->m_allowDecimal = false;
+        t->m_allowNegative = false;
+        t->m_text = std::to_string(settings::get("sfx.max_per_frame", 32));
+        t->m_onStopEditing = [](std::optional<std::string> s) {
+            if (!s) return;
+            uint32_t w;
+            auto res = std::from_chars(s->data(), s->data() + s->size(), w);
+            if (res.ec != std::errc{}) return;
+            settings::set("sfx.max_per_frame", w);
+        };
+        m_menuItems.push_back(std::move(t));
+    }
+
+    {
+        auto t = std::make_unique<MenuTextInput>();
+        t->m_prefix = "Max Sfx playing:";
+        t->m_drawBackground = false;
+        t->m_inputMode = MenuTextInput::InputMode::Numeric;
+        t->m_allowDecimal = false;
+        t->m_allowNegative = false;
+        t->m_text = std::to_string(settings::get("sfx.max_playing", 32));
+        t->m_onStopEditing = [](std::optional<std::string> s) {
+            if (!s) return;
+            uint32_t w;
+            auto res = std::from_chars(s->data(), s->data() + s->size(), w);
+            if (res.ec != std::errc{}) return;
+            settings::set("sfx.max_playing", w);
+        };
+        m_menuItems.push_back(std::move(t));
+    }
+
+    settings::addCallback("sfx.max_per_frame", [&]() {
+        item<MenuTextInput>(2)->m_text = std::to_string(settings::get("sfx.max_per_frame", 32));
+    });
+
+    settings::addCallback("sfx.max_playing", [&]() {
+        item<MenuTextInput>(3)->m_text = std::to_string(settings::get("sfx.max_playing", 32));
+    });
 
     x = 160;
     y = 80;
@@ -559,12 +604,32 @@ HudMenu::HudMenu(GUIRenderer* renderer, MenuLayer* menuLayer)
         m_menuItems.push_back(std::move(t));
     }
 
+    {
+        auto t = std::make_unique<MenuToggle>();
+        t->m_prefix = "Show items: ";
+        t->m_value = settings::get("hud.show_items", false);
+        t->m_onChanged = [](bool v) { settings::set("hud.show_items", v); };
+        m_menuItems.push_back(std::move(t));
+    }
+
+    {
+        auto t = std::make_unique<MenuToggle>();
+        t->m_prefix = "Show secrets: ";
+        t->m_value = settings::get("hud.show_secrets", false);
+        t->m_onChanged = [](bool v) { settings::set("hud.show_secrets", v); };
+        m_menuItems.push_back(std::move(t));
+    }
+
     settings::addCallback("hud.show_fps",
                           [&]() { item<MenuToggle>(0)->m_value = settings::get("hud.show_fps", false); });
     settings::addCallback("hud.show_timer",
                           [&]() { item<MenuToggle>(1)->m_value = settings::get("hud.show_timer", false); });
     settings::addCallback("hud.show_kills",
                           [&]() { item<MenuToggle>(2)->m_value = settings::get("hud.show_kills", false); });
+    settings::addCallback("hud.show_items",
+                          [&]() { item<MenuToggle>(3)->m_value = settings::get("hud.show_items", false); });
+    settings::addCallback("hud.show_secrets",
+                          [&]() { item<MenuToggle>(4)->m_value = settings::get("hud.show_secrets", false); });
     x = 200;
     y = 40;
 }

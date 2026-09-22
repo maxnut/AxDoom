@@ -48,7 +48,7 @@ void GameSession::handleArgs(const Args& args) {
         m_game->m_demoManager.loadDemo(args.demo.value());
         m_game->m_demoPlayback = true;
         m_game->setGameSkill(m_game->m_demoManager.m_skill);
-        m_game->loadMap(m_game->m_demoManager.m_episode, m_game->m_demoManager.m_map, true);
+        m_game->loadMap(m_game->m_demoManager.m_episode, m_game->m_demoManager.m_map, true, true);
         return;
     } else if (args.demoRecord) {
         if (!args.skill) throw std::runtime_error("Missing -skill arg!");
@@ -57,7 +57,7 @@ void GameSession::handleArgs(const Args& args) {
         if (!args.complevel) throw std::runtime_error("Missing -complevel arg!");
 
         m_game->m_demoRecording = true;
-        m_game->loadMap(args.warpEpisode.value(), args.warpEpisode.value(), true);
+        m_game->loadMap(args.warpEpisode.value(), args.warpEpisode.value(), true, true);
         m_game->m_demoManager.beginRecording();
         return;
     } else {
@@ -67,7 +67,7 @@ void GameSession::handleArgs(const Args& args) {
         case registered:
         case retail: {
             if (args.warpEpisode && args.warpMap) {
-                m_game->loadMap(args.warpEpisode.value(), args.warpMap.value(), true);
+                m_game->loadMap(args.warpEpisode.value(), args.warpMap.value(), true, true);
                 return;
             }
             m_game->playSong(MusicEnum::mus_intro);
@@ -75,7 +75,7 @@ void GameSession::handleArgs(const Args& args) {
         }
         case commercial: {
             if (args.warpMap) {
-                m_game->loadMap(1, args.warpMap.value(), true);
+                m_game->loadMap(1, args.warpMap.value(), true, true);
                 return;
             }
             m_game->playSong(MusicEnum::mus_dm2ttl);
@@ -93,8 +93,7 @@ void GameSession::handleArgs(const Args& args) {
 
 void GameSession::reloadMap() {
     m_sceneRenderer = nullptr;
-    for (auto& p : m_game->m_players) p.playerstate = PST_REBORN;
-    m_game->loadMap(m_game->m_map.m_episode, m_game->m_map.m_mapNum, false);
+    m_game->loadMap(m_game->m_map.m_episode, m_game->m_map.m_mapNum, false, true);
 }
 
 void GameSession::loadFromSave(const std::filesystem::path& path) {
@@ -261,13 +260,11 @@ void GameSession::update() {
         if (cur > 10) settings::set("display.blocks", cur - 1);
     } else if (utils::isKeybindPressed(Keybind::NextMap)) {
         if (wad::Map* map = m_game->m_mapInfoManager.nextMap()) {
-            for (auto& p : m_game->m_players) p.playerstate = PST_REBORN;
-            m_game->loadMap(*map, false);
+            m_game->loadMap(*map, false, true);
         }
     } else if (utils::isKeybindPressed(Keybind::PrevMap)) {
         if (wad::Map* map = m_game->m_mapInfoManager.prevMap()) {
-            for (auto& p : m_game->m_players) p.playerstate = PST_REBORN;
-            m_game->loadMap(*map, false);
+            m_game->loadMap(*map, false, true);
         }
     } else if (utils::isKeybindPressed(Keybind::Automap)) {
         m_game->m_automapActive = !m_game->m_automapActive;

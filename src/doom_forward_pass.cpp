@@ -10,6 +10,7 @@
 #include "shaders.hpp"
 #include "doom/game.hpp"
 #include "wad_manager.hpp"
+#include <ranges>
 
 using namespace doom;
 
@@ -35,7 +36,7 @@ DoomForwardPass::DoomForwardPass(
 
     m_addMobjSubscription = events::mobjAdded.subscribe([&](Mobj* mobj) {
         if (mobj->isInvisible()) return;
-        auto& group = m_groups.back();
+        auto& group = mobj->flags & MF_SHADOW ? getFuzzGroup() : getDynamicGroup();
         assert(group.m_mobjs.size() == group.m_instances.size());
         group.m_mobjs.push_back({mobj});
         group.m_instances.emplace_back();
@@ -91,9 +92,9 @@ void DoomForwardPass::resize(glm::vec2 res) {
 
 void DoomForwardPass::draw(const DoomRenderContext& ctx, std::span<std::shared_ptr<DoomMesh>> meshes) {
     nvrhi::ICommandList* cmd = ctx.m_cmd;
-    if (settings::get("video.clear_screen", false)) {
+    // if (settings::get("video.clear_screen", false)) {
         nvrhi::utils::ClearColorAttachment(cmd, m_framebuffer, 0, nvrhi::Color(0, 0, 0, 1));
-    }
+    // }
     nvrhi::utils::ClearDepthStencilAttachment(cmd, m_framebuffer, 1.0f, 0);
 
     auto fbi = m_framebuffer->getFramebufferInfo();
@@ -287,14 +288,29 @@ void DoomForwardPass::createInstanceGroups(const std::vector<doom::Mobj*>& mobjs
     auto set = device->createBindingSet(setDesc, device->createBindingLayout(layoutDesc));
 
     m_groups.clear();
-    for (size_t i = 0; i < mobjs.size(); i += InstanceGroup::INSTANCE_SIZE) {
-        InstanceGroup group(m_sectorBuffer, game, set);
-        for (size_t j = i; j < std::min(size_t(i + InstanceGroup::INSTANCE_SIZE), mobjs.size()); j++) {
-            group.m_mobjs.push_back({mobjs[j]});
+    auto makeGroups = [&](auto range, bool fuzzy) {
+        InstanceGroup group(m_sectorBuffer, game, set, fuzzy);
+
+        for (doom::Mobj* mobj : range) {
+            group.m_mobjs.push_back({mobj});
+
+            if (group.m_mobjs.size() == InstanceGroup::INSTANCE_SIZE) {
+                m_groups.push_back(std::move(group));
+                group = InstanceGroup(m_sectorBuffer, game, set, fuzzy);
+            }
         }
-        m_groups.push_back(group);
-    }
-    m_groups.push_back(InstanceGroup(m_sectorBuffer, game, set));
+
+        if (!group.m_mobjs.empty()) {
+            m_groups.push_back(std::move(group));
+        }
+    };
+    auto noFuzzy = mobjs | std::views::filter([](doom::Mobj* mobj) { return !(mobj->flags & MF_SHADOW); });
+    auto fuzzy = mobjs | std::views::filter([](doom::Mobj* mobj) { return mobj->flags & MF_SHADOW; });
+    makeGroups(noFuzzy, false);
+    makeGroups(fuzzy, true);
+
+    m_groups.push_back(InstanceGroup(m_sectorBuffer, game, set, false));
+    m_groups.push_back(InstanceGroup(m_sectorBuffer, game, set, true));
 
     for (auto& group : m_groups) group.resize();
 }

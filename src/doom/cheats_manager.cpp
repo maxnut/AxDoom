@@ -364,7 +364,7 @@ void CheatsManager::clev(Game* game, std::vector<int> args) {
 
     if (auto m = WadManager::get()->getMap(epsd, map)) {
         game->m_messageManager.addMessage(s_STSTR_CLEV);
-        game->loadMap(*m, false);
+        game->loadMap(*m, false, true);
     } else {
         game->m_messageManager.addMessage(
             "Map not found: " + (episodic ? std::format("E{}M{}", epsd, map) : std::format("MAP{:02d}", map)));
