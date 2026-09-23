@@ -9,10 +9,7 @@
 #include "status_bar.hpp"
 #include "doom/game.hpp"
 
-enum class PauseReason {
-    Menu = 1<<0,
-    ImGui = 1<<1
-};
+enum class PauseReason { Menu = 1 << 0, ImGui = 1 << 1 };
 
 class GameSession {
 public:
@@ -42,6 +39,9 @@ private:
 
     void drawMessage();
 
+    double speedForLevel(int level) const { return std::pow(2.0, level / 2.0); }
+    double getDoomDT() const { return doom::DOOM_DT / speedForLevel(m_speedLevel); }
+
 private:
     std::unique_ptr<DoomSceneRenderer> m_sceneRenderer = nullptr;
     std::unique_ptr<doom::Game> m_game = nullptr;
@@ -57,7 +57,8 @@ private:
     bool m_canMove = true;
     bool m_resizeRequested = false;
     glm::vec2 m_viewportSize = {0, 0};
-    double m_doomAccumulator = 0.0f;
+    double m_doomAccumulator = 0.0;
+    int m_speedLevel = 0;
     uint8_t m_pauseReasons = 0;
     LumpTexture m_bgTexture;
     Subscription m_loadMapSubscription;

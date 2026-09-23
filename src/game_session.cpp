@@ -180,7 +180,7 @@ void GameSession::reloadMapInternal() {
 
     m_game->m_input.update();
 
-    m_doomAccumulator = DOOM_DT;
+    m_doomAccumulator = getDoomDT();
 }
 
 void GameSession::update() {
@@ -195,7 +195,7 @@ void GameSession::update() {
     double dt = App::get()->getDeltaTime();
     m_doomAccumulator += dt;
 
-    while (m_doomAccumulator >= DOOM_DT) {
+    while (m_doomAccumulator >= getDoomDT()) {
         switch (m_game->m_gameState) {
         case GS_LEVEL:
             m_game->tick(m_pauseReasons != 0);
@@ -212,10 +212,10 @@ void GameSession::update() {
         }
 
         m_game->m_input.getEvents().clear();
-        m_doomAccumulator -= DOOM_DT;
+        m_doomAccumulator -= getDoomDT();
     }
 
-    double frac = m_doomAccumulator / DOOM_DT;
+    double frac = m_doomAccumulator / getDoomDT();
 
     if (m_pauseReasons == 0 && m_game->m_gameState == GS_LEVEL) {
         App::get()->getWindow()->setCursorMode(CursorMode::Disabled);
@@ -269,6 +269,15 @@ void GameSession::update() {
         }
     } else if (utils::isKeybindPressed(Keybind::Automap)) {
         m_game->m_automapActive = !m_game->m_automapActive;
+    } else if (utils::isKeybindPressed(Keybind::GameSpeedDecrease)) {
+        m_speedLevel = std::max(m_speedLevel - 1, -10);
+        m_game->m_messageManager.addMessage(std::format("Speed increase {}", m_speedLevel));
+    } else if (utils::isKeybindPressed(Keybind::GameSpeedIncrease)) {
+        m_speedLevel = std::min(m_speedLevel + 1, 10);
+        m_game->m_messageManager.addMessage(std::format("Speed increase {}", m_speedLevel));
+    } else if (utils::isKeybindPressed(Keybind::GameSpeedReset)) {
+        m_speedLevel = 0;
+        m_game->m_messageManager.addMessage(std::format("Speed increase {}", m_speedLevel));
     }
 }
 

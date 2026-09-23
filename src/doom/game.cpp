@@ -1351,6 +1351,7 @@ void Game::startSoundAtVolume(SoundOrigin* origin, int sfxId, int volume, int lo
             it != m_playingSounds.end()) {
             StopSound(it->m_sound);
             UnloadSoundAlias(it->m_sound);
+            m_playingSounds.erase(it);
         } else {
             return;
         }

@@ -1,6 +1,7 @@
 #include "args.hpp"
 #include "doom/demo/demo_manager.hpp"
 #include "doom_layer.hpp"
+#include "engine/core/input.hpp"
 #include "menu_layer.hpp"
 #include "app.hpp"
 #include "cxxopts.hpp"
@@ -192,7 +193,7 @@ static const std::vector<std::string> s_searchIwadsEpisode{
 int main(int argc, char** argv) {
     WadManager* wm = WadManager::get();
     Args args = parseDoomArgs(argc, argv);
-    
+
     settings::loadSettings(utils::getAppDirectory(utils::AppDirectory::Config) / "settings.json");
 
     for (const auto& pwad : args.pwads) {
@@ -250,6 +251,8 @@ int main(int argc, char** argv) {
         gameSession.getGame()->m_demoManager.endRecording(args.demoRecord.value());
     }
     settings::saveSettings(utils::getAppDirectory(utils::AppDirectory::Config) / "settings.json");
+
+    Input::s_inputs.clear();
 
     return 0;
 }

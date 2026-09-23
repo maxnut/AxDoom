@@ -42,6 +42,9 @@ enum class Keybind {
     AutomapRotate,
     AutomapZoomIn,
     AutomapZoomOut,
+    GameSpeedIncrease,
+    GameSpeedDecrease,
+    GameSpeedReset,
     Count
 };
 

@@ -41,6 +41,9 @@ static std::array<std::vector<std::variant<Key, MouseButton>>, (size_t)Keybind::
     {Key::R},
     {Key::P},
     {Key::O},
+    {},
+    {},
+    {},
 };
 
 static nlohmann::json s_settings;
@@ -82,6 +85,9 @@ static std::array<std::string, (size_t)Keybind::Count> s_keybindNames = {
     "Automap Rotate",
     "Automap Zoom In",
     "Automap Zoom Out",
+    "Increase Gamespeed",
+    "Decrease Gamespeed",
+    "Reset Gamespeed",
 };
 
 nlohmann::json& settings::getStorage() {

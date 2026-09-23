@@ -200,6 +200,9 @@ private:
     static void customCharCallback(GLFWwindow* window, unsigned int codepoint);
     static void buttonCallback(GLFWwindow* window, int button, int action, int mods);
 
+public:
+    static std::vector<Input*> s_inputs;
+
 private:
     glm::vec2 m_lastMousePosition = {0, 0};
     glm::vec2 m_mousePosition = {0, 0};
@@ -211,8 +214,6 @@ private:
     std::vector<ButtonEvent> m_events;
 
     uint64_t m_inputFrame = 0;
-
-    static std::vector<Input*> s_inputs;
 
 friend class App;
 };

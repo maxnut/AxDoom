@@ -20,7 +20,7 @@ public:
         return s_instance.get();
     }
 
-    ~App();
+    virtual ~App();
 
     void run();
     void exit();
