@@ -24,9 +24,9 @@ public:
         setCurrentMenu(menu);
         toggle(state);
     }
-    void drawString(int cx, int cy, int color, std::string_view string);
-    void drawStringCentered(int cx, int cy, int color, std::string_view string);
-    void writeText(int x, int y, std::string_view string, int cm);
+    void drawString(int cx, int cy, std::string_view string);
+    void drawStringCentered(int cx, int cy, std::string_view string);
+    void writeText(int x, int y, std::string_view string);
     void drawTabs(const char** pages, int page, int m, int y);
 
     MenuKind getCurrentMenu() const { return m_currentMenu ? m_currentMenu->getKind() : MenuKind::Count; }

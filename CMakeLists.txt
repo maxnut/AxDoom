@@ -164,6 +164,15 @@ target_compile_definitions(dsda++
     PRIVATE $<$<CONFIG:Debug>:DSDAPP_DEBUG>
 )
 
+# target_compile_options(dsda++ PRIVATE
+#     -fsanitize=address,undefined
+#     -fno-omit-frame-pointer
+# )
+
+# target_link_options(dsda++ PRIVATE
+#     -fsanitize=address,undefined
+# )
+
 install(TARGETS dsda++)
 
 if(WIN32)

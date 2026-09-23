@@ -1682,64 +1682,51 @@ void Game::startFinale() {
     m_finaleScreen.start();
 }
 
-static inline int wrap(int i, int w) {
-    while (i < 0) i += w;
-    return i % w;
-}
-
-static MusicEnum mapMusic(int episode, int map, bool heretic) {
-    MusicEnum ret = mus_None;
-
-    if (WadManager::get()->getGameMode() == commercial)
-        ret = (MusicEnum)(mus_runnin + wrap(map - 1, DOOM_MUSINFO - mus_runnin));
-    else {
-        static const int spmus[] = {
-            mus_e3m4, mus_e3m2, mus_e3m3, mus_e1m5, mus_e2m7, mus_e2m4, mus_e2m6, mus_e2m5, mus_e1m9};
-
-        if (heretic)
-            ret =
-                (MusicEnum)(heretic_mus_e1m1 + wrap((episode - 1) * 9 + map - 1, HERETIC_NUMMUSIC - heretic_mus_e1m1));
-        else if (episode < 4)
-            ret = (MusicEnum)(mus_e1m1 + wrap((episode - 1) * 9 + map - 1, mus_runnin - mus_e1m1));
-        else
-            ret = (MusicEnum)(spmus[wrap(map - 1, 9)]);
-    }
-    return ret;
-}
-
 void Game::playSong(int episode, int map, bool looping, bool heretic) {
-    playSong(mapMusic(episode, map, heretic), looping);
+    MusicEnum index{};
+    std::string lump;
+    m_mapInfoManager.mapMusic(index, lump, episode, map);
+
+    if (lump.empty()) {
+        playSong(index, looping);
+    } else {
+        playSong(lump, looping);
+    }
 }
 
 void Game::playSong(MusicEnum song, bool looping) {
     if (song == mus_None || song == m_musicPlaying) return;
-    events::stopSong();
-
-    m_musicPlaying = song;
-
     auto& info = m_music[song];
     std::string name = "D_" + std::string(info.name);
     std::string nameUpper = name;
     std::transform(name.begin(), name.end(), nameUpper.begin(), ::toupper);
     info.data = WadManager::get()->getLumpData(nameUpper);
-    if (info.data.empty()) return;
+    if (info.data.empty() || m_musicLumpPlaying == nameUpper) return;
+
+    events::stopSong();
+    m_musicPlaying = song;
+    m_musicLumpPlaying = nameUpper;
     events::playSong(info.data, true);
 }
 
 bool Game::playSong(const std::string& lumpname, bool looping) {
-    events::stopSong();
-
     if (!WadManager::get()->lumpExists(lumpname)) {
         return false;
     }
-
-    m_musicPlaying = mus_custom;
 
     auto& info = m_music.back();
     std::string nameUpper = lumpname;
     std::transform(lumpname.begin(), lumpname.end(), nameUpper.begin(), ::toupper);
     info.data = WadManager::get()->getLumpData(nameUpper);
     if (info.data.empty()) return false;
+
+    if (m_musicLumpPlaying == nameUpper) return true;
+
+    events::stopSong();
+    
+    m_musicPlaying = mus_custom;
+    m_musicLumpPlaying = nameUpper;
+
     events::playSong(info.data, true);
     return true;
 }

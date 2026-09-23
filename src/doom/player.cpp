@@ -380,7 +380,8 @@ void Player::move() {
     {
         if (m_onGround || mo->flags & MF_BOUNCES || (mo->flags & MF_FLY)) // killough 8/9/98
         {
-            int friction, movefactor = getGame()->m_map.getMoveFactor(mo, &friction);
+            int friction = 0;
+            int movefactor = getGame()->m_map.getMoveFactor(mo, &friction);
 
             // killough 11/98:
             // On sludge, make bobbing depend on efficiency.
@@ -1082,9 +1083,9 @@ bool Player::checkAmmo() {
     // G_BuildTiccmd() interface instead of making the switch here.
 
     if (getGame()->hasDemoCompatibility()) {
-        // pendingweapon = P_SwitchWeapon(player); // phares TODO switchWeapon
+        pendingweapon = switchWeapon(); // phares TODO switchWeapon
         // Now set appropriate weapon overlay.
-        // setPsprite(ps_weapon, (Statenum)getGame()->m_weaponInfo[readyweapon].downstate);
+        setPsprite(ps_weapon, (Statenum)getGame()->m_weaponInfo[readyweapon].downstate);
     }
 
     return false;
@@ -1995,7 +1996,7 @@ void Player::checkReload(Player& player, PspDef& psp) {
         * rewritten. But we must tell Doom that we don't need to complete the
         * reload frames for the weapon here. G_BuildTiccmd will set ->pendingweapon
         * for us later on. */
-        // boom_weapon_state_injection = true; TODO
+        player.getGame()->m_boomWeaponStateInjection = true;
         player.setPsprite(ps_weapon, (Statenum)player.getGame()->m_weaponInfo[player.readyweapon].downstate);
     }
 }
@@ -2532,6 +2533,137 @@ void Player::finishLevel() {
     this->damagecount = 0; // no palette changes
     this->bonuscount = 0;
     this->poisoncount = 0;
+}
+
+// The first set is where the weapon preferences from             // killough,
+// default.cfg are stored. These values represent the keys used   // phares
+// in DOOM2 to bring up the weapon, i.e. 6 = plasma gun. These    //    |
+// are NOT the wp_* constants.                                    //    V
+
+int weapon_preferences[2][NUMWEAPONS + 1] = {
+    {6, 9, 4, 3, 2, 8, 5, 7, 1, 0}, // !compatibility preferences
+    {6, 9, 4, 3, 2, 8, 5, 7, 1, 0}, //  compatibility preferences
+};
+
+WeaponType Player::switchWeaponMBF21() {
+    WeaponType checkweapon{};
+    int* prefer = weapon_preferences[0];
+    WeaponType currentweapon = this->readyweapon;
+    WeaponType newweapon = currentweapon;
+    int i = NUMWEAPONS + 1;
+    GameMode gamemode = WadManager::get()->getGameMode();
+    Game* game = getGame();
+
+    do {
+        checkweapon = wp_nochange;
+        switch (*prefer++) {
+        case 1:
+            if (!this->powers[pw_strength]) // allow chainsaw override
+                break;
+            // fallthrough
+        case 0:
+            checkweapon = wp_fist;
+            break;
+        case 2:
+            checkweapon = wp_pistol;
+            break;
+        case 3:
+            checkweapon = wp_shotgun;
+            break;
+        case 4:
+            checkweapon = wp_chaingun;
+            break;
+        case 5:
+            checkweapon = wp_missile;
+            break;
+        case 6:
+            if (gamemode != shareware) checkweapon = wp_plasma;
+            break;
+        case 7:
+            if (gamemode != shareware) checkweapon = wp_bfg;
+            break;
+        case 8:
+            checkweapon = wp_chainsaw;
+            break;
+        case 9:
+            if (gamemode == commercial) checkweapon = wp_supershotgun;
+            break;
+        }
+
+        if (checkweapon != wp_nochange && this->weaponowned[checkweapon]) {
+            AmmoType ammotype = game->m_weaponInfo[checkweapon].ammo;
+            if (ammotype == am_noammo || this->ammo[ammotype] >= game->m_weaponInfo[checkweapon].ammopershot)
+                newweapon = checkweapon;
+        }
+    } while (newweapon == currentweapon && --i);
+    return newweapon;
+}
+
+// P_SwitchWeapon checks current ammo levels and gives you the
+// most preferred weapon with ammo. It will not pick the currently
+// raised weapon. When called from P_CheckAmmo this won't matter,
+// because the raised weapon has no ammo anyway. When called from
+// G_BuildTiccmd you want to toggle to a different weapon regardless.
+
+WeaponType Player::switchWeapon() {
+    // [XA] use fixed behavior for mbf21. no need
+    // for a discrete compat option for this, as
+    // it doesn't impact demo playback (weapon
+    // switches are saved in the demo itself)
+    Game* game = getGame();
+
+    if (game->isMBF21()) return switchWeaponMBF21();
+
+    int* prefer = weapon_preferences[game->hasDemoCompatibility() != 0]; // killough 3/22/98
+    WeaponType currentweapon = this->readyweapon;
+    WeaponType newweapon = currentweapon;
+    int i = NUMWEAPONS + 1; // killough 5/2/98
+    GameMode gamemode = WadManager::get()->getGameMode();
+
+    // Fix weapon switch logic in vanilla (example: chainsaw with ammo)
+    if (game->hasDemoCompatibility()) currentweapon = newweapon = wp_nochange;
+
+    // killough 2/8/98: follow preferences and fix BFG/SSG bugs
+
+    do switch (*prefer++) {
+        case 1:
+            if (!this->powers[pw_strength]) // allow chainsaw override
+                break;
+            // fallthrough
+        case 0:
+            newweapon = wp_fist;
+            break;
+        case 2:
+            if (this->ammo[am_clip]) newweapon = wp_pistol;
+            break;
+        case 3:
+            if (this->weaponowned[wp_shotgun] && this->ammo[am_shell]) newweapon = wp_shotgun;
+            break;
+        case 4:
+            if (this->weaponowned[wp_chaingun] && this->ammo[am_clip]) newweapon = wp_chaingun;
+            break;
+        case 5:
+            if (this->weaponowned[wp_missile] && this->ammo[am_misl]) newweapon = wp_missile;
+            break;
+        case 6:
+            if (this->weaponowned[wp_plasma] && this->ammo[am_cell] && gamemode != shareware) newweapon = wp_plasma;
+            break;
+        case 7:
+            if (this->weaponowned[wp_bfg] && gamemode != shareware &&
+                this->ammo[am_cell] >= (game->hasDemoCompatibility() ? 41 : 40))
+                newweapon = wp_bfg;
+            break;
+        case 8:
+            if (this->weaponowned[wp_chainsaw]) newweapon = wp_chainsaw;
+            break;
+        case 9:
+            if (this->weaponowned[wp_supershotgun] && gamemode == commercial &&
+                this->ammo[am_shell] >= (game->hasDemoCompatibility() ? 3 : 2))
+                newweapon = wp_supershotgun;
+            break;
+        }
+    while (newweapon == currentweapon && --i); // killough 5/2/98
+    return newweapon;
 }
 
 }

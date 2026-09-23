@@ -322,6 +322,7 @@ public:
     bool m_secretExit = false;
     bool m_pwadHelp2Check = false;
     bool m_automapActive = false;
+    bool m_boomWeaponStateInjection = false;
     std::array<int, MBF_COMP_TOTAL> m_comp{};
     std::array<int, COMPERR_NUM> m_comperr{};
     std::array<int, NUMAMMO> m_maxAmmo = {200, 50, 300, 50, 0, 0};
@@ -348,6 +349,7 @@ public:
     ankerl::unordered_dense::set<Sector*> m_dirtyOtherSectors;
     ankerl::unordered_dense::set<Sidedef*> m_dirtySidedefs;
     MusicEnum m_musicPlaying = mus_None;
+    std::string m_musicLumpPlaying{};
 
     std::function<bool(int)> m_crossSubsectorFunc = nullptr;
     std::array<PrBoomComp, PC_MAX> m_prboomComp{

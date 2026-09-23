@@ -98,7 +98,7 @@ MainMenu::MainMenu(GUIRenderer* renderer, MenuLayer* menuLayer)
 }
 
 void MainMenu::draw() {
-    m_renderer->drawTexture(94, 2, "M_DOOM", 0, false, VPT_STRETCH);
+    m_renderer->drawTexture(94, 2, "M_DOOM", false, VPT_STRETCH);
 }
 
 EpisodeMenu::EpisodeMenu(GUIRenderer* renderer, MenuLayer* menuLayer)
@@ -128,7 +128,7 @@ EpisodeMenu::EpisodeMenu(GUIRenderer* renderer, MenuLayer* menuLayer)
 }
 
 void EpisodeMenu::draw() {
-    m_renderer->drawTexture(54, y - 25, "M_EPISOD", 0, false, VPT_STRETCH);
+    m_renderer->drawTexture(54, y - 25, "M_EPISOD", false, VPT_STRETCH);
 }
 
 SkillMenu::SkillMenu(GUIRenderer* renderer, MenuLayer* menuLayer)
@@ -155,8 +155,8 @@ SkillMenu::SkillMenu(GUIRenderer* renderer, MenuLayer* menuLayer)
 }
 
 void SkillMenu::draw() {
-    m_renderer->drawTexture(96, 14, "M_NEWG", 0, false, VPT_STRETCH);
-    m_renderer->drawTexture(54, 38, "M_SKILL", 0, false, VPT_STRETCH);
+    m_renderer->drawTexture(96, 14, "M_NEWG", false, VPT_STRETCH);
+    m_renderer->drawTexture(54, 38, "M_SKILL", false, VPT_STRETCH);
 }
 
 static void readSaveStrings(std::vector<std::unique_ptr<MenuItem>>& items, int page) {
@@ -267,15 +267,15 @@ void SaveMenu::draw() {
 
     //jff 3/15/98 use symbolic load position
     // CPhipps - patch drawing updated
-    m_renderer->drawTexture(72, LOADGRAPHIC_Y, "M_SAVEG", false, CR_DEFAULT, VPT_STRETCH);
+    m_renderer->drawTexture(72, LOADGRAPHIC_Y, "M_SAVEG", false, VPT_STRETCH);
 
     m_menuLayer->drawTabs(saves_pages, m_currentPage, 5, 145);
 
     if (m_wantsDelete) {
-        m_renderer->drawTexture(VERIFYBOXXORG, VERIFYBOXYORG, "M_VBOX", false, CR_DEFAULT, VPT_STRETCH);
+        m_renderer->drawTexture(VERIFYBOXXORG, VERIFYBOXYORG, "M_VBOX", false, VPT_STRETCH);
 
         if (m_menuLayer->getSkull()) {
-            m_menuLayer->drawString(VERIFYBOXXORG + 8, VERIFYBOXYORG + 8, CR_DEFAULT, "Delete savegame? (Y or N)");
+            m_menuLayer->drawString(VERIFYBOXXORG + 8, VERIFYBOXYORG + 8, "Delete savegame? (Y or N)");
         }
     }
 }
@@ -345,15 +345,15 @@ bool LoadMenu::keyCallback(Key key, bool down) {
 }
 
 void LoadMenu::draw() {
-    m_renderer->drawTexture(72, LOADGRAPHIC_Y, "M_LOADG", false, CR_DEFAULT, VPT_STRETCH);
+    m_renderer->drawTexture(72, LOADGRAPHIC_Y, "M_LOADG", false, VPT_STRETCH);
 
     m_menuLayer->drawTabs(saves_pages, m_currentPage, 5, 145);
 
     if (m_wantsDelete) {
-        m_renderer->drawTexture(VERIFYBOXXORG, VERIFYBOXYORG, "M_VBOX", false, CR_DEFAULT, VPT_STRETCH);
+        m_renderer->drawTexture(VERIFYBOXXORG, VERIFYBOXYORG, "M_VBOX", false, VPT_STRETCH);
 
         if (m_menuLayer->getSkull()) {
-            m_menuLayer->drawString(VERIFYBOXXORG + 8, VERIFYBOXYORG + 8, CR_DEFAULT, "Delete savegame? (Y or N)");
+            m_menuLayer->drawString(VERIFYBOXXORG + 8, VERIFYBOXYORG + 8, "Delete savegame? (Y or N)");
         }
     }
 }
@@ -378,7 +378,7 @@ OptionsMenu::OptionsMenu(GUIRenderer* renderer, MenuLayer* menuLayer)
 }
 
 void OptionsMenu::draw() {
-    m_renderer->drawTexture(72, LOADGRAPHIC_Y, "M_OPTION", false, CR_DEFAULT, VPT_STRETCH);
+    m_renderer->drawTexture(72, LOADGRAPHIC_Y, "M_OPTION", false, VPT_STRETCH);
 }
 
 KeybindsMenu::KeybindsMenu(GUIRenderer* renderer, MenuLayer* menuLayer)

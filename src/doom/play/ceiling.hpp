@@ -16,29 +16,29 @@ public:
 public:
     T_BEGIN(Ceiling);
 
-    CeilingType type;
-    Sector* sector;
-    Fixed bottomheight;
-    Fixed topheight;
-    Fixed speed;
-    Fixed oldspeed;
-    int crush;
+    CeilingType type{};
+    Sector* sector = nullptr;
+    Fixed bottomheight = 0;
+    Fixed topheight = 0;
+    Fixed speed = 0;
+    Fixed oldspeed = 0;
+    int crush = 0;
 
     //jff 02/04/98 add these to support ceiling changers
-    NewSpecial newspecial;
-    LumpTexture texture;
+    NewSpecial newspecial{};
+    LumpTexture texture{};
 
     // 1 = up, 0 = waiting, -1 = down
-    int direction;
+    int direction = 0;
 
     // ID
-    int tag;
-    int olddirection;
+    int tag = 0;
+    int olddirection = 0;
 
     // zdoom
-    Fixed speed2;
-    CrushMode crushmode;
-    byte silent;
+    Fixed speed2 = 0;
+    CrushMode crushmode{};
+    byte silent = 0;
 
     T_END(Ceiling);
 };

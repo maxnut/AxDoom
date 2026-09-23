@@ -91,5 +91,4 @@ VulkanDeviceManager::VulkanDeviceManager(VulkanContext& context, VulkanWindow& w
 
 VulkanDeviceManager::~VulkanDeviceManager() {
     m_device->waitForIdle();
-    m_vkDevice.destroy();
 }

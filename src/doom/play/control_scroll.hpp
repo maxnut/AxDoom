@@ -33,7 +33,7 @@ public:
     Fixed vdx = 0;
     Fixed vdy = 0;
     int accel = 0;
-    Kind m_kind;
+    Kind m_kind{};
     T_END(ControlScroll);
 };
 

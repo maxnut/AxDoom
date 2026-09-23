@@ -8,6 +8,7 @@
 #include "text_color.hpp"
 #include "utils.hpp"
 #include "wad_manager.hpp"
+#include "font.hpp"
 
 namespace fs = std::filesystem;
 

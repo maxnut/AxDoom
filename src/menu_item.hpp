@@ -11,6 +11,7 @@ public:
 
     MenuItem(Kind kind)
         : m_kind(kind) {}
+    virtual ~MenuItem() = default;
 
     virtual bool keyCallback(Key key, bool down, short item, MenuLayer* layer) { return false; };
     virtual bool mouseCallback(MouseButton key, bool down, short item, MenuLayer* layer) { return false; };

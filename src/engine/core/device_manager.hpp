@@ -9,6 +9,8 @@ public:
 
 class DeviceManager {
 public:
+    virtual ~DeviceManager() = default;
+
     nvrhi::DeviceHandle& getDevice() { return m_device; }
     nvrhi::CommandListHandle& getCommandList() { return m_commandList; }
 

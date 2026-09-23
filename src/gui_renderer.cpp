@@ -1,69 +1,10 @@
 #include "gui_renderer.hpp"
 #include "app.hpp"
 #include "engine/render/vertex.hpp"
+#include "shaders.hpp"
 #include "wad_manager.hpp"
 
-static std::string s_shader = R"(
-#ifndef BINDING_HELPERS_HLSLI
-#define BINDING_HELPERS_HLSLI
-
-#if defined(SPIRV) || defined(TARGET_VULKAN) // Support old-style and new-style platform macros
-
-#define VK_PUSH_CONSTANT [[vk::push_constant]]
-#define VK_BINDING(reg,dset) [[vk::binding(reg,dset)]]
-#define VK_DESCRIPTOR_SET(dset) ,space##dset
-#define VK_IMAGE_FORMAT(format) [[vk::image_format(format)]]
-
-// To use dual-source blending on Vulkan, a pixel shader must specify the same Location but different Index
-// decorations for two outputs. In HLSL, that can only be achieved with explicit attributes.
-// Use on the declarations of pixel shader outputs.
-#define VK_LOCATION(loc) [[vk::location(loc)]]
-#define VK_LOCATION_INDEX(loc,idx) [[vk::location(loc)]] [[vk::index(idx)]]
-
-// Allows RWTexture2D<float4> to map to any compatible type
-// see https://registry.khronos.org/vulkan/specs/latest/html/vkspec.html#formats-without-shader-storage-format
-// shaderStorageImageWriteWithoutFormat and shaderStorageImageReadWithoutFormat 
-#define VK_IMAGE_FORMAT_UNKNOWN [[vk::image_format("unknown")]]
-
-#else
-
-#define VK_PUSH_CONSTANT
-#define VK_BINDING(reg,dset) 
-#define VK_DESCRIPTOR_SET(dset)
-#define VK_IMAGE_FORMAT(format)
-#define VK_LOCATION(loc)
-#define VK_LOCATION_INDEX(loc,idx)
-#define VK_IMAGE_FORMAT_UNKNOWN
-
-#endif
-
-// Helper macro to expand the register and space macros before concatenating tokens.
-// Declares a register space explicitly on DX12 and Vulkan, skips it on DX11.
-#ifdef TARGET_D3D11
-#define REGISTER_HELPER(TY,REG,SPACE) register(TY##REG)
-#else
-#define REGISTER_HELPER(TY,REG,SPACE) register(TY##REG, space##SPACE)
-#endif
-
-// Macros to declare bindings for various resource types in a cross-platform way
-// using register and space indices coming from other preprocessor macros.
-#define REGISTER_CBUFFER(reg,space) REGISTER_HELPER(b,reg,space)
-#define REGISTER_SAMPLER(reg,space) REGISTER_HELPER(s,reg,space)
-#define REGISTER_SRV(reg,space)     REGISTER_HELPER(t,reg,space)
-#define REGISTER_UAV(reg,space)     REGISTER_HELPER(u,reg,space)
-
-// Macro to declare a constant buffer in a cross-platform way, compatible with the VK_PUSH_CONSTANT attribute.
-#ifdef TARGET_D3D11
-#define DECLARE_CBUFFER(ty,name,reg,space) cbuffer c_##name : REGISTER_CBUFFER(reg,space) { ty name; }
-#else
-#define DECLARE_CBUFFER(ty,name,reg,space) ConstantBuffer<ty> name : REGISTER_CBUFFER(reg,space)
-#endif
-
-// Macro to declare a push constant block on Vulkan and a regular cbuffer on other platforms.
-#define DECLARE_PUSH_CONSTANTS(ty,name,reg,space) VK_PUSH_CONSTANT DECLARE_CBUFFER(ty,name,reg,space)
-
-#endif // BINDING_HELPERS_HLSLI
-
+static std::string s_shader = Shaders::getCodeHeader() + R"(
 struct InstanceData {
     uint texture;
     uint palette;
@@ -75,6 +16,7 @@ struct InstanceData {
     float uR;
     float vR;
     uint textureIsColorIndex;
+    float4 color;
 };
 
 StructuredBuffer<InstanceData> g_buf : register(t3);
@@ -86,7 +28,8 @@ void VSMain(
     float2 i_uv : TEXCOORD0,
 	out float4 o_pos : SV_Position,
 	out float2 o_uv : TEXCOORD0,
-    nointerpolation out uint o_index : TEXCOORD1
+    nointerpolation out uint o_index : TEXCOORD1,
+	out float4 o_tint : TEXCOORD2
 ) {
     InstanceData obj = g_buf[instanceID];
 
@@ -117,6 +60,7 @@ void VSMain(
     o_pos = float4(pos, 0, 1);
     o_uv = uv;
     o_index = instanceID;
+    o_tint = obj.color;
 }
 
 Texture2D<uint> g_textures[] : register(t0, space1);
@@ -138,16 +82,25 @@ float4 indexRGB(uint colorIndex, uint cmap, uint palette) {
     return g_palettes.Load(int3(paletteIndex, palette, 0));
 }
 
+float4 white(float4 color)
+{
+    float gray = dot(color, float3(1, 1, 1));
+    return float4(gray, gray, gray, color.a);
+}
+
 void PSMain(
 	in float4 i_pos : SV_Position,
 	in float2 i_uv : TEXCOORD0,
     nointerpolation in uint i_index : TEXCOORD1,
+    in float4 i_tint : TEXCOORD2,
 	out float4 o_col : SV_Target0
 ) {
     InstanceData obj = g_buf[i_index];
     float2 uvs = i_uv;
     uint colormapIndex = obj.textureIsColorIndex ? obj.texture : indexColor(frac(uvs), obj.texture);
-    o_col = indexRGB(colormapIndex, obj.cmap, obj.palette);
+    float4 color = indexRGB(colormapIndex, obj.cmap, obj.palette);
+    if(i_tint.a != 0) color = white(color) * i_tint;
+    o_col = color;
 }
 )";
 
@@ -210,18 +163,16 @@ GUIRenderer::GUIRenderer() {
     m_mesh->build(false);
 }
 
-void GUIRenderer::drawTexture(float x, float y, const std::string& name, bool center, int cm, PatchTranslation flags) {
-    drawTexture(x, y, WadManager::get()->getTexture(name, true), center, cm, flags);
+void GUIRenderer::drawTexture(
+    float x, float y, const std::string& name, bool center, PatchTranslation flags, glm::vec4 tint) {
+    drawTexture(x, y, WadManager::get()->getTexture(name, true), center, flags, tint);
 }
 
 void GUIRenderer::drawTexture(
-    float x, float y, const LumpTexture& texture, bool center, int cm, PatchTranslation flags) {
+    float x, float y, const LumpTexture& texture, bool center, PatchTranslation flags, glm::vec4 tint) {
     float width, height;
     float xpos, ypos;
-    int cmap;
     int leftoffset, topoffset;
-
-    cmap = ((flags & VPT_TRANS) ? cm : 0);
 
     if (!texture.m_patch) return;
     if (flags & VPT_NOOFFSET) {
@@ -260,13 +211,15 @@ void GUIRenderer::drawTexture(
     auto toNdcX = [&](float x) { return (x / fbi.width) * 2.0f - 1.0f; };
     auto toNdcY = [&](float y) { return 1.0f - (y / fbi.height) * 2.0f; };
 
-    InstanceData data{texture.m_textureTableIndex,
-                      0,
-                      (uint32_t)cmap,
-                      toNdcX(xpos),
-                      toNdcX(xpos + width),
-                      toNdcY(ypos),
-                      toNdcY(ypos + height)};
+    InstanceData data;
+    data.index = texture.m_textureTableIndex;
+    data.palette = 0;
+    data.cmap = 0;
+    data.x1 = toNdcX(xpos);
+    data.x2 = toNdcX(xpos + width);
+    data.y1 = toNdcY(ypos);
+    data.y2 = toNdcY(ypos + height);
+    data.color = tint;
     m_draws.push_back(data);
 }
 
@@ -302,15 +255,8 @@ void GUIRenderer::fillTexture(
     auto toNdcX = [&](float x) { return (x / fbi.width) * 2.0f - 1.0f; };
     auto toNdcY = [&](float y) { return 1.0f - (y / fbi.height) * 2.0f; };
 
-    InstanceData data{texture.m_textureTableIndex,
-                      0,
-                      (uint32_t)0,
-                      toNdcX(x),
-                      toNdcX(x + width),
-                      toNdcY(y),
-                      toNdcY(y + height),
-                      fU2,
-                      fV2};
+    InstanceData data{
+        texture.m_textureTableIndex, 0, 0, toNdcX(x), toNdcX(x + width), toNdcY(y), toNdcY(y + height), fU2, fV2};
     m_draws.push_back(data);
 }
 
@@ -320,8 +266,7 @@ void GUIRenderer::fillBlock(int x, int y, int width, int height, int col) {
     auto toNdcX = [&](float x) { return (x / fbi.width) * 2.0f - 1.0f; };
     auto toNdcY = [&](float y) { return 1.0f - (y / fbi.height) * 2.0f; };
 
-    InstanceData data{
-        (uint32_t)col, 0, (uint32_t)0, toNdcX(x), toNdcX(x + width), toNdcY(y), toNdcY(y + height), 1, 1, true};
+    InstanceData data{(uint32_t)col, 0, 0, toNdcX(x), toNdcX(x + width), toNdcY(y), toNdcY(y + height), 1, 1, true};
     m_draws.push_back(data);
 }
 

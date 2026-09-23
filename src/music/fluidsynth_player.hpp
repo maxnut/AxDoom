@@ -8,6 +8,8 @@ namespace doom {
 
 class FluidSynthPlayer : public MusicPlayer {
 public:
+    ~FluidSynthPlayer();
+
     const char* getName() override;
     int init(int sampleRate) override;
     void shutdown() override;

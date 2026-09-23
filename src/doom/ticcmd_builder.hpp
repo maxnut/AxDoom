@@ -45,6 +45,10 @@ private:
     int getMaxPlayerMove() const { return m_forwardMove[1]; }
     int carryDouble(DoubleCarry c, double value);
 
+    bool weaponSelectable(WeaponType weapon);
+
+    WeaponType nextWeapon(int direction);
+
 public:
     std::array<std::array<TicCmd, BACKUPTICS>, MAX_MAXPLAYERS> m_localCmds;
 
@@ -67,6 +71,7 @@ public:
     int m_mouseLookY = 0;
     int m_dClicks = 0;
     int m_stroller = 0;
+    int m_nextWeapon = 0;
 
     double m_mouseStrafeDivisor = 16;
 

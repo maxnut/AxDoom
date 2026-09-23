@@ -557,8 +557,8 @@ void CheatsManager::tntweapx(Game* game, std::vector<int> args) {
             game->m_messageManager.addMessage("Weapon Added");
         else {
             game->m_messageManager.addMessage("Weapon Removed");
-            // if (w == plyr->readyweapon) // maybe switch if weapon removed
-            //     plyr->pendingweapon = P_SwitchWeapon(plyr);
+            if (w == plyr->readyweapon) // maybe switch if weapon removed
+                plyr->pendingweapon = plyr->switchWeapon();
         }
     }
 }

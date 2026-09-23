@@ -16,17 +16,17 @@ public:
 public:
     T_BEGIN(Plat);
 
-    Sector* sector;
-    Fixed speed;
-    Fixed low;
-    Fixed high;
-    int wait;
-    int count;
-    PlatStatus status;
-    PlatStatus oldstatus;
-    int crush;
-    int tag;
-    PlatType type;
+    Sector* sector = nullptr;
+    Fixed speed = 0;
+    Fixed low = 0;
+    Fixed high = 0;
+    int wait = 0;
+    int count = 0;
+    PlatStatus status{};
+    PlatStatus oldstatus{};
+    int crush = 0;
+    int tag = 0;
+    PlatType type{};
 
     T_END(Plat);
 };

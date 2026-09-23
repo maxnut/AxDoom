@@ -612,7 +612,9 @@ void UnloadAudioBuffer(AudioBuffer *buffer)
 {
     if (buffer != NULL)
     {
+        ma_mutex_lock(&AUDIO.System.lock);
         ma_data_converter_uninit(&buffer->converter, NULL);
+        ma_mutex_unlock(&AUDIO.System.lock);
         UntrackAudioBuffer(buffer);
         RL_FREE(buffer->data);
         RL_FREE(buffer);
@@ -993,7 +995,9 @@ void UnloadSoundAlias(Sound alias)
     // Untrack and unload just the sound buffer, not the sample data, it is shared with the source for the alias
     if (alias.stream.buffer != NULL)
     {
+        ma_mutex_lock(&AUDIO.System.lock);
         ma_data_converter_uninit(&alias.stream.buffer->converter, NULL);
+        ma_mutex_unlock(&AUDIO.System.lock);
         UntrackAudioBuffer(alias.stream.buffer);
         RL_FREE(alias.stream.buffer);
     }

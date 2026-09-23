@@ -3,6 +3,7 @@
 #include "doom/fixed.hpp"
 #include "doom/mapinfo/doom/parser.hpp"
 #include "doom/mapinfo/u/umapinfo.hpp"
+#include "doom/sounds.hpp"
 
 namespace wad {
 class Map;
@@ -72,6 +73,7 @@ public:
     bool finaleTicker();
     bool finaleDrawer(GUIRenderer& renderer);
     void mapName(std::string& out);
+    void mapMusic(MusicEnum& musicIndex, std::string& musicLump, int episode, int map);
 
     int showNextLocBehaviour();
 
@@ -154,6 +156,10 @@ private:
     bool doomMapName(std::string& out);
     bool uMapName(std::string& out);
     bool legacyMapName(std::string& out);
+
+    bool doomMapMusic(MusicEnum& musicIndex, std::string& musicLump, int episode, int map);
+    bool uMapMusic(MusicEnum& musicIndex, std::string& musicLump, int episode, int map);
+    bool legacyMapMusic(MusicEnum& musicIndex, std::string& musicLump, int episode, int map);
 
     wad::Map* doomNameToMap(std::string_view name);
     wad::Map* legacyNameToMap(std::string_view name);

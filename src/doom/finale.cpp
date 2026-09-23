@@ -497,7 +497,7 @@ void FinaleScreen::castPrint(GUIRenderer& renderer, std::string_view text) {
 
         int w = font.m_textures[c].m_patch->m_width;
         // CPhipps - patch drawing updated
-        renderer.drawTexture(cx, 180, font.m_textures[c], false, CR_DEFAULT, VPT_STRETCH);
+        renderer.drawTexture(cx, 180, font.m_textures[c], false, VPT_STRETCH);
         cx += w;
     }
 }
@@ -507,7 +507,7 @@ void FinaleScreen::castDraw(GUIRenderer& renderer) {
     renderer.clearBorder();
     // erase the entire screen to a background
     // CPhipps - patch drawing updated
-    renderer.drawTexture(0, 0, castbackground, true, CR_DEFAULT, VPT_STRETCH); // Ty 02/30/98 bg texture extern
+    renderer.drawTexture(0, 0, castbackground, true, VPT_STRETCH); // Ty 02/30/98 bg texture extern
 
     castPrint(renderer, *(castorder[castnum].name));
 
@@ -521,7 +521,7 @@ void FinaleScreen::castDraw(GUIRenderer& renderer) {
 
     // horrible hack, but its fine for just the finale
     renderer.drawTexture(
-        160, 170, entry.m_lump->m_name, false, CR_DEFAULT, PatchTranslation(VPT_STRETCH | (flip ? VPT_FLIP : 0)));
+        160, 170, entry.m_lump->m_name, false, PatchTranslation(VPT_STRETCH | (flip ? VPT_FLIP : 0)));
 }
 
 void FinaleScreen::bunnyScroll(GUIRenderer& renderer) {
@@ -547,13 +547,13 @@ void FinaleScreen::bunnyScroll(GUIRenderer& renderer) {
     {
         int scrolled = 320 - (finalecount - 230) / 2;
         if (scrolled <= 0) {
-            renderer.drawTexture(0, 0, scrollpic2, true, CR_DEFAULT, VPT_STRETCH);
+            renderer.drawTexture(0, 0, scrollpic2, true, VPT_STRETCH);
         } else if (scrolled >= 320) {
-            renderer.drawTexture(p1offset, 0, scrollpic1, true, CR_DEFAULT, VPT_STRETCH);
-            if (p1offset > 0) renderer.drawTexture(-320, 0, scrollpic2, true, CR_DEFAULT, VPT_STRETCH);
+            renderer.drawTexture(p1offset, 0, scrollpic1, true, VPT_STRETCH);
+            if (p1offset > 0) renderer.drawTexture(-320, 0, scrollpic2, true, VPT_STRETCH);
         } else {
-            renderer.drawTexture(p1offset + 320 - scrolled, 0, scrollpic1, true, CR_DEFAULT, VPT_STRETCH);
-            renderer.drawTexture(-scrolled, 0, scrollpic2, true, CR_DEFAULT, VPT_STRETCH);
+            renderer.drawTexture(p1offset + 320 - scrolled, 0, scrollpic1, true, VPT_STRETCH);
+            renderer.drawTexture(-scrolled, 0, scrollpic2, true, VPT_STRETCH);
         }
         if (p2width == 320) renderer.clearBorder();
     }
@@ -563,7 +563,7 @@ void FinaleScreen::bunnyScroll(GUIRenderer& renderer) {
     if (finalecount < 1130) return;
     if (finalecount < 1180) {
         // CPhipps - patch drawing updated
-        renderer.drawTexture((320 - 13 * 8) / 2.f, (200 - 8 * 8) / 2.f, "END0", false, CR_DEFAULT, VPT_STRETCH);
+        renderer.drawTexture((320 - 13 * 8) / 2.f, (200 - 8 * 8) / 2.f, "END0", false, VPT_STRETCH);
         laststage = 0;
         return;
     }
@@ -577,7 +577,7 @@ void FinaleScreen::bunnyScroll(GUIRenderer& renderer) {
 
     snprintf(name, sizeof name, "END%i", stage);
     // CPhipps - patch drawing updated
-    renderer.drawTexture((320 - 13 * 8) / 2.f, (200 - 8 * 8) / 2.f, name, false, CR_DEFAULT, VPT_STRETCH);
+    renderer.drawTexture((320 - 13 * 8) / 2.f, (200 - 8 * 8) / 2.f, name, false, VPT_STRETCH);
 }
 
 void FinaleScreen::textWrite(GUIRenderer& renderer) {
@@ -585,7 +585,7 @@ void FinaleScreen::textWrite(GUIRenderer& renderer) {
 
     if (finalepatch) {
         renderer.clearBorder();
-        renderer.drawTexture(0, 0, finalepatch, true, CR_DEFAULT, VPT_STRETCH);
+        renderer.drawTexture(0, 0, finalepatch, true, VPT_STRETCH);
     } else
         renderer.fillTexture(0, 0, finaleflat, fbi.width, fbi.height, VPT_STRETCH);
 
@@ -619,7 +619,7 @@ void FinaleScreen::textWrite(GUIRenderer& renderer) {
             if (cx + w > fbi.width) break;
 
             // CPhipps - patch drawing updated
-            renderer.drawTexture(cx, cy, Font::getHudFont().m_textures[c], false, CR_DEFAULT, VPT_STRETCH);
+            renderer.drawTexture(cx, cy, Font::getHudFont().m_textures[c], false, VPT_STRETCH);
             cx += w;
         }
     }
@@ -663,7 +663,7 @@ void FinaleScreen::draw(GUIRenderer& renderer) {
 
         if (finalelump) {
             renderer.clearBorder(); // e6y: wide-res
-            renderer.drawTexture(0, 0, finalelump, true, CR_DEFAULT, VPT_STRETCH);
+            renderer.drawTexture(0, 0, finalelump, true, VPT_STRETCH);
         }
     }
 }
@@ -781,7 +781,7 @@ void FinaleScreen::doomDrawer(GUIRenderer& renderer) {
     else {
         // e6y: wide-res
         renderer.clearBorder();
-        renderer.drawTexture(0, 0, mi.m_doomEndData->end_pic, true, CR_DEFAULT, VPT_STRETCH);
+        renderer.drawTexture(0, 0, mi.m_doomEndData->end_pic, true, VPT_STRETCH);
     }
 }
 
@@ -794,7 +794,7 @@ void FinaleScreen::uDrawer(GUIRenderer& renderer) {
     else {
         // e6y: wide-res
         renderer.clearBorder();
-        renderer.drawTexture(0, 0, mi.m_uCurrentMap->endpic, true, CR_DEFAULT, VPT_STRETCH);
+        renderer.drawTexture(0, 0, mi.m_uCurrentMap->endpic, true, VPT_STRETCH);
     }
 }
 

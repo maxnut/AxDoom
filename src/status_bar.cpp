@@ -11,6 +11,8 @@
 using namespace doom;
 using namespace TextColor;
 
+static int largeammo = 1994; // means "n/a"
+
 StatusBar::StatusBar(GUIRenderer& guiRenderer, doom::Game* game)
     : m_guiRenderer(guiRenderer)
     , m_game(game) {
@@ -172,7 +174,6 @@ void StatusBar::drawNum(StNumber& n, int cm, bool refresh) {
             n.y,
             n.m_patches[0],
             false,
-            cm,
             PatchTranslation((((cm != CR_DEFAULT) && sts_colored_numbers) ? VPT_TRANS : VPT_NONE) | VPT_ALIGN_BOTTOM));
     }
 
@@ -185,7 +186,6 @@ void StatusBar::drawNum(StNumber& n, int cm, bool refresh) {
             n.y,
             n.m_patches[num % 10],
             false,
-            cm,
             PatchTranslation((((cm != CR_DEFAULT) && sts_colored_numbers) ? VPT_TRANS : VPT_NONE) | VPT_ALIGN_BOTTOM));
         num /= 10;
     }
@@ -199,7 +199,6 @@ void StatusBar::drawNum(StNumber& n, int cm, bool refresh) {
             n.y,
             "STTMINUS",
             false,
-            cm,
             PatchTranslation((((cm != CR_DEFAULT) && sts_colored_numbers) ? VPT_TRANS : VPT_NONE) | VPT_ALIGN_BOTTOM));
 }
 
@@ -216,7 +215,6 @@ void StatusBar::drawPercent(StPercent& p, int cm, bool refresh) {
             p.y,
             *p.m_percent,
             false,
-            sts_pct_always_gray ? CR_GRAY : cm,
             PatchTranslation((sts_colored_numbers || sts_pct_always_gray ? VPT_TRANS : VPT_NONE) | VPT_ALIGN_BOTTOM));
     }
 
@@ -226,7 +224,7 @@ void StatusBar::drawPercent(StPercent& p, int cm, bool refresh) {
 void StatusBar::drawMultiIcon(StMultiIcon& m, bool refresh) {
     if (*m.on && (m.oldinum != *m.inum || refresh)) {
         if (*m.inum != -1) // killough 2/16/98: redraw only if != -1
-            m_guiRenderer.drawTexture(m.x, m.y, m.m_patches[*m.inum], false, CR_DEFAULT, VPT_ALIGN_BOTTOM);
+            m_guiRenderer.drawTexture(m.x, m.y, m.m_patches[*m.inum], false, VPT_ALIGN_BOTTOM);
         m.oldinum = *m.inum;
     }
 }
@@ -252,12 +250,13 @@ void StatusBar::start() {
 }
 
 void StatusBar::createWidgets() {
-    m_ready = StNumber(ST_AMMOX,
-                       ST_AMMOY,
-                       m_tallnum,
-                       &m_player->ammo[m_game->m_weaponInfo[m_player->readyweapon].ammo],
-                       &m_statusBarOn,
-                       ST_AMMOWIDTH);
+    int* readyNum = nullptr;
+    if (m_game->m_weaponInfo[m_player->readyweapon].ammo == am_noammo)
+        readyNum = &largeammo;
+    else
+        readyNum = &m_player->ammo[m_game->m_weaponInfo[m_player->readyweapon].ammo];
+
+    m_ready = StNumber(ST_AMMOX, ST_AMMOY, m_tallnum, readyNum, &m_statusBarOn, ST_AMMOWIDTH);
     m_ready.data = m_player->readyweapon;
     m_health = StPercent(ST_HEALTHX, ST_HEALTHY, m_tallnum, &m_player->playerHealth, &m_statusBarOn, &m_tallPercent);
 
@@ -277,8 +276,8 @@ void StatusBar::createWidgets() {
     m_wFaces = StMultiIcon(ST_FACESX, ST_FACESY, m_faces, &m_stFaceIndex, &m_statusBarOn);
 
     // armor percentage - should be colored later
-    m_armor = StPercent(
-        ST_ARMORX, ST_ARMORY, m_tallnum, &m_player->armorpoints[ARMOR_ARMOR], &m_statusBarOn, &m_tallPercent);
+    m_armor =
+        StPercent(ST_ARMORX, ST_ARMORY, m_tallnum, &m_player->armorpoints[ARMOR_ARMOR], &m_statusBarOn, &m_tallPercent);
 
     // keyboxes 0-2
     m_wKeyBoxes[0] = StMultiIcon(ST_KEY0X, ST_KEY0Y, m_keys, &m_keyBoxes[0], &m_statusBarOn);
@@ -460,8 +459,6 @@ void StatusBar::updateFaceWidget() {
 }
 
 void StatusBar::updateWidgets() {
-    static int largeammo = 1994; // means "n/a"
-
     // must redirect the pointer if the ready weapon has changed.
     //  if (w_ready.data != m_player->readyweapon)
     //  {
@@ -521,7 +518,7 @@ void StatusBar::updateWidgets() {
 static int ammoPercent(std::span<WeaponInfo> weaponinfo, Player* player, int weapon) {
     int ammo_i = weaponinfo[weapon].ammo;
 
-    if (!player->maxammo[ammo_i]) return 0;
+    if (ammo_i >= NUMAMMO || !player->maxammo[ammo_i]) return 0;
 
     return player->ammo[ammo_i] * 100 / player->maxammo[ammo_i];
 }
@@ -552,7 +549,8 @@ void StatusBar::drawWidgets(bool refresh) {
     m_fragsOn = m_game->m_deathmatch && m_statusBarOn;
 
     //jff 2/16/98 make color of ammo depend on amount
-    if (*m_ready.num == m_player->maxammo[m_game->m_weaponInfo[m_ready.data].ammo])
+    int ammonum = m_game->m_weaponInfo[m_ready.data].ammo;
+    if (ammonum < NUMAMMO && *m_ready.num == m_player->maxammo[ammonum])
         drawNum(m_ready, m_crAmmoFull, refresh);
     else {
         int ammopct = ammoPercent(m_game->m_weaponInfo, m_player, m_ready.data);
@@ -597,9 +595,9 @@ void StatusBar::refreshBackground() {
     if (m_statusBarOn) {
         flags = VPT_ALIGN_BOTTOM;
 
-        m_guiRenderer.drawTexture(ST_X, y, m_background, true, CR_DEFAULT, flags);
+        m_guiRenderer.drawTexture(ST_X, y, m_background, true, flags);
         if (!m_game->m_deathmatch) {
-            m_guiRenderer.drawTexture(ST_ARMSBGX, y, m_armsBg, false, CR_DEFAULT, flags);
+            m_guiRenderer.drawTexture(ST_ARMSBGX, y, m_armsBg, false, flags);
         }
 
         // killough 3/7/98: make face background change with displayplayer
@@ -609,7 +607,6 @@ void StatusBar::refreshBackground() {
                 y,
                 m_faceBack,
                 false,
-                m_game->m_displayPlayer ? CR_LIMIT + m_game->m_displayPlayer : CR_DEFAULT,
                 PatchTranslation(m_game->m_displayPlayer ? (VPT_TRANS | VPT_ALIGN_BOTTOM) : flags));
         }
     }

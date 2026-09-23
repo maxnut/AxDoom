@@ -1293,4 +1293,69 @@ bool MapInfoManager::legacyMapName(std::string& out) {
     return true;
 }
 
+void MapInfoManager::mapMusic(MusicEnum& musicIndex, std::string& musicLump, int episode, int map) {
+    if (doomMapMusic(musicIndex, musicLump, episode, map)) return;
+    if (uMapMusic(musicIndex, musicLump, episode, map)) return;
+    legacyMapMusic(musicIndex, musicLump, episode, map);
+}
+
+bool MapInfoManager::doomMapMusic(MusicEnum& musicIndex, std::string& musicLump, int episode, int map) {
+    int level_num;
+
+    auto wm = WadManager::get();
+
+    if (wm->getGameMode() == commercial)
+        level_num = map;
+    else
+        level_num = map + episode * 10;
+
+    const DoomMapInfoMap* entry = getDoomMapEntry(level_num);
+
+    if (!entry || !entry->music) return false;
+
+    musicLump = wm->lumpExists(entry->music) ? entry->music : "";
+    if (musicLump.empty()) return false;
+
+    return true;
+}
+
+bool MapInfoManager::uMapMusic(MusicEnum& musicIndex, std::string& musicLump, int episode, int map) {
+    const MapEntry* entry = getUMapEntry(episode, map);
+    auto wm = WadManager::get();
+
+    if (!entry || !entry->music[0]) return false;
+
+    musicLump = wm->lumpExists(entry->music) ? entry->music : "";
+    if (musicLump.empty()) return false;
+
+    return true;
+}
+
+static inline int wrap(int i, int w) {
+    while (i < 0) i += w;
+    return i % w;
+}
+
+bool MapInfoManager::legacyMapMusic(MusicEnum& musicIndex, std::string& musicLump, int episode, int map) {
+    MusicEnum ret = mus_None;
+
+    if (WadManager::get()->getGameMode() == commercial)
+        ret = (MusicEnum)(mus_runnin + wrap(map - 1, DOOM_MUSINFO - mus_runnin));
+    else {
+        static const int spmus[] = {
+            mus_e3m4, mus_e3m2, mus_e3m3, mus_e1m5, mus_e2m7, mus_e2m4, mus_e2m6, mus_e2m5, mus_e1m9};
+
+        if (m_game->isHeretic())
+            ret =
+                (MusicEnum)(heretic_mus_e1m1 + wrap((episode - 1) * 9 + map - 1, HERETIC_NUMMUSIC - heretic_mus_e1m1));
+        else if (episode < 4)
+            ret = (MusicEnum)(mus_e1m1 + wrap((episode - 1) * 9 + map - 1, mus_runnin - mus_e1m1));
+        else
+            ret = (MusicEnum)(spmus[wrap(map - 1, 9)]);
+    }
+
+    musicIndex = ret;
+    return true;
+}
+
 }

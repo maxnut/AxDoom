@@ -3,12 +3,14 @@
 #include "doom/game.hpp"
 #include "doom/strings.hpp"
 #include "app.hpp"
+#include "engine/render/stretch.hpp"
 #include "menu.hpp"
 #include "menu_item.hpp"
 #include "utils.hpp"
 #include "wad_manager.hpp"
 #include "color_range.hpp"
 #include "game_session.hpp"
+#include "font.hpp"
 
 #include <cstring>
 #include <format>
@@ -154,7 +156,7 @@ void MenuLayer::draw() {
 
 void MenuLayer::drawMenus() {
     if (m_gameSession.getGame()->m_gameState == GS_DEMOSCREEN) {
-        m_guiRenderer->drawTexture(0, 0, "TITLEPIC", true, 0, VPT_STRETCH);
+        m_guiRenderer->drawTexture(0, 0, "TITLEPIC", true, VPT_STRETCH);
     }
 
     if (!m_toggleState) return;
@@ -170,7 +172,7 @@ void MenuLayer::drawMenus() {
             char *string = p, c;
             while ((c = *p) && *p != '\n') p++;
             *p = 0;
-            writeText(160 - font.getStringWidth(string) / 2, y, string, 0);
+            writeText(160 - font.getStringWidth(string) / 2, y, string);
             y += Font::getHudFont().m_lineHeight;
             if ((*p = c)) p++;
         }
@@ -304,7 +306,7 @@ void MenuLayer::drawNewItems() {
         int skullX =
             (x + SKULLXOFF) - Font::getHudFont().getPixelWidth(items[m_currentMenu->getItemOn()]->m_prefix) - 20;
 
-        m_guiRenderer->drawTexture(skullX, skullY - 5, skullName[m_whichSkull], false, 0, VPT_STRETCH);
+        m_guiRenderer->drawTexture(skullX, skullY - 5, skullName[m_whichSkull], false, VPT_STRETCH);
     }
 
     if (m_currentMenu->m_visibleItems > 0) drawScrollIndicators();
@@ -316,17 +318,18 @@ void MenuLayer::drawScrollIndicators() {
     if (menu->m_visibleItems <= 0) return;
 
     if (menu->m_scrollOffset > 0) {
-        writeText(menu->x, menu->y - LINEHEIGHT - m_whichSkull, "^", CR_DEFAULT);
+        writeText(menu->x, menu->y - LINEHEIGHT - m_whichSkull, "^");
     }
 
     if (menu->m_scrollOffset + menu->m_visibleItems < (int)menu->m_menuItems.size()) {
-        writeText(menu->x, menu->y + menu->m_visibleItems * LINEHEIGHT + m_whichSkull, "v", CR_DEFAULT);
+        writeText(menu->x, menu->y + menu->m_visibleItems * LINEHEIGHT + m_whichSkull, "v");
     }
 }
 
 void MenuLayer::visitor(MenuItem* item, int x, int y, int i) {
     if (!item->m_prefix.empty()) {
-        writeText(x - Font::getHudFont().getPixelWidth(item->m_prefix) - 20, y, item->m_prefix, CR_DEFAULT);
+        utils::drawString(
+            *m_guiRenderer, x - Font::getHudFont().getPixelWidth(item->m_prefix) - 20, y, VPT_STRETCH, item->m_prefix);
     }
     switch (item->getKind()) {
     case MenuItem::Action:
@@ -349,31 +352,32 @@ void MenuLayer::visitor(MenuItem* item, int x, int y, int i) {
 
 void MenuLayer::visitor(MenuActionable* item, int x, int y, int i) {
     if (item->m_picName.empty()) {
-        writeText(x, y, item->m_altText, CR_DEFAULT);
+        utils::drawString(*m_guiRenderer, x, y, VPT_STRETCH, item->m_altText);
         return;
     }
-    m_guiRenderer->drawTexture(x, y, item->m_picName, false, 0, VPT_STRETCH);
+    m_guiRenderer->drawTexture(x, y, item->m_picName, false, VPT_STRETCH);
 }
 
 void MenuLayer::visitor(MenuTextInput* item, int x, int y, int i) {
     auto& font = Font::getHudFont();
 
     int cm = item->m_interactable ? CR_DEFAULT : 10;
+    std::string color = item->m_interactable ? "\\c(6EFF69)" : "\\c(43A340)";
 
     if (item->m_drawBackground) {
-        m_guiRenderer->drawTexture(x - 8, y + 7, "M_LSLEFT", false, cm, VPT_STRETCH);
+        m_guiRenderer->drawTexture(x - 8, y + 7, "M_LSLEFT", false, VPT_STRETCH);
         int boxx = x;
         for (size_t j = 0; j < 24; j++) {
-            m_guiRenderer->drawTexture(boxx, y + 7, "M_LSCNTR", false, cm, VPT_STRETCH);
+            m_guiRenderer->drawTexture(boxx, y + 7, "M_LSCNTR", false, VPT_STRETCH);
             boxx += 8;
         }
-        m_guiRenderer->drawTexture(boxx, y + 7, "M_LSRGHT", false, cm, VPT_STRETCH);
+        m_guiRenderer->drawTexture(boxx, y + 7, "M_LSRGHT", false, VPT_STRETCH);
     }
-    writeText(x, y, item->m_text, cm);
+    utils::drawString(*m_guiRenderer, x, y, VPT_STRETCH, color + item->m_text);
 
     if (item->m_selected) {
         int width = font.getStringWidth(item->m_text);
-        writeText(x + width, y, "_", cm);
+        utils::drawString(*m_guiRenderer, x + width, y, VPT_STRETCH, color + "_");
     }
 }
 
@@ -384,15 +388,15 @@ void MenuLayer::visitor(MenuSlider* item, int x, int y, int) {
     constexpr int NUM_TICKS = 10;
 
     int cx = x;
-    m_guiRenderer->drawTexture(cx, y, "M_THERML", false, CR_DEFAULT, VPT_STRETCH);
+    m_guiRenderer->drawTexture(cx, y, "M_THERML", false, VPT_STRETCH);
     cx += 8;
 
     for (size_t i = 0; i < NUM_TICKS; i++) {
-        m_guiRenderer->drawTexture(cx, y, "M_THERMM", false, CR_DEFAULT, VPT_STRETCH);
+        m_guiRenderer->drawTexture(cx, y, "M_THERMM", false, VPT_STRETCH);
         cx += 8;
     }
 
-    m_guiRenderer->drawTexture(cx, y, "M_THERMR", false, CR_DEFAULT, VPT_STRETCH);
+    m_guiRenderer->drawTexture(cx, y, "M_THERMR", false, VPT_STRETCH);
 
     float width = (cx - x) - 10;
     float range = item->m_max - item->m_min;
@@ -400,7 +404,7 @@ void MenuLayer::visitor(MenuSlider* item, int x, int y, int) {
 
     float opos = x + 5 + (value / range * width);
 
-    m_guiRenderer->drawTexture(opos, y, "M_THERMO", false, CR_DEFAULT, VPT_STRETCH);
+    m_guiRenderer->drawTexture(opos, y, "M_THERMO", false, VPT_STRETCH);
 }
 
 void MenuLayer::visitor(MenuKeybind* item, int x, int y, int) {
@@ -432,13 +436,14 @@ void MenuLayer::visitor(MenuKeybind* item, int x, int y, int) {
         cr = m_whichSkull ? 10 : CR_DEFAULT;
     }
 
-    writeText(x, y, text, cr);
+    utils::drawString(*m_guiRenderer, x, y, VPT_STRETCH, "\\c(6EFF69)" + text);
 }
 
 void MenuLayer::visitor(MenuToggle* item, int x, int y, int) {
     auto& font = Font::getHudFont();
 
-    writeText(x, y, item->m_value ? item->m_trueText : item->m_falseText, CR_DEFAULT);
+    utils::drawString(
+        *m_guiRenderer, x, y, VPT_STRETCH, "\\c(6EFF69)" + (item->m_value ? item->m_trueText : item->m_falseText));
 }
 
 doom::Game* MenuLayer::getGame() {
@@ -479,19 +484,19 @@ void MenuLayer::drawTabs(const char** pages, int page, int m, int y) {
     x = (320 - x) / 2;
 
     
-    if (start_i > 0) drawString(x - font.getPixelWidth("<-") - 2, y, cr_tab, "<-");
-    if (pages[i] != NULL) drawString(320 - x + 2, y, cr_tab, "->");
+    if (start_i > 0) drawString(x - font.getPixelWidth("<-") - 2, y, "<-");
+    if (pages[i] != NULL) drawString(320 - x + 2, y, "->");
 
     
     for (i = start_i; (i <= end_i && pages[i] != NULL); i++) {
-        drawString(x, y, i == page ? cr_tab_highlight : cr_tab, pages[i]);
+        drawString(x, y, pages[i]);
 
         w = font.getPixelWidth(pages[i]);
         x += w + 6;
     }
 }
 
-void MenuLayer::drawString(int cx, int cy, int color, std::string_view string) {
+void MenuLayer::drawString(int cx, int cy, std::string_view string) {
     auto& font = Font::getHudFont();
 
     int spacing = -1;
@@ -509,7 +514,7 @@ void MenuLayer::drawString(int cx, int cy, int color, std::string_view string) {
         // desired color, colrngs[color]
 
         // CPhipps - patch drawing updated
-        m_guiRenderer->drawTexture(cx, cy, font.m_textures[c], false, color, PatchTranslation(VPT_STRETCH | VPT_TRANS));
+        m_guiRenderer->drawTexture(cx, cy, font.m_textures[c], false, PatchTranslation(VPT_STRETCH | VPT_TRANS));
         // The screen is cramped, so trim one unit from each
         // character so they butt up against each other.
         // cx += w + g_menu_font_spacing;
@@ -517,18 +522,17 @@ void MenuLayer::drawString(int cx, int cy, int color, std::string_view string) {
     }
 }
 
-void MenuLayer::drawStringCentered(int cx, int cy, int color, std::string_view string) {
-    drawString(cx - Font::getHudFont().getPixelWidth(string) / 2, cy, color, string);
+void MenuLayer::drawStringCentered(int cx, int cy, std::string_view string) {
+    drawString(cx - Font::getHudFont().getPixelWidth(string) / 2, cy, string);
 }
 
-void MenuLayer::writeText(int x, int y, std::string_view string, int cm) {
+void MenuLayer::writeText(int x, int y, std::string_view string) {
     auto& font = Font::getHudFont();
 
     int cx = x;
     int cy = y;
 
     int flags = VPT_STRETCH;
-    if (cm != 0) flags |= VPT_TRANS;
 
     for (char c : string) {
         if (c == '\n') {
@@ -547,7 +551,7 @@ void MenuLayer::writeText(int x, int y, std::string_view string, int cm) {
         if (cx + w > 320) break;
         // proff/nicolas 09/20/98 -- changed for hi-res
         // CPhipps - patch drawing updated
-        m_guiRenderer->drawTexture(cx, cy, font.m_textures[c], false, cm, PatchTranslation(flags));
+        m_guiRenderer->drawTexture(cx, cy, font.m_textures[c], false, PatchTranslation(flags));
         cx += w;
     }
 }

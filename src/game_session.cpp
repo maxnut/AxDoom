@@ -3,6 +3,7 @@
 #include "doom/defs.hpp"
 #include "doom/save_deserializer.hpp"
 #include "app.hpp"
+#include "font.hpp"
 #include "mesher.hpp"
 #include "settings.hpp"
 #include "utils.hpp"
@@ -416,7 +417,7 @@ void GameSession::drawMessage() {
             // killough 1/18/98 -- support multiple lines:
             // CPhipps - patch drawing updated
             m_guiRenderer.drawTexture(
-                x, y, font.m_textures[c - font.m_start], false, cm, PatchTranslation(VPT_TRANS | VPT_ALIGN_LEFT_TOP));
+                x, y, font.m_textures[c - font.m_start], false, PatchTranslation(VPT_TRANS | VPT_ALIGN_LEFT_TOP));
             x += w;
         } else {
             x += font.m_spaceWidth;

@@ -32,7 +32,7 @@ protected:
     bool m_deleted = false;
     ThinkerClass m_class = th_null;
 
-    Game* m_game;
+    Game* m_game = nullptr;
 };
 
 }

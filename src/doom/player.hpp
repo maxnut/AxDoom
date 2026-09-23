@@ -163,6 +163,8 @@ public:
     bool giveAmmo(AmmoType type, int ammo);
     bool giveWeapon(WeaponType weapon, bool dropped);
 
+    WeaponType switchWeapon();
+
     std::shared_ptr<Mobj> spawnPlayerMissile(MobjType type);
 
     Angle getPitch() const;
@@ -208,6 +210,8 @@ public:
 private:
     Game* getGame() const { return mo->getGame(); }
 
+    WeaponType switchWeaponMBF21();
+
 public:
     MobjHandle mo = nullptr;
     PlayerState playerstate = PST_REBORN;
@@ -238,10 +242,10 @@ public:
 
     // Frags, kills of other players.
     std::array<int, MAX_MAXPLAYERS> frags{};
-    WeaponType readyweapon;
+    WeaponType readyweapon = wp_pistol;
 
     // Is wp_nochange if not changing.
-    WeaponType pendingweapon;
+    WeaponType pendingweapon = wp_nochange;
 
     int weaponowned[NUMWEAPONS]{};
     int ammo[NUMAMMO]{};

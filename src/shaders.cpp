@@ -545,8 +545,8 @@ Texture2D<uint> g_textures[] : register(t0, space1);
 uint indexColor(float2 uv, uint index, uint2 texSize) {
     uint2 pixel = uint2(uv * texSize);
     uint colormapValue = g_textures[NonUniformResourceIndex(index)].Load(int3(pixel, 0));
-    // bool transparent = (colormapValue & 0x100) == 0;
-    // if(transparent) discard;
+    bool transparent = (colormapValue & 0x100) == 0;
+    if(transparent) discard;
     return colormapValue & 0xFF;
 }
 

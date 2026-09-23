@@ -37,5 +37,6 @@ bool isKeybindReleased(Keybind key);
 bool isKeybindHeld(Keybind key);
 
 void drawString(GUIRenderer& guiRenderer, int cx, int cy, PatchTranslation flags, std::string_view string, int spacing = 0);
+std::string stripColorCodes(std::string_view string);
 
 }

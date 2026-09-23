@@ -260,26 +260,110 @@ bool utils::isKeybindHeld(Keybind key) {
     return isKeybindHeld(key, App::get()->getInput());
 }
 
-void utils::drawString(GUIRenderer& guiRenderer, int cx, int cy, PatchTranslation flags, std::string_view string, int spacing) {
+void utils::drawString(
+    GUIRenderer& guiRenderer, int cx, int cy, PatchTranslation flags, std::string_view string, int spacing) {
     auto& font = Font::getHudFont();
 
-    for (char c : string) {
-        c = toupper(c) - HU_FONTSTART;
+    glm::vec4 color{0, 0, 0, 0};
+
+    for (size_t i = 0; i < string.size(); ++i) {
+        char c = string[i];
+
+        // Begin/end coloring:
+        // \c(RRGGBB) starts a color
+        // \c ends the current color
+        if (c == '\\' && i + 1 < string.size() && string[i + 1] == 'c') {
+            i += 2;
+
+            if (i < string.size() && string[i] == '(') {
+                // \c(RRGGBB)
+                if (i + 7 < string.size() && string[i + 7] == ')') {
+                    auto hex = [](char c) -> int {
+                        if (c >= '0' && c <= '9') return c - '0';
+                        if (c >= 'a' && c <= 'f') return c - 'a' + 10;
+                        if (c >= 'A' && c <= 'F') return c - 'A' + 10;
+                        return -1;
+                    };
+
+                    int r = hex(string[i + 1]);
+                    int rg = hex(string[i + 2]);
+                    int g = hex(string[i + 3]);
+                    int gb = hex(string[i + 4]);
+                    int b = hex(string[i + 5]);
+                    int ba = hex(string[i + 6]);
+
+                    if (r >= 0 && rg >= 0 && g >= 0 && gb >= 0 && b >= 0 && ba >= 0) {
+                        color = glm::vec4{(r * 16 + rg) / 255.0f, (g * 16 + gb) / 255.0f, (b * 16 + ba) / 255.0f, 1.0f};
+
+                        i += 7; // Skip the ')'
+                        continue;
+                    }
+                }
+            }
+
+            // Plain \c means "end coloring".
+            color = glm::vec4{0, 0, 0, 0};
+            --i; // account for the loop increment
+            continue;
+        }
+
+        c = toupper(static_cast<unsigned char>(c)) - HU_FONTSTART;
         if (c < 0 || c > HU_FONTSIZE) {
             cx += font.m_spaceWidth;
             continue;
         }
+
         int w = font.m_textures[c].m_patch->m_width;
         if (cx + w > 320) break;
 
-        // V_DrawpatchTranslated() will draw the string in the
-        // desired color, colrngs[color]
+        guiRenderer.drawTexture(cx, cy, font.m_textures[c], false, flags, color);
 
-        // CPhipps - patch drawing updated
-        guiRenderer.drawTexture(cx, cy, font.m_textures[c], false, CR_DEFAULT, flags);
-        // The screen is cramped, so trim one unit from each
-        // character so they butt up against each other.
-        // cx += w + g_menu_font_spacing;
         cx += w + spacing;
     }
+}
+
+std::string utils::stripColorCodes(std::string_view string) {
+    std::string result;
+    result.reserve(string.size());
+
+    for (size_t i = 0; i < string.size(); ++i) {
+        // Begin/end coloring:
+        // \c(RRGGBB) starts a color
+        // \c ends the current color
+        if (string[i] == '\\' && i + 1 < string.size() && string[i + 1] == 'c') {
+            i += 2;
+
+            if (i < string.size() && string[i] == '(') {
+                // \c(RRGGBB)
+                if (i + 7 < string.size() && string[i + 7] == ')') {
+                    auto hex = [](char c) -> int {
+                        if (c >= '0' && c <= '9') return c - '0';
+                        if (c >= 'a' && c <= 'f') return c - 'a' + 10;
+                        if (c >= 'A' && c <= 'F') return c - 'A' + 10;
+                        return -1;
+                    };
+
+                    int r = hex(string[i + 1]);
+                    int rg = hex(string[i + 2]);
+                    int g = hex(string[i + 3]);
+                    int gb = hex(string[i + 4]);
+                    int b = hex(string[i + 5]);
+                    int ba = hex(string[i + 6]);
+
+                    if (r >= 0 && rg >= 0 && g >= 0 && gb >= 0 && b >= 0 && ba >= 0) {
+                        i += 7; // Skip ')'
+                        continue;
+                    }
+                }
+            }
+
+            // Plain \c means "end coloring".
+            --i; // account for the loop increment
+            continue;
+        }
+
+        result += string[i];
+    }
+
+    return result;
 }

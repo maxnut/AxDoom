@@ -343,10 +343,7 @@ bool PlayManager::shouldSpawnMapThing(int options) {
 
 bool PlayManager::shouldSpawnPlayer(const Thing& thing) {
     return !m_game->m_deathmatch &&
-        (m_game->m_mapFormat->zdoom ?
-                                    // thing.special_args[0] == leave_data.position : TODO
-             true
-                                    : !thing.special_args[0]);
+        (m_game->m_mapFormat->zdoom ? thing.special_args[0] == m_game->leave_data.position : !thing.special_args[0]);
 }
 
 void PlayManager::trySpawnPlayer(const Thing& thing, int player) {
@@ -1494,8 +1491,7 @@ Fixed PlayManager::findNextHighestFloor(Sector* sec, int currentheight) {
     // e6y
     // Original P_FindNextHighestFloor() is restored for demo_compatibility
     // Adapted for prboom's complevels
-    if (m_game
-            ->hasDemoCompatibility() /* && !m_game->m_prboomComp[PC_FORCE_BOOM_FINDNEXTHIGHESTFLOOR].state TODO m_game->m_prboomComp */) {
+    if (m_game->hasDemoCompatibility() && !m_game->m_prboomComp[PC_FORCE_BOOM_FINDNEXTHIGHESTFLOOR].state) {
         int h;
         int min;
         static int MAX_ADJOINING_SECTORS = 0;

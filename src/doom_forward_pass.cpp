@@ -92,9 +92,9 @@ void DoomForwardPass::resize(glm::vec2 res) {
 
 void DoomForwardPass::draw(const DoomRenderContext& ctx, std::span<std::shared_ptr<DoomMesh>> meshes) {
     nvrhi::ICommandList* cmd = ctx.m_cmd;
-    // if (settings::get("video.clear_screen", false)) {
+    if (settings::get("video.clear_screen", false)) {
         nvrhi::utils::ClearColorAttachment(cmd, m_framebuffer, 0, nvrhi::Color(0, 0, 0, 1));
-    // }
+    }
     nvrhi::utils::ClearDepthStencilAttachment(cmd, m_framebuffer, 1.0f, 0);
 
     auto fbi = m_framebuffer->getFramebufferInfo();

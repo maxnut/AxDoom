@@ -79,6 +79,10 @@ static void fl_null_logger(int level, const char* message, void* data) {
     // no op
 }
 
+FluidSynthPlayer::~FluidSynthPlayer() {
+    unregisterSong();
+}
+
 int FluidSynthPlayer::init(int samplerate) {
     int mus_fluidsynth_chorus;
     int mus_fluidsynth_reverb;
@@ -191,7 +195,7 @@ int FluidSynthPlayer::init(int samplerate) {
     }
 
     {
-        int lumpnum;
+        // int lumpnum;
         int checked_file = false;
         bool replaced_soundfont = false;
         const char* checked_f_font = nullptr;
@@ -212,7 +216,7 @@ int FluidSynthPlayer::init(int samplerate) {
         //     f_font = fluid_synth_sfload(f_syn, filename, 1);
         // }
 
-        if ((!checked_file || f_font == FLUID_FAILED) && lumpnum >= 0) {
+        if ((!checked_file || f_font == FLUID_FAILED)/* && lumpnum >= 0*/) {
             fluid_sfloader_t* sfloader;
 
             checked_f_font = "SNDFONT";

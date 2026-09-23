@@ -2,6 +2,7 @@
 #include "color_range.hpp"
 #include "doom/defs.hpp"
 #include "doom/game.hpp"
+#include "font.hpp"
 #include "gui_renderer.hpp"
 #include "wad_manager.hpp"
 
@@ -164,6 +165,7 @@ void IntermissionScreen::start() {
     acceleratestage = 0;
     cnt = bcnt = 0;
     firstrefresh = 1;
+    gamemode = WadManager::get()->getGameMode();
 
     if (gamemode != retail)
         if (wminfo.epsd > 2) wminfo.epsd -= 3;
@@ -187,7 +189,6 @@ void IntermissionScreen::start() {
             break;
         }
     }
-    gamemode = WadManager::get()->getGameMode();
 }
 
 void IntermissionScreen::loadData() {
@@ -610,7 +611,7 @@ void IntermissionScreen::slamBackground(GUIRenderer& renderer) {
     renderer.clearBorder();
 
     // background
-    renderer.drawTexture(0, 0, name, true, CR_DEFAULT, VPT_STRETCH);
+    renderer.drawTexture(0, 0, name, true, VPT_STRETCH);
 }
 
 void IntermissionScreen::drawAnimatedBackground(GUIRenderer& renderer) {
@@ -628,7 +629,7 @@ void IntermissionScreen::drawAnimatedBackground(GUIRenderer& renderer) {
     if (wminfo.epsd == 1 && wminfo.didsecret) {
         a = &anims[1][7];
 
-        renderer.drawTexture(a->loc.x, a->loc.y, a->p[2], false, CR_DEFAULT, VPT_STRETCH);
+        renderer.drawTexture(a->loc.x, a->loc.y, a->p[2], false, VPT_STRETCH);
     }
 
     for (size_t i = 0; i < NUMANIMS[wminfo.epsd]; i++) {
@@ -636,7 +637,7 @@ void IntermissionScreen::drawAnimatedBackground(GUIRenderer& renderer) {
 
         if (a->ctr >= 0)
             // CPhipps - patch drawing updated
-            renderer.drawTexture(a->loc.x, a->loc.y, a->p[a->ctr], false, CR_DEFAULT, VPT_STRETCH);
+            renderer.drawTexture(a->loc.x, a->loc.y, a->p[a->ctr], false, VPT_STRETCH);
     }
 }
 
@@ -673,7 +674,7 @@ void IntermissionScreen::drawLF(GUIRenderer& renderer) {
 
         // CPhipps - patch drawing updated
         auto tex = WadManager::get()->getTexture(lname, true);
-        renderer.drawTexture((320 - tex.m_patch->m_width) / 2.f, y, tex, true, CR_DEFAULT, VPT_STRETCH);
+        renderer.drawTexture((320 - tex.m_patch->m_width) / 2.f, y, tex, true, VPT_STRETCH);
 
         y += (5 * tex.m_patch->m_height) / 4;
     }
@@ -687,7 +688,7 @@ void IntermissionScreen::drawLF(GUIRenderer& renderer) {
     // CPhipps - patch drawing updated
     // draw "Finished!"
     auto tex = WadManager::get()->getTexture(finished, true);
-    renderer.drawTexture((320 - tex.m_patch->m_width) / 2.f, y, tex, false, CR_DEFAULT, VPT_STRETCH);
+    renderer.drawTexture((320 - tex.m_patch->m_width) / 2.f, y, tex, false, VPT_STRETCH);
 }
 
 void IntermissionScreen::drawString(GUIRenderer& renderer, int cx, int cy, std::string_view sv) {
@@ -717,7 +718,7 @@ void IntermissionScreen::drawString(GUIRenderer& renderer, int cx, int cy, std::
         int w = font.m_textures[c].m_patch->m_width;
         if (cx + w > 320) break;
 
-        renderer.drawTexture(cx, cy, font.m_textures[c], false, CR_GRAY, PatchTranslation(VPT_STRETCH | VPT_TRANS));
+        renderer.drawTexture(cx, cy, font.m_textures[c], false, PatchTranslation(VPT_STRETCH | VPT_TRANS));
         cx += w;
     }
 }
@@ -753,14 +754,14 @@ int IntermissionScreen::drawNum(GUIRenderer& renderer, int x, int y, int n, int 
     while (digits--) {
         x -= fontwidth;
         // CPhipps - patch drawing updated
-        renderer.drawTexture(x, y, num[n % 10], false, CR_DEFAULT, VPT_STRETCH);
+        renderer.drawTexture(x, y, num[n % 10], false, VPT_STRETCH);
         n /= 10;
     }
 
     // draw a minus sign if necessary
     if (neg)
         // CPhipps - patch drawing updated
-        renderer.drawTexture(x -= 8, y, wiminus, false, CR_DEFAULT, VPT_STRETCH);
+        renderer.drawTexture(x -= 8, y, wiminus, false, VPT_STRETCH);
 
     return x;
 }
@@ -768,7 +769,7 @@ int IntermissionScreen::drawNum(GUIRenderer& renderer, int x, int y, int n, int 
 void IntermissionScreen::drawPercent(GUIRenderer& renderer, int x, int y, int p) {
     if (p < 0) return;
 
-    renderer.drawTexture(x, y, percent, false, CR_DEFAULT, VPT_STRETCH);
+    renderer.drawTexture(x, y, percent, false, VPT_STRETCH);
     drawNum(renderer, x, y, p, -1);
 }
 
@@ -787,19 +788,19 @@ void IntermissionScreen::drawTime(GUIRenderer& renderer, int x, int y, int t) {
             // draw
             if (t)
                 // CPhipps - patch drawing updated
-                renderer.drawTexture(x, y, colonTex, false, CR_DEFAULT, VPT_STRETCH);
+                renderer.drawTexture(x, y, colonTex, false, VPT_STRETCH);
             else
                 break;
         }
     else
-        renderer.drawTexture(x - sucksTex.m_patch->m_width, y, sucksTex, false, CR_DEFAULT, VPT_STRETCH);
+        renderer.drawTexture(x - sucksTex.m_patch->m_width, y, sucksTex, false, VPT_STRETCH);
 }
 
 void IntermissionScreen::drawTimeStats(GUIRenderer& renderer, int cnt_time, int cnt_total_time, int cnt_par) {
-    renderer.drawTexture(SP_TIMEX, SP_TIMEY, time1, false, CR_DEFAULT, VPT_STRETCH);
+    renderer.drawTexture(SP_TIMEX, SP_TIMEY, time1, false, VPT_STRETCH);
     drawTime(renderer, 320 / 2 - SP_TIMEX, SP_TIMEY, cnt_time);
 
-    renderer.drawTexture(SP_TIMEX, (SP_TIMEY + 200) / 2.f, total, false, CR_DEFAULT, VPT_STRETCH);
+    renderer.drawTexture(SP_TIMEX, (SP_TIMEY + 200) / 2.f, total, false, VPT_STRETCH);
     drawTime(renderer, 320 / 2 - SP_TIMEX, (SP_TIMEY + 200) / 2, cnt_total_time);
 
     // Ty 04/11/98: redid logic: should skip only if with pwad but
@@ -814,7 +815,7 @@ void IntermissionScreen::drawTimeStats(GUIRenderer& renderer, int cnt_time, int 
 
             display_count = wminfo.fake_partime && cnt_par >= 0 ? wminfo.fake_partime / TICRATE : cnt_par;
 
-            renderer.drawTexture(320 / 2.f + SP_TIMEX, SP_TIMEY, par, false, CR_DEFAULT, VPT_STRETCH);
+            renderer.drawTexture(320 / 2.f + SP_TIMEX, SP_TIMEY, par, false, VPT_STRETCH);
             drawTime(renderer, 320 - SP_TIMEX, SP_TIMEY, display_count);
         }
     }
@@ -830,13 +831,13 @@ void IntermissionScreen::drawStats(GUIRenderer& renderer) {
 
     drawLF(renderer);
 
-    renderer.drawTexture(SP_STATSX, SP_STATSY, kills, false, CR_DEFAULT, VPT_STRETCH);
+    renderer.drawTexture(SP_STATSX, SP_STATSY, kills, false, VPT_STRETCH);
     if (!cnt_kills.empty()) drawPercent(renderer, 320 - SP_STATSX, SP_STATSY, cnt_kills[0]);
 
-    renderer.drawTexture(SP_STATSX, SP_STATSY + lh, items, false, CR_DEFAULT, VPT_STRETCH);
+    renderer.drawTexture(SP_STATSX, SP_STATSY + lh, items, false, VPT_STRETCH);
     if (!cnt_items.empty()) drawPercent(renderer, 320 - SP_STATSX, SP_STATSY + lh, cnt_items[0]);
 
-    renderer.drawTexture(SP_STATSX, SP_STATSY + 2 * lh, sp_secret, false, CR_DEFAULT, VPT_STRETCH);
+    renderer.drawTexture(SP_STATSX, SP_STATSY + 2 * lh, sp_secret, false, VPT_STRETCH);
     if (!cnt_secret.empty()) drawPercent(renderer, 320 - SP_STATSX, SP_STATSY + 2 * lh, cnt_secret[0]);
 
     drawTimeStats(renderer, cnt_time, cnt_total_time, cnt_par);
@@ -850,7 +851,7 @@ void IntermissionScreen::drawEL(GUIRenderer& renderer) {
 
     // draw "Entering"
     // CPhipps - patch drawing updated
-    renderer.drawTexture((320 - enteringTex.m_patch->m_width) / 2.f, y, entering, false, CR_DEFAULT, VPT_STRETCH);
+    renderer.drawTexture((320 - enteringTex.m_patch->m_width) / 2.f, y, entering, false, VPT_STRETCH);
 
     y += (5 * enteringTex.m_patch->m_height) / 4;
 
@@ -877,7 +878,7 @@ void IntermissionScreen::drawEL(GUIRenderer& renderer) {
 
         // CPhipps - patch drawing updated
         // draw level
-        renderer.drawTexture((320 - tex.m_patch->m_width) / 2.f, y, lname, true, CR_DEFAULT, VPT_STRETCH);
+        renderer.drawTexture((320 - tex.m_patch->m_width) / 2.f, y, lname, true, VPT_STRETCH);
 
         y += (5 * tex.m_patch->m_height) / 4;
     }
@@ -916,7 +917,7 @@ void IntermissionScreen::drawOnLNode(GUIRenderer& renderer, int n, const char* c
 
     if (fits && i < 2) {
         // CPhipps - patch drawing updated
-        renderer.drawTexture(lnodes[wminfo.epsd][n].x, lnodes[wminfo.epsd][n].y, c[i], false, CR_DEFAULT, VPT_STRETCH);
+        renderer.drawTexture(lnodes[wminfo.epsd][n].x, lnodes[wminfo.epsd][n].y, c[i], false, VPT_STRETCH);
     } else {
         // DEBUG
         //jff 8/3/98 use logical output routine
