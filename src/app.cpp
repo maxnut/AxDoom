@@ -111,7 +111,13 @@ void App::update() {
 
 void App::draw() {
     nvrhi::ICommandList* cmd = m_deviceManager->m_commandList;
-    m_renderer->beginFrame();
+    if (!m_renderer->beginFrame()) {
+        cmd->commitBarriers();
+        cmd->close();
+        m_deviceManager->getDevice()->executeCommandList(cmd);
+        m_deviceManager->getDevice()->runGarbageCollection();
+        return;
+    }
 
     nvrhi::utils::ClearColorAttachment(cmd, m_renderer->getSwapchainFramebuffer(), 0, nvrhi::Color(0.00f));
     nvrhi::utils::ClearDepthStencilAttachment(cmd, m_renderer->getSwapchainFramebuffer(), 1.0f, 0);

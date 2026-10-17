@@ -80,7 +80,13 @@ Renderer::Renderer(DeviceManager* deviceManager, AssetManager* assetManager)
     desc.addBindingLayout(m_layout);
     desc.setInputLayout(inputLayout).setVertexShader(m_vs->getHandle()).setPixelShader(m_ps->getHandle());
 
-    m_gPipeline = deviceManager->getDevice()->createGraphicsPipeline(desc, getFramebuffer()->getFramebufferInfo());
+    nvrhi::FramebufferInfo fbInfo;
+    fbInfo.sampleCount = 1;
+    fbInfo.sampleQuality = 0;
+    fbInfo.depthFormat = nvrhi::Format::D32;
+    fbInfo.addColorFormat(nvrhi::Format::BGRA8_UNORM);
+
+    m_gPipeline = deviceManager->getDevice()->createGraphicsPipeline(desc, fbInfo);
 }
 
 Renderer::~Renderer() {
@@ -89,7 +95,7 @@ Renderer::~Renderer() {
 #endif
 }
 
-void Renderer::beginFrame() {
+bool Renderer::beginFrame() {
 #ifdef DSDAPP_DEBUG
     if (m_imguiFrameOpened) {
         ImGui::EndFrame();
@@ -115,6 +121,8 @@ void Renderer::beginFrame() {
             App::get()->getDeviceManager());
         m_gameplayResize = false;
     }
+
+    return true;
 }
 
 void Renderer::drawGameplayFramebuffer() {

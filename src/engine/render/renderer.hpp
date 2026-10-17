@@ -12,7 +12,7 @@ public:
     Renderer(DeviceManager* deviceManager, AssetManager* assetManager);
     virtual ~Renderer();
 
-    virtual void beginFrame();
+    virtual bool beginFrame();
     virtual void endFrame();
     virtual nvrhi::FramebufferHandle getSwapchainFramebuffer() = 0;
 

@@ -107,6 +107,8 @@ void GameSession::loadFromSave(const std::filesystem::path& path) {
 }
 
 void GameSession::reloadMapInternal() {
+    float save1 = m_automap->getZoom();
+    glm::vec2 save2 = m_automap->getOffset();
     m_automap = std::nullopt;
 
     auto deviceManager = App::get()->getDeviceManager();
@@ -174,8 +176,6 @@ void GameSession::reloadMapInternal() {
     m_bgTexture = WadManager::get()->getTexture(m_game->m_mapInfoManager.getBorderTexture());
     m_statusBar->start();
 
-    float save1 = m_automap->getZoom();
-    glm::vec2 save2 = m_automap->getOffset();
     m_automap.emplace(m_guiRenderer, m_game.get(), save1, save2);
 
     m_game->m_input.update();

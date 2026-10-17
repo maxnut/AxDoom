@@ -2,6 +2,7 @@
 
 #include "menu_item.hpp"
 #include "engine/core/input.hpp"
+#undef LoadMenu
 
 class GUIRenderer;
 class MenuLayer;

@@ -13,12 +13,12 @@ public:
     VulkanRenderer(VulkanDeviceManager* deviceManager, VulkanWindow* window, AssetManager* assetManager);
     ~VulkanRenderer();
 
-    void beginFrame() override;
+    bool beginFrame() override;
     void endFrame() override;
 
     nvrhi::FramebufferHandle getSwapchainFramebuffer() override;
 
-    void createSwapchain();
+    bool createSwapchain();
 
 private:
     static VkPresentModeKHR convertVsyncMode(VsyncMode mode);
@@ -41,6 +41,7 @@ private:
     uint32_t m_swapChainIndex = 0;
     uint32_t m_acquireSemaphoreIndex = 0;
     VsyncMode m_vsyncMode = VsyncMode::Enabled;
+    glm::ivec2 m_framebufferSize{1};
 
     bool m_recreateSwapchain = false;
 };

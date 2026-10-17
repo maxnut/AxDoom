@@ -1358,11 +1358,17 @@ void Game::startSoundAtVolume(SoundOrigin* origin, int sfxId, int volume, int lo
     }
 
     Mobj* listener = getSoundListener();
+
+    AudioParams params{};
+    if (origin) {
+        params = computeSpatialAudio(listener, origin, volume / 127.f);
+        if (params.volume == 0) return;
+    }
+
     auto cloned = LoadSoundAlias(info.data.m_sound);
+    if (!cloned.stream.buffer) return;
 
     if (origin) {
-        AudioParams params = computeSpatialAudio(listener, origin, volume / 127.f);
-        if (params.volume == 0) return;
         SetSoundVolume(cloned, params.volume);
         SetSoundPitch(cloned, params.pitch);
         SetSoundPan(cloned, params.pan);

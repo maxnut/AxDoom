@@ -1,4 +1,5 @@
 #include "platform/vulkan/vk_renderer.hpp"
+#include "GLFW/glfw3.h"
 #include "engine/render/renderer.hpp"
 #include "settings.hpp"
 
@@ -11,16 +12,22 @@ VulkanRenderer::VulkanRenderer(VulkanDeviceManager* deviceManager, VulkanWindow*
         // i hate this
         VulkanRenderer* thiz = (VulkanRenderer*)glfwGetWindowUserPointer(window);
         thiz->m_recreateSwapchain = true;
+        thiz->m_framebufferSize = {w, h};
     });
     m_vsyncMode = settings::get("display.vsync", true) ? VsyncMode::Enabled : VsyncMode::Mailbox;
     settings::addCallback("display.vsync", [this]() {
         m_vsyncMode = settings::get("display.vsync", true) ? VsyncMode::Enabled : VsyncMode::Mailbox;
         m_recreateSwapchain = true;
     });
+    glfwGetFramebufferSize(window->getHandle(), &m_framebufferSize.x, &m_framebufferSize.y);
     createSwapchain();
 }
 
-void VulkanRenderer::createSwapchain() {
+bool VulkanRenderer::createSwapchain() {
+    if (m_framebufferSize.x == 0 || m_framebufferSize.y == 0) {
+        return false;
+    }
+
     m_vkDeviceManager->getDevice()->waitForIdle();
 
     if (m_vkSwapchain) {
@@ -28,15 +35,13 @@ void VulkanRenderer::createSwapchain() {
         m_vkSwapchain = VK_NULL_HANDLE;
     }
 
-    auto size = m_vkWindow->getSize();
-
     vkb::SwapchainBuilder swapchainBuilder{m_vkDeviceManager->getVkbDevice()};
     VkSurfaceFormatKHR format = {VK_FORMAT_B8G8R8A8_UNORM, VK_COLOR_SPACE_SRGB_NONLINEAR_KHR};
     auto sOpt =
         swapchainBuilder.set_image_usage_flags(VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT)
             .set_desired_format(format)
             .set_desired_present_mode(convertVsyncMode(m_vsyncMode))
-            .set_desired_extent(size.x, size.y)
+            .set_desired_extent(m_framebufferSize.x, m_framebufferSize.y)
             .build();
 
     if (!sOpt.has_value()) {
@@ -45,6 +50,12 @@ void VulkanRenderer::createSwapchain() {
             spdlog::error(err);
         }
         abort();
+        return false;
+    }
+
+    auto extents = sOpt.value().extent;
+    if (extents.width == 0 || extents.height == 0) {
+        return false;
     }
 
     m_vkbSwapchain = sOpt.value();
@@ -92,6 +103,9 @@ void VulkanRenderer::createSwapchain() {
 
     auto device = m_vkDeviceManager->getVkDevice();
 
+    for (auto& acquireSemaphore : m_acquireSemaphores) device.destroySemaphore(acquireSemaphore);
+    for (auto& presentSemaphore : m_presentSemaphores) device.destroySemaphore(presentSemaphore);
+
     m_acquireSemaphores.clear();
     m_presentSemaphores.clear();
 
@@ -101,23 +115,28 @@ void VulkanRenderer::createSwapchain() {
         m_presentSemaphores.push_back(device.createSemaphore(semaphoreInfo));
     }
 
-    resizeInternal(size);
+    resizeInternal(m_framebufferSize);
     m_recreateSwapchain = false;
+
+    return true;
 }
 
-void VulkanRenderer::beginFrame() {
-    if (m_recreateSwapchain) createSwapchain();
+bool VulkanRenderer::beginFrame() {
+    if (m_recreateSwapchain) {
+        if (!createSwapchain()) return false;
+    }
 
     auto device = m_vkDeviceManager->getVkDevice();
-    const auto& semaphore = m_acquireSemaphores[m_acquireSemaphoreIndex];
+    auto semaphore = m_acquireSemaphores[m_acquireSemaphoreIndex];
 
     const uint32_t maxAttempts = 3;
 
     vk::Result result;
     for (uint32_t i = 0; i < maxAttempts; i++) {
         result = device.acquireNextImageKHR(m_vkSwapchain, UINT64_MAX, semaphore, vk::Fence(), &m_swapChainIndex);
-        if (result == vk::Result::eErrorOutOfDateKHR && i < maxAttempts - 1) {
-            createSwapchain();
+        if ((result == vk::Result::eErrorOutOfDateKHR || result == vk::Result::eSuboptimalKHR) && i < maxAttempts) {
+            if(!createSwapchain()) return false;
+            semaphore = m_acquireSemaphores[m_acquireSemaphoreIndex];
             continue;
         }
         break;
@@ -133,7 +152,7 @@ void VulkanRenderer::beginFrame() {
         m_vkDeviceManager->getDevice()->getNativeObject(nvrhi::ObjectTypes::Nvrhi_VK_Device);
     nativeDevice->queueWaitForSemaphore(nvrhi::CommandQueue::Graphics, semaphore, 0);
 
-    Renderer::beginFrame();
+    return Renderer::beginFrame();
 }
 
 void VulkanRenderer::endFrame() {
@@ -154,9 +173,7 @@ void VulkanRenderer::endFrame() {
     vkPresentInfo.pImageIndices = &m_swapChainIndex;
 
     auto result = m_vkDeviceManager->getGraphicsQueue().presentKHR(&vkPresentInfo);
-    if (result == vk::Result::eErrorOutOfDateKHR) {
-        createSwapchain();
-    } else if (result != vk::Result::eSuccess && result != vk::Result::eSuboptimalKHR) {
+    if (result != vk::Result::eSuccess && result != vk::Result::eSuboptimalKHR) {
         throw std::runtime_error("Failed to present swap chain image!");
     }
 
@@ -175,7 +192,7 @@ void VulkanRenderer::endFrame() {
         query = m_queryPool.back();
         m_queryPool.pop_back();
     } else {
-        query = m_vkDeviceManager->getDevice()->createEventQuery();
+        query = device->createEventQuery();
     }
 
     device->resetEventQuery(query);
@@ -190,10 +207,9 @@ nvrhi::FramebufferHandle VulkanRenderer::getSwapchainFramebuffer() {
 VulkanRenderer::~VulkanRenderer() {
     m_vkDeviceManager->getDevice()->waitForIdle();
 
-    for (size_t i = 0; i < m_framebuffers.size(); i++) {
-        vkDestroySemaphore(m_vkDeviceManager->getVkbDevice().device, m_acquireSemaphores[i], nullptr);
-        vkDestroySemaphore(m_vkDeviceManager->getVkbDevice().device, m_presentSemaphores[i], nullptr);
-    }
+    auto device = m_vkDeviceManager->getVkDevice();
+    for (auto& acquireSemaphore : m_acquireSemaphores) device.destroySemaphore(acquireSemaphore);
+    for (auto& presentSemaphore : m_presentSemaphores) device.destroySemaphore(presentSemaphore);
 }
 
 VkPresentModeKHR VulkanRenderer::convertVsyncMode(VsyncMode mode) {

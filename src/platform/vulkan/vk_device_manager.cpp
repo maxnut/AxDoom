@@ -26,11 +26,15 @@ VulkanDeviceManager::VulkanDeviceManager(VulkanContext& context, VulkanWindow& w
     exts.push_back(VK_KHR_TIMELINE_SEMAPHORE_EXTENSION_NAME);
     spdlog::info("Required device extensions: {}", fmt::join(exts, ", "));
 
+    auto features = VkPhysicalDeviceFeatures{};
+    features.independentBlend = VK_TRUE;
     auto features12 = VkPhysicalDeviceVulkan12Features{};
     features12.timelineSemaphore = VK_TRUE;
     features12.runtimeDescriptorArray = VK_TRUE;
     features12.descriptorBindingPartiallyBound = VK_TRUE;
     features12.shaderSampledImageArrayNonUniformIndexing = VK_TRUE;
+    features12.descriptorBindingSampledImageUpdateAfterBind = VK_TRUE;
+    features12.descriptorBindingUpdateUnusedWhilePending = VK_TRUE;
     auto features13 = VkPhysicalDeviceVulkan13Features{};
     features13.dynamicRendering = VK_TRUE;
     features13.synchronization2 = VK_TRUE;
@@ -39,6 +43,7 @@ VulkanDeviceManager::VulkanDeviceManager(VulkanContext& context, VulkanWindow& w
         .set_surface(surface)
         .set_minimum_version(1, 3)
         .add_required_extensions(exts)
+        .set_required_features(features)
         .set_required_features_12(features12)
         .set_required_features_13(features13)
         .select();
