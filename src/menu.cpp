@@ -424,24 +424,6 @@ SoundMenu::SoundMenu(GUIRenderer* renderer, MenuLayer* menuLayer)
 
     {
         auto t = std::make_unique<MenuTextInput>();
-        t->m_prefix = "Max Sfx per frame: ";
-        t->m_drawBackground = false;
-        t->m_inputMode = MenuTextInput::InputMode::Numeric;
-        t->m_allowDecimal = false;
-        t->m_allowNegative = false;
-        t->m_text = std::to_string(settings::get("sfx.max_per_frame", 32));
-        t->m_onStopEditing = [](std::optional<std::string> s) {
-            if (!s) return;
-            uint32_t w;
-            auto res = std::from_chars(s->data(), s->data() + s->size(), w);
-            if (res.ec != std::errc{}) return;
-            settings::set("sfx.max_per_frame", w);
-        };
-        m_menuItems.push_back(std::move(t));
-    }
-
-    {
-        auto t = std::make_unique<MenuTextInput>();
         t->m_prefix = "Max Sfx playing:";
         t->m_drawBackground = false;
         t->m_inputMode = MenuTextInput::InputMode::Numeric;
@@ -458,12 +440,8 @@ SoundMenu::SoundMenu(GUIRenderer* renderer, MenuLayer* menuLayer)
         m_menuItems.push_back(std::move(t));
     }
 
-    settings::addCallback("sfx.max_per_frame", [&]() {
-        item<MenuTextInput>(2)->m_text = std::to_string(settings::get("sfx.max_per_frame", 32));
-    });
-
     settings::addCallback("sfx.max_playing", [&]() {
-        item<MenuTextInput>(3)->m_text = std::to_string(settings::get("sfx.max_playing", 32));
+        item<MenuTextInput>(2)->m_text = std::to_string(settings::get("sfx.max_playing", 32));
     });
 
     x = 160;

@@ -210,7 +210,6 @@ public:
     std::array<std::array<Thing, MAX_PLAYER_STARTS>, MAX_MAXPLAYERS> m_playerStarts;
     std::array<PlayerClass, NUMCLASSES> m_playerClasses;
     std::vector<PlayingSound> m_playingSounds;
-    size_t m_soundsThisFrame = 0;
 
     RNG m_rng;
     Map m_map;

@@ -15,7 +15,7 @@ struct LumpTexture {
     std::string m_name = "";
     std::shared_ptr<Texture> m_texture = nullptr;
     const wad::Patch* m_patch = nullptr;
-    uint16_t m_textureTableIndex = 0;
+    uint16_t m_textureTableIndex = UINT16_MAX;
 };
 
 struct AnimationEntry {
@@ -23,7 +23,6 @@ struct AnimationEntry {
     std::vector<uint32_t> m_previousFrames;
     int m_speed = 0;
     bool m_isTexture = false;
-    ;
 };
 
 struct SoundEntry {

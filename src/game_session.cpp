@@ -344,8 +344,19 @@ void GameSession::updateSectorData() {
         data.m_ceilingOffset = {sector->ceiling_xoffs.toFloat(), -sector->ceiling_yoffs.toFloat()};
         data.m_lightLevelFloor = m_game->m_map.getFloorLightLevel(sector);
         data.m_lightLevelCeiling = m_game->m_map.getCeilingLightLevel(sector);
-        data.m_floorPic = sector->floorpic.m_textureTableIndex;
-        data.m_ceilingPic = sector->ceilingpic.m_textureTableIndex;
+
+        uint32_t floorpic = sector->floorpic.m_textureTableIndex;
+        uint32_t ceilingpic = sector->ceilingpic.m_textureTableIndex;
+        if (utils::isSky(sector->floorpic.m_name)) {
+            floorpic = utils::tryGetFloorSkyLine(m_game->m_map, sector, sector->floorpic.m_name).m_textureTableIndex;
+        }
+        if (utils::isSky(sector->ceilingpic.m_name)) {
+            ceilingpic =
+                utils::tryGetCeilingSkyLine(m_game->m_map, sector, sector->ceilingpic.m_name).m_textureTableIndex;
+        }
+
+        data.m_floorPic = floorpic;
+        data.m_ceilingPic = ceilingpic;
     }
 
     if (!m_game->m_dirtyHeightSectors.empty() || !m_game->m_dirtyOtherSectors.empty()) {

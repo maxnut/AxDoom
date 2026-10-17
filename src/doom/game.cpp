@@ -161,6 +161,8 @@ void Game::loadMap(wad::Map& map, bool newGame, bool reborn) {
     assert(m_players[m_displayPlayer].mo);
 
     for (auto& p : m_players) {
+        p.killcount = p.secretcount = p.itemcount = 0;
+        p.maxkilldiscount = 0; //e6y
         if (p.playerstate == PST_DEAD) p.playerstate = PST_REBORN;
         if (!p.mo) continue;
         p.playerHealth = p.mo->health;
@@ -1335,8 +1337,6 @@ void Game::startVoidSound(int sfxId, int loopTimeout) {
 }
 
 void Game::startSoundAtVolume(SoundOrigin* origin, int sfxId, int volume, int loopTimeout) {
-    if (m_soundsThisFrame >= settings::get("sfx.max_per_frame", 32)) return;
-
     sfxId &= ~PICKUP_SOUND;
 
     if (sfxId == sfx_None) return;
@@ -1392,7 +1392,6 @@ void Game::startSoundAtVolume(SoundOrigin* origin, int sfxId, int volume, int lo
     PlaySound(cloned);
 
     m_playingSounds.emplace_back(cloned, loopTimeout > 0, loopTimeout, volume, info.priority, origin, keepAliveRef);
-    m_soundsThisFrame++;
 }
 
 void Game::spawnBrainTargets() {
@@ -1724,7 +1723,7 @@ bool Game::playSong(const std::string& lumpname, bool looping) {
     if (m_musicLumpPlaying == nameUpper) return true;
 
     events::stopSong();
-    
+
     m_musicPlaying = mus_custom;
     m_musicLumpPlaying = nameUpper;
 
@@ -1761,8 +1760,6 @@ void Game::updateSounds() {
 
         return false;
     });
-
-    m_soundsThisFrame = 0;
 }
 
 void Game::stopSounds() {

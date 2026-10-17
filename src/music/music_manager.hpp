@@ -15,11 +15,12 @@ public:
     void pauseSong();
     void resumeSong();
     void stopSong();
-    void registerSong(std::span<char> data);
     void unregisterSong();
 
+    bool registerSong(std::span<char> data);
+
 private:
-    void registerSongEx(std::span<char> data, bool trymus2mid);
+    bool registerSongEx(std::span<char> data, bool trymus2mid);
     void render(void* data, size_t len);
     doom::MusicEnum mapMusic(int episode, int map, bool heretic = false);
 

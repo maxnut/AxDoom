@@ -17,8 +17,7 @@ void MusicManager::dataCallback(ma_device* pDevice, void* pOutput, const void* p
 
 MusicManager::MusicManager() {
     m_musicPlayers.push_back(std::make_unique<FluidSynthPlayer>());
-    m_currentPlayer = m_musicPlayers[0].get();
-    m_currentPlayer->init(44100);
+    for (auto& p : m_musicPlayers) p->init(44100);
     ma_device_config config = ma_device_config_init(ma_device_type_playback);
 
     config.playback.format = ma_format_s16;
@@ -32,13 +31,14 @@ MusicManager::MusicManager() {
     ma_device_start(&m_maDevice);
 
     settings::addCallback("music.volume", [&]() {
+        if (!m_currentPlayer) return;
         m_mutex.lock();
         m_currentPlayer->setVolume(settings::get<float>("music.volume", 8.f));
         m_mutex.unlock();
     });
 
     events::playSong.subscribe([&](std::span<char> data, bool looping) {
-        registerSong(data);
+        if (!registerSong(data)) return;
         playSong(looping);
     });
     events::stopSong.subscribe([&]() { stopSong(); });
@@ -56,6 +56,8 @@ MusicManager::~MusicManager() {
 }
 
 void MusicManager::playSong(bool looping) {
+    if (!m_currentPlayer) return;
+
     m_mutex.lock();
     m_currentPlayer->setVolume(settings::get<float>("music.volume", 8.f));
     m_currentPlayer->play(looping);
@@ -63,18 +65,24 @@ void MusicManager::playSong(bool looping) {
 }
 
 void MusicManager::pauseSong() {
+    if (!m_currentPlayer) return;
+
     m_mutex.lock();
     m_currentPlayer->pause();
     m_mutex.unlock();
 }
 
 void MusicManager::resumeSong() {
+    if (!m_currentPlayer) return;
+
     m_mutex.lock();
     m_currentPlayer->resume();
     m_mutex.unlock();
 }
 
 void MusicManager::stopSong() {
+    if (!m_currentPlayer) return;
+
     m_mutex.lock();
     m_currentPlayer->stop();
     m_mutex.unlock();
@@ -82,7 +90,7 @@ void MusicManager::stopSong() {
 
 void MusicManager::unregisterSong() {
     m_mutex.lock();
-    m_currentPlayer->unregisterSong();
+    if (m_currentPlayer) m_currentPlayer->unregisterSong();
     if (m_mus2midData) {
         std::free(m_mus2midData);
         m_mus2midData = nullptr;
@@ -90,11 +98,11 @@ void MusicManager::unregisterSong() {
     m_mutex.unlock();
 }
 
-void MusicManager::registerSong(std::span<char> data) {
-    registerSongEx(data, true);
+bool MusicManager::registerSong(std::span<char> data) {
+    return registerSongEx(data, true);
 }
 
-void MusicManager::registerSongEx(std::span<char> data, bool trymus2mid) {
+bool MusicManager::registerSongEx(std::span<char> data, bool trymus2mid) {
     int i, j;
 
     MEMFILE* instream;
@@ -126,9 +134,10 @@ void MusicManager::registerSongEx(std::span<char> data, bool trymus2mid) {
                     if (m_musicPlayers[i]->registerSong(data)) {
                         m_mutex.lock();
                         m_currentPlayer = m_musicPlayers[i].get();
+                        m_currentPlayer->setVolume(settings::get<float>("music.volume", 8.f));
                         m_mutex.unlock();
                         // lprintf(LO_DEBUG, "RegisterSongEx: Using player %s\n", music_players[i]->name());
-                        return;
+                        return true;
                     }
                     // } else
                     //     lprintf(LO_DEBUG,
@@ -187,15 +196,21 @@ void MusicManager::registerSongEx(std::span<char> data, bool trymus2mid) {
 
             if (m_mus2midData) {
                 registerSongEx({cast<char>(m_mus2midData), outbuf_len}, 0);
-                return;
+                return true;
             }
         }
     }
 
     // lprintf(LO_ERROR, "RegisterSongEx: Failed\n");
+    return false;
 }
 
 void MusicManager::render(void* data, size_t len) {
+    if(!m_currentPlayer) {
+        std::memset(data, 0, len * 4);
+        return;
+    }
+
     m_mutex.lock();
     m_currentPlayer->render(data, len);
     m_mutex.unlock();
