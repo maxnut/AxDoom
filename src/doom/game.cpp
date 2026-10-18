@@ -1347,7 +1347,7 @@ void Game::startSoundAtVolume(SoundOrigin* origin, int sfxId, int volume, int lo
     if (m_playingSounds.size() >= settings::get("sfx.max_playing", 32)) {
         if (auto it = std::find_if(m_playingSounds.begin(),
                                    m_playingSounds.end(),
-                                   [origin, &info](PlayingSound& ps) { return ps.m_priority < info.priority; });
+                                   [origin, &info](PlayingSound& ps) { return ps.m_priority > info.priority; });
             it != m_playingSounds.end()) {
             StopSound(it->m_sound);
             UnloadSoundAlias(it->m_sound);
