@@ -278,6 +278,10 @@ void GameSession::update() {
     } else if (utils::isKeybindPressed(Keybind::GameSpeedReset)) {
         m_speedLevel = 0;
         m_game->m_messageManager.addMessage(std::format("Speed increase {}", m_speedLevel));
+    } else if (utils::isKeybindPressed(Keybind::Autorun)) {
+        bool enabled = !settings::get("game.autorun", true);
+        settings::set("game.autorun", enabled);
+        m_game->m_messageManager.addMessage(std::format("Autorun {}", enabled ? "on" : "off"));
     }
 }
 

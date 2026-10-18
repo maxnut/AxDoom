@@ -5,6 +5,7 @@
 #include "doom/ticcmd.hpp"
 #include "engine/core/input.hpp"
 #include "game.hpp"
+#include "settings.hpp"
 #include "utils.hpp"
 #include "wad_manager.hpp"
 
@@ -14,18 +15,6 @@ namespace doom {
 
 constexpr int SLOWTURNTICS = 6;
 constexpr short QUICKREVERSE = (short)32768;
-
-#if 0
-constexpr Key TURN_LEFT = Key::E;
-constexpr Key TURN_RIGHT = Key::Q;
-constexpr Key WALK = Key::Left_shift;
-constexpr Key USE = Key::Space;
-#else
-constexpr Key TURN_LEFT = Key::Left_shift;
-constexpr Key TURN_RIGHT = Key::Space;
-constexpr Key WALK = Key::Caps_lock;
-constexpr Key USE = Key::E;
-#endif
 
 static inline signed char fudgef(signed char b) {
     /*e6y
@@ -55,6 +44,7 @@ void TicCmdBuilder::buildTicCmd(TicCmd& cmd) {
     bool autoRun = true;
     bool strafe = utils::isKeybindHeld(Keybind::Strafe, m_game->m_input);
     bool speed = utils::isKeybindHeld(Keybind::Walk, m_game->m_input) ? !autoRun : autoRun;
+    if (!settings::get("game.autorun", true)) speed = !speed;
 
     int forward = 0, side = 0;
 
