@@ -233,7 +233,7 @@ int main(int argc, char** argv) {
     App* app = App::get();
     app->getWindow()->setTitle("dsda++");
 
-    auto cmd = app->getDeviceManager()->getCommandList();
+    nvrhi::ICommandList* cmd = app->getDeviceManager()->getCommandList();
     cmd->open();
     GameSession gameSession(args);
     Font::init(gameSession.getGame());
@@ -252,6 +252,9 @@ int main(int argc, char** argv) {
     }
     settings::saveSettings(utils::getAppDirectory(utils::AppDirectory::Config) / "settings.json");
 
+    app->getDeviceManager()->getDevice()->waitForIdle();
+
+    WadManager::get()->clear();
     Input::s_inputs.clear();
 
     return 0;

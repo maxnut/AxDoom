@@ -214,8 +214,10 @@ void WadManager::clearInternal() {
     m_cachedSounds.clear();
     m_colormapTexture = nullptr;
     m_palettesTexture = nullptr;
+    m_fuzzyTexture = nullptr;
     m_textureTable = nullptr;
     m_spriteTable = nullptr;
+    m_wadPreferences.reset();
 
     m_gameMode = doom::indetermined;
     m_mission = doom::Mission::none;
