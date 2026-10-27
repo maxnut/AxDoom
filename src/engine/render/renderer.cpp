@@ -31,7 +31,7 @@ void PSMain(
 
 Renderer::Renderer(DeviceManager* deviceManager, AssetManager* assetManager)
     : m_deviceManager(deviceManager) {
-#ifdef DSDAPP_DEBUG
+#ifdef AXDOOM_DEBUG
     IMGUI_CHECKVERSION();
     ImGui::CreateContext();
     m_imgui.init(deviceManager->getDevice(), assetManager);
@@ -90,13 +90,13 @@ Renderer::Renderer(DeviceManager* deviceManager, AssetManager* assetManager)
 }
 
 Renderer::~Renderer() {
-#ifdef DSDAPP_DEBUG
+#ifdef AXDOOM_DEBUG
     ImGui::DestroyContext();
 #endif
 }
 
 bool Renderer::beginFrame() {
-#ifdef DSDAPP_DEBUG
+#ifdef AXDOOM_DEBUG
     if (m_imguiFrameOpened) {
         ImGui::EndFrame();
         m_imguiFrameOpened = false;
@@ -139,7 +139,7 @@ void Renderer::drawGameplayFramebuffer() {
 }
 
 void Renderer::endFrame() {
-#ifdef DSDAPP_DEBUG
+#ifdef AXDOOM_DEBUG
     ImGui::Render();
     m_imgui.render(getSwapchainFramebuffer());
     m_imguiFrameOpened = false;
@@ -164,7 +164,7 @@ static void reduceFraction(uint32_t& num1, uint32_t& num2) {
 }
 
 void Renderer::resizeInternal(glm::ivec2 res) {
-#ifdef DSDAPP_DEBUG
+#ifdef AXDOOM_DEBUG
     m_imgui.backbufferResizing();
 #endif
 

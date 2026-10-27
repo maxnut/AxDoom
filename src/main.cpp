@@ -94,7 +94,7 @@ static std::vector<std::string> parseCmdLine(std::string_view cmdline) {
 }
 
 static Args parseDoomArgs(int argc, char** argv) {
-    cxxopts::Options options("dsda++");
+    cxxopts::Options options("AxDoom");
 
     options.add_options()("iwad", "IWAD file", cxxopts::value<std::string>())(
         "skill", "Skill (1-5)", cxxopts::value<int>())
@@ -231,7 +231,7 @@ int main(int argc, char** argv) {
 
     App::setup(GraphicsAPI::Vulkan);
     App* app = App::get();
-    app->getWindow()->setTitle("dsda++");
+    app->getWindow()->setTitle("AxDoom");
 
     nvrhi::ICommandList* cmd = app->getDeviceManager()->getCommandList();
     cmd->open();

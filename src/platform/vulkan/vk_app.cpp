@@ -4,7 +4,7 @@
 #include "platform/vulkan/vk_window.hpp"
 #include "utils.hpp"
 
-#ifdef DSDAPP_DEBUG
+#ifdef AXDOOM_DEBUG
 VulkanApp::VulkanApp() : m_context(true) {
 #else
 VulkanApp::VulkanApp() : m_context(false) {

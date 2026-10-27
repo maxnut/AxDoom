@@ -4,6 +4,7 @@
 #include "doom/specials.hpp"
 #include "app.hpp"
 #include "font.hpp"
+#include "project_info.hpp"
 #include "wad_manager.hpp"
 #include "gui_renderer.hpp"
 
@@ -131,7 +132,7 @@ static bool tryPath(const std::filesystem::path& path) {
 }
 
 inline std::filesystem::path utils::getAppDirectory(AppDirectory type) {
-    constexpr std::string_view appName = "dsda++";
+    constexpr std::string_view appName = project::NAME;
 
 #ifdef _WIN32
 

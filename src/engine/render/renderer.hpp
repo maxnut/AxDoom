@@ -5,8 +5,6 @@
 #include "imgui_nvrhi.hpp"
 #include "stretch.hpp"
 
-enum class VsyncMode { Enabled, Adaptive, Mailbox, Disabled };
-
 class Renderer {
 public:
     Renderer(DeviceManager* deviceManager, AssetManager* assetManager);

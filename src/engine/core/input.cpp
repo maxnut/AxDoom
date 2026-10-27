@@ -495,7 +495,7 @@ Input::~Input() {
 }
 
 void Input::customCharCallback(GLFWwindow* window, unsigned int codepoint) {
-#ifdef DSDAPP_DEBUG
+#ifdef AXDOOM_DEBUG
     ImGuiIO& io = ImGui::GetIO();
     io.AddInputCharacter(codepoint);
 #endif
@@ -506,7 +506,7 @@ void Input::scrollCallback(GLFWwindow* window, double xoffset, double yoffset) {
         ptr->m_scrollPosition += glm::vec2(xoffset, yoffset);
     }
 
-#ifdef DSDAPP_DEBUG
+#ifdef AXDOOM_DEBUG
     ImGuiIO& io = ImGui::GetIO();
     io.AddMouseWheelEvent(xoffset, yoffset);
 #endif
@@ -526,7 +526,7 @@ void Input::keyCallback(GLFWwindow* window, int key, int scancode, int action, i
         ptr->m_events.push_back({(Key)key, action != GLFW_RELEASE});
     }
 
-#ifdef DSDAPP_DEBUG
+#ifdef AXDOOM_DEBUG
     if (action != GLFW_PRESS && action != GLFW_RELEASE) return;
 
     ImGuiIO& io = ImGui::GetIO();
@@ -561,7 +561,7 @@ void Input::mouseCallback(GLFWwindow* window, double x, double y) {
     }
     first = false;
 
-#ifdef DSDAPP_DEBUG
+#ifdef AXDOOM_DEBUG
     ImGuiIO& io = ImGui::GetIO();
     io.AddMousePosEvent((float)x, (float)y);
 #endif
@@ -579,7 +579,7 @@ void Input::buttonCallback(GLFWwindow* window, int button, int action, int mods)
         ptr->m_events.push_back({(MouseButton)button, state.m_down});
     }
 
-#ifdef DSDAPP_DEBUG
+#ifdef AXDOOM_DEBUG
     ImGuiIO& io = ImGui::GetIO();
     io.AddMouseButtonEvent(button, action == GLFW_PRESS);
 #endif

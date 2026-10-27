@@ -2,7 +2,7 @@ cmake_minimum_required(VERSION 3.28)
 set(CMAKE_CXX_STANDARD 23)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 project(
-    dsda++
+    AxDoom
     VERSION 0.1.0
 )
 
@@ -127,21 +127,21 @@ if(WIN32)
     )
 endif()
 
-add_executable(dsda++
+add_executable(AxDoom
     ${sources}
 )
 
-target_compile_definitions(dsda++ PRIVATE NVRHI_WITH_VULKAN=1 UUID_SYSTEM_GENERATOR=1)
-target_compile_definitions(dsda++ PRIVATE USE_VK=1 VULKAN_HPP_DISPATCH_LOADER_DYNAMIC=1)
-target_compile_definitions(dsda++ PRIVATE RAUDIO_STANDALONE SUPPORT_MODULE_RAUDIO)
-target_compile_definitions(dsda++ PUBLIC GLM_ENABLE_EXPERIMENTAL=1)
+target_compile_definitions(AxDoom PRIVATE NVRHI_WITH_VULKAN=1 UUID_SYSTEM_GENERATOR=1)
+target_compile_definitions(AxDoom PRIVATE USE_VK=1 VULKAN_HPP_DISPATCH_LOADER_DYNAMIC=1)
+target_compile_definitions(AxDoom PRIVATE RAUDIO_STANDALONE SUPPORT_MODULE_RAUDIO)
+target_compile_definitions(AxDoom PUBLIC GLM_ENABLE_EXPERIMENTAL=1)
 target_compile_definitions(nvrhi PRIVATE USE_VK=1 VULKAN_HPP_DISPATCH_LOADER_DYNAMIC=1)
 target_compile_definitions(nvrhi_vk PRIVATE USE_VK=1 VULKAN_HPP_DISPATCH_LOADER_DYNAMIC=1)
 
 if(APPLE OR UNIX)
     set(DXC_LIB "$ENV{VULKAN_SDK}/lib/libdxcompiler.so")
 else()
-    target_compile_definitions(dsda++ PRIVATE NOMINMAX)
+    target_compile_definitions(AxDoom PRIVATE NOMINMAX)
     set(DXC_LIB "$ENV{VULKAN_SDK}/Lib/dxcompiler.lib")
     set(DXC_DLL "$ENV{VULKAN_SDK}/Bin/dxcompiler.dll")
 endif()
@@ -152,33 +152,33 @@ configure_file(
     @ONLY
 )
 
-target_include_directories(dsda++ PRIVATE include src ${imgui_SOURCE_DIR} ${glm_SOURCE_DIR} ${Vulkan_INCLUDE_DIRS} ${CMAKE_BINARY_DIR}/generated)
+target_include_directories(AxDoom PRIVATE include src ${imgui_SOURCE_DIR} ${glm_SOURCE_DIR} ${Vulkan_INCLUDE_DIRS} ${CMAKE_BINARY_DIR}/generated)
 
-target_link_libraries(dsda++ nvrhi_vk nvrhi spdlog::spdlog glfw unordered_dense::unordered_dense vk-bootstrap::vk-bootstrap Vulkan::Vulkan ${DXC_LIB} ZLIB::ZLIB FluidSynth::libfluidsynth)
+target_link_libraries(AxDoom nvrhi_vk nvrhi spdlog::spdlog glfw unordered_dense::unordered_dense vk-bootstrap::vk-bootstrap Vulkan::Vulkan ${DXC_LIB} ZLIB::ZLIB FluidSynth::libfluidsynth)
 
-target_precompile_headers(dsda++ PRIVATE
+target_precompile_headers(AxDoom PRIVATE
     "$<$<COMPILE_LANGUAGE:CXX>:${CMAKE_SOURCE_DIR}/src/pch.hpp>"
 )
 
-target_compile_definitions(dsda++
-    PRIVATE $<$<CONFIG:Debug>:DSDAPP_DEBUG>
+target_compile_definitions(AxDoom
+    PRIVATE $<$<CONFIG:Debug>:AXDOOM_DEBUG>
 )
 
-# target_compile_options(dsda++ PRIVATE
+# target_compile_options(AxDoom PRIVATE
 #     -fsanitize=address,undefined
 #     -fno-omit-frame-pointer
 # )
 
-# target_link_options(dsda++ PRIVATE
+# target_link_options(AxDoom PRIVATE
 #     -fsanitize=address,undefined
 # )
 
-install(TARGETS dsda++)
+install(TARGETS AxDoom)
 
 if(WIN32)
-    add_custom_command(TARGET dsda++ POST_BUILD
+    add_custom_command(TARGET AxDoom POST_BUILD
         COMMAND ${CMAKE_COMMAND} -E copy_if_different
         "${DXC_DLL}"
-        "$<TARGET_FILE_DIR:dsda++>"
+        "$<TARGET_FILE_DIR:AxDoom>"
     )
 endif()

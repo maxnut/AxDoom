@@ -133,12 +133,12 @@ jobs:
         shell: pwsh
         run: |
           mkdir release
-          Copy-Item build/bin/Release/dsda++.exe release/
+          Copy-Item build/bin/Release/AxDoom.exe release/
           Get-ChildItem build/bin/Release/*.dll | Copy-Item -Destination release/
 
           Compress-Archive `
             -Path release/* `
-            -DestinationPath dsda++-windows.zip
+            -DestinationPath AxDoom-windows.zip
 
       - name: Package Linux
         if: runner.os == 'Linux'
@@ -147,37 +147,37 @@ jobs:
           mkdir -p AppDir/usr/share/applications
           mkdir -p AppDir/usr/share/icons/hicolor/256x256/apps
 
-          cp build/bin/dsda++ AppDir/usr/bin/
+          cp build/bin/AxDoom AppDir/usr/bin/
 
-          cat > AppDir/dsda++.desktop <<EOF
+          cat > AppDir/AxDoom.desktop <<EOF
           [Desktop Entry]
           Type=Application
-          Name=dsda++
-          Exec=dsda++
-          Icon=dsda++
+          Name=AxDoom
+          Exec=AxDoom
+          Icon=AxDoom
           Categories=Game;
           EOF
 
-          cp icon.png AppDir/dsda++.png
+          cp icon.png AppDir/AxDoom.png
 
           ./linuxdeploy \
             --appdir AppDir \
-            --desktop-file AppDir/dsda++.desktop \
-            --icon-file AppDir/dsda++.png \
-            --executable AppDir/usr/bin/dsda++ \
+            --desktop-file AppDir/AxDoom.desktop \
+            --icon-file AppDir/AxDoom.png \
+            --executable AppDir/usr/bin/AxDoom \
 
           rm -f AppDir/usr/lib/libvulkan.so.1
 
           ./linuxdeploy-plugin-appimage --appdir=AppDir
 
-          mv dsda++-x86_64.AppImage dsda++.AppImage
+          mv AxDoom-x86_64.AppImage AxDoom.AppImage
 
       - name: Upload build artifact
         uses: actions/upload-artifact@v4
         with:
           name: package-${{ runner.os }}
           path: |
-            dsda++-windows.zip
+            AxDoom-windows.zip
             *.AppImage
 
   release:
@@ -205,5 +205,5 @@ jobs:
           prerelease: true
           make_latest: false
           files: |
-            artifacts/**/dsda++-windows.zip
+            artifacts/**/AxDoom-windows.zip
             artifacts/**/*.AppImage
