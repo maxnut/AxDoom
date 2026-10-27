@@ -120,11 +120,11 @@ void GameSession::reloadMapInternal() {
         uint32_t floorpic = sector.floorpic.m_textureTableIndex;
         uint32_t ceilingpic = sector.ceilingpic.m_textureTableIndex;
         if (utils::isSky(sector.floorpic.m_name)) {
-            floorpic = utils::tryGetFloorSkyLine(m_game->m_map, &sector, sector.floorpic.m_name).m_textureTableIndex;
+            floorpic = utils::tryGetFloorSkyLine(*m_game, &sector, sector.floorpic.m_name).m_textureTableIndex;
         }
         if (utils::isSky(sector.ceilingpic.m_name)) {
             ceilingpic =
-                utils::tryGetCeilingSkyLine(m_game->m_map, &sector, sector.ceilingpic.m_name).m_textureTableIndex;
+                utils::tryGetCeilingSkyLine(*m_game, &sector, sector.ceilingpic.m_name).m_textureTableIndex;
         }
         m_sectorData.emplace_back(m_game->m_map.getFloorLightLevel(&sector),
                                   m_game->m_map.getCeilingLightLevel(&sector),
@@ -137,6 +137,10 @@ void GameSession::reloadMapInternal() {
     }
     m_sectorBuffer = deviceManager->getStructuredBuffer<SectorData>(m_sectorData.size(), m_sectorData.data());
 
+    Mesher mesher(*m_game);
+    OptimizedWalls walls = mesher.generateWalls();
+    std::vector<GroundResult> ground = mesher.generateGround();
+
     m_sidedefData.resize(m_game->m_map.m_sidedefs.size());
 
     for (size_t i = 0; i < m_game->m_map.m_sidedefs.size(); i++) {
@@ -147,10 +151,6 @@ void GameSession::reloadMapInternal() {
                             side.textureoffset.toFloat(),
                             side.rowoffset.toFloat()};
     }
-
-    Mesher mesher(m_game->m_map);
-    OptimizedWalls walls = mesher.generateWalls(m_sidedefData);
-    std::vector<GroundResult> ground = mesher.generateGround();
 
     m_sidedefBuffer = deviceManager->getStructuredBuffer<SidedefData>(m_sidedefData.size(), m_sidedefData.data());
 
@@ -352,11 +352,11 @@ void GameSession::updateSectorData() {
         uint32_t floorpic = sector->floorpic.m_textureTableIndex;
         uint32_t ceilingpic = sector->ceilingpic.m_textureTableIndex;
         if (utils::isSky(sector->floorpic.m_name)) {
-            floorpic = utils::tryGetFloorSkyLine(m_game->m_map, sector, sector->floorpic.m_name).m_textureTableIndex;
+            floorpic = utils::tryGetFloorSkyLine(*m_game, sector, sector->floorpic.m_name).m_textureTableIndex;
         }
         if (utils::isSky(sector->ceilingpic.m_name)) {
             ceilingpic =
-                utils::tryGetCeilingSkyLine(m_game->m_map, sector, sector->ceilingpic.m_name).m_textureTableIndex;
+                utils::tryGetCeilingSkyLine(*m_game, sector, sector->ceilingpic.m_name).m_textureTableIndex;
         }
 
         data.m_floorPic = floorpic;

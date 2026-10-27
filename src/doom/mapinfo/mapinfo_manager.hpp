@@ -90,6 +90,8 @@ public:
     const char* getEnterPic();
     const char* getExitPic();
 
+    LumpTexture getSkyTexture();
+
 private:
     void updateDoomMapInfo();
     void updateUMapInfo();
@@ -160,6 +162,10 @@ private:
     bool doomMapMusic(MusicEnum& musicIndex, std::string& musicLump, int episode, int map);
     bool uMapMusic(MusicEnum& musicIndex, std::string& musicLump, int episode, int map);
     bool legacyMapMusic(MusicEnum& musicIndex, std::string& musicLump, int episode, int map);
+    
+    bool doomSkyTexture(LumpTexture& out);
+    bool uSkyTexture(LumpTexture& out);
+    bool legacySkyTexture(LumpTexture& out);
 
     wad::Map* doomNameToMap(std::string_view name);
     wad::Map* legacyNameToMap(std::string_view name);

@@ -10,9 +10,8 @@ class GUIRenderer;
 
 namespace utils {
 
-LumpTexture tryGetSkyLine(const doom::Map& map, const doom::Sector* sec, const std::string& fallback);
-LumpTexture tryGetFloorSkyLine(const doom::Map& map, const doom::Sector* sec, const std::string& fallback);
-LumpTexture tryGetCeilingSkyLine(const doom::Map& map, const doom::Sector* sec, const std::string& fallback);
+LumpTexture tryGetFloorSkyLine(doom::Game& game, const doom::Sector* sec, const std::string& fallback);
+LumpTexture tryGetCeilingSkyLine(doom::Game& game, const doom::Sector* sec, const std::string& fallback);
 bool isSky(const std::string& name);
 bool partialView();
 void drawFullScreenQuad(nvrhi::ICommandList* cmd, nvrhi::GraphicsState& state);

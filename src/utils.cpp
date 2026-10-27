@@ -1,67 +1,53 @@
 #include "utils.hpp"
 #include "color_range.hpp"
-#include "doom/map.hpp"
+#include "doom/game.hpp"
 #include "doom/specials.hpp"
 #include "app.hpp"
 #include "font.hpp"
 #include "project_info.hpp"
 #include "wad_manager.hpp"
 #include "gui_renderer.hpp"
+#include "wm_types.hpp"
 
 #ifdef _WIN32
 #include <windows.h>
 #include <shlobj.h>
 #endif
 
-static ankerl::unordered_dense::map<std::string, std::string> s_skyFlatToTexture{
-    {"F_SKY1", "SKY1"},
-    {"F_SKY2", "SKY2"},
-    {"F_SKY3", "SKY3"},
-};
+LumpTexture utils::tryGetFloorSkyLine(doom::Game& game, const doom::Sector* sec, const std::string& fallback) {
+    const auto& map = game.m_map;
 
-LumpTexture utils::tryGetSkyLine(const doom::Map& map, const doom::Sector* sec, const std::string& fallback) {
-    const doom::Linedef* skyline = nullptr;
-    if (sec->floorsky & doom::PL_SKYFLAT_LINE) {
-        skyline = &map.m_linedefs[sec->floorsky & ~doom::PL_SKYFLAT_LINE];
-    } else if (sec->ceilingsky & doom::PL_SKYFLAT_LINE) {
-        skyline = &map.m_linedefs[sec->ceilingsky & ~doom::PL_SKYFLAT_LINE];
-    }
-    auto res = skyline ? map.m_sidedefs[skyline->sidenum[0]].toptexture
-                       : WadManager::get()->getTexture(s_skyFlatToTexture[fallback]);
-    if (!res.m_texture) {
-        return WadManager::get()->getTexture(s_skyFlatToTexture[fallback]);
-    }
-    return res;
-}
-
-LumpTexture utils::tryGetFloorSkyLine(const doom::Map& map, const doom::Sector* sec, const std::string& fallback) {
     const doom::Linedef* skyline = nullptr;
     if (sec->floorsky & doom::PL_SKYFLAT_LINE) {
         skyline = &map.m_linedefs[sec->floorsky & ~doom::PL_SKYFLAT_LINE];
     }
-    auto res = skyline ? map.m_sidedefs[skyline->sidenum[0]].toptexture
-                       : WadManager::get()->getTexture(s_skyFlatToTexture[fallback]);
+
+    LumpTexture res{};
+    if (skyline) res = map.m_sidedefs[skyline->sidenum[0]].toptexture;
     if (!res.m_texture) {
-        return WadManager::get()->getTexture(s_skyFlatToTexture[fallback]);
+        res = isSky(fallback) ? game.m_mapInfoManager.getSkyTexture() : WadManager::get()->getTexture(fallback);
     }
     return res;
 }
 
-LumpTexture utils::tryGetCeilingSkyLine(const doom::Map& map, const doom::Sector* sec, const std::string& fallback) {
+LumpTexture utils::tryGetCeilingSkyLine(doom::Game& game, const doom::Sector* sec, const std::string& fallback) {
+    const auto& map = game.m_map;
+
     const doom::Linedef* skyline = nullptr;
     if (sec->ceilingsky & doom::PL_SKYFLAT_LINE) {
         skyline = &map.m_linedefs[sec->ceilingsky & ~doom::PL_SKYFLAT_LINE];
     }
-    auto res = skyline ? map.m_sidedefs[skyline->sidenum[0]].toptexture
-                       : WadManager::get()->getTexture(s_skyFlatToTexture[fallback]);
+
+    LumpTexture res{};
+    if (skyline) res = map.m_sidedefs[skyline->sidenum[0]].toptexture;
     if (!res.m_texture) {
-        return WadManager::get()->getTexture(s_skyFlatToTexture[fallback]);
+        res = isSky(fallback) ? game.m_mapInfoManager.getSkyTexture() : WadManager::get()->getTexture(fallback);
     }
     return res;
 }
 
 bool utils::isSky(const std::string& name) {
-    return s_skyFlatToTexture.contains(name);
+    return name == "F_SKY1";
 }
 
 void utils::drawFullScreenQuad(nvrhi::ICommandList* cmd, nvrhi::GraphicsState& state) {

@@ -12,6 +12,9 @@ std::unique_ptr<App> App::s_instance = nullptr;
 App::App() {
     spdlog::set_pattern("[%^%l%$] %v");
     spdlog::set_level(spdlog::level::trace);
+#ifdef __linux__
+    glfwInitHint(GLFW_PLATFORM, GLFW_PLATFORM_X11);
+#endif
     glfwInit();
 
     InitAudioDevice();

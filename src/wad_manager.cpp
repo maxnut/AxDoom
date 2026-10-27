@@ -84,6 +84,10 @@ const std::vector<SpriteEntry>& WadManager::getSprites() {
 LumpTexture WadManager::getTexture(const std::string& name, bool onlyPatch) {
     assert(m_iwad);
 
+    if(name == "SKY1") {
+        int ciao = 0;
+    }
+
     if (m_cachedTextures.count(name) > 0) return m_cachedTextures.at(name);
 
     size_t width, height;

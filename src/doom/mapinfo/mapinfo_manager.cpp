@@ -1358,4 +1358,72 @@ bool MapInfoManager::legacyMapMusic(MusicEnum& musicIndex, std::string& musicLum
     return true;
 }
 
+LumpTexture MapInfoManager::getSkyTexture() {
+    LumpTexture out{};
+    if (doomSkyTexture(out)) return out;
+    if (uSkyTexture(out)) return out;
+    legacySkyTexture(out);
+    return out;
+}
+
+bool MapInfoManager::doomSkyTexture(LumpTexture& out) {
+    if (!m_doomCurrentMap || !m_doomCurrentMap->sky1.lump) {
+        return false;
+    }
+
+    out = WadManager::get()->getTexture(m_doomCurrentMap->sky1.lump);
+    return true;
+}
+
+bool MapInfoManager::uSkyTexture(LumpTexture& out) {
+    if (!m_uCurrentMap || !m_uCurrentMap->skytexture[0]) {
+        return false;
+    }
+
+    out = WadManager::get()->getTexture(m_uCurrentMap->skytexture);
+    return true;
+}
+
+bool MapInfoManager::legacySkyTexture(LumpTexture& out) {
+    auto wm = WadManager::get();
+
+    if (m_game->m_mapFormat->doublesky)
+        // *sky = Sky1Texture;
+        throw std::runtime_error("TODO");
+    else if (m_game->isHeretic()) {
+        static const char* sky_lump_names[5] = {"SKY1", "SKY2", "SKY3", "SKY1", "SKY3"};
+
+        if (m_game->m_map.m_episode < 6)
+            out = wm->getTexture(sky_lump_names[m_game->m_map.m_episode - 1]);
+        else
+            out = wm->getTexture("SKY1");
+    } else if (wm->getGameMode() == commercial) {
+        out = wm->getTexture("SKY3");
+        if (m_game->m_map.m_mapNum < 12)
+            out = wm->getTexture("SKY1");
+        else if (m_game->m_map.m_mapNum < 21)
+            out = wm->getTexture("SKY2");
+    } else {
+        switch (m_game->m_map.m_episode) {
+        case 1:
+            out = wm->getTexture("SKY1");
+            break;
+        case 2:
+            out = wm->getTexture("SKY2");
+            break;
+        case 3:
+            out = wm->getTexture("SKY3");
+            break;
+        case 4: // Special Edition sky
+            out = wm->getTexture("SKY4");
+            break;
+        default:
+            out = wm->getTexture("SKY1");
+            break;
+        }
+    }
+
+    return true;
+}
+
 }

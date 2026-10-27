@@ -5,6 +5,7 @@
 #include "utils.hpp"
 #include "wad_manager.hpp"
 #include "app.hpp"
+#include "doom/game.hpp"
 
 struct SplitPrepare {
     struct Entry {
@@ -45,20 +46,22 @@ static std::unordered_set<int16_t> s_moving{
 
 static std::unordered_set<int16_t> s_manualDoors{1, 26, 27, 28, 31, 32, 33, 34, 117, 118};
 
-Mesher::Mesher(const doom::Map& map)
-    : m_map(map) {
+Mesher::Mesher(doom::Game& game)
+    : m_game(game) {
     auto assetManager = App::get()->getAssetManager();
     m_vs = Shaders::getBaseVertexShader();
     m_ps = Shaders::getBasePixelShader();
     m_skyVs = Shaders::getSkyVertexShader();
     m_skyPs = Shaders::getSkyPixelShader();
 
-    m_usefulLinesForSector.resize(m_map.m_sectors.size());
+    auto& map = m_game.m_map;
+
+    m_usefulLinesForSector.resize(map.m_sectors.size());
     ankerl::unordered_dense::map<int16_t, std::vector<uint32_t>> tags;
 
     for (uint32_t i = 0; i < map.m_sectors.size(); i++) {
         tags[map.m_sectors[i].tag].push_back(i);
-        m_usefulLinesForSector[i].reserve(m_map.m_sectors[i].m_lines.size());
+        m_usefulLinesForSector[i].reserve(map.m_sectors[i].m_lines.size());
     }
 
     for (auto& line : map.m_linedefs) {
@@ -66,11 +69,11 @@ Mesher::Mesher(const doom::Map& map)
         doom::Sector* back = nullptr;
 
         if (line.sidenum[0] != -1) {
-            const doom::Sidedef& f = m_map.m_sidedefs[line.sidenum[0]];
+            const doom::Sidedef& f = map.m_sidedefs[line.sidenum[0]];
             front = f.sector;
         }
         if (line.sidenum[1] != -1) {
-            const doom::Sidedef& b = m_map.m_sidedefs[line.sidenum[1]];
+            const doom::Sidedef& b = map.m_sidedefs[line.sidenum[1]];
             back = b.sector;
         }
 
@@ -100,11 +103,11 @@ bool pointInsideAABB(const glm::dvec4& aabb, const glm::dvec2& point) {
     return point.x >= aabb.x && point.x <= aabb.z && point.y >= aabb.y && point.y <= aabb.w;
 }
 
-OptimizedWalls Mesher::generateWalls(std::vector<SidedefData>& sidedefData) {
+OptimizedWalls Mesher::generateWalls() {
     std::vector<WallResult> meshes;
 
-    for (const doom::Linedef& linedef : m_map.m_linedefs) {
-        auto vec = wallsFromLinedef(linedef, sidedefData);
+    for (const doom::Linedef& linedef : m_game.m_map.m_linedefs) {
+        auto vec = wallsFromLinedef(linedef);
 
         for (const auto& mesh : vec) meshes.push_back(mesh);
     }
@@ -206,31 +209,33 @@ WallResult Mesher::wallFromHeight(float floorHeight,
     return res;
 }
 
-std::vector<WallResult> Mesher::wallsFromLinedef(const doom::Linedef& linedef, std::vector<SidedefData>& sidedefData) {
+std::vector<WallResult> Mesher::wallsFromLinedef(const doom::Linedef& linedef) {
     WadManager* manager = WadManager::get();
 
     const doom::Vertex* start = linedef.v1;
     const doom::Vertex* end = linedef.v2;
 
-    const doom::Sidedef* frontSide = nullptr;
-    const doom::Sidedef* backSide = nullptr;
+    doom::Sidedef* frontSide = nullptr;
+    doom::Sidedef* backSide = nullptr;
     const doom::Sector* frontSector = nullptr;
     const doom::Sector* backSector = nullptr;
     const doom::Sector* frontHeightSector = nullptr;
     const doom::Sector* backHeightSector = nullptr;
 
+    auto& map = m_game.m_map;
+
     if (linedef.sidenum[0] != -1) {
-        frontSide = &m_map.m_sidedefs.at(linedef.sidenum[0]);
+        frontSide = &map.m_sidedefs.at(linedef.sidenum[0]);
         frontSector = frontHeightSector = frontSide->sector;
         if (frontSector->heightsec != -1) {
-            frontHeightSector = &m_map.m_sectors[frontSector->heightsec];
+            frontHeightSector = &map.m_sectors[frontSector->heightsec];
         }
     }
     if (linedef.sidenum[1] != -1) {
-        backSide = &m_map.m_sidedefs.at(linedef.sidenum[1]);
+        backSide = &map.m_sidedefs.at(linedef.sidenum[1]);
         backSector = backHeightSector = backSide->sector;
         if (backSector->heightsec != -1) {
-            backHeightSector = &m_map.m_sectors[backSector->heightsec];
+            backHeightSector = &map.m_sectors[backSector->heightsec];
         }
     }
 
@@ -272,14 +277,18 @@ std::vector<WallResult> Mesher::wallsFromLinedef(const doom::Linedef& linedef, s
     bool sky;
     bool invert;
 
-    auto applySky = [&](const doom::Sector* skySector, const doom::Sidedef* target, bool floor) {
-        auto l = utils::tryGetSkyLine(m_map, skySector, (floor ? skySector->floorpic : skySector->ceilingpic).m_name);
+    auto applySky = [&](const doom::Sector* skySector, doom::Sidedef* target, bool floor) {
+        LumpTexture l;
+        if (floor)
+            l = utils::tryGetFloorSkyLine(m_game, skySector, skySector->floorpic.m_name);
+        else
+            l = utils::tryGetCeilingSkyLine(m_game, skySector, skySector->ceilingpic.m_name);
         texture = l.m_texture;
-        sidedefData[target->m_index].m_topTexture = l.m_textureTableIndex;
+        (floor ? target->bottomtexture : target->toptexture) = l;
         sky = true;
     };
 
-    auto skyTopTexture = [&](const doom::Sidedef* target, bool back) {
+    auto skyTopTexture = [&](doom::Sidedef* target, bool back) {
         if ((!utils::isSky(frontHeightSector->ceilingpic.m_name)) ||
             (texture && !utils::isSky(backHeightSector->ceilingpic.m_name))) {
             return;
@@ -287,7 +296,7 @@ std::vector<WallResult> Mesher::wallsFromLinedef(const doom::Linedef& linedef, s
 
         applySky(frontHeightSector, target, false);
     };
-    auto skyBottomTexture = [&](const doom::Sidedef* target, bool back) {
+    auto skyBottomTexture = [&](doom::Sidedef* target, bool back) {
         if ((!utils::isSky(frontHeightSector->floorpic.m_name)) ||
             (texture && !utils::isSky(backHeightSector->floorpic.m_name))) {
             return;
@@ -453,7 +462,7 @@ std::vector<WallResult> Mesher::wallsFromLinedef(const doom::Linedef& linedef, s
         mesh.m_floorHeight = &frontHeightSector->floorheight;
         mesh.m_ceilingHeight = &frontHeightSector->ceilingheight;
 
-        sidedefData[frontSide->m_index].m_yOffset = 0;
+        frontSide->rowoffset = 0;
 
         meshes.push_back(mesh);
     }
@@ -481,7 +490,7 @@ std::vector<WallResult> Mesher::wallsFromLinedef(const doom::Linedef& linedef, s
         mesh.m_floorHeight = &backHeightSector->floorheight;
         mesh.m_ceilingHeight = &backHeightSector->ceilingheight;
 
-        sidedefData[backSide->m_index].m_yOffset = 0;
+        backSide->rowoffset = 0;
 
         meshes.push_back(mesh);
     }
@@ -501,8 +510,8 @@ std::pair<GroundResult, GroundResult> Mesher::makeGroundResult(std::shared_ptr<D
         meshCeiling->getIndices().end(), meshFloor->getIndices().rbegin(), meshFloor->getIndices().rend());
     resultCeiling.m_mesh = meshCeiling;
 
-    const doom::Sector& sector = m_map.m_sectors[sectorIdx];
-    const doom::Sector& heightsec = sector.heightsec == -1 ? sector : m_map.m_sectors[sector.heightsec];
+    const doom::Sector& sector = m_game.m_map.m_sectors[sectorIdx];
+    const doom::Sector& heightsec = sector.heightsec == -1 ? sector : m_game.m_map.m_sectors[sector.heightsec];
 
     resultFloor.m_height = heightsec.floorheight.toFloat();
     resultCeiling.m_height = heightsec.ceilingheight.toFloat();
@@ -525,9 +534,7 @@ std::pair<GroundResult, GroundResult> Mesher::makeGroundResult(std::shared_ptr<D
 }
 
 struct WallKey {
-    bool operator==(const WallKey& other) const {
-        return m_kind == other.m_kind;
-    }
+    bool operator==(const WallKey& other) const { return m_kind == other.m_kind; }
 
     DoomMesh::Kind m_kind = DoomMesh::Kind::Wall;
 };
@@ -762,8 +769,8 @@ std::vector<Shape> Mesher::detectShapes(int sectorIdx) {
         double area = 0.0;
 
         for (size_t i = 0; i < shape.m_vertices.size(); ++i) {
-            const doom::Vertex& a = m_map.m_vertices[shape.m_vertices[i]];
-            const doom::Vertex& b = m_map.m_vertices[shape.m_vertices[(i + 1) % shape.m_vertices.size()]];
+            const doom::Vertex& a = m_game.m_map.m_vertices[shape.m_vertices[i]];
+            const doom::Vertex& b = m_game.m_map.m_vertices[shape.m_vertices[(i + 1) % shape.m_vertices.size()]];
 
             area += a.m_x.toDouble() * b.m_y.toDouble() - b.m_x.toDouble() * a.m_y.toDouble();
 
@@ -811,7 +818,7 @@ std::vector<std::shared_ptr<ShapeTreeNode>> Mesher::buildTrees(std::vector<Shape
             auto& shape2 = shapes[j];
             auto nodeShape2 = map[&shape2];
             if (nodeShape2->m_parent) continue;
-            if (!shape1.contains(shape2, m_map)) continue;
+            if (!shape1.contains(shape2, m_game.m_map)) continue;
             auto nodeShape1 = map[&shape1];
 
             nodeShape1->m_children.push_back(nodeShape2);
@@ -831,7 +838,7 @@ std::vector<std::shared_ptr<ShapeTreeNode>> Mesher::buildTrees(std::vector<Shape
 std::vector<GroundResult> Mesher::generateGround() {
     std::vector<GroundResult> meshes;
 
-    for (uint32_t secIdx = 0; secIdx < m_map.m_sectors.size(); secIdx++) {
+    for (uint32_t secIdx = 0; secIdx < m_game.m_map.m_sectors.size(); secIdx++) {
         std::vector<Shape> shapes = detectShapes(secIdx);
         auto trees = buildTrees(shapes);
         for (auto& tree : trees) {
@@ -940,10 +947,10 @@ std::vector<DoomVertex> Shape::getVertices(const doom::Map& map) const {
 std::shared_ptr<DoomMesh> Mesher::triangulateShape(const Shape* shape, const std::vector<const Shape*>& holes) {
     std::vector<std::vector<DoomVertex>> polygon;
 
-    polygon.push_back(shape->getVertices(m_map));
+    polygon.push_back(shape->getVertices(m_game.m_map));
 
     for (auto& hole : holes) {
-        polygon.push_back(hole->getVertices(m_map));
+        polygon.push_back(hole->getVertices(m_game.m_map));
     }
 
     std::vector<uint32_t> indices = mapbox::earcut<uint32_t>(polygon);
@@ -972,8 +979,8 @@ void Mesher::determineUselessShapes(std::vector<Shape>& shapes, Graph& graph, ui
             shape.m_kind = Shape::Kind::Useless;
             // std::cout << std::format("Shape has less than 3 vertices! Sector: {}\n", sectorIdx);
             // for (uint16_t vertex : shape.m_vertices) {
-                // const doom::Vertex& v = m_map.m_vertices[vertex];
-                // std::cout << std::format("{} {}, ", v.m_x.toFloat(), v.m_y.toFloat());
+            // const doom::Vertex& v = m_map.m_vertices[vertex];
+            // std::cout << std::format("{} {}, ", v.m_x.toFloat(), v.m_y.toFloat());
             // }
             // std::cout << std::endl;
             continue;
@@ -998,7 +1005,7 @@ void Mesher::determineUselessShapes(std::vector<Shape>& shapes, Graph& graph, ui
             interior = sameDirection ? culprit->sidenum[0] : culprit->sidenum[1];
         }
 
-        if (interior == -1 || m_map.m_sidedefs[interior].sector->m_sectorIndex != sectorIdx) {
+        if (interior == -1 || m_game.m_map.m_sidedefs[interior].sector->m_sectorIndex != sectorIdx) {
             shape.m_kind = Shape::Kind::Hole;
         }
     }

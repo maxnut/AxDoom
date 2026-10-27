@@ -131,13 +131,13 @@ struct OptimizedWalls {
 
 class Mesher {
 public:
-    Mesher(const doom::Map& map);
-    OptimizedWalls generateWalls(std::vector<SidedefData>& sidedefData);
+    Mesher(doom::Game& game);
+    OptimizedWalls generateWalls();
     std::vector<GroundResult> generateGround();
     std::vector<Shape> detectShapes(int sectorIdx);
 
 private:
-    std::vector<WallResult> wallsFromLinedef(const doom::Linedef& linedef, std::vector<SidedefData>& sidedefData);
+    std::vector<WallResult> wallsFromLinedef(const doom::Linedef& linedef);
 
     WallResult wallFromHeight(float floorHeight,
                               float ceilingHeight,
@@ -164,7 +164,7 @@ private:
     std::shared_ptr<DoomMesh> triangulateShape(const Shape* shape, const std::vector<const Shape*>& holes);
 
 private:
-    const doom::Map& m_map;
+    doom::Game& m_game;
     ankerl::unordered_dense::map<std::string, std::shared_ptr<Texture>> m_cachedSkyboxes;
     ankerl::unordered_dense::set<uint32_t> m_movingSectors;
     std::vector<std::vector<const doom::Linedef*>> m_usefulLinesForSector;
