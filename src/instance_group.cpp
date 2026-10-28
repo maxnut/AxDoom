@@ -217,7 +217,15 @@ void InstanceGroup::resize() {
 void MobjData::updateTexture(InstanceData& instance) {
     doom::SpriteDef& def = m_mobj->getGame()->m_spriteDefs[m_mobj->spritenum];
     if (def.m_spriteFrames.empty()) return;
-    doom::SpriteFrame& frame = def.m_spriteFrames[m_mobj->frame & doom::FF_FRAMEMASK];
+
+    size_t frameIdx = m_mobj->frame & doom::FF_FRAMEMASK;
+
+    // TODO why
+    if(frameIdx >= def.m_spriteFrames.size()) {
+        return;
+    }
+
+    doom::SpriteFrame& frame = def.m_spriteFrames[frameIdx];
 
     uint32_t idx = 0;
 

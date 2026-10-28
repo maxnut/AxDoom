@@ -1769,9 +1769,10 @@ void DehManager::procBexSprites(std::istream& stream, std::string_view line) {
         if (!line.empty() && line.back() == '\r') line.remove_suffix(1);
 
         line = trimLeft(line);
-        if (line[0] == '#') continue;
 
         if (line.empty() || !line[0]) break;
+
+        if (line[0] == '#') continue;
 
         std::string_view key, strval;
         uint64_t value;
@@ -1796,9 +1797,10 @@ void DehManager::procBexSounds(std::istream& stream, std::string_view line) {
         if (!line.empty() && line.back() == '\r') line.remove_suffix(1);
 
         line = trimLeft(line);
-        if (line[0] == '#') continue;
 
         if (line.empty() || !line[0]) break;
+
+        if (line[0] == '#') continue;
 
         std::string_view key, strval;
         uint64_t value;
@@ -1823,9 +1825,10 @@ void DehManager::procBexMusic(std::istream& stream, std::string_view line) {
         if (!line.empty() && line.back() == '\r') line.remove_suffix(1);
 
         line = trimLeft(line);
-        if (line[0] == '#') continue;
-
+        
         if (line.empty() || !line[0]) break;
+
+        if (line[0] == '#') continue;
 
         std::string_view key, strval;
         uint64_t value;

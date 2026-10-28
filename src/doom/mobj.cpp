@@ -122,6 +122,7 @@ void Mobj::unlinkFromPosition() {
 void Mobj::linkFromPosition() {
     auto& map = m_game->m_map;
     Subsector* ss = this->subsector = m_game->pointInSubsector(this->x, this->y);
+    if(ss) m_sectorIndex = ss->sector->m_sectorIndex;
     if (!(this->flags & MF_NOSECTOR)) {
         // invisible things don't go into the sector links
 

@@ -201,6 +201,7 @@ public:
     Mobj** bprev = nullptr;
 
     Subsector* subsector = nullptr;
+    uint32_t m_sectorIndex = 0;
     Fixed floorz = 0;
     Fixed ceilingz = 0;
 
