@@ -211,9 +211,11 @@ static std::string s_instanceShaderCode = R"(
 #pragma pack_matrix(column_major)
 #define DOOMLIGHTFACTOR 200.0
 #define FULLBRIGHT -1.f
-
-#define FLAG_FLIP (1 << 0)
-#define FLAG_FULLBRIGHT (1 << 1)
+#define PI 3.14159265358
+#define FLAG_FULLBRIGHT (1 << 0)
+#define FLAG_VERTOFFSET (1 << 1)
+#define ANG45 (0x20000000)
+#define ANG180 (0x80000000)
 
 cbuffer SceneConstants : register(b0) {
     float4x4 view;
@@ -228,8 +230,7 @@ struct SData {
     float3 position;
     uint index;
     uint sectorIndex;
-    uint leftOffset;
-    uint topOffset;
+    uint angleInt;
     uint flags;
 };
 StructuredBuffer<SData> g_buf : register(t1, space1);
@@ -248,6 +249,21 @@ struct SectorData {
 };
 StructuredBuffer<SectorData> g_sectorBuf : register(t2, space1);
 
+struct SpriteFrame {
+    uint idx[16];
+    uint flip;
+    int rotate;
+};
+StructuredBuffer<SpriteFrame> g_spriteFrames : register(t6, space1);
+
+struct SpriteData {
+    uint width;
+    uint height;
+    uint leftOffset;
+    uint topOffset;
+};
+StructuredBuffer<SpriteData> g_spriteData : register(t7, space1);
+
 Texture2D<uint> g_textures[] : register(t0, space2);
 
 void VSMain(
@@ -260,12 +276,41 @@ void VSMain(
     nointerpolation out float o_lightLevel : TEXCOORD2
 ) {
     SData data = g_buf[instanceID];
+    SpriteFrame frame = g_spriteFrames[data.index];
+    uint spriteIndex = 0;
+    bool flip = false;
+
+    if(frame.rotate) {
+        float2 dir = data.position.xz - position.xz;
+        float viewAngle = atan2(dir.y, dir.x);
+        int ang = viewAngle * (4294967296.f / (2.0 * PI));
+        int rot;
+        if (frame.idx[0] == frame.idx[1]) {
+            rot = (ang - data.angleInt + (ANG45 / 2) * 9) >> 28;
+        } else {
+            rot = (ang - data.angleInt + (ANG45 / 2) * 9 - (ANG180 / 16)) >> 28;
+        }
+        spriteIndex = frame.idx[rot];
+        flip = frame.flip & (1 << rot);
+    }
+    else {
+        spriteIndex = frame.idx[0];
+        flip = frame.flip & 1;
+    }
+
+    SpriteData spriteData = g_spriteData[spriteIndex];
 
     uint2 texSize;
-    g_textures[NonUniformResourceIndex(data.index)].GetDimensions(texSize.x, texSize.y);
+    g_textures[NonUniformResourceIndex(spriteIndex)].GetDimensions(texSize.x, texSize.y);
     
-    float x = i_pos.x * texSize.x - data.leftOffset;
-    float y = i_pos.y * texSize.y + data.topOffset;
+    float x = i_pos.x * texSize.x - spriteData.leftOffset;
+    float y = i_pos.y * texSize.y + spriteData.topOffset;
+
+    float y1 = spriteData.topOffset;
+    float y2 = y1 - spriteData.height;
+    if(y2 < 0 && y2 >= -10.f * 128.f && (data.flags & FLAG_VERTOFFSET)) {
+        y -= y2;
+    }
 
     float3 worldPos =
         data.position +
@@ -273,8 +318,8 @@ void VSMain(
         float3(0,1,0) * y;
 
     o_pos = mul(proj, mul(view, float4(worldPos, 1)));
-    o_uv = (data.flags & FLAG_FLIP) ? float2(1.f - i_uv.x, i_uv.y) : i_uv;
-    o_index = data.index;
+    o_uv = flip ? float2(1.f - i_uv.x, i_uv.y) : i_uv;
+    o_index = spriteIndex;
     o_lightLevel = (data.flags & FLAG_FULLBRIGHT) ? FULLBRIGHT : (g_sectorBuf[data.sectorIndex].floorLightLevel + extraLight) / 256.0f;
 }
 
@@ -325,9 +370,11 @@ static std::string s_fuzzShaderCode = Shaders::getCodeHeader() + R"(
 #pragma pack_matrix(column_major)
 #define DOOMLIGHTFACTOR 200.0
 #define FULLBRIGHT -1.f
-
-#define FLAG_FLIP (1 << 0)
-#define FLAG_FULLBRIGHT (1 << 1)
+#define PI 3.14159265358
+#define FLAG_FULLBRIGHT (1 << 0)
+#define FLAG_VERTOFFSET (1 << 1)
+#define ANG45 (0x20000000)
+#define ANG180 (0x80000000)
 
 cbuffer SceneConstants : register(b0) {
     float4x4 view;
@@ -342,8 +389,7 @@ struct SData {
     float3 position;
     uint index;
     uint sectorIndex;
-    uint leftOffset;
-    uint topOffset;
+    uint angleInt;
     uint flags;
 };
 StructuredBuffer<SData> g_buf : register(t1, space1);
@@ -362,6 +408,21 @@ struct SectorData {
 };
 StructuredBuffer<SectorData> g_sectorBuf : register(t2, space1);
 
+struct SpriteFrame {
+    uint idx[16];
+    uint flip;
+    int rotate;
+};
+StructuredBuffer<SpriteFrame> g_spriteFrames : register(t6, space1);
+
+struct SpriteData {
+    uint width;
+    uint height;
+    uint leftOffset;
+    uint topOffset;
+};
+StructuredBuffer<SpriteData> g_spriteData : register(t7, space1);
+
 struct FuzzConstants {
     float ratio;
     float seed;
@@ -379,12 +440,41 @@ void VSMain(
     nointerpolation out uint o_index : TEXCOORD1
 ) {
     SData data = g_buf[instanceID];
+    SpriteFrame frame = g_spriteFrames[data.index];
+    uint spriteIndex = 0;
+    bool flip = false;
+
+    if(frame.rotate) {
+        float2 dir = data.position.xz - position.xz;
+        float viewAngle = atan2(dir.y, dir.x);
+        int ang = viewAngle * (4294967296.f / (2.0 * PI));
+        int rot;
+        if (frame.idx[0] == frame.idx[1]) {
+            rot = (ang - data.angleInt + (ANG45 / 2) * 9) >> 28;
+        } else {
+            rot = (ang - data.angleInt + (ANG45 / 2) * 9 - (ANG180 / 16)) >> 28;
+        }
+        spriteIndex = frame.idx[rot];
+        flip = frame.flip & (1 << rot);
+    }
+    else {
+        spriteIndex = frame.idx[0];
+        flip = frame.flip & 1;
+    }
+
+    SpriteData spriteData = g_spriteData[spriteIndex];
 
     uint2 texSize;
-    g_textures[NonUniformResourceIndex(data.index)].GetDimensions(texSize.x, texSize.y);
+    g_textures[NonUniformResourceIndex(spriteIndex)].GetDimensions(texSize.x, texSize.y);
     
-    float x = i_pos.x * texSize.x - data.leftOffset;
-    float y = i_pos.y * texSize.y + data.topOffset;
+    float x = i_pos.x * texSize.x - spriteData.leftOffset;
+    float y = i_pos.y * texSize.y + spriteData.topOffset;
+
+    float y1 = spriteData.topOffset;
+    float y2 = y1 - spriteData.height;
+    if(y2 < 0 && y2 >= -10.f * 128.f && (data.flags & FLAG_VERTOFFSET)) {
+        y -= y2;
+    }
 
     float3 worldPos =
         data.position +
@@ -392,8 +482,8 @@ void VSMain(
         float3(0,1,0) * y;
 
     o_pos = mul(proj, mul(view, float4(worldPos, 1)));
-    o_uv = (data.flags & FLAG_FLIP) ? float2(1.f - i_uv.x, i_uv.y) : i_uv;
-    o_index = data.index;
+    o_uv = flip ? float2(1.f - i_uv.x, i_uv.y) : i_uv;
+    o_index = spriteIndex;
 }
 
 Texture2D g_palettes : register(t3);

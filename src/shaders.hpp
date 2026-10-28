@@ -35,8 +35,8 @@ struct alignas(4) SidedefData {
 
 struct alignas(16) InstanceData {
     enum Flags {
-        Flip = 1 << 0,
-        Fullbright = 1 << 1,
+        Fullbright = 1 << 0,
+        ApplyVerticalOffset = 1 << 1
     };
 
     void setFlag(uint32_t flag, bool active) {
@@ -47,11 +47,20 @@ struct alignas(16) InstanceData {
     }
 
     glm::vec3 m_position;
-    uint32_t m_textureIndex = 0;
+    uint32_t m_frameIndex = 0;
     uint32_t m_sectorIndex = 0;
-    uint32_t m_leftOffset = 0;
-    uint32_t m_topOffset = 0;
+    uint32_t m_angleInt = 0;
     uint32_t m_flags = 0;
+};
+
+struct GPUSpriteFrame {
+    std::array<int32_t, 16> m_frames;
+    uint32_t m_flip = 0;
+    int32_t m_rotate = 0;
+};
+
+struct GPUSpriteData {
+    uint32_t m_width = 0, m_height = 0, m_leftOffset = 0, m_topOffset = 0;
 };
 
 namespace Shaders {

@@ -17,6 +17,9 @@ struct FuzzPushConstants {
 std::shared_ptr<Mesh> InstanceGroup::s_mesh = nullptr;
 nvrhi::BindingLayoutHandle InstanceGroup::s_bindingLayout = nullptr;
 nvrhi::BindingLayoutHandle InstanceGroup::s_fuzzyLayout = nullptr;
+Buffer InstanceGroup::s_spriteDefBuffer;
+Buffer InstanceGroup::s_spriteDataBuffer;
+std::vector<size_t> InstanceGroup::s_spriteRanges;
 
 InstanceGroup::InstanceGroup(Buffer sectorBuffer, doom::Game* game, nvrhi::BindingSetHandle sceneSet, bool fuzz)
     : m_sceneBindingSet(sceneSet)
@@ -43,6 +46,8 @@ InstanceGroup::InstanceGroup(Buffer sectorBuffer, doom::Game* game, nvrhi::Bindi
         layoutDesc.setVisibility(nvrhi::ShaderType::All);
         layoutDesc.addItem(nvrhi::BindingLayoutItem::StructuredBuffer_SRV(1));
         layoutDesc.addItem(nvrhi::BindingLayoutItem::StructuredBuffer_SRV(2));
+        layoutDesc.addItem(nvrhi::BindingLayoutItem::StructuredBuffer_SRV(6));
+        layoutDesc.addItem(nvrhi::BindingLayoutItem::StructuredBuffer_SRV(7));
         s_bindingLayout = device->createBindingLayout(layoutDesc);
     }
 
@@ -114,10 +119,17 @@ InstanceGroup::InstanceGroup(Buffer sectorBuffer, doom::Game* game, nvrhi::Bindi
 
     m_instanceBuffer = App::get()->getDeviceManager()->getStructuredBuffer(sizeof(InstanceData), INSTANCE_SIZE);
 
+    if (s_spriteRanges.empty()) {
+        flattenSpriteDefs(*game);
+        flattenSpriteData();
+    }
+
     {
         nvrhi::BindingSetDesc setDesc;
         setDesc.addItem(nvrhi::BindingSetItem::StructuredBuffer_SRV(1, m_instanceBuffer.getHandle()));
         setDesc.addItem(nvrhi::BindingSetItem::StructuredBuffer_SRV(2, sectorBuffer.getHandle()));
+        setDesc.addItem(nvrhi::BindingSetItem::StructuredBuffer_SRV(6, s_spriteDefBuffer.getHandle()));
+        setDesc.addItem(nvrhi::BindingSetItem::StructuredBuffer_SRV(7, s_spriteDataBuffer.getHandle()));
         m_bindingSet = device->createBindingSet(setDesc, s_bindingLayout);
     }
 
@@ -144,26 +156,14 @@ void InstanceGroup::draw(nvrhi::ICommandList* cmd, nvrhi::GraphicsState& state) 
             utils::getThreadPool().submit_loop(0, m_mobjs.size(), [&](const size_t i) {
                 MobjData& entry = m_mobjs[i];
                 InstanceData& data = m_instances[i];
-                data.m_position = {entry.m_mobj->x.toFloat(),
-                                   entry.m_mobj->z.toFloat() + entry.m_cachedYOffset,
-                                   entry.m_mobj->y.toFloat()};
-                if (glm::length2(pos - data.m_position) > 5000 * 5000) return;
-                uint32_t sIdx = entry.m_mobj->subsector ? entry.m_mobj->subsector->sector->m_sectorIndex : 0;
-                data.m_sectorIndex = sIdx;
-                entry.updateTexture(data);
+                updateInstance(entry.m_mobj, data);
             });
         loopFuture.wait();
     } else {
         for (size_t i = 0; i < m_mobjs.size(); i++) {
             MobjData& entry = m_mobjs[i];
             InstanceData& data = m_instances[i];
-            data.m_position = {entry.m_mobj->x.toFloat(),
-                               entry.m_mobj->z.toFloat() + entry.m_cachedYOffset,
-                               entry.m_mobj->y.toFloat()};
-            if (glm::length2(pos - data.m_position) > 5000 * 5000) continue;
-            uint32_t sIdx = entry.m_mobj->subsector ? entry.m_mobj->subsector->sector->m_sectorIndex : 0;
-            data.m_sectorIndex = sIdx;
-            entry.updateTexture(data);
+            updateInstance(entry.m_mobj, data);
         }
     }
 
@@ -206,63 +206,58 @@ void InstanceGroup::resize() {
     for (size_t i = 0; i < m_mobjs.size(); i++) {
         MobjData& entry = m_mobjs[i];
         InstanceData& data = m_instances[i];
-        data.m_position = {
-            entry.m_mobj->x.toFloat(), entry.m_mobj->z.toFloat() + entry.m_cachedYOffset, entry.m_mobj->y.toFloat()};
-        uint32_t sIdx = entry.m_mobj->subsector ? entry.m_mobj->subsector->sector->m_sectorIndex : 0;
-        data.m_sectorIndex = sIdx;
-        entry.updateTexture(data);
+        updateInstance(entry.m_mobj, data);
     }
 }
 
-void MobjData::updateTexture(InstanceData& instance) {
-    doom::SpriteDef& def = m_mobj->getGame()->m_spriteDefs[m_mobj->spritenum];
-    if (def.m_spriteFrames.empty()) return;
+void InstanceGroup::updateInstance(doom::Mobj* mobj, InstanceData& instance) {
+    instance.m_position = {mobj->x.toFloat(), mobj->z.toFloat(), mobj->y.toFloat()};
+    instance.m_angleInt = mobj->angle;
+    instance.m_sectorIndex = mobj->m_sectorIndex;
+    instance.m_frameIndex = s_spriteRanges[mobj->spritenum] + (mobj->frame & doom::FF_FRAMEMASK);
+    instance.setFlag(InstanceData::Fullbright, mobj->frame & doom::FF_FULLBRIGHT);
+    instance.setFlag(
+        InstanceData::ApplyVerticalOffset,
+        (!(mobj->flags & (doom::MF_SPAWNCEILING | doom::MF_FLOAT | doom::MF_MISSILE | doom::MF_NOGRAVITY)) &&
+         !(mobj->flags & doom::MF_CORPSE && mobj->tics == -1)));
+}
 
-    size_t frameIdx = m_mobj->frame & doom::FF_FRAMEMASK;
+void InstanceGroup::flattenSpriteDefs(doom::Game& game) {
+    std::vector<GPUSpriteFrame> flatData;
 
-    // TODO why
-    if(frameIdx >= def.m_spriteFrames.size()) {
-        return;
-    }
+    auto& defs = game.m_spriteDefs;
+    s_spriteRanges.resize(defs.size());
 
-    doom::SpriteFrame& frame = def.m_spriteFrames[frameIdx];
+    for (size_t i = 0; i < defs.size(); i++) {
+        auto& def = defs[i];
 
-    uint32_t idx = 0;
+        s_spriteRanges[i] = flatData.size();
 
-    if (frame.m_rotate) {
-        // TODO smoothing
-        doom::Fixed fx = m_mobj->x;
-        doom::Fixed fy = m_mobj->y;
-        // choose a different rotation based on player view
-        doom::Angle rot;
-        doom::Angle ang =
-            m_mobj->getGame()->pointToAngle2(m_mobj->getGame()->m_viewX, m_mobj->getGame()->m_viewY, fx, fy);
-        if (frame.m_idx[0] == frame.m_idx[1]) {
-            rot = (ang - m_mobj->angle + (doom::Angle)(doom::ANG45 / 2) * 9) >> 28;
-        } else {
-            rot = (ang - m_mobj->angle + (doom::Angle)(doom::ANG45 / 2) * 9 - (doom::Angle)(doom::ANG180 / 16)) >> 28;
-        }
-        instance.setFlag(InstanceData::Flip, (bool)(frame.m_flip & (1 << rot)));
-        idx = frame.m_idx[rot];
-    } else {
-        idx = frame.m_idx[0];
-        instance.setFlag(InstanceData::Flip, (bool)(frame.m_flip & 1));
-    }
-
-    if (idx != instance.m_textureIndex) {
-        auto& entry = WadManager::get()->getSprites()[idx];
-        instance.m_textureIndex = idx;
-        instance.m_leftOffset = entry.m_patch->m_leftOffset;
-        instance.m_topOffset = entry.m_patch->m_topOffset;
-        instance.setFlag(InstanceData::Fullbright, m_mobj->frame & doom::FF_FULLBRIGHT);
-
-        float y1 = entry.m_patch->m_topOffset;
-        float y2 = y1 - entry.m_patch->m_height;
-        if (y2 < 0 && y2 >= -10.f * 128.f &&
-            !(m_mobj->flags & (doom::MF_SPAWNCEILING | doom::MF_FLOAT | doom::MF_MISSILE | doom::MF_NOGRAVITY)) &&
-            !(m_mobj->flags & doom::MF_CORPSE && m_mobj->tics == -1)) {
-            m_cachedYOffset = -y2;
-            instance.m_position.y = m_mobj->z.toFloat() + m_cachedYOffset;
+        for (auto& frame : def.m_spriteFrames) {
+            auto& gpuFrame = flatData.emplace_back();
+            for (size_t j = 0; j < frame.m_idx.size(); j++) gpuFrame.m_frames[j] = frame.m_idx[j];
+            gpuFrame.m_flip = frame.m_flip;
+            gpuFrame.m_rotate = frame.m_rotate;
         }
     }
+
+    s_spriteDefBuffer =
+        App::get()->getDeviceManager()->getStructuredBuffer<GPUSpriteFrame>(flatData.size(), flatData.data());
+}
+
+void InstanceGroup::flattenSpriteData() {
+    std::vector<GPUSpriteData> flatData;
+    auto& sprites = WadManager::get()->getSprites();
+    flatData.reserve(sprites.size());
+
+    for (auto& sprite : sprites) {
+        auto& gpuSprite = flatData.emplace_back();
+        gpuSprite.m_width = sprite.m_patch->m_width;
+        gpuSprite.m_height = sprite.m_patch->m_height;
+        gpuSprite.m_leftOffset = sprite.m_patch->m_leftOffset;
+        gpuSprite.m_topOffset = sprite.m_patch->m_topOffset;
+    }
+
+    s_spriteDataBuffer =
+        App::get()->getDeviceManager()->getStructuredBuffer<GPUSpriteData>(flatData.size(), flatData.data());
 }

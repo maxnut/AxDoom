@@ -18,7 +18,7 @@ App::App() {
     glfwInit();
 
     InitAudioDevice();
-    if (!IsAudioDeviceReady()) throw std::runtime_error("Failed to init audio device");
+    // if (!IsAudioDeviceReady()) throw std::runtime_error("Failed to init audio device");
 }
 
 void App::setup(GraphicsAPI api) {
