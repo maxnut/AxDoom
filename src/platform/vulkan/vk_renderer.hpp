@@ -14,7 +14,7 @@ public:
     ~VulkanRenderer();
 
     bool beginFrame() override;
-    void endFrame() override;
+    void endFrame(const FrameContext& ctx) override;
 
     nvrhi::FramebufferHandle getSwapchainFramebuffer() override;
 

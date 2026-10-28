@@ -15,8 +15,8 @@ public:
     MenuLayer(GameSession& gameSession);
 
     void onInit() override;
-    void update() override;
-    void draw() override;
+    void update(const FrameContext& ctx) override;
+    void draw(const FrameContext& ctx) override;
 
     void toggle(bool state);
     void setCurrentMenu(MenuKind menu);

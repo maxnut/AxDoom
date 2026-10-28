@@ -255,7 +255,6 @@ int main(int argc, char** argv) {
     app->getDeviceManager()->getDevice()->waitForIdle();
 
     WadManager::get()->clear();
-    Input::s_inputs.clear();
 
     return 0;
 }

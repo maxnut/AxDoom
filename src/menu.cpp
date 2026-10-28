@@ -407,8 +407,8 @@ SoundMenu::SoundMenu(GUIRenderer* renderer, MenuLayer* menuLayer)
         s->m_value = settings::get<float>("music.volume", 8);
         s->m_onChanged = [](int v) { settings::set("music.volume", (float)v); };
         m_menuItems.push_back(std::move(s));
-        settings::addCallback("music.volume",
-                              [&]() { item<MenuSlider>(0)->m_value = settings::get<float>("music.volume"); });
+        m_subscriptions.push_back(settings::addCallback(
+            "music.volume", [&]() { item<MenuSlider>(0)->m_value = settings::get<float>("music.volume"); }));
     }
 
     {
@@ -418,7 +418,8 @@ SoundMenu::SoundMenu(GUIRenderer* renderer, MenuLayer* menuLayer)
         s->m_max = 127;
         s->m_step = 127 / 10;
         s->m_onChanged = [](int v) { settings::set("sfx.volume", v); };
-        settings::addCallback("sfx.volume", [&]() { item<MenuSlider>(1)->m_value = settings::get<int>("sfx.volume"); });
+        m_subscriptions.push_back(settings::addCallback(
+            "sfx.volume", [&]() { item<MenuSlider>(1)->m_value = settings::get<int>("sfx.volume"); }));
         m_menuItems.push_back(std::move(s));
     }
 
@@ -440,9 +441,9 @@ SoundMenu::SoundMenu(GUIRenderer* renderer, MenuLayer* menuLayer)
         m_menuItems.push_back(std::move(t));
     }
 
-    settings::addCallback("sfx.max_playing", [&]() {
+    m_subscriptions.push_back(settings::addCallback("sfx.max_playing", [&]() {
         item<MenuTextInput>(2)->m_text = std::to_string(settings::get("sfx.max_playing", 32));
-    });
+    }));
 
     x = 160;
     y = 80;
@@ -532,24 +533,24 @@ DisplayMenu::DisplayMenu(GUIRenderer* renderer, MenuLayer* menuLayer)
         m_menuItems.push_back(std::move(t));
     }
 
-    settings::addCallback("display.fullscreen",
-                          [&]() { item<MenuToggle>(0)->m_value = settings::get("display.fullscreen", true); });
-    settings::addCallback("display.vsync",
-                          [&]() { item<MenuToggle>(1)->m_value = settings::get("display.vsync", true); });
-    settings::addCallback("display.auto_resolution", [&]() {
+    m_subscriptions.push_back(settings::addCallback(
+        "display.fullscreen", [&]() { item<MenuToggle>(0)->m_value = settings::get("display.fullscreen", true); }));
+    m_subscriptions.push_back(settings::addCallback(
+        "display.vsync", [&]() { item<MenuToggle>(1)->m_value = settings::get("display.vsync", true); }));
+    m_subscriptions.push_back(settings::addCallback("display.auto_resolution", [&]() {
         bool value = settings::get("display.auto_resolution", true);
         item<MenuToggle>(2)->m_value = settings::get("display.auto_resolution", true);
         item<MenuTextInput>(3)->m_interactable = !value;
         item<MenuTextInput>(4)->m_interactable = !value;
-    });
-    settings::addCallback("display.resolution.width", [&]() {
+    }));
+    m_subscriptions.push_back(settings::addCallback("display.resolution.width", [&]() {
         item<MenuTextInput>(3)->m_text = std::to_string(settings::get("display.resolution.width", 320));
-    });
-    settings::addCallback("display.resolution.height", [&]() {
+    }));
+    m_subscriptions.push_back(settings::addCallback("display.resolution.height", [&]() {
         item<MenuTextInput>(4)->m_text = std::to_string(settings::get("display.resolution.height", 200));
-    });
-    settings::addCallback("display.fps",
-                          [&]() { item<MenuTextInput>(5)->m_text = std::to_string(settings::get("display.fps", 0)); });
+    }));
+    m_subscriptions.push_back(settings::addCallback(
+        "display.fps", [&]() { item<MenuTextInput>(5)->m_text = std::to_string(settings::get("display.fps", 0)); }));
 
     x = 200;
     y = 40;
@@ -557,7 +558,6 @@ DisplayMenu::DisplayMenu(GUIRenderer* renderer, MenuLayer* menuLayer)
 
 HudMenu::HudMenu(GUIRenderer* renderer, MenuLayer* menuLayer)
     : Menu(renderer, menuLayer, MenuKind::MainMenu) {
-
     {
         auto t = std::make_unique<MenuToggle>();
         t->m_prefix = "Show fps: ";
@@ -598,16 +598,17 @@ HudMenu::HudMenu(GUIRenderer* renderer, MenuLayer* menuLayer)
         m_menuItems.push_back(std::move(t));
     }
 
-    settings::addCallback("hud.show_fps",
-                          [&]() { item<MenuToggle>(0)->m_value = settings::get("hud.show_fps", false); });
-    settings::addCallback("hud.show_timer",
-                          [&]() { item<MenuToggle>(1)->m_value = settings::get("hud.show_timer", false); });
-    settings::addCallback("hud.show_kills",
-                          [&]() { item<MenuToggle>(2)->m_value = settings::get("hud.show_kills", false); });
-    settings::addCallback("hud.show_items",
-                          [&]() { item<MenuToggle>(3)->m_value = settings::get("hud.show_items", false); });
-    settings::addCallback("hud.show_secrets",
-                          [&]() { item<MenuToggle>(4)->m_value = settings::get("hud.show_secrets", false); });
+    m_subscriptions.push_back(settings::addCallback(
+        "hud.show_fps", [&]() { item<MenuToggle>(0)->m_value = settings::get("hud.show_fps", false); }));
+    m_subscriptions.push_back(settings::addCallback(
+        "hud.show_timer", [&]() { item<MenuToggle>(1)->m_value = settings::get("hud.show_timer", false); }));
+    m_subscriptions.push_back(settings::addCallback(
+        "hud.show_kills", [&]() { item<MenuToggle>(2)->m_value = settings::get("hud.show_kills", false); }));
+    m_subscriptions.push_back(settings::addCallback(
+        "hud.show_items", [&]() { item<MenuToggle>(3)->m_value = settings::get("hud.show_items", false); }));
+    m_subscriptions.push_back(settings::addCallback(
+        "hud.show_secrets", [&]() { item<MenuToggle>(4)->m_value = settings::get("hud.show_secrets", false); }));
+
     x = 200;
     y = 40;
 }

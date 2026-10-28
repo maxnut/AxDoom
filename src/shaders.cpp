@@ -266,6 +266,10 @@ StructuredBuffer<SpriteData> g_spriteData : register(t7, space1);
 
 Texture2D<uint> g_textures[] : register(t0, space2);
 
+static const float RAD_TO_BAM = 683565275.5764315f; // 4294967296.0f / (2.0f * PI)
+static const int ROT_BASE_OFFSET = (ANG45 / 2) * 9;
+static const int ROT_ALT_OFFSET  = (ANG45 / 2) * 9 - (ANG180 / 16);
+
 void VSMain(
 	float3 i_pos : POSITION,
     float2 i_uv : TEXCOORD0,
@@ -277,45 +281,30 @@ void VSMain(
 ) {
     SData data = g_buf[instanceID];
     SpriteFrame frame = g_spriteFrames[data.index];
-    uint spriteIndex = 0;
-    bool flip = false;
 
-    if(frame.rotate) {
+    uint rot = 0;
+    if (frame.rotate) {
         float2 dir = data.position.xz - position.xz;
         float viewAngle = atan2(dir.y, dir.x);
-        int ang = viewAngle * (4294967296.f / (2.0 * PI));
-        int rot;
-        if (frame.idx[0] == frame.idx[1]) {
-            rot = (ang - data.angleInt + (ANG45 / 2) * 9) >> 28;
-        } else {
-            rot = (ang - data.angleInt + (ANG45 / 2) * 9 - (ANG180 / 16)) >> 28;
-        }
-        spriteIndex = frame.idx[rot];
-        flip = frame.flip & (1 << rot);
+        int ang = (int)(viewAngle * RAD_TO_BAM);
+        
+        int offset = (frame.idx[0] == frame.idx[1]) ? ROT_BASE_OFFSET : ROT_ALT_OFFSET;
+        rot = (ang - data.angleInt + offset) >> 28;
     }
-    else {
-        spriteIndex = frame.idx[0];
-        flip = frame.flip & 1;
-    }
+
+    uint spriteIndex = frame.idx[rot];
+    bool flip = (frame.flip & (1 << rot)) != 0;
 
     SpriteData spriteData = g_spriteData[spriteIndex];
 
-    uint2 texSize;
-    g_textures[NonUniformResourceIndex(spriteIndex)].GetDimensions(texSize.x, texSize.y);
-    
-    float x = i_pos.x * texSize.x - spriteData.leftOffset;
-    float y = i_pos.y * texSize.y + spriteData.topOffset;
+    float x = i_pos.x * spriteData.width - spriteData.leftOffset;
+    float y = i_pos.y * spriteData.height + spriteData.topOffset;
 
-    float y1 = spriteData.topOffset;
-    float y2 = y1 - spriteData.height;
-    if(y2 < 0 && y2 >= -10.f * 128.f && (data.flags & FLAG_VERTOFFSET)) {
-        y -= y2;
-    }
+    float y2 = spriteData.topOffset - spriteData.height;
+    bool applyOffset = (y2 < 0.0f) && (y2 >= -1280.0f) && ((data.flags & FLAG_VERTOFFSET) != 0);
+    y -= applyOffset ? y2 : 0.0f;
 
-    float3 worldPos =
-        data.position +
-        right * x +
-        float3(0,1,0) * y;
+    float3 worldPos = data.position + right * x + float3(0,1,0) * y;
 
     o_pos = mul(proj, mul(view, float4(worldPos, 1)));
     o_uv = flip ? float2(1.f - i_uv.x, i_uv.y) : i_uv;
@@ -431,6 +420,10 @@ DECLARE_PUSH_CONSTANTS(FuzzConstants, g_obj, 1, 2);
 
 Texture2D<uint> g_textures[] : register(t0, space3);
 
+static const float RAD_TO_BAM = 683565275.5764315f; // 4294967296.0f / (2.0f * PI)
+static const int ROT_BASE_OFFSET = (ANG45 / 2) * 9;
+static const int ROT_ALT_OFFSET  = (ANG45 / 2) * 9 - (ANG180 / 16);
+
 void VSMain(
 	float3 i_pos : POSITION,
     float2 i_uv : TEXCOORD0,
@@ -441,45 +434,30 @@ void VSMain(
 ) {
     SData data = g_buf[instanceID];
     SpriteFrame frame = g_spriteFrames[data.index];
-    uint spriteIndex = 0;
-    bool flip = false;
 
-    if(frame.rotate) {
+    uint rot = 0;
+    if (frame.rotate) {
         float2 dir = data.position.xz - position.xz;
         float viewAngle = atan2(dir.y, dir.x);
-        int ang = viewAngle * (4294967296.f / (2.0 * PI));
-        int rot;
-        if (frame.idx[0] == frame.idx[1]) {
-            rot = (ang - data.angleInt + (ANG45 / 2) * 9) >> 28;
-        } else {
-            rot = (ang - data.angleInt + (ANG45 / 2) * 9 - (ANG180 / 16)) >> 28;
-        }
-        spriteIndex = frame.idx[rot];
-        flip = frame.flip & (1 << rot);
+        int ang = (int)(viewAngle * RAD_TO_BAM);
+        
+        int offset = (frame.idx[0] == frame.idx[1]) ? ROT_BASE_OFFSET : ROT_ALT_OFFSET;
+        rot = (ang - data.angleInt + offset) >> 28;
     }
-    else {
-        spriteIndex = frame.idx[0];
-        flip = frame.flip & 1;
-    }
+
+    uint spriteIndex = frame.idx[rot];
+    bool flip = (frame.flip & (1 << rot)) != 0;
 
     SpriteData spriteData = g_spriteData[spriteIndex];
 
-    uint2 texSize;
-    g_textures[NonUniformResourceIndex(spriteIndex)].GetDimensions(texSize.x, texSize.y);
-    
-    float x = i_pos.x * texSize.x - spriteData.leftOffset;
-    float y = i_pos.y * texSize.y + spriteData.topOffset;
+    float x = i_pos.x * spriteData.width - spriteData.leftOffset;
+    float y = i_pos.y * spriteData.height + spriteData.topOffset;
 
-    float y1 = spriteData.topOffset;
-    float y2 = y1 - spriteData.height;
-    if(y2 < 0 && y2 >= -10.f * 128.f && (data.flags & FLAG_VERTOFFSET)) {
-        y -= y2;
-    }
+    float y2 = spriteData.topOffset - spriteData.height;
+    bool applyOffset = (y2 < 0.0f) && (y2 >= -1280.0f) && ((data.flags & FLAG_VERTOFFSET) != 0);
+    y -= applyOffset ? y2 : 0.0f;
 
-    float3 worldPos =
-        data.position +
-        right * x +
-        float3(0,1,0) * y;
+    float3 worldPos = data.position + right * x + float3(0,1,0) * y;
 
     o_pos = mul(proj, mul(view, float4(worldPos, 1)));
     o_uv = flip ? float2(1.f - i_uv.x, i_uv.y) : i_uv;

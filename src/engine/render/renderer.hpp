@@ -2,6 +2,7 @@
 
 #include "engine/core/device_manager.hpp"
 #include "engine/core/asset_manager.hpp"
+#include "events.hpp"
 #include "imgui_nvrhi.hpp"
 #include "stretch.hpp"
 
@@ -11,7 +12,7 @@ public:
     virtual ~Renderer();
 
     virtual bool beginFrame();
-    virtual void endFrame();
+    virtual void endFrame(const FrameContext& ctx);
     virtual nvrhi::FramebufferHandle getSwapchainFramebuffer() = 0;
 
     void drawGameplayFramebuffer();
@@ -48,6 +49,7 @@ protected:
     int m_pspriteOffset = 0;
     float m_renderRatio = 0.f;
     bool m_gameplayResize = false;
+    std::vector<Subscription> m_subscriptions;
 
 private:
     DeviceManager* m_deviceManager = nullptr;

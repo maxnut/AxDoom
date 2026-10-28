@@ -47,6 +47,7 @@ SOFTWARE.
 #pragma once
 
 #include "engine/core/asset_manager.hpp"
+#include "engine/core/frame_context.hpp"
 #include <stdint.h>
 
 struct ImGuiNVRHI
@@ -75,7 +76,7 @@ struct ImGuiNVRHI
 
     void init(nvrhi::IDevice* device, AssetManager* assetManager);
     void updateFontTexture();
-    void render(nvrhi::IFramebuffer* framebuffer);
+    void render(const FrameContext& ctx, nvrhi::IFramebuffer* framebuffer);
     void backbufferResizing();
 
 private:

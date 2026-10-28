@@ -1,9 +1,11 @@
 #pragma once
 
+#include "engine/core/frame_context.hpp"
 #include "args.hpp"
 #include "automap.hpp"
 #include "doom_camera.hpp"
 #include "doom_scene_renderer.hpp"
+#include "engine/core/window.hpp"
 #include "events.hpp"
 #include "extended_hud.hpp"
 #include "status_bar.hpp"
@@ -15,8 +17,8 @@ class GameSession {
 public:
     GameSession(const Args& args);
 
-    void update();
-    void draw();
+    void update(const FrameContext& ctx);
+    void draw(const FrameContext& ctx);
 
     void loadMap(int episode, int map, bool newGame);
     void loadMap(wad::Map* map, bool newGame);
@@ -47,7 +49,7 @@ private:
     std::unique_ptr<doom::Game> m_game = nullptr;
     std::optional<StatusBar> m_statusBar = std::nullopt;
     std::optional<Automap> m_automap = std::nullopt;
-    std::optional<ExtendedHud> m_extraHud = std::nullopt;
+    std::optional<ExtendedHud> m_extendedHud = std::nullopt;
     GUIRenderer m_guiRenderer;
     DoomCamera m_doomCamera;
     Buffer m_sectorBuffer;
@@ -61,5 +63,8 @@ private:
     int m_speedLevel = 0;
     uint8_t m_pauseReasons = 0;
     LumpTexture m_bgTexture;
+    Input m_input;
+    InputHandle m_inputHandle;
     Subscription m_loadMapSubscription;
+    std::vector<Subscription> m_subscriptions;
 };

@@ -2,6 +2,7 @@
 
 #include "BS_thread_pool.hpp"
 #include "doom/map_types.hpp"
+#include "engine/render/buffer.hpp"
 #include "engine/render/stretch.hpp"
 #include "settings.hpp"
 #include "wm_types.hpp"
@@ -31,11 +32,37 @@ std::filesystem::path saveFilePath(std::string_view name, int idx, int page, int
 bool isKeybindPressed(Keybind key, Input& input);
 bool isKeybindReleased(Keybind key, Input& input);
 bool isKeybindHeld(Keybind key, Input& input);
-bool isKeybindPressed(Keybind key);
-bool isKeybindReleased(Keybind key);
-bool isKeybindHeld(Keybind key);
 
-void drawString(GUIRenderer& guiRenderer, int cx, int cy, PatchTranslation flags, std::string_view string, int spacing = 0);
+void drawString(
+    GUIRenderer& guiRenderer, int cx, int cy, PatchTranslation flags, std::string_view string, int spacing = 0);
 std::string stripColorCodes(std::string_view string);
+
+Buffer getConstantBuffer(DeviceManager* device, size_t size,
+                         void* data = nullptr,
+                         nvrhi::CpuAccessMode accessMode = nvrhi::CpuAccessMode::None,
+                         const std::string& debugName = "");
+
+template <typename T>
+Buffer getConstantBuffer(DeviceManager* device, T* data = nullptr,
+                         nvrhi::CpuAccessMode accessMode = nvrhi::CpuAccessMode::None,
+                         const std::string& debugName = "") {
+    return getConstantBuffer(device, sizeof(T), data, accessMode, debugName);
+}
+                         
+Buffer getStructuredBuffer(DeviceManager* device, size_t elemSize,
+                           size_t size,
+                           void* data = nullptr,
+                           nvrhi::CpuAccessMode accessMode = nvrhi::CpuAccessMode::None,
+                           const std::string& debugName = "");
+
+template <typename T>
+Buffer getStructuredBuffer(DeviceManager* device, size_t size,
+                           T* data = nullptr,
+                           nvrhi::CpuAccessMode accessMode = nvrhi::CpuAccessMode::None,
+                           const std::string& debugName = "") {
+    return getStructuredBuffer(device, sizeof(T), size, data, accessMode, debugName);
+}
+
+ImGuiKey keyToImGuiKey(Key key);
 
 }

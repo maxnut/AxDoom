@@ -134,7 +134,7 @@ Automap::Automap(GUIRenderer& guiRenderer, Game* game, float zoom, glm::vec2 off
     auto cps = assetManager->getShaderFromCode(s_clearShader, "PSMain", ShaderType::Pixel, ShaderLanguage::HLSL);
     auto ivs = assetManager->getShaderFromCode(s_instanceShader, "VSMain", ShaderType::Vertex, ShaderLanguage::HLSL);
     auto ips = assetManager->getShaderFromCode(s_instanceShader, "PSMain", ShaderType::Pixel, ShaderLanguage::HLSL);
-    m_sceneConstants = deviceManager->getConstantBuffer(sizeof(AutomapConstants));
+    m_sceneConstants = utils::getConstantBuffer(deviceManager, sizeof(AutomapConstants));
 
     std::array<nvrhi::VertexAttributeDesc, 2> attributes = {
         nvrhi::VertexAttributeDesc()
@@ -254,7 +254,7 @@ glm::mat4 makeAutomapViewProjection(
     return projection * view;
 }
 
-void Automap::draw() {
+void Automap::draw(const FrameContext& ctx) {
     if (m_rebuild) {
         rebuild();
         m_rebuild = false;
@@ -316,7 +316,7 @@ void Automap::drawMobjs() {
         size_t size = m_game->m_mobjList.size();
         if (size < 100) size = 100;
         m_instanceData.resize(size * 2);
-        m_instanceBuffer = deviceManager->getStructuredBuffer<AutomapInstanceData>(m_instanceData.size());
+        m_instanceBuffer = utils::getStructuredBuffer<AutomapInstanceData>(deviceManager, m_instanceData.size());
 
         nvrhi::BindingSetDesc setDesc;
         setDesc.addItem(nvrhi::BindingSetItem::ConstantBuffer(0, m_sceneConstants.getHandle()))
@@ -456,15 +456,16 @@ void Automap::reallocateBuffer(nvrhi::BufferHandle& buffer,
     }
 }
 
-void Automap::update() {
-    m_timer -= App::get()->getDeltaTime();
+void Automap::update(const FrameContext& ctx) {
+    auto& input = ctx.input;
+
+    m_timer -= ctx.dt;
     if (m_timer <= 0) {
         m_timer = TIMER;
         startDiscovery();
     }
 
     if (m_game->m_automapActive) {
-        auto& input = App::get()->getInput();
         constexpr float zoomScrollFactor = 1.07f;
         constexpr float zoomFactor = 1.03f;
 
@@ -473,26 +474,27 @@ void Automap::update() {
         else if (input.getScrollDelta().y < 0)
             m_zoom /= zoomScrollFactor;
 
-        float z = utils::isKeybindHeld(Keybind::AutomapZoomIn) - utils::isKeybindHeld(Keybind::AutomapZoomOut);
-        if (z != 0) m_zoom *= std::pow(zoomFactor, z * App::get()->getDeltaTime() * 60.0f);
+        float z =
+            utils::isKeybindHeld(Keybind::AutomapZoomIn, input) - utils::isKeybindHeld(Keybind::AutomapZoomOut, input);
+        if (z != 0) m_zoom *= std::pow(zoomFactor, z * ctx.dt * 60.0f);
 
-        if (utils::isKeybindPressed(Keybind::AutomapFollow)) {
+        if (utils::isKeybindPressed(Keybind::AutomapFollow, input)) {
             settings::set("automap.follow", !settings::get("automap.follow", false));
         }
 
-        if (utils::isKeybindPressed(Keybind::AutomapRotate)) {
+        if (utils::isKeybindPressed(Keybind::AutomapRotate, input)) {
             settings::set("automap.rotate", !settings::get("automap.rotate", false));
         }
     }
 
     if (!settings::get("automap.follow", false)) {
         if (m_game->m_automapActive) {
-            float h = utils::isKeybindHeld(Keybind::AutomapRight) - utils::isKeybindHeld(Keybind::AutomapLeft);
-            float v = utils::isKeybindHeld(Keybind::AutomapForward) - utils::isKeybindHeld(Keybind::AutomapBackward);
+            float h = utils::isKeybindHeld(Keybind::AutomapRight, input) - utils::isKeybindHeld(Keybind::AutomapLeft, input);
+            float v = utils::isKeybindHeld(Keybind::AutomapForward, input) - utils::isKeybindHeld(Keybind::AutomapBackward, input);
 
             float speed = 700.f / m_zoom;
 
-            m_offset += glm::vec2{h, v} * speed * App::get()->getDeltaTime();
+            m_offset += glm::vec2{h, v} * speed * ctx.dt;
         }
     } else {
         m_offset = glm::vec2{m_game->m_viewX.toFloat(), m_game->m_viewY.toFloat()};

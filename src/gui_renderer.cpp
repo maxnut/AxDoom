@@ -2,6 +2,7 @@
 #include "app.hpp"
 #include "engine/render/vertex.hpp"
 #include "shaders.hpp"
+#include "utils.hpp"
 #include "wad_manager.hpp"
 
 static std::string s_shader = Shaders::getCodeHeader() + R"(
@@ -121,7 +122,7 @@ GUIRenderer::GUIRenderer() {
     m_vs = assetManager->getShaderFromCode(s_shader, "VSMain", ShaderType::Vertex, ShaderLanguage::HLSL);
     m_ps = assetManager->getShaderFromCode(s_shader, "PSMain", ShaderType::Pixel, ShaderLanguage::HLSL);
 
-    m_instanceBuffer = App::get()->getDeviceManager()->getStructuredBuffer(sizeof(InstanceData), 1 << 15);
+    m_instanceBuffer = utils::getStructuredBuffer(deviceManager, sizeof(InstanceData), 1 << 15);
 
     nvrhi::BindingLayoutDesc layoutDesc;
     layoutDesc.setVisibility(nvrhi::ShaderType::All);

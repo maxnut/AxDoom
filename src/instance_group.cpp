@@ -117,7 +117,7 @@ InstanceGroup::InstanceGroup(Buffer sectorBuffer, doom::Game* game, nvrhi::Bindi
         m_fuzzyPipeline = device->createGraphicsPipeline(pipelineDesc, info);
     }
 
-    m_instanceBuffer = App::get()->getDeviceManager()->getStructuredBuffer(sizeof(InstanceData), INSTANCE_SIZE);
+    m_instanceBuffer = utils::getStructuredBuffer(App::get()->getDeviceManager(), sizeof(InstanceData), INSTANCE_SIZE);
 
     if (s_spriteRanges.empty()) {
         flattenSpriteDefs(*game);
@@ -242,7 +242,7 @@ void InstanceGroup::flattenSpriteDefs(doom::Game& game) {
     }
 
     s_spriteDefBuffer =
-        App::get()->getDeviceManager()->getStructuredBuffer<GPUSpriteFrame>(flatData.size(), flatData.data());
+        utils::getStructuredBuffer<GPUSpriteFrame>(App::get()->getDeviceManager(), flatData.size(), flatData.data());
 }
 
 void InstanceGroup::flattenSpriteData() {
@@ -252,12 +252,12 @@ void InstanceGroup::flattenSpriteData() {
 
     for (auto& sprite : sprites) {
         auto& gpuSprite = flatData.emplace_back();
-        gpuSprite.m_width = sprite.m_patch->m_width;
-        gpuSprite.m_height = sprite.m_patch->m_height;
+        gpuSprite.m_width = sprite.m_texture->getWidth();
+        gpuSprite.m_height = sprite.m_texture->getHeight();
         gpuSprite.m_leftOffset = sprite.m_patch->m_leftOffset;
         gpuSprite.m_topOffset = sprite.m_patch->m_topOffset;
     }
 
     s_spriteDataBuffer =
-        App::get()->getDeviceManager()->getStructuredBuffer<GPUSpriteData>(flatData.size(), flatData.data());
+        utils::getStructuredBuffer<GPUSpriteData>(App::get()->getDeviceManager(), flatData.size(), flatData.data());
 }

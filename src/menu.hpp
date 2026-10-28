@@ -1,5 +1,6 @@
 #pragma once
 
+#include "events.hpp"
 #include "menu_item.hpp"
 #include "engine/core/input.hpp"
 #undef LoadMenu
@@ -64,6 +65,7 @@ protected:
     GUIRenderer* m_renderer = nullptr;
     MenuLayer* m_menuLayer = nullptr;
     MenuKind m_kind = MenuKind::Count;
+    std::vector<Subscription> m_subscriptions;
 };
 
 class MainMenu : public Menu {

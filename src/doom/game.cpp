@@ -177,8 +177,8 @@ void Game::loadMap(wad::Map& map, bool newGame, bool reborn) {
     events::mapLoaded();
 }
 
-DoomGame::DoomGame()
-    : Game() {
+DoomGame::DoomGame(Input& input)
+    : Game(input) {
     m_mobjInfo.reserve(DOOM_NUMMOBJTYPES);
     m_mobjTypeZero = DOOM_MT_ZERO;
     m_mapFormat = std::make_unique<DoomMapFormat>(this);
@@ -490,8 +490,9 @@ DoomGame::DoomGame()
     setGameSkill(3);
 }
 
-Game::Game()
-    : m_rng(false, *this)
+Game::Game(Input& input)
+    : m_input(input)
+    , m_rng(false, *this)
     , m_ticCmdBuilder(this) {
     m_playerClasses[PCLASS_NULL] = PlayerClass{
         .m_armorIncrement = {0},

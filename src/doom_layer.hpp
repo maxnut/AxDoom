@@ -8,9 +8,8 @@ class DoomLayer : public Layer {
 public:
     DoomLayer(GameSession& gameSession) : m_gameSession(gameSession) {}
 
-    void update() override;
-    void draw() override;
-    void gui() override;
+    void update(const FrameContext& ctx) override;
+    void draw(const FrameContext& ctx) override;
 
 public:
     GameSession& m_gameSession;

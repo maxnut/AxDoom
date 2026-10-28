@@ -3,19 +3,19 @@
 #include "engine/render/renderer.hpp"
 #include "settings.hpp"
 #include "vulkan/vulkan.hpp"
+#include "app.hpp"
 
 VulkanRenderer::VulkanRenderer(VulkanDeviceManager* deviceManager, VulkanWindow* window, AssetManager* assetManager)
     : Renderer(deviceManager, assetManager)
     , m_vkDeviceManager(deviceManager)
     , m_vkWindow(window) {
-    glfwSetWindowUserPointer(window->getHandle(), this);
     glfwSetFramebufferSizeCallback(window->getHandle(), [](GLFWwindow* window, int w, int h) {
         // i hate this
-        VulkanRenderer* thiz = (VulkanRenderer*)glfwGetWindowUserPointer(window);
+        VulkanRenderer* thiz = (VulkanRenderer*)App::get()->getRenderer();
         thiz->m_recreateSwapchain = true;
         thiz->m_framebufferSize = {w, h};
     });
-    settings::addCallback("display.vsync", [this]() { m_recreateSwapchain = true; });
+    m_subscriptions.push_back(settings::addCallback("display.vsync", [this]() { m_recreateSwapchain = true; }));
     glfwGetFramebufferSize(window->getHandle(), &m_framebufferSize.x, &m_framebufferSize.y);
     createSwapchain();
 }
@@ -153,7 +153,6 @@ bool VulkanRenderer::beginFrame() {
     auto device = m_vkDeviceManager->getDevice();
     auto vkDevice = m_vkDeviceManager->getVkDevice();
 
-    // 1. Wait until the GPU has completely finished the frame previously using this slot
     if (m_frameFences[m_currentFrameIndex]) {
         device->waitEventQuery(m_frameFences[m_currentFrameIndex]);
         device->resetEventQuery(m_frameFences[m_currentFrameIndex]);
@@ -163,7 +162,6 @@ bool VulkanRenderer::beginFrame() {
         if (!createSwapchain()) return false;
     }
 
-    // 2. Guaranteed safe to use this semaphore now
     auto semaphore = m_acquireSemaphores[m_currentFrameIndex];
 
     const uint32_t maxAttempts = 3;
@@ -189,10 +187,9 @@ bool VulkanRenderer::beginFrame() {
     return Renderer::beginFrame();
 }
 
-void VulkanRenderer::endFrame() {
-    Renderer::endFrame();
+void VulkanRenderer::endFrame(const FrameContext& ctx) {
+    Renderer::endFrame(ctx);
 
-    // Use the semaphore tied specifically to this acquired swapchain image
     const auto& semaphore = m_presentSemaphores[m_swapChainIndex];
 
     nvrhi::vulkan::IDevice* nativeDevice =
@@ -200,7 +197,6 @@ void VulkanRenderer::endFrame() {
     nativeDevice->queueSignalSemaphore(nvrhi::CommandQueue::Graphics, semaphore, 0);
     nativeDevice->executeCommandLists(nullptr, 0);
 
-    // Track frame completion for the current frame-in-flight slot
     auto device = m_vkDeviceManager->getDevice();
     device->setEventQuery(m_frameFences[m_currentFrameIndex], nvrhi::CommandQueue::Graphics);
 
@@ -218,7 +214,6 @@ void VulkanRenderer::endFrame() {
         throw std::runtime_error("Failed to present swap chain image!");
     }
 
-    // Advance the frame-in-flight slot
     m_currentFrameIndex = (m_currentFrameIndex + 1) % MAX_FRAMES_IN_FLIGHT;
 }
 

@@ -167,10 +167,12 @@ struct ButtonEvent {
 
 class Input {
 public:
-    Input();
-    ~Input();
-
     void update();
+
+    void scrollCallback(double xoffset, double yoffset);
+    void keyCallback(int key, int scancode, int action, int mods);
+    void mouseCallback(double x, double y);
+    void buttonCallback(int button, int action, int mods);
 
     bool isKeyPressed(Key key) const;
     bool isKeyReleased(Key key) const;
@@ -189,20 +191,6 @@ public:
     glm::vec2 getScrollDelta() const { return m_scrollPosition - m_lastScrollPosition; }
     std::vector<ButtonEvent>& getEvents() { return m_events; }
 
-    static ImGuiKey keyToImGuiKey(Key key);
-    static Key imGuiKeyToKey(ImGuiKey key);
-
-private:
-    static void init(Window* window);
-    static void scrollCallback(GLFWwindow* window, double xoffset, double yoffset);
-    static void keyCallback(GLFWwindow* window, int key, int scancode, int action, int mods);
-    static void mouseCallback(GLFWwindow* window, double x, double y);
-    static void customCharCallback(GLFWwindow* window, unsigned int codepoint);
-    static void buttonCallback(GLFWwindow* window, int button, int action, int mods);
-
-public:
-    static std::vector<Input*> s_inputs;
-
 private:
     glm::vec2 m_lastMousePosition = {0, 0};
     glm::vec2 m_mousePosition = {0, 0};
@@ -214,6 +202,4 @@ private:
     std::vector<ButtonEvent> m_events;
 
     uint64_t m_inputFrame = 0;
-
-friend class App;
 };

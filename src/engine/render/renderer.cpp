@@ -46,15 +46,15 @@ Renderer::Renderer(DeviceManager* deviceManager, AssetManager* assetManager)
 #endif
 
     auto resize = [this]() { m_gameplayResize = true; };
-    settings::addCallback("display.resolution.width", resize);
-    settings::addCallback("display.resolution.height", resize);
-    settings::addCallback("display.blocks", [this]() { changeViewHeight(); });
-    settings::addCallback("display.auto_resolution", [this]() {
+    m_subscriptions.push_back(settings::addCallback("display.resolution.width", resize));
+    m_subscriptions.push_back(settings::addCallback("display.resolution.height", resize));
+    m_subscriptions.push_back(settings::addCallback("display.blocks", [this]() { changeViewHeight(); }));
+    m_subscriptions.push_back(settings::addCallback("display.auto_resolution", [this]() {
         if (!settings::get("display.auto_resolution", true)) return;
         auto& fbi = getSwapchainFramebuffer()->getFramebufferInfo();
         settings::set("display.resolution.width", fbi.width);
         settings::set("display.resolution.height", fbi.height);
-    });
+    }));
 
     m_vs = assetManager->getShaderFromCode(s_shader, "VSMain", ShaderType::Vertex, ShaderLanguage::HLSL);
     m_ps = assetManager->getShaderFromCode(s_shader, "PSMain", ShaderType::Pixel, ShaderLanguage::HLSL);
@@ -138,10 +138,10 @@ void Renderer::drawGameplayFramebuffer() {
     utils::drawFullScreenQuad(cmd, state);
 }
 
-void Renderer::endFrame() {
+void Renderer::endFrame(const FrameContext& ctx) {
 #ifdef AXDOOM_DEBUG
     ImGui::Render();
-    m_imgui.render(getSwapchainFramebuffer());
+    m_imgui.render(ctx, getSwapchainFramebuffer());
     m_imguiFrameOpened = false;
 #endif
 }

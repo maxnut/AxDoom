@@ -1,6 +1,7 @@
 #pragma once
 
 #include "doom/sounds.hpp"
+#include "events.hpp"
 #include "music_player.hpp"
 #include "raudio/external/miniaudio.h"
 
@@ -32,4 +33,5 @@ private:
     void* m_mus2midData = nullptr;
     MusicPlayer* m_currentPlayer = nullptr;
     std::vector<std::unique_ptr<MusicPlayer>> m_musicPlayers;
+    std::vector<Subscription> m_subscriptions;
 };

@@ -47,7 +47,6 @@ SOFTWARE.
 #include <stddef.h>
 
 #include "engine/render/imgui_nvrhi.hpp"
-#include "app.hpp"
 
 extern unsigned char imgui_vs_bin[];
 extern unsigned int  imgui_vs_bin_len;
@@ -274,7 +273,7 @@ void ImGuiNVRHI::updateGeometry(nvrhi::ICommandList* commandList)
     commandList->writeBuffer(indexBuffer, &idxBuffer[0], indexBuffer->getDesc().byteSize);
 }
 
-void ImGuiNVRHI::render(nvrhi::IFramebuffer* framebuffer)
+void ImGuiNVRHI::render(const FrameContext& ctx, nvrhi::IFramebuffer* framebuffer)
 {
     ImDrawData *drawData = ImGui::GetDrawData();
     auto& io = ImGui::GetIO();
@@ -286,10 +285,8 @@ void ImGuiNVRHI::render(nvrhi::IFramebuffer* framebuffer)
         glfwMakeContextCurrent(backup_current_context);
     }
 
-    float dt = App::get()->getDeltaTime();
-
-    io.DeltaTime = dt;
-    io.Framerate = 1.f / dt;
+    io.DeltaTime = ctx.dt;
+    io.Framerate = 1.f / ctx.dt;
 
     m_commandList->open();
     m_commandList->beginMarker("ImGUI");

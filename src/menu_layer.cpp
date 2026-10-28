@@ -107,8 +107,8 @@ void MenuLayer::onInit() {
     setCurrentMenu(MenuKind::MainMenu);
 }
 
-void MenuLayer::update() {
-    for (auto& event : App::get()->getInput().getEvents()) {
+void MenuLayer::update(const FrameContext& ctx) {
+    for (auto& event : ctx.input.getEvents()) {
         if (!std::holds_alternative<MouseButton>(event.m_button)) continue;
         MouseButton mouseButton = std::get<MouseButton>(event.m_button);
 
@@ -117,7 +117,7 @@ void MenuLayer::update() {
         }
     }
 
-    for (auto& event : App::get()->getInput().getEvents()) {
+    for (auto& event : ctx.input.getEvents()) {
         if (!std::holds_alternative<Key>(event.m_button)) continue;
         Key key = std::get<Key>(event.m_button);
 
@@ -136,12 +136,10 @@ void MenuLayer::update() {
 
     if (!m_toggleState) return;
 
-    auto& input = App::get()->getInput();
-
-    m_skullAnimationCounter -= App::get()->getDeltaTime();
+    m_skullAnimationCounter -= ctx.dt;
     if (m_skullAnimationCounter <= 0) {
         m_whichSkull ^= 1;
-        m_skullAnimationCounter = 8 * (1.f / 35.f);
+        m_skullAnimationCounter = 8 * DOOM_DT;
     }
 
     if (!m_currentMenu) return;
@@ -149,7 +147,7 @@ void MenuLayer::update() {
     m_currentMenu->update();
 }
 
-void MenuLayer::draw() {
+void MenuLayer::draw(const FrameContext& ctx) {
     drawMenus();
     m_guiRenderer->draw();
 }
@@ -417,7 +415,7 @@ void MenuLayer::visitor(MenuKeybind* item, int x, int y, int) {
     } else if (!item->m_bindings.empty()) {
         for (auto bind : item->m_bindings) {
             if (std::holds_alternative<Key>(bind)) {
-                int displayKeyIndex = Input::keyToImGuiKey(std::get<Key>(bind));
+                int displayKeyIndex = utils::keyToImGuiKey(std::get<Key>(bind));
                 if (displayKeyIndex < 0) displayKeyIndex = 0;
                 text += ImGui::GetKeyName((ImGuiKey)displayKeyIndex);
             } else if (std::holds_alternative<MouseButton>(bind)) {

@@ -33,12 +33,13 @@ void App::setup(GraphicsAPI api) {
 }
 
 void App::run() {
-    getInput().init(m_window.get());
     m_lastFrameTime = Clock::now();
     TimePoint nextFrameTime = m_lastFrameTime;
 
     int targetFPS = settings::get("display.fps", 0);
-    settings::addCallback("display.fps", [&targetFPS]() { targetFPS = settings::get("display.fps", 0); });
+    auto sub = settings::addCallback("display.fps", [&targetFPS]() { targetFPS = settings::get("display.fps", 0); });
+
+    FrameContext ctx{m_window->getInput(), 0.0};
 
     while (!m_window->shouldClose()) {
         if (targetFPS > 0) {
@@ -48,11 +49,11 @@ void App::run() {
         }
 
         const TimePoint now = Clock::now();
-        m_deltaTime = std::chrono::duration<double>(now - m_lastFrameTime).count();
+        ctx.dt = std::chrono::duration<double>(now - m_lastFrameTime).count();
         m_lastFrameTime = now;
 
-        update();
-        draw();
+        update(ctx);
+        draw(ctx);
 
         if (targetFPS > 0) {
             while (true) {
@@ -78,7 +79,7 @@ void App::run() {
     for (auto& l : m_currentLayers) l->onDestroy();
 }
 
-void App::update() {
+void App::update(const FrameContext& ctx) {
     nvrhi::ICommandList* cmd = m_deviceManager->m_commandList;
     cmd->open();
 
@@ -100,19 +101,18 @@ void App::update() {
 
     m_window->pollEvents();
 
-    auto& input = getInput();
-
-    if ((input.isKeyHeld(Key::Left_alt) && input.isKeyPressed(Key::Enter)) || input.isKeyPressed(Key::F11)) {
+    if ((ctx.input.isKeyHeld(Key::Left_alt) && ctx.input.isKeyPressed(Key::Enter)) ||
+        ctx.input.isKeyPressed(Key::F11)) {
         bool fullscreen = settings::get<bool>("display.fullscreen", false);
         settings::set("display.fullscreen", !fullscreen);
     }
 
-    for (auto& layer : m_currentLayers) layer->update();
+    for (auto& layer : m_currentLayers) layer->update(ctx);
 
-    input.getEvents().clear();
+    ctx.input.getEvents().clear();
 }
 
-void App::draw() {
+void App::draw(const FrameContext& ctx) {
     nvrhi::ICommandList* cmd = m_deviceManager->m_commandList;
     if (!m_renderer->beginFrame()) {
         cmd->commitBarriers();
@@ -125,13 +125,13 @@ void App::draw() {
     nvrhi::utils::ClearColorAttachment(cmd, m_renderer->getSwapchainFramebuffer(), 0, nvrhi::Color(0.00f));
     nvrhi::utils::ClearDepthStencilAttachment(cmd, m_renderer->getSwapchainFramebuffer(), 1.0f, 0);
 
-    for (auto& layer : m_currentLayers) layer->draw();
+    for (auto& layer : m_currentLayers) layer->draw(ctx);
 
 #ifdef AXDOOM_DEBUG
     ImGui::DockSpaceOverViewport(0, ImGui::GetMainViewport(), ImGuiDockNodeFlags_PassthruCentralNode);
 #endif
 
-    for (auto& layer : m_currentLayers) layer->gui();
+    for (auto& layer : m_currentLayers) layer->gui(ctx);
 
     m_renderer->drawGameplayFramebuffer();
 
@@ -140,7 +140,7 @@ void App::draw() {
 
     m_deviceManager->getDevice()->executeCommandList(cmd);
 
-    m_renderer->endFrame();
+    m_renderer->endFrame(ctx);
 
     m_deviceManager->getDevice()->runGarbageCollection();
 }

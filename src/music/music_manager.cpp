@@ -30,20 +30,20 @@ MusicManager::MusicManager() {
 
     ma_device_start(&m_maDevice);
 
-    settings::addCallback("music.volume", [&]() {
+    m_subscriptions.push_back(settings::addCallback("music.volume", [&]() {
         if (!m_currentPlayer) return;
         m_mutex.lock();
         m_currentPlayer->setVolume(settings::get<float>("music.volume", 8.f));
         m_mutex.unlock();
-    });
+    }));
 
-    events::playSong.subscribe([&](std::span<char> data, bool looping) {
+    m_subscriptions.push_back(events::playSong.subscribe([&](std::span<char> data, bool looping) {
         if (!registerSong(data)) return;
         playSong(looping);
-    });
-    events::stopSong.subscribe([&]() { stopSong(); });
-    events::pauseSong.subscribe([&]() { pauseSong(); });
-    events::resumeSong.subscribe([&]() { resumeSong(); });
+    }));
+    m_subscriptions.push_back(events::stopSong.subscribe([&]() { stopSong(); }));
+    m_subscriptions.push_back(events::pauseSong.subscribe([&]() { pauseSong(); }));
+    m_subscriptions.push_back(events::resumeSong.subscribe([&]() { resumeSong(); }));
 }
 
 MusicManager::~MusicManager() {
@@ -206,7 +206,7 @@ bool MusicManager::registerSongEx(std::span<char> data, bool trymus2mid) {
 }
 
 void MusicManager::render(void* data, size_t len) {
-    if(!m_currentPlayer) {
+    if (!m_currentPlayer) {
         std::memset(data, 0, len * 4);
         return;
     }

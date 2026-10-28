@@ -1,12 +1,10 @@
 #include "extended_hud.hpp"
-#include "app.hpp"
 #include "font.hpp"
 #include "doom/game.hpp"
 #include "utils.hpp"
 
-void ExtendedHud::draw() {
+void ExtendedHud::draw(const FrameContext& ctx) {
     auto& font = Font::getHudFont();
-    double dt = App::get()->getDeltaTime();
     bool partial = utils::partialView();
 
     if (m_timer <= 0 && m_frames > 0) {
@@ -17,8 +15,8 @@ void ExtendedHud::draw() {
         m_sum = 0;
         m_frames = 0;
     } else {
-        m_timer -= dt;
-        m_sum += dt;
+        m_timer -= ctx.dt;
+        m_sum += ctx.dt;
         m_frames++;
     }
 

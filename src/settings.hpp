@@ -1,6 +1,7 @@
 #pragma once
 
 #include "engine/core/input.hpp"
+#include "events.hpp"
 
 #include <json_fwd.hpp>
 #include <variant>
@@ -74,7 +75,7 @@ template <typename T> void set(const std::string& key, const T& value) {
     runCallbacks(key);
 }
 
-void addCallback(const std::string& key, std::function<void()> callback);
+[[nodiscard]] Subscription addCallback(const std::string& key, std::function<void()> callback);
 
 void loadSettings(const std::filesystem::path& path);
 void saveSettings(const std::filesystem::path& path);

@@ -48,7 +48,29 @@ static std::array<std::vector<std::variant<Key, MouseButton>>, (size_t)Keybind::
 };
 
 static nlohmann::json s_settings;
-static ankerl::unordered_dense::map<std::string, std::vector<std::function<void()>>> s_callbacks;
+
+namespace {
+class CallbackList : public EventBase {
+public:
+    uint64_t add(std::function<void()> cb) {
+        uint64_t id = m_nextId++;
+        m_callbacks.emplace(id, std::move(cb));
+        return id;
+    }
+
+    void unsubscribe(uint64_t id) override { m_callbacks.erase(id); }
+
+    void run() {
+        for (auto& [_, cb] : m_callbacks) cb();
+    }
+
+private:
+    ankerl::unordered_dense::map<uint64_t, std::function<void()>> m_callbacks;
+    uint64_t m_nextId = 1;
+};
+}
+
+static ankerl::unordered_dense::map<std::string, std::unique_ptr<CallbackList>> s_callbacks;
 static std::array<std::string, (size_t)Keybind::Count> s_keybindNames = {
     "Move Forwards",
     "Move Backwards",
@@ -178,8 +200,11 @@ const std::array<std::vector<std::variant<Key, MouseButton>>, (size_t)Keybind::C
     return s_keybinds;
 }
 
-void settings::addCallback(const std::string& key, std::function<void()> callback) {
-    s_callbacks[key].push_back(callback);
+Subscription settings::addCallback(const std::string& key, std::function<void()> callback) {
+    auto& list = s_callbacks[key];
+    if (!list) list = std::make_unique<CallbackList>();
+    uint64_t id = list->add(std::move(callback));
+    return Subscription(list.get(), id);
 }
 
 const std::string& settings::getKeybindName(Keybind key) {
@@ -188,8 +213,6 @@ const std::string& settings::getKeybindName(Keybind key) {
 
 void settings::runCallbacks(const std::string& key) {
     if (auto it = s_callbacks.find(key); it != s_callbacks.end()) {
-        for (auto& callback : it->second) {
-            callback();
-        }
+        it->second->run();
     }
 }

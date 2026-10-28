@@ -98,7 +98,7 @@ struct LeaveData {
 
 class Game {
 public:
-    Game();
+    Game(Input& input);
 
     void tick(bool paused);
     void loadMap(int episode, int map, bool newGame, bool reborn);
@@ -343,7 +343,7 @@ public:
     std::string m_skyFlatName;
     Camera m_walkCamera;
     TicVars m_ticVars;
-    Input m_input;
+    Input& m_input;
     ankerl::unordered_dense::set<Sector*> m_dirtyHeightSectors;
     ankerl::unordered_dense::set<Sector*> m_dirtyOtherSectors;
     ankerl::unordered_dense::set<Sidedef*> m_dirtySidedefs;
@@ -394,7 +394,7 @@ private:
 
 class DoomGame : public Game {
 public:
-    DoomGame();
+    DoomGame(Input& input);
 };
 
 }

@@ -12,7 +12,8 @@
 using namespace doom;
 
 GameSession::GameSession(const Args& args) {
-    m_game = std::make_unique<DoomGame>();
+    m_inputHandle = App::get()->getWindow()->attachInput(m_input);
+    m_game = std::make_unique<DoomGame>(m_input);
     m_loadMapSubscription = events::mapLoaded.subscribe([&]() { reloadMapInternal(); });
 
     m_viewportSize =
@@ -20,20 +21,20 @@ GameSession::GameSession(const Args& args) {
     m_doomCamera.resize(m_viewportSize);
     m_resizeRequested = true;
 
-    settings::addCallback("display.resolution.width", [this]() {
+    m_subscriptions.push_back(settings::addCallback("display.resolution.width", [this]() {
         m_viewportSize.x = settings::get("display.resolution.width", 320);
         m_resizeRequested = true;
-    });
-    settings::addCallback("display.resolution.height", [this]() {
+    }));
+    m_subscriptions.push_back(settings::addCallback("display.resolution.height", [this]() {
         m_viewportSize.y = settings::get("display.resolution.height", 200);
         m_resizeRequested = true;
-    });
+    }));
 
     m_doomCamera.setFOV(90.f);
 
     m_statusBar.emplace(m_guiRenderer, m_game.get());
     m_automap.emplace(m_guiRenderer, m_game.get());
-    m_extraHud.emplace(m_guiRenderer, m_game.get());
+    m_extendedHud.emplace(m_guiRenderer, m_game.get());
     handleArgs(args);
 }
 
@@ -123,8 +124,7 @@ void GameSession::reloadMapInternal() {
             floorpic = utils::tryGetFloorSkyLine(*m_game, &sector, sector.floorpic.m_name).m_textureTableIndex;
         }
         if (utils::isSky(sector.ceilingpic.m_name)) {
-            ceilingpic =
-                utils::tryGetCeilingSkyLine(*m_game, &sector, sector.ceilingpic.m_name).m_textureTableIndex;
+            ceilingpic = utils::tryGetCeilingSkyLine(*m_game, &sector, sector.ceilingpic.m_name).m_textureTableIndex;
         }
         m_sectorData.emplace_back(m_game->m_map.getFloorLightLevel(&sector),
                                   m_game->m_map.getCeilingLightLevel(&sector),
@@ -135,7 +135,7 @@ void GameSession::reloadMapInternal() {
                                   heightsec.floorheight.toFloat(),
                                   heightsec.ceilingheight.toFloat());
     }
-    m_sectorBuffer = deviceManager->getStructuredBuffer<SectorData>(m_sectorData.size(), m_sectorData.data());
+    m_sectorBuffer = utils::getStructuredBuffer<SectorData>(deviceManager, m_sectorData.size(), m_sectorData.data());
 
     Mesher mesher(*m_game);
     OptimizedWalls walls = mesher.generateWalls();
@@ -152,7 +152,8 @@ void GameSession::reloadMapInternal() {
                             side.rowoffset.toFloat()};
     }
 
-    m_sidedefBuffer = deviceManager->getStructuredBuffer<SidedefData>(m_sidedefData.size(), m_sidedefData.data());
+    m_sidedefBuffer =
+        utils::getStructuredBuffer<SidedefData>(deviceManager, m_sidedefData.size(), m_sidedefData.data());
 
     std::vector<Mobj*> mobjs;
     for (auto& mobj : m_game->m_mobjList) {
@@ -183,7 +184,7 @@ void GameSession::reloadMapInternal() {
     m_doomAccumulator = getDoomDT();
 }
 
-void GameSession::update() {
+void GameSession::update(const FrameContext& ctx) {
     if (m_resizeRequested) {
         auto r = App::get()->getRenderer();
         if (m_sceneRenderer) m_sceneRenderer->resize({m_viewportSize.x, m_viewportSize.y});
@@ -192,8 +193,7 @@ void GameSession::update() {
         m_resizeRequested = false;
     }
 
-    double dt = App::get()->getDeltaTime();
-    m_doomAccumulator += dt;
+    m_doomAccumulator += ctx.dt;
 
     while (m_doomAccumulator >= getDoomDT()) {
         switch (m_game->m_gameState) {
@@ -242,50 +242,50 @@ void GameSession::update() {
     tr.setEulerAngles({xAng, yAng, 0});
 
     m_doomCamera.update();
-    if (m_game->m_gameState == GS_LEVEL) m_automap->update();
+    if (m_game->m_gameState == GS_LEVEL) m_automap->update(ctx);
 
-    if (utils::isKeybindPressed(Keybind::VertMouseMovement)) {
+    if (utils::isKeybindPressed(Keybind::VertMouseMovement, ctx.input)) {
         m_game->m_verticalMouseMovement = !m_game->m_verticalMouseMovement;
-    } else if (utils::isKeybindPressed(Keybind::FreeAim)) {
+    } else if (utils::isKeybindPressed(Keybind::FreeAim, ctx.input)) {
         m_game->m_freeAim = !m_game->m_freeAim;
-    } else if (utils::isKeybindPressed(Keybind::ReloadMap)) {
+    } else if (utils::isKeybindPressed(Keybind::ReloadMap, ctx.input)) {
         if (m_game->m_demoPlayback) {
             m_game->m_demoManager.restartPlayback();
         }
         reloadMap();
-    } else if (utils::isKeybindPressed(Keybind::BlockUp)) {
+    } else if (utils::isKeybindPressed(Keybind::BlockUp, ctx.input)) {
         int cur = settings::get("display.blocks", 10);
         if (cur < 11) settings::set("display.blocks", cur + 1);
-    } else if (utils::isKeybindPressed(Keybind::BlockDown)) {
+    } else if (utils::isKeybindPressed(Keybind::BlockDown, ctx.input)) {
         int cur = settings::get("display.blocks", 10);
         if (cur > 10) settings::set("display.blocks", cur - 1);
-    } else if (utils::isKeybindPressed(Keybind::NextMap)) {
+    } else if (utils::isKeybindPressed(Keybind::NextMap, ctx.input)) {
         if (wad::Map* map = m_game->m_mapInfoManager.nextMap()) {
             m_game->loadMap(*map, false, true);
         }
-    } else if (utils::isKeybindPressed(Keybind::PrevMap)) {
+    } else if (utils::isKeybindPressed(Keybind::PrevMap, ctx.input)) {
         if (wad::Map* map = m_game->m_mapInfoManager.prevMap()) {
             m_game->loadMap(*map, false, true);
         }
-    } else if (utils::isKeybindPressed(Keybind::Automap)) {
+    } else if (utils::isKeybindPressed(Keybind::Automap, ctx.input)) {
         m_game->m_automapActive = !m_game->m_automapActive;
-    } else if (utils::isKeybindPressed(Keybind::GameSpeedDecrease)) {
+    } else if (utils::isKeybindPressed(Keybind::GameSpeedDecrease, ctx.input)) {
         m_speedLevel = std::max(m_speedLevel - 1, -10);
         m_game->m_messageManager.addMessage(std::format("Speed increase {}", m_speedLevel));
-    } else if (utils::isKeybindPressed(Keybind::GameSpeedIncrease)) {
+    } else if (utils::isKeybindPressed(Keybind::GameSpeedIncrease, ctx.input)) {
         m_speedLevel = std::min(m_speedLevel + 1, 10);
         m_game->m_messageManager.addMessage(std::format("Speed increase {}", m_speedLevel));
-    } else if (utils::isKeybindPressed(Keybind::GameSpeedReset)) {
+    } else if (utils::isKeybindPressed(Keybind::GameSpeedReset, ctx.input)) {
         m_speedLevel = 0;
         m_game->m_messageManager.addMessage(std::format("Speed increase {}", m_speedLevel));
-    } else if (utils::isKeybindPressed(Keybind::Autorun)) {
+    } else if (utils::isKeybindPressed(Keybind::Autorun, ctx.input)) {
         bool enabled = !settings::get("game.autorun", true);
         settings::set("game.autorun", enabled);
         m_game->m_messageManager.addMessage(std::format("Autorun {}", enabled ? "on" : "off"));
     }
 }
 
-void GameSession::draw() {
+void GameSession::draw(const FrameContext& ctx) {
     switch (m_game->m_gameState) {
     case GS_LEVEL: {
         auto& fbi = App::get()->getRenderer()->getFramebuffer()->getFramebufferInfo();
@@ -297,10 +297,10 @@ void GameSession::draw() {
         if (!m_game->m_automapActive && m_sceneRenderer)
             m_sceneRenderer->draw(m_doomCamera.getCamera(), m_pauseReasons != 0);
         else if (m_automap && m_game->m_automapActive)
-            m_automap->draw();
+            m_automap->draw(ctx);
 
         drawMessage();
-        m_extraHud->draw();
+        m_extendedHud->draw(ctx);
         m_guiRenderer.draw();
         break;
     }
@@ -355,8 +355,7 @@ void GameSession::updateSectorData() {
             floorpic = utils::tryGetFloorSkyLine(*m_game, sector, sector->floorpic.m_name).m_textureTableIndex;
         }
         if (utils::isSky(sector->ceilingpic.m_name)) {
-            ceilingpic =
-                utils::tryGetCeilingSkyLine(*m_game, sector, sector->ceilingpic.m_name).m_textureTableIndex;
+            ceilingpic = utils::tryGetCeilingSkyLine(*m_game, sector, sector->ceilingpic.m_name).m_textureTableIndex;
         }
 
         data.m_floorPic = floorpic;

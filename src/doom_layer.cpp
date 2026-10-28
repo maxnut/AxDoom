@@ -3,12 +3,10 @@
 
 using namespace doom;
 
-void DoomLayer::update() {
-    m_gameSession.update();
+void DoomLayer::update(const FrameContext& ctx) {
+    m_gameSession.update(ctx);
 }
 
-void DoomLayer::draw() {
-    m_gameSession.draw();
+void DoomLayer::draw(const FrameContext& ctx) {
+    m_gameSession.draw(ctx);
 }
-
-void DoomLayer::gui() {}

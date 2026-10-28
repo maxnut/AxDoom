@@ -2,6 +2,7 @@
 
 #include "doom/angle.hpp"
 #include "doom/cheats_manager.hpp"
+#include "engine/core/frame_context.hpp"
 #include "engine/render/buffer.hpp"
 #include "engine/render/mesh.hpp"
 #include <future>
@@ -24,8 +25,8 @@ public:
     Automap(GUIRenderer& guiRenderer, doom::Game* game, float zoom = 0.5f, glm::vec2 offset = {0,0});
     ~Automap();
 
-    void update();
-    void draw();
+    void update(const FrameContext& ctx);
+    void draw(const FrameContext& ctx);
     
     glm::vec2 getOffset() const { return m_offset; }
     float getZoom() const { return m_zoom; }

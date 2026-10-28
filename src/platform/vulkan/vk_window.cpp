@@ -17,6 +17,13 @@ VulkanWindow::VulkanWindow(int width, int height, const char* title) {
         settings::set("window.resolution.height", h);
     });
 
-    settings::addCallback("display.fullscreen", [&]() { setFullscreen(settings::get<bool>("display.fullscreen")); });
+    m_subscriptions.push_back(settings::addCallback(
+        "display.fullscreen", [&]() { setFullscreen(settings::get<bool>("display.fullscreen")); }));
     setFullscreen(settings::get<bool>("display.fullscreen", false));
+
+    glfwSetCursorPosCallback(m_handle, mouseCallback);
+    glfwSetMouseButtonCallback(m_handle, buttonCallback);
+    glfwSetKeyCallback(m_handle, keyCallback);
+    glfwSetScrollCallback(m_handle, scrollCallback);
+    glfwSetCharCallback(m_handle, customCharCallback);
 }

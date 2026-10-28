@@ -1,5 +1,6 @@
 #pragma once
 
+#include "engine/core/frame_context.hpp"
 #include "engine/render/stretch.hpp"
 
 namespace doom {
@@ -14,7 +15,7 @@ public:
         : m_guiRenderer(guiRenderer)
         , m_game(game) {}
 
-    void draw();
+    void draw(const FrameContext& ctx);
 
 private:
     GUIRenderer& m_guiRenderer;

@@ -1,8 +1,5 @@
 #pragma once
 
-#include "doom/sounds.hpp"
-#include "wm_types.hpp"
-
 #include <limits>
 
 class EventBase {
@@ -19,7 +16,33 @@ public:
         : m_event(event)
         , m_id(id) {}
 
-    void unsubscribe() { m_event->unsubscribe(m_id); }
+    Subscription(const Subscription&) = delete;
+    Subscription& operator=(const Subscription&) = delete;
+
+    Subscription(Subscription&& o) noexcept
+        : m_event(o.m_event)
+        , m_id(o.m_id) {
+        o.m_event = nullptr;
+        o.m_id = std::numeric_limits<uint64_t>::max();
+    }
+    Subscription& operator=(Subscription&& o) noexcept {
+        if (this != &o) {
+            unsubscribe();
+            m_event = o.m_event;
+            m_id = o.m_id;
+            o.m_event = nullptr;
+            o.m_id = std::numeric_limits<uint64_t>::max();
+        }
+        return *this;
+    }
+
+    ~Subscription() { unsubscribe(); }
+
+    void unsubscribe() {
+        if (valid()) m_event->unsubscribe(m_id);
+        m_event = nullptr;
+        m_id = std::numeric_limits<uint64_t>::max();
+    }
 
     uint64_t getID() const { return m_id; }
     bool valid() const { return m_event && m_id != std::numeric_limits<uint64_t>::max(); }
@@ -35,7 +58,7 @@ template <typename Ret, typename... Args> class Event<Ret(Args...)> : public Eve
 public:
     using Callback = std::function<Ret(Args...)>;
 
-    Subscription subscribe(Callback cb) {
+    [[nodiscard]] Subscription subscribe(Callback cb) {
         const uint64_t id = m_nextId++;
         m_callbacks.emplace(id, std::move(cb));
 

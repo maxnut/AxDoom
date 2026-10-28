@@ -84,7 +84,7 @@ DoomSceneRenderer::DoomSceneRenderer(const std::vector<doom::Mobj*>& mobjs,
     DeviceManager* deviceManager = App::get()->getDeviceManager();
     AssetManager* assetManager = App::get()->getAssetManager();
 
-    m_sceneConstants = deviceManager->getConstantBuffer(sizeof(SceneConstants));
+    m_sceneConstants = utils::getConstantBuffer(deviceManager, sizeof(SceneConstants));
     m_pass = std::make_unique<DoomForwardPass>(mobjs, game, m_sceneConstants, sectorBuffer, sidedefBuffer);
     m_tranPass = std::make_unique<DoomTransparencyPass>(m_sceneConstants, sectorBuffer, sidedefBuffer);
     m_vs = assetManager->getShaderFromCode(s_shader, "VSMain", ShaderType::Vertex, ShaderLanguage::HLSL);
