@@ -31,7 +31,7 @@ public:
     std::vector<MobjData> m_mobjs;
     std::vector<InstanceData> m_instances;
     
-    static constexpr size_t INSTANCE_SIZE = 1<<15;
+    static constexpr size_t INSTANCE_SIZE = 1<<17;
 
 private:
     nvrhi::BindingSetHandle m_bindingSet = nullptr;
