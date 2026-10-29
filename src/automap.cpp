@@ -384,7 +384,6 @@ void Automap::drawPlayer() {
 }
 
 void Automap::clearScreen() {
-    nvrhi::ICommandList* cmd = App::get()->getDeviceManager()->getCommandList();
     Renderer* r = App::get()->getRenderer();
     auto fb = r->getFramebuffer();
 
@@ -393,7 +392,7 @@ void Automap::clearScreen() {
     state.viewport.addViewport(fb->getFramebufferInfo().getViewport());
     state.viewport.addScissorRect({0, (int)fb->getFramebufferInfo().width, 0, r->getViewHeight()});
     state.framebuffer = fb;
-    utils::drawFullScreenQuad(cmd, state);
+    r->drawFullScreenQuad(state);
 }
 
 void Automap::rebuild() {

@@ -168,7 +168,7 @@ void DoomSceneRenderer::draw(Camera& camera, bool paused) {
     state.viewport.addViewport(fb->getFramebufferInfo().getViewport());
     state.viewport.addScissorRect({0, (int)fb->getFramebufferInfo().width, 0, r->getViewHeight()});
     state.framebuffer = fb;
-    utils::drawFullScreenQuad(cmd, state);
+    r->drawFullScreenQuad(state);
 }
 
 uint32_t DoomSceneRenderer::getPalette(bool paused) {

@@ -15,9 +15,6 @@ App* App::s_instance = nullptr;
 App::App() {
     assert(!s_instance);
     s_instance = this;
-
-    InitAudioDevice();
-    if (!IsAudioDeviceReady()) throw std::runtime_error("Failed to init audio device");
 }
 
 std::unique_ptr<App> App::create(GraphicsAPI api) {
@@ -161,7 +158,6 @@ void App::draw(const FrameContext& ctx) {
 
 App::~App() {
     assert(s_instance);
-    CloseAudioDevice();
     s_instance = nullptr;
 }
 

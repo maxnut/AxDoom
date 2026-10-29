@@ -1,5 +1,6 @@
 #include "engine/core/asset_manager.hpp"
 #include "nvrhi/nvrhi.h"
+#include <filesystem>
 #include <iterator>
 #define STB_IMAGE_IMPLEMENTATION
 #include "stb/stb_image.h"
@@ -42,29 +43,44 @@ std::shared_ptr<Shader> AssetManager::getShaderFromCode(const std::string& code,
                                                         const std::string& entrypoint,
                                                         ShaderType type,
                                                         ShaderLanguage language) {
+    ShaderKey key{code, entrypoint, type, language};
+    if (auto it = m_shaderCache.find(key); it != m_shaderCache.end()) return it->second;
+
     ShaderCompileResult vsRes = compiler.compile({code, entrypoint, type, language});
     if (!vsRes.errors.empty()) {
         std::cerr << vsRes.errors << std::endl;
         return nullptr;
     }
-    return getShaderFromBytecode(vsRes.spirv, entrypoint, toNvrhiShaderType(type));
+
+    auto shader = getShaderFromBytecode(vsRes.spirv, entrypoint, toNvrhiShaderType(type));
+    if (shader) m_shaderCache.emplace(std::move(key), shader);
+    return shader;
 }
 
 std::shared_ptr<Shader> AssetManager::getShader(const std::filesystem::path& file,
                                                 const std::string& entrypoint,
                                                 ShaderType type,
                                                 ShaderLanguage language) {
+    ShaderKey key{std::filesystem::absolute(file).string(), entrypoint, type, language};
+    if (auto it = m_shaderCache.find(key); it != m_shaderCache.end()) return it->second;
+
     ShaderCompileResult vsRes = compiler.compile({readEntireFile(file).str(), entrypoint, type, language});
     if (!vsRes.errors.empty()) {
         std::cerr << vsRes.errors << std::endl;
         return nullptr;
     }
+
     auto shader = getShaderFromBytecode(vsRes.spirv, entrypoint, toNvrhiShaderType(type));
+    if (shader) m_shaderCache.emplace(std::move(key), shader);
     return shader;
 }
 
-std::shared_ptr<Texture> AssetManager::getTexture(
-    uint8_t* data, uint32_t textureWidth, uint32_t textureHeight, nvrhi::Format format, size_t arraySize, const std::string& debugName) {
+std::shared_ptr<Texture> AssetManager::getTexture(uint8_t* data,
+                                                  uint32_t textureWidth,
+                                                  uint32_t textureHeight,
+                                                  nvrhi::Format format,
+                                                  size_t arraySize,
+                                                  const std::string& debugName) {
     auto textureDesc = nvrhi::TextureDesc()
                            .setDimension(nvrhi::TextureDimension::Texture2D)
                            .setWidth(textureWidth)
@@ -90,7 +106,8 @@ std::shared_ptr<Texture> AssetManager::getTexture(const std::filesystem::path& f
     std::shared_ptr<Texture> texture = nullptr;
 
     if (pixels) {
-        texture = getTexture(pixels, textureWidth, textureHeight, nvrhi::Format::RGBA8_UNORM, 1, file.filename().string());
+        texture =
+            getTexture(pixels, textureWidth, textureHeight, nvrhi::Format::RGBA8_UNORM, 1, file.filename().string());
     } else {
         const char* errorMessage = stbi_failure_reason();
         throw std::runtime_error(std::string(errorMessage) + " (" + file.string() + ")");

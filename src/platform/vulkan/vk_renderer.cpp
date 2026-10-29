@@ -212,4 +212,6 @@ VulkanRenderer::~VulkanRenderer() {
         if (s) device.destroySemaphore(s);
     for (auto& s : m_presentSemaphores)
         if (s) device.destroySemaphore(s);
+
+    vkb::destroy_swapchain(m_vkbSwapchain);
 }

@@ -12,6 +12,7 @@ class Game;
 
 struct Font {
     static void init(doom::Game* game);
+    static void destroy() { s_hudFont = nullptr; }
     static Font& getHudFont();
     // static Font& getExHudFont();
 
@@ -24,4 +25,7 @@ struct Font {
     int m_lineHeight = 0;
     int m_spaceWidth = 0;
     int m_start = 0;
+
+    static std::unique_ptr<Font> s_hudFont;
+    // static Font s_exHudFont;
 };

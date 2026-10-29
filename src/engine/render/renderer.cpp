@@ -135,7 +135,7 @@ void Renderer::drawGameplayFramebuffer() {
     state.bindings = {m_set};
     state.viewport.addViewportAndScissorRect(fb->getFramebufferInfo().getViewport());
     state.framebuffer = fb;
-    utils::drawFullScreenQuad(cmd, state);
+    drawFullScreenQuad(state);
 }
 
 void Renderer::endFrame(const FrameContext& ctx) {
@@ -297,4 +297,46 @@ void Renderer::createGameplayFramebuffer(glm::ivec2 res, DeviceManager* dm) {
                        .addItem(nvrhi::BindingSetItem::Sampler(0, sampler))
                        .addItem(nvrhi::BindingSetItem::Texture_SRV(0, out));
     m_set = device->createBindingSet(setDesc, m_layout);
+}
+
+void Renderer::drawFullScreenQuad(nvrhi::GraphicsState& state) {
+    auto deviceManager = App::get()->getDeviceManager();
+    nvrhi::ICommandList* cmd = deviceManager->getCommandList();
+
+    if (!m_quadVertexBuffer) {
+        std::array<Vertex, 4> vertices{Vertex{{-1.0f, -1.0f, 0.0f}, {0.0f, 1.0f}},
+                                       {{1.0f, -1.0f, 0.0f}, {1.0f, 1.0f}},
+                                       {{1.0f, 1.0f, 0.0f}, {1.0f, 0.0f}},
+                                       {{-1.0f, 1.0f, 0.0f}, {0.0f, 0.0f}}};
+        std::array<uint32_t, 6> indices{2, 1, 0, 3, 2, 0};
+
+        nvrhi::BufferDesc vertexBufferDesc;
+        vertexBufferDesc.byteSize = vertices.size() * sizeof(Vertex);
+        vertexBufferDesc.isVertexBuffer = true;
+        vertexBufferDesc.debugName = "VertexBuffer";
+        vertexBufferDesc.initialState = nvrhi::ResourceStates::CopyDest;
+        m_quadVertexBuffer = deviceManager->getDevice()->createBuffer(vertexBufferDesc);
+
+        cmd->beginTrackingBufferState(m_quadVertexBuffer, nvrhi::ResourceStates::CopyDest);
+        cmd->writeBuffer(m_quadVertexBuffer, vertices.data(), vertices.size() * sizeof(Vertex));
+        cmd->setPermanentBufferState(m_quadVertexBuffer, nvrhi::ResourceStates::VertexBuffer);
+
+        nvrhi::BufferDesc indexBufferDesc;
+        indexBufferDesc.byteSize = indices.size() * sizeof(uint32_t);
+        indexBufferDesc.isIndexBuffer = true;
+        indexBufferDesc.debugName = "IndexBuffer";
+        indexBufferDesc.initialState = nvrhi::ResourceStates::CopyDest;
+        m_quadIndexBuffer = deviceManager->getDevice()->createBuffer(indexBufferDesc);
+
+        cmd->beginTrackingBufferState(m_quadIndexBuffer, nvrhi::ResourceStates::CopyDest);
+        cmd->writeBuffer(m_quadIndexBuffer, indices.data(), indices.size() * sizeof(uint32_t));
+        cmd->setPermanentBufferState(m_quadIndexBuffer, nvrhi::ResourceStates::IndexBuffer);
+    }
+
+    state.vertexBuffers = {{m_quadVertexBuffer, 0, 0}};
+    state.indexBuffer = {m_quadIndexBuffer, nvrhi::Format::R32_UINT, 0};
+    cmd->setGraphicsState(state);
+    nvrhi::DrawArguments args;
+    args.setVertexCount(6);
+    cmd->drawIndexed(args);
 }

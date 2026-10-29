@@ -16,6 +16,7 @@ public:
     virtual nvrhi::FramebufferHandle getSwapchainFramebuffer() = 0;
 
     void drawGameplayFramebuffer();
+    void drawFullScreenQuad(nvrhi::GraphicsState& state);
 
     nvrhi::FramebufferHandle getFramebuffer() { return m_gameplayFramebuffer; }
     Stretch& getStretch() { return m_stretch; }
@@ -60,6 +61,7 @@ private:
     nvrhi::BindingSetHandle m_set = nullptr;
     std::shared_ptr<Shader> m_vs = nullptr;
     std::shared_ptr<Shader> m_ps = nullptr;
+    nvrhi::BufferHandle m_quadVertexBuffer = nullptr, m_quadIndexBuffer = nullptr;
 
     friend class App;
 };

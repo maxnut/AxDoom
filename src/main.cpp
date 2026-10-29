@@ -6,6 +6,7 @@
 #include "app.hpp"
 #include "cxxopts.hpp"
 #include "game_session.hpp"
+#include "raudio/raudio.h"
 #include "text_color.hpp"
 #include "utils.hpp"
 #include "wad_manager.hpp"
@@ -237,6 +238,8 @@ int main(int argc, char** argv) {
 
     {
         glfwInit();
+        InitAudioDevice();
+        if (!IsAudioDeviceReady()) throw std::runtime_error("Failed to init audio device");
 
         std::unique_ptr<App> app = App::create(GraphicsAPI::Vulkan);
         app->getWindow()->setTitle("AxDoom");
@@ -256,11 +259,15 @@ int main(int argc, char** argv) {
         app->run();
         app->getDeviceManager()->getDevice()->waitForIdle();
 
+        Font::destroy();
+        CloseAudioDevice();
         glfwTerminate();
 
         if (args.demoRecord) {
             gameSession.getGame()->m_demoManager.endRecording(args.demoRecord.value());
         }
+
+        wm = nullptr;
     }
 
     settings::saveSettings(utils::getAppDirectory(utils::AppDirectory::Config) / "settings.json");

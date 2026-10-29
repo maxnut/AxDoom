@@ -679,7 +679,7 @@ std::vector<GroundResult> Mesher::optimizeGround(std::vector<GroundResult> resul
 Graph Mesher::buildGraph(uint32_t sectorIdx) {
     Graph graph;
 
-    auto linedefs = m_usefulLinesForSector[sectorIdx];
+    auto& linedefs = m_usefulLinesForSector[sectorIdx];
 
     for (const doom::Linedef* line : linedefs) {
         graph.m_list.emplace_back();
@@ -746,6 +746,7 @@ std::vector<Shape> Mesher::detectShapes(int sectorIdx) {
     for (auto& he : graph.m_list) {
         if (he.m_visited) continue;
         Shape shape;
+        uint32_t start = he.m_from;
         HalfEdge* current = &he;
 
         bool invalid = false;
@@ -758,7 +759,7 @@ std::vector<Shape> Mesher::detectShapes(int sectorIdx) {
                 invalid = true;
                 break;
             }
-        } while (current != &he);
+        } while (current->m_from != start);
 
         if (invalid) continue;
 
@@ -840,6 +841,7 @@ std::vector<GroundResult> Mesher::generateGround() {
 
     for (uint32_t secIdx = 0; secIdx < m_game.m_map.m_sectors.size(); secIdx++) {
         std::vector<Shape> shapes = detectShapes(secIdx);
+        if(shapes.empty()) continue;
         auto trees = buildTrees(shapes);
         for (auto& tree : trees) {
             std::vector<std::pair<const Shape*, std::vector<const Shape*>>> pairs;

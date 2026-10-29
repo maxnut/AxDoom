@@ -1,7 +1,9 @@
 #include "wad_manager.hpp"
 #include "doom/defs.hpp"
+#include "doom/game.hpp"
 #include "doom/type.hpp"
 #include "app.hpp"
+#include "shaders.hpp"
 #include "utils.hpp"
 #include "wad/types.hpp"
 
@@ -864,4 +866,50 @@ std::shared_ptr<Texture> WadManager::getFuzzyTexture() {
         reinterpret_cast<uint8_t*>(FUZZ.data()), FUZZ.size(), 1, nvrhi::Format::R32_FLOAT);
 
     return m_fuzzyTexture;
+}
+
+const SpriteGPUData& WadManager::getSpriteGPUData(doom::Game& game) {
+    if (!m_spriteGPUData.spriteRanges.empty()) return m_spriteGPUData;
+
+    {
+        std::vector<GPUSpriteFrame> flatData;
+
+        auto& defs = game.m_spriteDefs;
+        m_spriteGPUData.spriteRanges.resize(defs.size());
+
+        for (size_t i = 0; i < defs.size(); i++) {
+            auto& def = defs[i];
+
+            m_spriteGPUData.spriteRanges[i] = flatData.size();
+
+            for (auto& frame : def.m_spriteFrames) {
+                auto& gpuFrame = flatData.emplace_back();
+                for (size_t j = 0; j < frame.m_idx.size(); j++) gpuFrame.m_frames[j] = frame.m_idx[j];
+                gpuFrame.m_flip = frame.m_flip;
+                gpuFrame.m_rotate = frame.m_rotate;
+            }
+        }
+
+        m_spriteGPUData.spriteDefBuffer = utils::getStructuredBuffer<GPUSpriteFrame>(
+            App::get()->getDeviceManager(), flatData.size(), flatData.data());
+    }
+
+    {
+        std::vector<GPUSpriteData> flatData;
+        auto& sprites = WadManager::get()->getSprites();
+        flatData.reserve(sprites.size());
+
+        for (auto& sprite : sprites) {
+            auto& gpuSprite = flatData.emplace_back();
+            gpuSprite.m_width = sprite.m_texture->getWidth();
+            gpuSprite.m_height = sprite.m_texture->getHeight();
+            gpuSprite.m_leftOffset = sprite.m_patch->m_leftOffset;
+            gpuSprite.m_topOffset = sprite.m_patch->m_topOffset;
+        }
+
+        m_spriteGPUData.spriteDataBuffer =
+            utils::getStructuredBuffer<GPUSpriteData>(App::get()->getDeviceManager(), flatData.size(), flatData.data());
+    }
+
+    return m_spriteGPUData;
 }

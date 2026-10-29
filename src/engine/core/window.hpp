@@ -81,8 +81,9 @@ protected:
 protected:
     GLFWwindow* m_handle = nullptr;
     Input m_input;
-    InputHandle m_inputHandle;
 
     std::vector<Input*> m_inputs;
     std::vector<Subscription> m_subscriptions;
+    
+    InputHandle m_inputHandle;
 };

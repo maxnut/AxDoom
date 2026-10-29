@@ -2,9 +2,20 @@
 
 #include "doom/defs.hpp"
 #include "doom/type.hpp"
+#include "engine/render/buffer.hpp"
 #include "engine/render/texture.hpp"
 #include "wad/wad.hpp"
 #include "wm_types.hpp"
+
+struct SpriteGPUData {
+    Buffer spriteDefBuffer;
+    Buffer spriteDataBuffer;
+    std::vector<size_t> spriteRanges;
+};
+
+namespace doom {
+class Game;
+}
 
 class WadManager {
 public:
@@ -47,6 +58,7 @@ public:
     std::optional<doom::CompLevel> getWadCompLevel();
     wad::Map* getMap(int episode, int map);
     Preferences getWadPreferences();
+    const SpriteGPUData& getSpriteGPUData(doom::Game& game);
 
 private:
     std::vector<uint16_t> getTextureAsIndices(const std::string& name,
@@ -81,6 +93,7 @@ private:
     doom::GameMode m_gameMode = doom::indetermined;
     doom::Mission m_mission = doom::Mission::none;
     std::optional<Preferences> m_wadPreferences;
+    SpriteGPUData m_spriteGPUData;
 
     static WadManager* s_instance;
 };

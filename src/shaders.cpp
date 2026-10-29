@@ -929,73 +929,61 @@ void PSMain(
 )";
 
 std::shared_ptr<Shader> Shaders::getBaseVertexShader() {
-    static std::shared_ptr<Shader> instance = App::get()->getAssetManager()->getShaderFromCode(
+    return App::get()->getAssetManager()->getShaderFromCode(
         s_baseShaderCode, "VSMain", ShaderType::Vertex, ShaderLanguage::HLSL);
-    return instance;
 }
 
 std::shared_ptr<Shader> Shaders::getBasePixelShader() {
-    static std::shared_ptr<Shader> instance = App::get()->getAssetManager()->getShaderFromCode(
+    return App::get()->getAssetManager()->getShaderFromCode(
         s_baseShaderCode, "PSMain", ShaderType::Pixel, ShaderLanguage::HLSL);
-    return instance;
 }
 
 std::shared_ptr<Shader> Shaders::getInstanceVertexShader() {
-    static std::shared_ptr<Shader> instance = App::get()->getAssetManager()->getShaderFromCode(
+    return App::get()->getAssetManager()->getShaderFromCode(
         s_instanceShaderCode, "VSMain", ShaderType::Vertex, ShaderLanguage::HLSL);
-    return instance;
 }
 
 std::shared_ptr<Shader> Shaders::getInstancePixelShader() {
-    static std::shared_ptr<Shader> instance = App::get()->getAssetManager()->getShaderFromCode(
+    return App::get()->getAssetManager()->getShaderFromCode(
         s_instanceShaderCode, "PSMain", ShaderType::Pixel, ShaderLanguage::HLSL);
-    return instance;
 }
 
 std::shared_ptr<Shader> Shaders::getSkyVertexShader() {
-    static std::shared_ptr<Shader> instance = App::get()->getAssetManager()->getShaderFromCode(
+    return App::get()->getAssetManager()->getShaderFromCode(
         s_skyShaderCode, "VSMain", ShaderType::Vertex, ShaderLanguage::HLSL);
-    return instance;
 }
 
 std::shared_ptr<Shader> Shaders::getSkyPixelShader() {
-    static std::shared_ptr<Shader> instance = App::get()->getAssetManager()->getShaderFromCode(
+    return App::get()->getAssetManager()->getShaderFromCode(
         s_skyShaderCode, "PSMain", ShaderType::Pixel, ShaderLanguage::HLSL);
-    return instance;
 }
 
 std::shared_ptr<Shader> Shaders::getPspriteVertexShader() {
-    static std::shared_ptr<Shader> instance = App::get()->getAssetManager()->getShaderFromCode(
+    return App::get()->getAssetManager()->getShaderFromCode(
         s_pspriteShaderCode, "VSMain", ShaderType::Vertex, ShaderLanguage::HLSL);
-    return instance;
 }
 
 std::shared_ptr<Shader> Shaders::getPspritePixelShader() {
-    static std::shared_ptr<Shader> instance = App::get()->getAssetManager()->getShaderFromCode(
+    return App::get()->getAssetManager()->getShaderFromCode(
         s_pspriteShaderCode, "PSMain", ShaderType::Pixel, ShaderLanguage::HLSL);
-    return instance;
 }
 
 std::shared_ptr<Shader> Shaders::getTranVertexShader() {
-    static std::shared_ptr<Shader> instance = App::get()->getAssetManager()->getShaderFromCode(
+    return App::get()->getAssetManager()->getShaderFromCode(
         s_tranShaderCode, "VSMain", ShaderType::Vertex, ShaderLanguage::HLSL);
-    return instance;
 }
 
 std::shared_ptr<Shader> Shaders::getTranPixelShader() {
-    static std::shared_ptr<Shader> instance = App::get()->getAssetManager()->getShaderFromCode(
+    return App::get()->getAssetManager()->getShaderFromCode(
         s_tranShaderCode, "PSMain", ShaderType::Pixel, ShaderLanguage::HLSL);
-    return instance;
 }
 
 std::shared_ptr<Shader> Shaders::getFuzzVertexShader() {
-    static std::shared_ptr<Shader> instance = App::get()->getAssetManager()->getShaderFromCode(
+    return App::get()->getAssetManager()->getShaderFromCode(
         s_fuzzShaderCode, "VSMain", ShaderType::Vertex, ShaderLanguage::HLSL);
-    return instance;
 }
 
 std::shared_ptr<Shader> Shaders::getFuzzPixelShader() {
-    static std::shared_ptr<Shader> instance = App::get()->getAssetManager()->getShaderFromCode(
+    return App::get()->getAssetManager()->getShaderFromCode(
         s_fuzzShaderCode, "PSMain", ShaderType::Pixel, ShaderLanguage::HLSL);
-    return instance;
 }

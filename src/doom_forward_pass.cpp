@@ -58,6 +58,18 @@ DoomForwardPass::DoomForwardPass(
             }
         }
     });
+
+    m_mesh.addVertex({{-0.5f, -0.5f, 0.0f}, {0.0f, 1.0f}});
+    m_mesh.addVertex({{0.5f, -0.5f, 0.0f}, {1.0f, 1.0f}});
+    m_mesh.addVertex({{0.5f, 0.5f, 0.0f}, {1.0f, 0.0f}});
+    m_mesh.addVertex({{-0.5f, 0.5f, 0.0f}, {0.0f, 0.0f}});
+    m_mesh.addIndex(2);
+    m_mesh.addIndex(1);
+    m_mesh.addIndex(0);
+    m_mesh.addIndex(3);
+    m_mesh.addIndex(2);
+    m_mesh.addIndex(0);
+    m_mesh.build(true);
 }
 
 DoomForwardPass::~DoomForwardPass() {
@@ -153,22 +165,6 @@ void DoomForwardPass::drawPsprites(nvrhi::ICommandList* cmd, bool paused) {
     auto device = App::get()->getDeviceManager()->getDevice();
     auto& sprites = WadManager::get()->getSprites();
 
-    static std::shared_ptr<Mesh> s_mesh;
-    if (!s_mesh) {
-        s_mesh = std::make_shared<Mesh>();
-        s_mesh->addVertex({{-0.5f, -0.5f, 0.0f}, {0.0f, 1.0f}});
-        s_mesh->addVertex({{0.5f, -0.5f, 0.0f}, {1.0f, 1.0f}});
-        s_mesh->addVertex({{0.5f, 0.5f, 0.0f}, {1.0f, 0.0f}});
-        s_mesh->addVertex({{-0.5f, 0.5f, 0.0f}, {0.0f, 0.0f}});
-        s_mesh->addIndex(2);
-        s_mesh->addIndex(1);
-        s_mesh->addIndex(0);
-        s_mesh->addIndex(3);
-        s_mesh->addIndex(2);
-        s_mesh->addIndex(0);
-        s_mesh->build(true);
-    }
-
     cmd->clearState();
 
     nvrhi::DrawArguments args;
@@ -259,8 +255,8 @@ void DoomForwardPass::drawPsprites(nvrhi::ICommandList* cmd, bool paused) {
         state.framebuffer = m_framebuffer;
 
         state.pipeline = m_pspritePipeline;
-        state.vertexBuffers = {{s_mesh->getVertexBuffer(), 0, 0}};
-        state.indexBuffer = {s_mesh->getIndexBuffer(), nvrhi::Format::R32_UINT, 0};
+        state.vertexBuffers = {{m_mesh.getVertexBuffer(), 0, 0}};
+        state.indexBuffer = {m_mesh.getIndexBuffer(), nvrhi::Format::R32_UINT, 0};
         state.bindings = {m_pspriteBindingSet, WadManager::get()->getSpriteTable()};
         cmd->setGraphicsState(state);
 

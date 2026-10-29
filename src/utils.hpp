@@ -15,7 +15,6 @@ LumpTexture tryGetFloorSkyLine(doom::Game& game, const doom::Sector* sec, const 
 LumpTexture tryGetCeilingSkyLine(doom::Game& game, const doom::Sector* sec, const std::string& fallback);
 bool isSky(const std::string& name);
 bool partialView();
-void drawFullScreenQuad(nvrhi::ICommandList* cmd, nvrhi::GraphicsState& state);
 
 int icompare(std::string_view a, std::string_view b);
 

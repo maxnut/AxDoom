@@ -51,6 +51,7 @@ private:
     Buffer m_sectorBuffer;
     Buffer m_sidedefBuffer;
     std::vector<InstanceGroup> m_groups;
+    Mesh m_mesh;
 
     bool m_realFrame = false;
     int m_savedGametic = -1;

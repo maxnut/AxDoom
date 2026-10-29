@@ -17,4 +17,6 @@ private:
     vk::Device m_vkDevice = VK_NULL_HANDLE;
     vkb::Device m_vkbDevice;
     vk::Queue m_graphicsQueue = VK_NULL_HANDLE;
+
+    VulkanContext& m_context;
 };
