@@ -334,7 +334,22 @@ void Automap::drawMobjs() {
         data.m_radius = mobj->radius.toFloat();
         data.m_x = mobj->x.toFloat();
         data.m_y = mobj->y.toFloat();
-        data.m_overrideColor = glm::vec4(1, 0, 0, isPlayer ? 0 : 1);
+
+        data.m_overrideColor = {0.65f, 0.65f, 0.65f, 1.f};
+
+        if (isPlayer) {
+            data.m_overrideColor = {0.2f, 1.0f, 0.2f, 0.f};
+        } else if (mobj->flags & MF_MISSILE) {
+            data.m_overrideColor = {1.0f, 0.2f, 0.8f, 1.f};
+        } else if (mobj->flags & MF_COUNTKILL) {
+            data.m_overrideColor = {1.0f, 0.15f, 0.1f, 1.f};
+        } else if (mobj->flags & MF_SPECIAL) {
+            data.m_overrideColor = {1.0f, 0.85f, 0.1f, 1.f};
+        } else if (mobj->flags & MF_CORPSE) {
+            data.m_overrideColor = {0.35f, 0.35f, 0.35f, 1.f};
+        } else if (mobj->flags & MF_SOLID) {
+            data.m_overrideColor = {0.2f, 0.65f, 1.0f, 1.f};
+        }
     }
 
     nvrhi::ICommandList* cmd = deviceManager->getCommandList();
@@ -411,23 +426,9 @@ void Automap::rebuild() {
     cmd->writeBuffer(m_vtxBuffer, m_vertices.data(), m_vertices.size() * sizeof(LineVertex));
 }
 
-bool Automap::dontDraw(Linedef& ll) {
-    if (ll.flags & ML_DONTDRAW) return true;
-    if (m_game->m_cheatsManager.getIDDTState() == IDDTState::Disabled &&
-        !m_game->m_players[m_game->m_displayPlayer].powers[pw_allmap]) {
-        if (!(ll.flags & ML_MAPPED)) return true;
-    }
-
-    if (ll.frontsector && ll.backsector) {
-        Sector* front =
-            ll.frontsector->heightsec != -1 ? &m_game->m_map.m_sectors[ll.frontsector->heightsec] : ll.frontsector;
-        Sector* back =
-            ll.backsector->heightsec != -1 ? &m_game->m_map.m_sectors[ll.backsector->heightsec] : ll.backsector;
-
-        return front->floorheight == back->floorheight && front->ceilingheight == back->ceilingheight;
-    }
-
-    return false;
+bool Automap::dontDraw(const Linedef& ll) {
+    AutomapStyle style = styleForLine(ll);
+    return style == ams_invisible;
 }
 
 void Automap::reallocateBuffer(nvrhi::BufferHandle& buffer,
@@ -488,8 +489,10 @@ void Automap::update(const FrameContext& ctx) {
 
     if (!settings::get("automap.follow", false)) {
         if (m_game->m_automapActive) {
-            float h = utils::isKeybindHeld(Keybind::AutomapRight, input) - utils::isKeybindHeld(Keybind::AutomapLeft, input);
-            float v = utils::isKeybindHeld(Keybind::AutomapForward, input) - utils::isKeybindHeld(Keybind::AutomapBackward, input);
+            float h =
+                utils::isKeybindHeld(Keybind::AutomapRight, input) - utils::isKeybindHeld(Keybind::AutomapLeft, input);
+            float v = utils::isKeybindHeld(Keybind::AutomapForward, input) -
+                utils::isKeybindHeld(Keybind::AutomapBackward, input);
 
             float speed = 700.f / m_zoom;
 
@@ -762,7 +765,7 @@ AngleInterval getInterval(Linedef* ll, glm::dvec2 point) {
     return cw < ccw ? AngleInterval{a1, a2} : AngleInterval{a2, a1};
 }
 
-bool Automap::isOccluder(Linedef& ll) {
+bool Automap::isOccluder(const Linedef& ll) {
     if (!ll.backsector) return true;
     if (!ll.frontsector) return true;
 
@@ -796,4 +799,103 @@ void Automap::processSubsector(int ssi, Fixed x, Fixed y, Angle a, float fov, Cl
 
         m_discoveredFrame.push_back(seg.linedef);
     }
+}
+
+//
+// Determines visible lines, draws them.
+// This is LineDef based, not LineSeg based.
+//
+// jff 1/5/98 many changes in this routine
+// backward compatibility not needed, so just changes, no ifs
+// addition of clauses for:
+//    doors opening, keyed door id, secret sectors,
+//    teleports, exit lines, key things
+// ability to suppress any of added features or lines with no height changes
+//
+// support for gamma correction in automap abandoned
+//
+// jff 4/3/98 changed mapcolor_xxxx=0 as control to disable feature
+// jff 4/3/98 changed mapcolor_xxxx=-1 to disable drawing line completely
+//
+
+AutomapStyle Automap::styleForLine(const doom::Linedef& ll) {
+    switch (ll.automap_style) {
+    case ams_default:
+        break;
+
+    case ams_extra_floor:
+    case ams_portal:
+    case ams_special:
+        if (!ll.backsector) return ams_one_sided;
+        return ams_two_sided;
+
+    default:
+        return ll.automap_style;
+    }
+
+    auto iddt = m_game->m_cheatsManager.getIDDTState();
+    bool revealAutomap = iddt > IDDTState::Disabled;
+    bool drawHiddenSecrets = false;
+    bool drawRevealedSecrets = false;
+
+    if (revealAutomap || (ll.flags & ML_MAPPED)) {
+        if ((ll.flags & ML_DONTDRAW) && !revealAutomap) return ams_invisible;
+
+        // if (!(ll.flags & ML_SECRET) && dsda_DoorType(i) != -1) return ams_locked;
+
+        // if (mapcolor_p->exitsecr && (dsda_IsSecretExitLine(i) && !dsda_IsExitLine(i))) return ams_exit_secret;
+
+        // if (mapcolor_p->exit && (dsda_IsExitLine(i) || dsda_IsSecretExitLine(i))) return ams_exit;
+
+        // if (mapcolor_p->exitsecr && (dsda_IsDeathSecretExitLine(i) && !dsda_IsDeathExitLine(i))) return ams_exit_secret;
+
+        // if (mapcolor_p->exit && (dsda_IsDeathExitLine(i) || dsda_IsDeathSecretExitLine(i))) return ams_exit;
+
+        if (!ll.backsector) // 1-sided
+        {
+            if (drawHiddenSecrets && ll.frontsector->isSecret())
+                return ams_secret;
+            else if (drawRevealedSecrets && ll.frontsector->isRevealedSecret())
+                return ams_revealed_secret;
+            else
+                return ams_one_sided;
+        } else // 2-sided
+        {
+            if (!(ll.flags & ML_SECRET) && m_game->m_playManager.isTeleportLine(&ll)) {
+                return ams_teleport;
+            } else if (ll.flags & ML_SECRET) {
+                return ams_one_sided;
+            } else if (!(ll.flags & ML_SECRET) &&
+                       ((ll.backsector->floorheight == ll.backsector->ceilingheight) ||
+                        (ll.frontsector->floorheight == ll.frontsector->ceilingheight))) {
+                return ams_closed_door;
+            } else if (drawHiddenSecrets && (ll.frontsector->isSecret() || ll.backsector->isSecret())) {
+                return ams_secret;
+            } else if (drawRevealedSecrets &&
+                       (ll.frontsector->isRevealedSecret() || ll.backsector->isRevealedSecret())) {
+                return ams_revealed_secret;
+            } else if ((m_game->m_playManager.isDeathExit(ll.frontsector) ||
+                        m_game->m_playManager.isDeathExit(ll.backsector))) {
+                return ams_exit_secret;
+            } else if ((m_game->m_playManager.isDeathExit(ll.frontsector) ||
+                        m_game->m_playManager.isDeathExit(ll.backsector))) {
+                return ams_exit;
+            } else if (ll.backsector->floorheight != ll.frontsector->floorheight) {
+                return ams_floor_diff;
+            } else if (ll.backsector->ceilingheight != ll.frontsector->ceilingheight) {
+                return ams_ceiling_diff;
+            } else if (revealAutomap) {
+                return ams_two_sided;
+            }
+        }
+    } else if (m_game->m_players[m_game->m_displayPlayer].powers[pw_allmap] || (ll.flags & ML_REVEALED)) {
+        if (!(ll.flags & ML_DONTDRAW)) {
+            // if (mapcolor_p->flat || !ll.backsector ||
+            //     ll.backsector->floorheight != ll.frontsector->floorheight ||
+            //     ll.backsector->ceilingheight != ll.frontsector->ceilingheight)
+            return ams_unseen;
+        }
+    }
+
+    return ams_invisible;
 }

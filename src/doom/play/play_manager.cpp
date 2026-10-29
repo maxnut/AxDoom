@@ -1098,7 +1098,7 @@ PlayManager::moveCeilingPlane(Sector* sector, Fixed speed, Fixed dest, int crush
     return ok;
 }
 
-bool PlayManager::checkTag(Linedef* line) {
+bool PlayManager::checkTag(const Linedef* line) const {
     /* tag not zero, allowed, or
    * killough 11/98: compatibility option */
     if (m_game->m_comp[comp_zerotags] || line->special_args[0]) //e6y
@@ -2923,7 +2923,7 @@ int PlayManager::doPlat(Linedef* line, PlatType type, int amount) {
     return rtn;
 }
 
-bool PlayManager::isTwoSided(Linedef* line) {
+bool PlayManager::isTwoSided(const Linedef* line) const {
     return (m_game->m_comp[comp_model]) ? line->flags & ML_TWOSIDED : line->sidenum[1] != NO_INDEX;
 }
 
@@ -5056,6 +5056,26 @@ int PlayManager::lightTurnOnPartway(Linedef* line, Fixed level) {
         m_game->m_dirtyOtherSectors.insert(sector);
     }
     return 1;
+}
+
+bool PlayManager::isTeleportLine(const Linedef* line) const {
+    int special = line->special;
+
+    if (m_game->m_mapFormat->hexen) return special == 70 || special == 71;
+    if (m_game->isHeretic()) return special == 39;
+    return special == 39 || special == 97 || special == 125 || special == 126;
+}
+
+bool PlayManager::isDeathExit(const Sector* sector) const {
+    if (sector->special < 32) {
+        return (sector->special == 11);
+    } else if (m_game->isMBF21() && sector->special & DEATH_MASK) {
+        const int i = (sector->special & DAMAGE_MASK) >> DAMAGE_SHIFT;
+
+        return (i == 2 || i == 3);
+    }
+
+    return false;
 }
 
 }

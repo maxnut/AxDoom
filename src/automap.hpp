@@ -2,6 +2,7 @@
 
 #include "doom/angle.hpp"
 #include "doom/cheats_manager.hpp"
+#include "doom/map_types.hpp"
 #include "engine/core/frame_context.hpp"
 #include "engine/render/buffer.hpp"
 #include "engine/render/mesh.hpp"
@@ -22,12 +23,12 @@ struct LineVertex {
 
 class Automap {
 public:
-    Automap(GUIRenderer& guiRenderer, doom::Game* game, float zoom = 0.5f, glm::vec2 offset = {0,0});
+    Automap(GUIRenderer& guiRenderer, doom::Game* game, float zoom = 0.5f, glm::vec2 offset = {0, 0});
     ~Automap();
 
     void update(const FrameContext& ctx);
     void draw(const FrameContext& ctx);
-    
+
     glm::vec2 getOffset() const { return m_offset; }
     float getZoom() const { return m_zoom; }
 
@@ -46,8 +47,10 @@ private:
     reallocateBuffer(nvrhi::BufferHandle& buffer, size_t requiredSize, size_t reallocateSize, const bool indexBuffer);
     void testAngleInterval();
 
-    bool isOccluder(doom::Linedef& ll);
-    bool dontDraw(doom::Linedef& ll);
+    bool isOccluder(const doom::Linedef& ll);
+    bool dontDraw(const doom::Linedef& ll);
+
+    doom::AutomapStyle styleForLine(const doom::Linedef& ll);
 
 private:
     struct alignas(16) AutomapInstanceData {

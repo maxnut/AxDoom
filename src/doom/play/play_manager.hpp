@@ -91,12 +91,14 @@ public:
     int silentLineTeleport(Linedef* line, int side, Mobj* thing, int tag, bool reverse);
 
     bool useSpecialLine(Mobj* thing, Linedef* line, int side, bool bossaction);
-    bool checkTag(Linedef* line);
-    bool isTwoSided(Linedef* line);
+    bool checkTag(const Linedef* line) const;
+    bool isTwoSided(const Linedef* line) const;
+    bool isTeleportLine(const Linedef* line) const;
     bool ceilingActive(const Sector* sector) const;
     bool floorActive(const Sector* sector) const;
     bool planeActive(const Sector* sector) const { return sector->m_ceilingdata != nullptr || sector->m_floordata != nullptr; }
     bool lightingActive(const Sector* sector) const { return sector->m_lightingdata != nullptr; }
+    bool isDeathExit(const Sector* sector) const;
     bool canUnlockGenDoor(Linedef* line, Player* player);
 
     Sector* getNextSector(Linedef* line, Sector* sec);

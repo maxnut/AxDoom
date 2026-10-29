@@ -18,10 +18,8 @@ Sector::Sector(const wad::Sector& sector) {
     lightlevel = LittleShort(sector.m_lightLevel);
     special = LittleShort(sector.m_special);
     tag = LittleShort(sector.m_tag);
-    if (sector.m_floorTextureName != "-")
-        floorpic = WadManager::get()->getTexture(sector.m_floorTextureName);
-    if (sector.m_ceilingTextureName != "-")
-        ceilingpic = WadManager::get()->getTexture(sector.m_ceilingTextureName);
+    if (sector.m_floorTextureName != "-") floorpic = WadManager::get()->getTexture(sector.m_floorTextureName);
+    if (sector.m_ceilingTextureName != "-") ceilingpic = WadManager::get()->getTexture(sector.m_ceilingTextureName);
 }
 
 void Sector::addLine(Linedef* line) {
@@ -80,10 +78,8 @@ Linedef::Linedef(const wad::Linedef& linedef, Map& map) {
     sidenum[0] = (unsigned short)LittleShort(linedef.m_frontSidedef);
     sidenum[1] = (unsigned short)LittleShort(linedef.m_backSidedef);
 
-    if ((unsigned short)-1 == sidenum[0])
-        sidenum[0] = -1;
-    if ((unsigned short)-1 == sidenum[1])
-        sidenum[1] = -1;
+    if ((unsigned short)-1 == sidenum[0]) sidenum[0] = -1;
+    if ((unsigned short)-1 == sidenum[1]) sidenum[1] = -1;
 
     // int filter;
     // if (mbf21) filter = (*flags & ML_RESERVED && m_game->m_comp[comp_reservedlineflag]) ? ML_VANILLA : ML_MBF21;
@@ -184,12 +180,9 @@ Sidedef::Sidedef(const wad::Sidedef& sidedef, Map& map) {
     //   }
     sector = &map.m_sectors[sector_num];
 
-    if (sidedef.m_upperTextureName != "-")
-        toptexture = WadManager::get()->getTexture(sidedef.m_upperTextureName);
-    if (sidedef.m_middleTextureName != "-")
-        midtexture = WadManager::get()->getTexture(sidedef.m_middleTextureName);
-    if (sidedef.m_lowerTextureName != "-")
-        bottomtexture = WadManager::get()->getTexture(sidedef.m_lowerTextureName);
+    if (sidedef.m_upperTextureName != "-") toptexture = WadManager::get()->getTexture(sidedef.m_upperTextureName);
+    if (sidedef.m_middleTextureName != "-") midtexture = WadManager::get()->getTexture(sidedef.m_middleTextureName);
+    if (sidedef.m_lowerTextureName != "-") bottomtexture = WadManager::get()->getTexture(sidedef.m_lowerTextureName);
 }
 
 Blockmap::Blockmap(const wad::Blockmap& blockmap) {
@@ -227,12 +220,9 @@ Thing::Thing(const wad::Thing& thing) {
     health = FRACUNIT;
     alpha = 1.f;
 
-    if (options & MTF_EASY)
-        options |= MTF_SKILL1 | MTF_SKILL2;
-    if (options & MTF_NORMAL)
-        options |= MTF_SKILL3;
-    if (options & MTF_HARD)
-        options |= MTF_SKILL4 | MTF_SKILL5;
+    if (options & MTF_EASY) options |= MTF_SKILL1 | MTF_SKILL2;
+    if (options & MTF_NORMAL) options |= MTF_SKILL3;
+    if (options & MTF_HARD) options |= MTF_SKILL4 | MTF_SKILL5;
 }
 
 void Subsector::initializeDefault(const wad::Subsector& subsec, Map& map) {
@@ -593,8 +583,7 @@ void Sector::collectSecretVanilla(Player* player) {
 
 void Sector::collectSecretBoom(Player* player) {
     special &= ~SECRET_MASK;
-    if (special < 32)
-        special = 0;
+    if (special < 32) special = 0;
     collectSecretCommon(player);
 }
 
@@ -610,10 +599,8 @@ SecNode* SecNode::deleteSecNode(SecNode* node) {
 
         tp = node->m_tprev;
         tn = node->m_tnext;
-        if (tp)
-            tp->m_tnext = tn;
-        if (tn)
-            tn->m_tprev = tp;
+        if (tp) tp->m_tnext = tn;
+        if (tn) tn->m_tprev = tp;
 
         // Unlink from the sector thread. This thread begins at
         // sector_t->touching_thinglist.
@@ -624,8 +611,7 @@ SecNode* SecNode::deleteSecNode(SecNode* node) {
             sp->m_snext = sn;
         else
             node->m_sector->touching_thinglist = sn;
-        if (sn)
-            sn->m_sprev = sp;
+        if (sn) sn->m_sprev = sp;
 
         // Return this node to the freelist
 

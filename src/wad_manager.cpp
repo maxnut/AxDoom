@@ -74,6 +74,9 @@ const std::vector<SpriteEntry>& WadManager::getSprites() {
     for (auto it = getWadList().rbegin(); it != getWadList().rend(); it++) {
         wad::Wad* wad = *it;
         for (auto& sprite : wad->getSprites()) {
+            if(sprite.first->m_name == "PMAPA0") {
+                int a = 1;
+            }
             std::vector<uint16_t> indices = wad->getPatchAsIndices(*sprite.second);
             auto texture = App::get()->getAssetManager()->getTexture(
                 (uint8_t*)indices.data(), sprite.second->m_width, sprite.second->m_height, nvrhi::Format::R16_UINT);
@@ -98,10 +101,6 @@ const std::vector<SpriteEntry>& WadManager::getSprites() {
 
 LumpTexture WadManager::getTexture(const std::string& name, bool onlyPatch) {
     assert(m_iwad);
-
-    if (name == "SKY1") {
-        int ciao = 0;
-    }
 
     if (m_cachedTextures.count(name) > 0) return m_cachedTextures.at(name);
 

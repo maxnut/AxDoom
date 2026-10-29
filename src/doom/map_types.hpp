@@ -89,6 +89,9 @@ struct Sector {
     void transferSpecial(NewSpecial& newSpecial);
     void copySpecial(Sector& other);
     bool isSpecialSector() const { return special || flags & SECF_SECRET || damage.amount; }
+    bool isSecret() const { return flags & SECF_SECRET; }
+    bool wasSecret() const { return flags & SECF_WASSECRET; }
+    bool isRevealedSecret() const { return wasSecret() && !isSecret(); }
     short getFloorLightLevel();
     short getCeilingLightLevel();
     void collectSecretCommon(Player* player);
@@ -135,7 +138,7 @@ struct Sector {
 
     // list of mobjs that are at least partially in the sector
     // thinglist is a subset of touching_thinglist
-    SecNode* touching_thinglist = nullptr;               // phares 3/14/98
+    SecNode* touching_thinglist = nullptr; // phares 3/14/98
     std::vector<Linedef*> m_lines;
 
     int floorsky = 0;

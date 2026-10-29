@@ -77,9 +77,9 @@ Wad::Wad(const std::string& path)
                     currentMap->m_episode = int(lumpEntry.m_name[1]) - '0';
                     currentMap->m_mapNum = int(lumpEntry.m_name[3]) - '0';
                 }
-            } else if (lumpEntry.m_name == "S_START") {
+            } else if (lumpEntry.m_name == "S_START" || lumpEntry.m_name == "SS_START") {
                 isSprites = true;
-            } else if (lumpEntry.m_name == "S_END") {
+            } else if (lumpEntry.m_name == "S_END" || lumpEntry.m_name == "SS_END") {
                 isSprites = false;
             }
         }
