@@ -1,31 +1,45 @@
 #include "app.hpp"
 #include "engine/core/window.hpp"
+#include "platform/vulkan/vk_context.hpp"
+#include "platform/vulkan/vk_device_manager.hpp"
+#include "platform/vulkan/vk_renderer.hpp"
+#include "platform/vulkan/vk_window.hpp"
 #include "settings.hpp"
-#include "platform/vulkan/vk_app.hpp"
 #include <chrono>
 
 using Clock = std::chrono::steady_clock;
 using TimePoint = std::chrono::steady_clock::time_point;
 
-std::unique_ptr<App> App::s_instance = nullptr;
+App* App::s_instance = nullptr;
 
 App::App() {
-    spdlog::set_pattern("[%^%l%$] %v");
-    spdlog::set_level(spdlog::level::trace);
-#ifdef __linux__
-    glfwInitHint(GLFW_PLATFORM, GLFW_PLATFORM_X11);
-#endif
-    glfwInit();
+    assert(!s_instance);
+    s_instance = this;
 
     InitAudioDevice();
-    // if (!IsAudioDeviceReady()) throw std::runtime_error("Failed to init audio device");
+    if (!IsAudioDeviceReady()) throw std::runtime_error("Failed to init audio device");
 }
 
-void App::setup(GraphicsAPI api) {
+std::unique_ptr<App> App::create(GraphicsAPI api) {
     switch (api) {
     case GraphicsAPI::Vulkan: {
-        s_instance = std::make_unique<VulkanApp>();
-        break;
+#ifdef AXDOOM_DEBUG
+        auto context = std::make_unique<VulkanContext>(true);
+#else
+        auto context = std::make_unique<VulkanContext>(false);
+#endif
+        auto window = std::make_unique<VulkanWindow>(800, 600, "");
+        auto deviceManager = std::make_unique<VulkanDeviceManager>(*context, *window);
+        auto assetManager = std::make_unique<AssetManager>(deviceManager.get());
+        auto renderer = std::make_unique<VulkanRenderer>(deviceManager.get(), window.get(), assetManager.get());
+        auto app = std::unique_ptr<App>(new App());
+        app->m_api = api;
+        app->m_graphicsContext = std::move(context);
+        app->m_window = std::move(window);
+        app->m_deviceManager = std::move(deviceManager);
+        app->m_assetManager = std::move(assetManager);
+        app->m_renderer = std::move(renderer);
+        return app;
     }
     default:
         throw std::runtime_error("Unsupported graphics API");
@@ -146,8 +160,9 @@ void App::draw(const FrameContext& ctx) {
 }
 
 App::~App() {
+    assert(s_instance);
     CloseAudioDevice();
-    glfwTerminate();
+    s_instance = nullptr;
 }
 
 void App::exit() {

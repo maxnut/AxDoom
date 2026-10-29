@@ -1,11 +1,12 @@
 #pragma once
 
+#include "engine/core/graphics_context.hpp"
 #include "VkBootstrap.h"
 
-class VulkanContext {
+class VulkanContext : public GraphicsContext {
 public:
     VulkanContext(bool enableValidationLayers);
-    ~VulkanContext();
+    ~VulkanContext() override;
 
     vkb::Instance& getInstance() { return m_instance; }
     bool validationLayersEnabled() const { return m_enableValidationLayers; }

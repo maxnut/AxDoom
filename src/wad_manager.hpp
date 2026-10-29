@@ -8,10 +8,10 @@
 
 class WadManager {
 public:
-    static WadManager* get() {
-        static WadManager instance;
-        return &instance;
-    }
+    static WadManager* get() { return s_instance; }
+
+    WadManager();
+    ~WadManager();
 
     void loadIWAD(const std::string& path);
     void loadPWAD(const std::string& path);
@@ -49,8 +49,6 @@ public:
     Preferences getWadPreferences();
 
 private:
-    WadManager() = default;
-
     std::vector<uint16_t> getTextureAsIndices(const std::string& name,
                                               size_t* outWidth = nullptr,
                                               size_t* outHeight = nullptr,
@@ -59,10 +57,9 @@ private:
                                               bool onlyPatch = false);
     std::vector<uint16_t> getTextureAsIndices(wad::Wad& source, wad::MapTexture& texture);
 
-    std::optional<AnimationEntry>
-    getAnimation(const wad::AnimDef& anim,
-                 const std::vector<const wad::MapTexture*>& allTextures,
-                 const std::vector<std::pair<std::string, const wad::Flat*>>& allFlats);
+    std::optional<AnimationEntry> getAnimation(const wad::AnimDef& anim,
+                                               const std::vector<const wad::MapTexture*>& allTextures,
+                                               const std::vector<std::pair<std::string, const wad::Flat*>>& allFlats);
 
     void clearInternal();
 
@@ -84,4 +81,6 @@ private:
     doom::GameMode m_gameMode = doom::indetermined;
     doom::Mission m_mission = doom::Mission::none;
     std::optional<Preferences> m_wadPreferences;
+
+    static WadManager* s_instance;
 };

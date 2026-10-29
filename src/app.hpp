@@ -1,6 +1,7 @@
 #pragma once
 
 #include "engine/core/device_manager.hpp"
+#include "engine/core/graphics_context.hpp"
 #include "engine/render/renderer.hpp"
 #include "engine/core/asset_manager.hpp"
 #include "engine/core/window.hpp"
@@ -14,13 +15,14 @@ enum class GraphicsAPI { Vulkan = 0 };
 
 class App {
 public:
-    static void setup(GraphicsAPI api);
+    static std::unique_ptr<App> create(GraphicsAPI api);
+
     static App* get() {
-        assert(s_instance && "Instance not set. Forgot to call setup?");
-        return s_instance.get();
+        assert(s_instance && "Instance not set");
+        return s_instance;
     }
 
-    virtual ~App();
+    ~App();
 
     void run();
     void exit();
@@ -41,6 +43,7 @@ protected:
     virtual void draw(const FrameContext& ctx);
 
 protected:
+    std::unique_ptr<GraphicsContext> m_graphicsContext = nullptr;
     std::unique_ptr<Window> m_window = nullptr;
     std::unique_ptr<DeviceManager> m_deviceManager = nullptr;
     std::unique_ptr<Renderer> m_renderer = nullptr;
@@ -53,5 +56,5 @@ protected:
     std::chrono::steady_clock::time_point m_lastFrameTime{};
     GraphicsAPI m_api;
 
-    static std::unique_ptr<App> s_instance;
+    static App* s_instance;
 };

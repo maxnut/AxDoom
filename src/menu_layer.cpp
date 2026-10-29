@@ -345,6 +345,9 @@ void MenuLayer::visitor(MenuItem* item, int x, int y, int i) {
     case MenuItem::Toggle:
         visitor(cast<MenuToggle>(item), x, y, i);
         break;
+    case MenuItem::Selection:
+        visitor(cast<MenuSelection>(item), x, y, i);
+        break;
     }
 }
 
@@ -442,6 +445,21 @@ void MenuLayer::visitor(MenuToggle* item, int x, int y, int) {
 
     utils::drawString(
         *m_guiRenderer, x, y, VPT_STRETCH, "\\c(6EFF69)" + (item->m_value ? item->m_trueText : item->m_falseText));
+}
+
+void MenuLayer::visitor(MenuSelection* item, int x, int y, int) {
+    if (item->m_options.empty()) {
+        utils::drawString(*m_guiRenderer, x, y, VPT_STRETCH, "\\c(43A340)None");
+        return;
+    }
+
+    if (item->m_selected) {
+        std::string text = "\\c(FFFF00)< " + item->m_options[item->m_tempIndex] + " >";
+        utils::drawString(*m_guiRenderer, x, y, VPT_STRETCH, text);
+    } else {
+        std::string text = "\\c(6EFF69)" + item->m_options[item->m_selectedIndex];
+        utils::drawString(*m_guiRenderer, x, y, VPT_STRETCH, text);
+    }
 }
 
 doom::Game* MenuLayer::getGame() {

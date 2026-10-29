@@ -1,4 +1,5 @@
 #include "platform/vulkan/vk_context.hpp"
+#include "VkBootstrap.h"
 #include "spdlog/fmt/bundled/ranges.h"
 
 VULKAN_HPP_DEFAULT_DISPATCH_LOADER_DYNAMIC_STORAGE;
@@ -18,7 +19,7 @@ VulkanContext::VulkanContext(bool enableValidationLayers)
     spdlog::info("Required instance extensions: {}", fmt::join(exts, ", "));
 
     vkb::InstanceBuilder builder;
-    auto instRet = builder.set_app_name("Hatta")
+    auto instRet = builder.set_app_name("AxDoom")
                        .set_minimum_instance_version(1, 3)
                        .request_validation_layers(enableValidationLayers)
                        .use_default_debug_messenger()
@@ -38,5 +39,5 @@ VulkanContext::VulkanContext(bool enableValidationLayers)
 }
 
 VulkanContext::~VulkanContext() {
-    // vkDestroyInstance(m_instance, nullptr);
+    vkb::destroy_instance(m_instance);
 }

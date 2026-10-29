@@ -7,7 +7,7 @@ class MenuLayer;
 
 class MenuItem {
 public:
-    enum Kind { Action, TextInput, Slider, Keybind, Toggle };
+    enum Kind { Action, TextInput, Slider, Keybind, Toggle, Selection };
 
     MenuItem(Kind kind)
         : m_kind(kind) {}
@@ -111,9 +111,32 @@ public:
 
     bool m_value = false;
 
-    // Optional labels
     std::string m_trueText = "ON";
     std::string m_falseText = "OFF";
 
     std::function<void(bool)> m_onChanged = nullptr;
+};
+
+class MenuSelection : public MenuItem {
+public:
+    MenuSelection()
+        : MenuItem(Kind::Selection) {}
+
+    MenuSelection(std::vector<std::string> options,
+                  int initialIndex = 0,
+                  std::function<void(int, const std::string&)> onChanged = nullptr)
+        : MenuItem(Kind::Selection)
+        , m_options(std::move(options))
+        , m_selectedIndex(initialIndex)
+        , m_tempIndex(initialIndex)
+        , m_onChanged(std::move(onChanged)) {}
+
+    bool keyCallback(Key key, bool down, short item, MenuLayer* layer) override;
+
+    std::vector<std::string> m_options;
+    int m_selectedIndex = 0;
+    int m_tempIndex = 0;
+    bool m_selected = false;
+
+    std::function<void(int, const std::string&)> m_onChanged = nullptr;
 };

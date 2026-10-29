@@ -148,3 +148,56 @@ bool MenuToggle::keyCallback(Key key, bool down, short, MenuLayer* layer) {
 
     return false;
 }
+
+bool MenuSelection::keyCallback(Key key, bool down, short item, MenuLayer* layer) {
+    if (!down) return true;
+
+    if (!m_selected) {
+        if (key == Key::Enter) {
+            if (!m_options.empty()) {
+                m_selected = true;
+                m_tempIndex = m_selectedIndex;
+                layer->getGame()->startVoidSound(layer->getGame()->m_sfxPistol);
+                return false;
+            }
+        }
+        return true;
+    }
+
+    if (key == Key::Enter) {
+        bool changed = (m_selectedIndex != m_tempIndex);
+        m_selectedIndex = m_tempIndex;
+        m_selected = false;
+
+        layer->getGame()->startVoidSound(layer->getGame()->m_sfxPistol);
+
+        if (changed && m_onChanged && m_selectedIndex >= 0 && m_selectedIndex < static_cast<int>(m_options.size())) {
+            m_onChanged(m_selectedIndex, m_options[m_selectedIndex]);
+        }
+        return false;
+    }
+
+    if (key == Key::Escape) {
+        m_tempIndex = m_selectedIndex;
+        m_selected = false;
+        return false;
+    }
+
+    if (!m_options.empty()) {
+        int count = static_cast<int>(m_options.size());
+
+        if (key == Key::Left || key == Key::Up) {
+            m_tempIndex = (m_tempIndex - 1 + count) % count;
+            layer->getGame()->startVoidSound(layer->getGame()->m_sfxStnmov);
+            return false;
+        }
+
+        if (key == Key::Right || key == Key::Down) {
+            m_tempIndex = (m_tempIndex + 1) % count;
+            layer->getGame()->startVoidSound(layer->getGame()->m_sfxStnmov);
+            return false;
+        }
+    }
+
+    return false;
+}

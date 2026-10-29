@@ -8,6 +8,19 @@
 #include <iterator>
 #include <ranges>
 
+WadManager* WadManager::s_instance = nullptr;
+
+WadManager::WadManager() {
+    assert(!s_instance);
+    s_instance = this;
+}
+
+WadManager::~WadManager() {
+    assert(s_instance);
+    clear();
+    s_instance = nullptr;
+}
+
 void WadManager::loadIWAD(const std::string& path) {
     if (!std::filesystem::exists(path)) return;
     m_iwad.emplace(path);
@@ -84,7 +97,7 @@ const std::vector<SpriteEntry>& WadManager::getSprites() {
 LumpTexture WadManager::getTexture(const std::string& name, bool onlyPatch) {
     assert(m_iwad);
 
-    if(name == "SKY1") {
+    if (name == "SKY1") {
         int ciao = 0;
     }
 
@@ -841,13 +854,14 @@ std::shared_ptr<Texture> WadManager::getFuzzyTexture() {
     constexpr float FUZZ4 = 0.564705882352941176471;
     constexpr float FUZZ5 = 0.647058823529411764706;
 
-    static std::array<float, 50> FUZZ = {
-        FUZZ1, FUZZ2, FUZZ1, FUZZ2, FUZZ1, FUZZ1, FUZZ2, FUZZ1, FUZZ1, FUZZ2, FUZZ1, FUZZ1, FUZZ1,
-        FUZZ2, FUZZ1, FUZZ1, FUZZ1, FUZZ2, FUZZ3, FUZZ4, FUZZ5, FUZZ1, FUZZ2, FUZZ3, FUZZ1, FUZZ1,
-        FUZZ1, FUZZ1, FUZZ2, FUZZ1, FUZZ2, FUZZ1, FUZZ1, FUZZ2, FUZZ3, FUZZ1, FUZZ1, FUZZ2, FUZZ3,
-        FUZZ4, FUZZ5, FUZZ1, FUZZ1, FUZZ1, FUZZ1, FUZZ2, FUZZ1, FUZZ1, FUZZ2, FUZZ1};
+    static std::array<float, 50> FUZZ = {FUZZ1, FUZZ2, FUZZ1, FUZZ2, FUZZ1, FUZZ1, FUZZ2, FUZZ1, FUZZ1, FUZZ2,
+                                         FUZZ1, FUZZ1, FUZZ1, FUZZ2, FUZZ1, FUZZ1, FUZZ1, FUZZ2, FUZZ3, FUZZ4,
+                                         FUZZ5, FUZZ1, FUZZ2, FUZZ3, FUZZ1, FUZZ1, FUZZ1, FUZZ1, FUZZ2, FUZZ1,
+                                         FUZZ2, FUZZ1, FUZZ1, FUZZ2, FUZZ3, FUZZ1, FUZZ1, FUZZ2, FUZZ3, FUZZ4,
+                                         FUZZ5, FUZZ1, FUZZ1, FUZZ1, FUZZ1, FUZZ2, FUZZ1, FUZZ1, FUZZ2, FUZZ1};
 
-    m_fuzzyTexture = App::get()->getAssetManager()->getTexture(reinterpret_cast<uint8_t*>(FUZZ.data()), FUZZ.size(), 1, nvrhi::Format::R32_FLOAT);
+    m_fuzzyTexture = App::get()->getAssetManager()->getTexture(
+        reinterpret_cast<uint8_t*>(FUZZ.data()), FUZZ.size(), 1, nvrhi::Format::R32_FLOAT);
 
     return m_fuzzyTexture;
 }

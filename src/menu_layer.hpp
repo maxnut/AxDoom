@@ -60,6 +60,7 @@ private:
     void visitor(MenuSlider* item, int x, int y, int i);
     void visitor(MenuKeybind* item, int x, int y, int);
     void visitor(MenuToggle* item, int x, int y, int);
+    void visitor(MenuSelection* item, int x, int y, int);
 
     void drawMenus();
 

@@ -460,10 +460,12 @@ DisplayMenu::DisplayMenu(GUIRenderer* renderer, MenuLayer* menuLayer)
     }
 
     {
-        auto t = std::make_unique<MenuToggle>();
+        std::vector<std::string> options = {"Disabled", "Low Latency", "Enabled"};
+        auto t = std::make_unique<MenuSelection>(
+            options, settings::get("display.vsyncMode", 2), [](int v, const std::string& label) {
+                settings::set("display.vsyncMode", v);
+            });
         t->m_prefix = "Vsync: ";
-        t->m_value = settings::get("display.vsync", true);
-        t->m_onChanged = [](bool v) { settings::set("display.vsync", v); };
         m_menuItems.push_back(std::move(t));
     }
 
@@ -535,8 +537,9 @@ DisplayMenu::DisplayMenu(GUIRenderer* renderer, MenuLayer* menuLayer)
 
     m_subscriptions.push_back(settings::addCallback(
         "display.fullscreen", [&]() { item<MenuToggle>(0)->m_value = settings::get("display.fullscreen", true); }));
-    m_subscriptions.push_back(settings::addCallback(
-        "display.vsync", [&]() { item<MenuToggle>(1)->m_value = settings::get("display.vsync", true); }));
+    m_subscriptions.push_back(settings::addCallback("display.vsyncMode", [&]() {
+        item<MenuSelection>(1)->m_selectedIndex = settings::get("display.vsyncMode", 2);
+    }));
     m_subscriptions.push_back(settings::addCallback("display.auto_resolution", [&]() {
         bool value = settings::get("display.auto_resolution", true);
         item<MenuToggle>(2)->m_value = settings::get("display.auto_resolution", true);

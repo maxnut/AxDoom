@@ -15,7 +15,7 @@ VulkanRenderer::VulkanRenderer(VulkanDeviceManager* deviceManager, VulkanWindow*
         thiz->m_recreateSwapchain = true;
         thiz->m_framebufferSize = {w, h};
     });
-    m_subscriptions.push_back(settings::addCallback("display.vsync", [this]() { m_recreateSwapchain = true; }));
+    m_subscriptions.push_back(settings::addCallback("display.vsyncMode", [this]() { m_recreateSwapchain = true; }));
     glfwGetFramebufferSize(window->getHandle(), &m_framebufferSize.x, &m_framebufferSize.y);
     createSwapchain();
 }
@@ -32,24 +32,7 @@ bool VulkanRenderer::createSwapchain() {
         m_vkSwapchain = VK_NULL_HANDLE;
     }
 
-    uint32_t modeCount = 0;
-    vkGetPhysicalDeviceSurfacePresentModesKHR(m_vkDeviceManager->getVkbDevice().physical_device,
-                                              m_vkDeviceManager->getVkbDevice().surface,
-                                              &modeCount,
-                                              nullptr);
-    std::vector<VkPresentModeKHR> presentModes(modeCount);
-    vkGetPhysicalDeviceSurfacePresentModesKHR(m_vkDeviceManager->getVkbDevice().physical_device,
-                                              m_vkDeviceManager->getVkbDevice().surface,
-                                              &modeCount,
-                                              presentModes.data());
-
-    const bool supportsImmediate = std::any_of(presentModes.begin(), presentModes.end(), [](VkPresentModeKHR mode) {
-        return mode == VK_PRESENT_MODE_IMMEDIATE_KHR;
-    });
-
-    const vk::PresentModeKHR unthrottledMode =
-        supportsImmediate ? vk::PresentModeKHR::eImmediate : vk::PresentModeKHR::eMailbox;
-    const vk::PresentModeKHR mode = settings::get("display.vsync", true) ? vk::PresentModeKHR::eFifo : unthrottledMode;
+    const vk::PresentModeKHR mode = static_cast<vk::PresentModeKHR>(settings::get("display.vsyncMode", 2));
 
     vkb::SwapchainBuilder swapchainBuilder{m_vkDeviceManager->getVkbDevice()};
     VkSurfaceFormatKHR format = {VK_FORMAT_B8G8R8A8_UNORM, VK_COLOR_SPACE_SRGB_NONLINEAR_KHR};

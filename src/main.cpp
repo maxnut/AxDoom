@@ -191,7 +191,7 @@ static const std::vector<std::string> s_searchIwadsEpisode{
     "doom.wad", "doom1.wad", "doomu.wad", "freedoom1.wad", "chex.wad", "rekkrsa.wad", "heretic.wad", "heretic1.wad"};
 
 int main(int argc, char** argv) {
-    WadManager* wm = WadManager::get();
+    std::unique_ptr<WadManager> wm = std::make_unique<WadManager>();
     Args args = parseDoomArgs(argc, argv);
 
     settings::loadSettings(utils::getAppDirectory(utils::AppDirectory::Config) / "settings.json");
@@ -229,32 +229,41 @@ int main(int argc, char** argv) {
         wm->loadIWAD(path->string());
     }
 
-    App::setup(GraphicsAPI::Vulkan);
-    App* app = App::get();
-    app->getWindow()->setTitle("AxDoom");
+    spdlog::set_pattern("[%^%l%$] %v");
+    spdlog::set_level(spdlog::level::trace);
+#ifdef __linux__
+    glfwInitHint(GLFW_PLATFORM, GLFW_PLATFORM_X11);
+#endif
 
-    nvrhi::ICommandList* cmd = app->getDeviceManager()->getCommandList();
-    cmd->open();
-    GameSession gameSession(args);
-    Font::init(gameSession.getGame());
-    TextColor::loadTextColor();
-    app->addLayer(std::make_unique<DoomLayer>(gameSession));
-    app->addLayer(std::make_unique<MenuLayer>(gameSession));
-    cmd->commitBarriers();
-    cmd->close();
-    app->getDeviceManager()->getDevice()->executeCommandList(cmd);
-    app->getDeviceManager()->getDevice()->runGarbageCollection();
+    {
+        glfwInit();
 
-    app->run();
+        std::unique_ptr<App> app = App::create(GraphicsAPI::Vulkan);
+        app->getWindow()->setTitle("AxDoom");
 
-    if (args.demoRecord) {
-        gameSession.getGame()->m_demoManager.endRecording(args.demoRecord.value());
+        nvrhi::ICommandList* cmd = app->getDeviceManager()->getCommandList();
+        cmd->open();
+        GameSession gameSession(args);
+        Font::init(gameSession.getGame());
+        TextColor::loadTextColor();
+        app->addLayer(std::make_unique<DoomLayer>(gameSession));
+        app->addLayer(std::make_unique<MenuLayer>(gameSession));
+        cmd->commitBarriers();
+        cmd->close();
+        app->getDeviceManager()->getDevice()->executeCommandList(cmd);
+        app->getDeviceManager()->getDevice()->runGarbageCollection();
+
+        app->run();
+        app->getDeviceManager()->getDevice()->waitForIdle();
+
+        glfwTerminate();
+
+        if (args.demoRecord) {
+            gameSession.getGame()->m_demoManager.endRecording(args.demoRecord.value());
+        }
     }
+
     settings::saveSettings(utils::getAppDirectory(utils::AppDirectory::Config) / "settings.json");
-
-    app->getDeviceManager()->getDevice()->waitForIdle();
-
-    WadManager::get()->clear();
 
     return 0;
 }

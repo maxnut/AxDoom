@@ -43,8 +43,8 @@ static std::array<std::vector<std::variant<Key, MouseButton>>, (size_t)Keybind::
     {Key::O},
     {},
     {},
-    {Key::Caps_lock},
     {},
+    {Key::Caps_lock},
 };
 
 static nlohmann::json s_settings;
