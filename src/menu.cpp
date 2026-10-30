@@ -10,6 +10,7 @@
 #include "wad_manager.hpp"
 
 #include <charconv>
+#include <cmath>
 #include <memory>
 #include <system_error>
 
@@ -370,13 +371,17 @@ OptionsMenu::OptionsMenu(GUIRenderer* renderer, MenuLayer* menuLayer)
     m_menuItems.push_back(std::make_unique<MenuActionable>(
         "", "Hud", [](MenuLayer* ml, short) { ml->setCurrentMenu(MenuKind::HudMenu); }));
 
-    x = 80;
-    y = 38;
+    m_panelStyle = true;
+    m_title = "OPTIONS";
+    m_footer = "BKSP BACK    ESC CLOSE";
+    m_panelWidth = 180;
+    m_panelX = 160 - m_panelWidth / 2;
+    m_panelY = 46;
+    x = m_panelX + 20;
+    y = m_panelY + 26;
 }
 
-void OptionsMenu::draw() {
-    m_renderer->drawTexture(72, LOADGRAPHIC_Y, "M_OPTION", false, VPT_STRETCH);
-}
+void OptionsMenu::draw() {}
 
 KeybindsMenu::KeybindsMenu(GUIRenderer* renderer, MenuLayer* menuLayer)
     : Menu(renderer, menuLayer, MenuKind::MainMenu) {
@@ -391,21 +396,34 @@ KeybindsMenu::KeybindsMenu(GUIRenderer* renderer, MenuLayer* menuLayer)
         m_menuItems.push_back(std::move(k));
     }
 
-    x = 200;
-    y = 25;
-    m_visibleItems = 10;
+    m_panelStyle = true;
+    m_title = "KEY BINDINGS";
+    m_footer = "BKSP BACK    ESC CLOSE";
+    m_panelWidth = 288;
+    m_panelX = 160 - m_panelWidth / 2;
+    m_panelY = 28;
+    m_visibleItems = 9;
+    x = m_panelX + 14;
+    y = m_panelY + 26;
 }
 
 SoundMenu::SoundMenu(GUIRenderer* renderer, MenuLayer* menuLayer)
     : Menu(renderer, menuLayer, MenuKind::MainMenu) {
+    constexpr int volumeSteps = 15;
+    constexpr float musicVolumeMax = 10.f;
+
     {
         auto s = std::make_unique<MenuSlider>();
         s->m_prefix = "Music Volume: ";
-        s->m_value = settings::get<float>("music.volume", 8);
-        s->m_onChanged = [](int v) { settings::set("music.volume", (float)v); };
+        s->m_max = volumeSteps;
+        s->m_step = 1;
+        s->m_value = (int)std::lround(settings::get<float>("music.volume", 8) * volumeSteps / musicVolumeMax);
+        s->m_onChanged = [](int v) { settings::set("music.volume", v * musicVolumeMax / volumeSteps); };
         m_menuItems.push_back(std::move(s));
-        m_subscriptions.push_back(settings::addCallback(
-            "music.volume", [&]() { item<MenuSlider>(0)->m_value = settings::get<float>("music.volume"); }));
+        m_subscriptions.push_back(settings::addCallback("music.volume", [&]() {
+            item<MenuSlider>(0)->m_value =
+                (int)std::lround(settings::get<float>("music.volume") * volumeSteps / musicVolumeMax);
+        }));
     }
 
     {
@@ -413,7 +431,7 @@ SoundMenu::SoundMenu(GUIRenderer* renderer, MenuLayer* menuLayer)
         s->m_prefix = "Sound Volume: ";
         s->m_value = settings::get<int>("sfx.volume", 80);
         s->m_max = 127;
-        s->m_step = 127 / 10;
+        s->m_step = 127 / volumeSteps;
         s->m_onChanged = [](int v) { settings::set("sfx.volume", v); };
         m_subscriptions.push_back(settings::addCallback(
             "sfx.volume", [&]() { item<MenuSlider>(1)->m_value = settings::get<int>("sfx.volume"); }));
@@ -442,8 +460,14 @@ SoundMenu::SoundMenu(GUIRenderer* renderer, MenuLayer* menuLayer)
         item<MenuTextInput>(2)->m_text = std::to_string(settings::get("sfx.max_playing", 32));
     }));
 
-    x = 160;
-    y = 80;
+    m_panelStyle = true;
+    m_title = "SOUND";
+    m_footer = "BKSP BACK    ESC CLOSE";
+    m_panelWidth = 220;
+    m_panelX = 160 - m_panelWidth / 2;
+    m_panelY = 56;
+    x = m_panelX + 14;
+    y = m_panelY + 26;
 }
 
 DisplayMenu::DisplayMenu(GUIRenderer* renderer, MenuLayer* menuLayer)
@@ -552,8 +576,14 @@ DisplayMenu::DisplayMenu(GUIRenderer* renderer, MenuLayer* menuLayer)
     m_subscriptions.push_back(settings::addCallback(
         "display.fps", [&]() { item<MenuTextInput>(5)->m_text = std::to_string(settings::get("display.fps", 0)); }));
 
-    x = 200;
-    y = 40;
+    m_panelStyle = true;
+    m_title = "DISPLAY";
+    m_footer = "BKSP BACK    ESC CLOSE";
+    m_panelWidth = 260;
+    m_panelX = 160 - m_panelWidth / 2;
+    m_panelY = 36;
+    x = m_panelX + 14;
+    y = m_panelY + 26;
 }
 
 HudMenu::HudMenu(GUIRenderer* renderer, MenuLayer* menuLayer)
@@ -609,6 +639,12 @@ HudMenu::HudMenu(GUIRenderer* renderer, MenuLayer* menuLayer)
     m_subscriptions.push_back(settings::addCallback(
         "hud.show_secrets", [&]() { item<MenuToggle>(4)->m_value = settings::get("hud.show_secrets", false); }));
 
-    x = 200;
-    y = 40;
+    m_panelStyle = true;
+    m_title = "HUD";
+    m_footer = "BKSP BACK    ESC CLOSE";
+    m_panelWidth = 220;
+    m_panelX = 160 - m_panelWidth / 2;
+    m_panelY = 50;
+    x = m_panelX + 14;
+    y = m_panelY + 26;
 }

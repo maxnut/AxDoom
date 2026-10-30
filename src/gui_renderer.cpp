@@ -100,7 +100,11 @@ void PSMain(
     float2 uvs = i_uv;
     uint colormapIndex = obj.textureIsColorIndex ? obj.texture : indexColor(frac(uvs), obj.texture);
     float4 color = indexRGB(colormapIndex, obj.cmap, obj.palette);
-    if(i_tint.a != 0) color = white(color) * i_tint;
+    if(obj.textureIsColorIndex) {
+        if(i_tint.a != 0) color.a = i_tint.a;
+    } else if(i_tint.a != 0) {
+        color = white(color) * i_tint;
+    }
     o_col = color;
 }
 )";
@@ -146,6 +150,15 @@ GUIRenderer::GUIRenderer() {
     desc.renderState.depthStencilState.disableDepthWrite();
     desc.renderState.depthStencilState.disableDepthTest();
     desc.renderState.rasterState.cullMode = nvrhi::RasterCullMode::Back;
+    desc.renderState.blendState.setRenderTarget(0,
+                                                nvrhi::BlendState::RenderTarget()
+                                                    .enableBlend()
+                                                    .setSrcBlend(nvrhi::BlendFactor::SrcAlpha)
+                                                    .setDestBlend(nvrhi::BlendFactor::InvSrcAlpha)
+                                                    .setSrcBlendAlpha(nvrhi::BlendFactor::One)
+                                                    .setDestBlendAlpha(nvrhi::BlendFactor::InvSrcAlpha)
+                                                    .setBlendOp(nvrhi::BlendOp::Add)
+                                                    .setBlendOpAlpha(nvrhi::BlendOp::Add));
     desc.addBindingLayout(layout);
     desc.addBindingLayout(WadManager::get()->getTextureTable()->getLayout());
     desc.setInputLayout(inputLayout).setVertexShader(m_vs->getHandle()).setPixelShader(m_ps->getHandle());
@@ -268,6 +281,34 @@ void GUIRenderer::fillBlock(int x, int y, int width, int height, int col) {
     auto toNdcY = [&](float y) { return 1.0f - (y / fbi.height) * 2.0f; };
 
     InstanceData data{(uint32_t)col, 0, 0, toNdcX(x), toNdcX(x + width), toNdcY(y), toNdcY(y + height), 1, 1, true};
+    m_draws.push_back(data);
+}
+
+void GUIRenderer::fillRect(float x, float y, float width, float height, int col, PatchTranslation flags, float alpha) {
+    auto r = App::get()->getRenderer();
+    auto fbi = r->getFramebuffer()->getFramebufferInfo();
+
+    float xpos, ypos, w, h;
+
+    if (flags & VPT_STRETCH_MASK) {
+        StretchParam* params = r->getStretch().getParams(flags);
+        xpos = (float)(x * params->video->width) / 320.0f + params->deltax1;
+        ypos = (float)(y * params->video->height) / 200.0f + params->deltay1;
+        w = (float)(width * params->video->width) / 320.0f;
+        h = (float)(height * params->video->height) / 200.0f;
+    } else {
+        xpos = x;
+        ypos = y;
+        w = width;
+        h = height;
+    }
+
+    auto toNdcX = [&](float v) { return (v / fbi.width) * 2.0f - 1.0f; };
+    auto toNdcY = [&](float v) { return 1.0f - (v / fbi.height) * 2.0f; };
+
+    InstanceData data{
+        (uint32_t)col, 0, 0, toNdcX(xpos), toNdcX(xpos + w), toNdcY(ypos), toNdcY(ypos + h), 1, 1, true};
+    data.color = glm::vec4{0.f, 0.f, 0.f, alpha};
     m_draws.push_back(data);
 }
 

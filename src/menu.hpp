@@ -60,6 +60,14 @@ public:
     int m_scrollOffset = 0;
     int m_visibleItems = 0; // 0 = unlimited
 
+    bool m_panelStyle = false;
+    std::string m_title;
+    std::string m_footer;
+    int m_panelX = 0;
+    int m_panelY = 0;
+    int m_panelWidth = 0;
+    int m_rowHeight = LINEHEIGHT;
+
 protected:
     short m_itemOn = 0;
     GUIRenderer* m_renderer = nullptr;

@@ -53,6 +53,10 @@ private:
     void messageResponder(Key key);
 
     void drawNewItems();
+    void drawPanelItems();
+    void drawPanelFrame();
+    void drawDim();
+    void visitorValue(MenuItem* item, int x, int y, int i);
     void drawScrollIndicators();
     void visitor(MenuItem* item, int x, int y, int i);
     void visitor(MenuActionable* item, int x, int y, int i);

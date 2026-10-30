@@ -194,7 +194,9 @@ void MenuLayer::toggle(bool state) {
 }
 
 void MenuLayer::setCurrentMenu(MenuKind menu) {
-    m_currentMenu = m_menus[(size_t)menu].get();
+    Menu* next = m_menus[(size_t)menu].get();
+    if (next && next != m_currentMenu) next->prevMenu = m_currentMenu;
+    m_currentMenu = next;
     if (m_currentMenu && m_toggleState) m_currentMenu->onOpen();
 }
 
@@ -223,6 +225,13 @@ void MenuLayer::responder(Key key) {
         } else {
             m_gameSession.getGame()->startVoidSound(m_gameSession.getGame()->m_sfxSwtchn);
             setAndToggleMenu(MenuKind::MainMenu);
+        }
+        break;
+    case Key::Backspace:
+        if (getState() && m_currentMenu && m_currentMenu->prevMenu) {
+            m_gameSession.getGame()->startVoidSound(m_gameSession.getGame()->m_sfxSwtchx);
+            m_currentMenu = m_currentMenu->prevMenu;
+            if (m_currentMenu) m_currentMenu->onOpen();
         }
         break;
     case Key::F2:
@@ -281,6 +290,11 @@ void MenuLayer::clearSaveFile(int idx, int page) {
 }
 
 void MenuLayer::drawNewItems() {
+    if (m_currentMenu->m_panelStyle) {
+        drawPanelItems();
+        return;
+    }
+
     int x = m_currentMenu->x;
     int y = m_currentMenu->y;
 
@@ -317,6 +331,179 @@ void MenuLayer::drawScrollIndicators() {
 
     if (menu->m_scrollOffset + menu->m_visibleItems < (int)menu->m_menuItems.size()) {
         writeText(menu->x, menu->y + menu->m_visibleItems * LINEHEIGHT + m_whichSkull, "v");
+    }
+}
+
+void MenuLayer::drawDim() {
+    m_guiRenderer->fillRect(0, 0, 320, 200, 0, VPT_STRETCH, 0.6f);
+}
+
+void MenuLayer::drawPanelFrame() {
+    auto* menu = m_currentMenu;
+    auto& font = Font::getHudFont();
+
+    int px = menu->m_panelX;
+    int py = menu->m_panelY;
+    int pw = menu->m_panelWidth;
+
+    int rows = menu->m_visibleItems > 0 ? menu->m_visibleItems : (int)menu->m_menuItems.size();
+    int bodyH = rows * menu->m_rowHeight;
+    int ph = 26 + bodyH + 18;
+
+    m_guiRenderer->fillRect(px - 3, py - 3, pw + 6, ph + 6, 0, VPT_STRETCH);
+    m_guiRenderer->fillRect(px - 1, py - 1, pw + 2, ph + 2, 204, VPT_STRETCH);
+    m_guiRenderer->fillRect(px, py, pw, ph, 109, VPT_STRETCH, 0.92f);
+    m_guiRenderer->fillRect(px, py, pw, 18, 200, VPT_STRETCH);
+    m_guiRenderer->fillRect(px, py + 18, pw, 1, 0, VPT_STRETCH);
+    m_guiRenderer->fillRect(px, py + ph - 14, pw, 1, 0, VPT_STRETCH);
+
+    if (!menu->m_title.empty()) {
+        utils::drawString(*m_guiRenderer,
+                          px + pw / 2 - font.getStringWidth(menu->m_title) / 2,
+                          py + 5,
+                          VPT_STRETCH,
+                          "\\c(FFFFFF)" + menu->m_title);
+    }
+
+    if (!menu->m_footer.empty()) {
+        utils::drawString(*m_guiRenderer,
+                          px + pw / 2 - font.getStringWidth(menu->m_footer) / 2,
+                          py + ph - 11,
+                          VPT_STRETCH,
+                          "\\c(888888)" + menu->m_footer);
+    }
+}
+
+void MenuLayer::visitorValue(MenuItem* item, int x, int y, int i) {
+    switch (item->getKind()) {
+    case MenuItem::Action:
+        visitor(cast<MenuActionable>(item), x, y, i);
+        break;
+    case MenuItem::TextInput:
+        visitor(cast<MenuTextInput>(item), x, y, i);
+        break;
+    case MenuItem::Slider:
+        visitor(cast<MenuSlider>(item), x, y, i);
+        break;
+    case MenuItem::Keybind:
+        visitor(cast<MenuKeybind>(item), x, y, i);
+        break;
+    case MenuItem::Toggle:
+        visitor(cast<MenuToggle>(item), x, y, i);
+        break;
+    case MenuItem::Selection:
+        visitor(cast<MenuSelection>(item), x, y, i);
+        break;
+    }
+}
+
+void MenuLayer::drawPanelItems() {
+    auto* menu = m_currentMenu;
+    auto& font = Font::getHudFont();
+    auto& items = menu->m_menuItems;
+
+    drawDim();
+    drawPanelFrame();
+
+    int labelX = menu->m_panelX + 14;
+    int valueRight = menu->m_panelX + menu->m_panelWidth - 14;
+
+    int first = menu->m_scrollOffset;
+    int last =
+        menu->m_visibleItems == 0 ? (int)items.size() : std::min<int>(first + menu->m_visibleItems, (int)items.size());
+
+    int y = menu->m_panelY + 26;
+
+    for (int i = first; i < last; i++) {
+        MenuItem* item = items[i].get();
+        bool selected = (i == menu->getItemOn());
+
+        if (selected) {
+            m_guiRenderer->fillRect(
+                menu->m_panelX + 4, y - 3, menu->m_panelWidth - 8, menu->m_rowHeight - 1, 197, VPT_STRETCH);
+        }
+
+        bool isAction = item->getKind() == MenuItem::Action;
+
+        int vx = valueRight;
+        if (!isAction) {
+            switch (item->getKind()) {
+            case MenuItem::Toggle: {
+                auto* t = cast<MenuToggle>(item);
+                const std::string& s = t->m_value ? t->m_trueText : t->m_falseText;
+                vx = valueRight - font.getStringWidth(s);
+                break;
+            }
+            case MenuItem::Selection: {
+                auto* s = cast<MenuSelection>(item);
+                if (s->m_options.empty()) {
+                    vx = valueRight - font.getStringWidth("None");
+                } else if (s->m_selected) {
+                    std::string txt = "< " + s->m_options[s->m_tempIndex] + " >";
+                    vx = valueRight - font.getStringWidth(txt);
+                } else {
+                    vx = valueRight - font.getStringWidth(s->m_options[s->m_selectedIndex]);
+                }
+                break;
+            }
+            case MenuItem::Keybind: {
+                vx = valueRight - 92;
+                break;
+            }
+            case MenuItem::Slider: {
+                vx = valueRight - 96;
+                break;
+            }
+            case MenuItem::TextInput: {
+                auto* ti = cast<MenuTextInput>(item);
+                if (ti->m_drawBackground) {
+                    vx = valueRight - (24 * 8 + 16);
+                } else {
+                    vx = valueRight - font.getStringWidth(ti->m_text) - (ti->m_selected ? 6 : 0);
+                }
+                break;
+            }
+            default:
+                break;
+            }
+        }
+
+        std::string label = item->m_prefix;
+        if (label.empty() && isAction) {
+            label = cast<MenuActionable>(item)->m_altText;
+        }
+        while (!label.empty() && (label.back() == ' ' || label.back() == ':')) label.pop_back();
+
+        if (!label.empty()) {
+            int labelLimit = (isAction ? valueRight : vx - 6) - labelX;
+            if (font.getStringWidth(label) > labelLimit) {
+                while (label.size() > 1 && font.getStringWidth(label + "..") > labelLimit) {
+                    label.pop_back();
+                }
+                label += "..";
+            }
+            std::string color = selected ? "\\c(FFFFFF)" : "\\c(CCCCCC)";
+            utils::drawString(*m_guiRenderer, labelX, y, VPT_STRETCH, color + label);
+        }
+
+        if (isAction) {
+            y += menu->m_rowHeight;
+            continue;
+        }
+
+        visitorValue(item, vx, y, i);
+        y += menu->m_rowHeight;
+    }
+
+    if (menu->m_visibleItems > 0) {
+        int arrowX = valueRight - 4;
+        if (menu->m_scrollOffset > 0) {
+            drawString(arrowX, menu->m_panelY + 22 + m_whichSkull, "^");
+        }
+        if (menu->m_scrollOffset + menu->m_visibleItems < (int)items.size()) {
+            drawString(
+                arrowX, menu->m_panelY + 26 + (menu->m_visibleItems - 1) * menu->m_rowHeight - m_whichSkull, "v");
+        }
     }
 }
 
