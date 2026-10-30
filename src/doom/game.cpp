@@ -1552,8 +1552,8 @@ void Game::doCompleted() {
 
     m_gameAction = ga_nothing;
 
-    // for (size_t i = 0; i < m_maxPlayers; i++)
-    //     if (m_playerInfo[i].m_inGame) G_PlayerFinishLevel(i); // take away cards and stuff
+    for (size_t i = 0; i < m_maxPlayers; i++)
+        if (m_playerInfo[i].m_inGame) m_players[i].finishLevel(); // take away cards and stuff
 
     // AM_Stop(false);
 

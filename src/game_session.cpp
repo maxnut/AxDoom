@@ -1,5 +1,4 @@
 #include "game_session.hpp"
-#include "color_range.hpp"
 #include "doom/defs.hpp"
 #include "doom/save_deserializer.hpp"
 #include "app.hpp"
@@ -395,7 +394,6 @@ void GameSession::drawMessage() {
     constexpr int HU_COLOR = 0x30;
 
     int x = 0, y = 0;
-    int cm = CR_DEFAULT;
 
     // draw the new stuff
     int len = message->m_msg.length();
@@ -413,10 +411,7 @@ void GameSession::drawMessage() {
         { //jff 3/26/98 changed to actual escape char
             if (++i < len) {
                 char newc = message->m_msg[i];
-                if (newc >= HU_COLOR && newc < HU_COLOR + CR_HUD_LIMIT)
-                    cm = newc - HU_COLOR;
-                else if (newc < HU_COLOR)
-                    x += newc;
+                if (!(newc >= HU_COLOR && newc < HU_COLOR + 15) && newc < HU_COLOR) x += newc;
             }
         } else if (c != ' ' && c >= font.m_start && c <= 127) {
             int w = font.m_textures[c - font.m_start].m_patch->m_width;

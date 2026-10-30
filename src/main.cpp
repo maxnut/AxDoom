@@ -7,7 +7,6 @@
 #include "cxxopts.hpp"
 #include "game_session.hpp"
 #include "raudio/raudio.h"
-#include "text_color.hpp"
 #include "utils.hpp"
 #include "wad_manager.hpp"
 #include "font.hpp"
@@ -248,7 +247,6 @@ int main(int argc, char** argv) {
         cmd->open();
         GameSession gameSession(args);
         Font::init(gameSession.getGame());
-        TextColor::loadTextColor();
         app->addLayer(std::make_unique<DoomLayer>(gameSession));
         app->addLayer(std::make_unique<MenuLayer>(gameSession));
         cmd->commitBarriers();

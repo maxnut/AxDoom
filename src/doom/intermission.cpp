@@ -1,5 +1,4 @@
 #include "doom/intermission.hpp"
-#include "color_range.hpp"
 #include "doom/defs.hpp"
 #include "doom/game.hpp"
 #include "font.hpp"

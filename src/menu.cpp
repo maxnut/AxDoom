@@ -1,5 +1,4 @@
 #include "menu.hpp"
-#include "app.hpp"
 #include "doom/save_deserializer.hpp"
 #include "doom/save_serializer.hpp"
 #include "engine/core/input.hpp"
@@ -8,10 +7,8 @@
 #include "game_session.hpp"
 #include "settings.hpp"
 #include "utils.hpp"
-#include "color_range.hpp"
 #include "wad_manager.hpp"
 
-#include <cctype>
 #include <charconv>
 #include <memory>
 #include <system_error>

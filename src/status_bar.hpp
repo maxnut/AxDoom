@@ -299,12 +299,10 @@ public:
     void setScaledWidth();
 
 private:
-    void loadTextColors();
-
     void createWidgets();
 
-    void drawNum(StNumber& n, int cm, bool refresh);
-    void drawPercent(StPercent& p, int cm, bool refresh);
+    void drawNum(StNumber& n, bool refresh);
+    void drawPercent(StPercent& p, bool refresh);
     void drawMultiIcon(StMultiIcon& m, bool refresh);
 
     void updateWidgets();
@@ -313,7 +311,6 @@ private:
     void refreshBackground();
 
     int calcPainOffset();
-    int healthColor(int health);
 
 private:
     std::array<LumpTexture, 10> m_tallnum;
@@ -327,17 +324,6 @@ private:
     LumpTexture m_border;
     LumpTexture m_armsBg;
     std::array<std::array<LumpTexture, 2>, 6> m_arms;
-    int m_crHealthBad = 0;
-    int m_crHealthWarning = 0;
-    int m_crHealthOk = 0;
-    int m_crHealthSuper = 0;
-    int m_crArmorZero = 0;
-    int m_crArmorOne = 0;
-    int m_crArmorTwo = 0;
-    int m_crAmmoBad = 0;
-    int m_crAmmoWarning = 0;
-    int m_crAmmoOk = 0;
-    int m_crAmmoFull = 0;
     int m_scaledWidth = 0;
     int m_scaledOffsetX = 0;
 

@@ -1,6 +1,5 @@
 #include "finale.hpp"
 #include "app.hpp"
-#include "color_range.hpp"
 #include "doom/defs.hpp"
 #include "doom/strings.hpp"
 #include "font.hpp"

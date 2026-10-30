@@ -1,15 +1,12 @@
 #include "status_bar.hpp"
 #include "app.hpp"
-#include "color_range.hpp"
 #include "utils.hpp"
 #include "wad_manager.hpp"
-#include "text_color.hpp"
 #include "doom/game.hpp"
 
 #include <format>
 
 using namespace doom;
-using namespace TextColor;
 
 static int largeammo = 1994; // means "n/a"
 
@@ -83,8 +80,6 @@ StatusBar::StatusBar(GUIRenderer& guiRenderer, doom::Game* game)
 
     // [FG] support widescreen status bar backgrounds
     setScaledWidth();
-
-    loadTextColors();
 }
 
 void StatusBar::setScaledWidth() {
@@ -117,21 +112,7 @@ void StatusBar::setScaledWidth() {
     m_scaledOffsetX = (fbi.width - m_scaledWidth) / 2;
 }
 
-void StatusBar::loadTextColors() {
-    m_crHealthBad = textCR(dsda_tc_stbar_health_bad);
-    m_crHealthWarning = textCR(dsda_tc_stbar_health_warning);
-    m_crHealthOk = textCR(dsda_tc_stbar_health_ok);
-    m_crHealthSuper = textCR(dsda_tc_stbar_health_super);
-    m_crArmorZero = textCR(dsda_tc_stbar_armor_zero);
-    m_crArmorOne = textCR(dsda_tc_stbar_armor_one);
-    m_crArmorTwo = textCR(dsda_tc_stbar_armor_two);
-    m_crAmmoBad = textCR(dsda_tc_stbar_ammo_bad);
-    m_crAmmoWarning = textCR(dsda_tc_stbar_ammo_warning);
-    m_crAmmoOk = textCR(dsda_tc_stbar_ammo_ok);
-    m_crAmmoFull = textCR(dsda_tc_stbar_ammo_full);
-}
-
-void StatusBar::drawNum(StNumber& n, int cm, bool refresh) {
+void StatusBar::drawNum(StNumber& n, bool refresh) {
     if (!*n.on) return;
 
     // TODO
@@ -169,40 +150,24 @@ void StatusBar::drawNum(StNumber& n, int cm, bool refresh) {
     //jff 2/16/98 add color translation to digit output
     // in the special case of 0, you draw 0
     if (!num) {
-        m_guiRenderer.drawTexture(
-            x - w,
-            n.y,
-            n.m_patches[0],
-            false,
-            PatchTranslation((((cm != CR_DEFAULT) && sts_colored_numbers) ? VPT_TRANS : VPT_NONE) | VPT_ALIGN_BOTTOM));
+        m_guiRenderer.drawTexture(x - w, n.y, n.m_patches[0], false, PatchTranslation(VPT_NONE | VPT_ALIGN_BOTTOM));
     }
 
     // draw the new number
     //jff 2/16/98 add color translation to digit output
     while (num && numdigits--) {
         x -= w;
-        m_guiRenderer.drawTexture(
-            x,
-            n.y,
-            n.m_patches[num % 10],
-            false,
-            PatchTranslation((((cm != CR_DEFAULT) && sts_colored_numbers) ? VPT_TRANS : VPT_NONE) | VPT_ALIGN_BOTTOM));
+        m_guiRenderer.drawTexture(x, n.y, n.m_patches[num % 10], false, PatchTranslation(VPT_NONE | VPT_ALIGN_BOTTOM));
         num /= 10;
     }
 
     // draw a minus sign if necessary
     //jff 2/16/98 add color translation to digit output
     // cph - patch drawing updated, load by name instead of acquiring pointer earlier
-    if (neg)
-        m_guiRenderer.drawTexture(
-            x - w,
-            n.y,
-            "STTMINUS",
-            false,
-            PatchTranslation((((cm != CR_DEFAULT) && sts_colored_numbers) ? VPT_TRANS : VPT_NONE) | VPT_ALIGN_BOTTOM));
+    if (neg) m_guiRenderer.drawTexture(x - w, n.y, "STTMINUS", false, PatchTranslation(VPT_NONE | VPT_ALIGN_BOTTOM));
 }
 
-void StatusBar::drawPercent(StPercent& p, int cm, bool refresh) {
+void StatusBar::drawPercent(StPercent& p, bool refresh) {
     bool sts_pct_always_gray = false;
     bool sts_colored_numbers = false;
 
@@ -218,7 +183,7 @@ void StatusBar::drawPercent(StPercent& p, int cm, bool refresh) {
             PatchTranslation((sts_colored_numbers || sts_pct_always_gray ? VPT_TRANS : VPT_NONE) | VPT_ALIGN_BOTTOM));
     }
 
-    drawNum(p, cm, refresh);
+    drawNum(p, refresh);
 }
 
 void StatusBar::drawMultiIcon(StMultiIcon& m, bool refresh) {
@@ -523,21 +488,6 @@ static int ammoPercent(std::span<WeaponInfo> weaponinfo, Player* player, int wea
     return player->ammo[ammo_i] * 100 / player->maxammo[ammo_i];
 }
 
-int StatusBar::healthColor(int health) {
-    int hud_health_red = 20;
-    int hud_health_yellow = 50;
-    int hud_health_green = 100;
-
-    if (health < hud_health_red)
-        return m_crHealthBad;
-    else if (health < hud_health_yellow)
-        return m_crHealthWarning;
-    else if (health <= hud_health_green)
-        return m_crHealthOk;
-    else
-        return m_crHealthSuper;
-}
-
 void StatusBar::drawWidgets(bool refresh) {
     int hud_ammo_red = 15;
     int hud_ammo_yellow = 50;
@@ -551,33 +501,33 @@ void StatusBar::drawWidgets(bool refresh) {
     //jff 2/16/98 make color of ammo depend on amount
     int ammonum = m_game->m_weaponInfo[m_ready.data].ammo;
     if (ammonum < NUMAMMO && *m_ready.num == m_player->maxammo[ammonum])
-        drawNum(m_ready, m_crAmmoFull, refresh);
+        drawNum(m_ready, refresh);
     else {
         int ammopct = ammoPercent(m_game->m_weaponInfo, m_player, m_ready.data);
 
         if (ammopct < hud_ammo_red)
-            drawNum(m_ready, m_crAmmoBad, refresh);
+            drawNum(m_ready, refresh);
         else if (ammopct < hud_ammo_yellow)
-            drawNum(m_ready, m_crAmmoWarning, refresh);
+            drawNum(m_ready, refresh);
         else
-            drawNum(m_ready, m_crAmmoOk, refresh);
+            drawNum(m_ready, refresh);
     }
 
     for (size_t i = 0; i < 4; i++) {
-        drawNum(m_ammo[i], CR_DEFAULT, refresh); //jff 2/16/98 no xlation
-        drawNum(m_maxammo[i], CR_DEFAULT, refresh);
+        drawNum(m_ammo[i], refresh); //jff 2/16/98 no xlation
+        drawNum(m_maxammo[i], refresh);
     }
 
     //jff 2/16/98 make color of health depend on amount
-    drawPercent(m_health, healthColor(*m_health.num), refresh);
+    drawPercent(m_health, refresh);
 
     // armor color dictated by type (Status Bar)
     if (m_player->armortype >= 2)
-        drawPercent(m_armor, m_crArmorTwo, refresh);
+        drawPercent(m_armor, refresh);
     else if (m_player->armortype == 1)
-        drawPercent(m_armor, m_crArmorOne, refresh);
+        drawPercent(m_armor, refresh);
     else if (m_player->armortype == 0)
-        drawPercent(m_armor, m_crArmorZero, refresh);
+        drawPercent(m_armor, refresh);
 
     for (size_t i = 0; i < 6; i++) drawMultiIcon(m_wArms[i], refresh);
 
@@ -585,7 +535,7 @@ void StatusBar::drawWidgets(bool refresh) {
 
     for (size_t i = 0; i < 3; i++) drawMultiIcon(m_wKeyBoxes[i], refresh);
 
-    drawNum(m_frags, CR_DEFAULT, refresh);
+    drawNum(m_frags, refresh);
 }
 
 void StatusBar::refreshBackground() {

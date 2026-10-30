@@ -8,7 +8,6 @@
 #include "menu_item.hpp"
 #include "utils.hpp"
 #include "wad_manager.hpp"
-#include "color_range.hpp"
 #include "game_session.hpp"
 #include "font.hpp"
 
@@ -42,9 +41,6 @@ void MenuLayer::quitGame(MenuLayer* menuLayer, int choice) {
     // else // killough 1/18/98: fix endgame message calculation:
     std::string endstring = std::format("{}\n\n{}", *endmsg[distr(gen)], s_DOSY);
 
-    // if (dsda_SkipQuitPrompt())
-    //     M_QuitResponse(true);
-    // else
     menuLayer->startMessage(endstring, quitResponse, true);
     menuLayer->m_currentMenu = nullptr;
 }
@@ -362,7 +358,6 @@ void MenuLayer::visitor(MenuActionable* item, int x, int y, int i) {
 void MenuLayer::visitor(MenuTextInput* item, int x, int y, int i) {
     auto& font = Font::getHudFont();
 
-    int cm = item->m_interactable ? CR_DEFAULT : 10;
     std::string color = item->m_interactable ? "\\c(6EFF69)" : "\\c(43A340)";
 
     if (item->m_drawBackground) {
@@ -430,11 +425,6 @@ void MenuLayer::visitor(MenuKeybind* item, int x, int y, int) {
         text.pop_back();
     } else {
         text = "None";
-    }
-
-    int cr = CR_DEFAULT;
-    if (item->m_waitingForInput) {
-        cr = m_whichSkull ? 10 : CR_DEFAULT;
     }
 
     utils::drawString(*m_guiRenderer, x, y, VPT_STRETCH, "\\c(6EFF69)" + text);

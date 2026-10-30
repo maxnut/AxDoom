@@ -1,5 +1,4 @@
 #include "utils.hpp"
-#include "color_range.hpp"
 #include "doom/game.hpp"
 #include "doom/specials.hpp"
 #include "app.hpp"
