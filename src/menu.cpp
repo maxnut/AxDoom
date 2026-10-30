@@ -628,6 +628,14 @@ HudMenu::HudMenu(GUIRenderer* renderer, MenuLayer* menuLayer)
         m_menuItems.push_back(std::move(t));
     }
 
+    {
+        auto t = std::make_unique<MenuToggle>();
+        t->m_prefix = "Smooth menu cursor: ";
+        t->m_value = settings::get("hud.smooth_menu", false);
+        t->m_onChanged = [](bool v) { settings::set("hud.smooth_menu", v); };
+        m_menuItems.push_back(std::move(t));
+    }
+
     m_subscriptions.push_back(settings::addCallback(
         "hud.show_fps", [&]() { item<MenuToggle>(0)->m_value = settings::get("hud.show_fps", false); }));
     m_subscriptions.push_back(settings::addCallback(
@@ -638,6 +646,8 @@ HudMenu::HudMenu(GUIRenderer* renderer, MenuLayer* menuLayer)
         "hud.show_items", [&]() { item<MenuToggle>(3)->m_value = settings::get("hud.show_items", false); }));
     m_subscriptions.push_back(settings::addCallback(
         "hud.show_secrets", [&]() { item<MenuToggle>(4)->m_value = settings::get("hud.show_secrets", false); }));
+    m_subscriptions.push_back(settings::addCallback(
+        "hud.smooth_menu", [&]() { item<MenuToggle>(5)->m_value = settings::get("hud.smooth_menu", false); }));
 
     m_panelStyle = true;
     m_title = "HUD";

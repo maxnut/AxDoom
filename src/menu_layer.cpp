@@ -6,6 +6,7 @@
 #include "engine/render/stretch.hpp"
 #include "menu.hpp"
 #include "menu_item.hpp"
+#include "settings.hpp"
 #include "utils.hpp"
 #include "wad_manager.hpp"
 #include "game_session.hpp"
@@ -145,7 +146,7 @@ void MenuLayer::update(const FrameContext& ctx) {
         float targetY =
             (float)(m_currentMenu->m_panelY + 26 +
                     (m_currentMenu->getItemOn() - m_currentMenu->m_scrollOffset) * m_currentMenu->m_rowHeight);
-        if (!m_highlightInit) {
+        if (!m_highlightInit || !settings::get("hud.smooth_menu", false)) {
             m_highlightY = targetY;
             m_highlightInit = true;
         } else {
@@ -380,19 +381,6 @@ void MenuLayer::drawPanelFrame() {
     m_guiRenderer->fillRect(px, py, pw, 9, 200, VPT_STRETCH, 0.6f);
     m_guiRenderer->fillRect(px, py + 18, pw, 1, 0, VPT_STRETCH);
     m_guiRenderer->fillRect(px, py + ph - 14, pw, 1, 0, VPT_STRETCH);
-
-    int len = 8;
-    int th = 2;
-    int ox = px - 3, oy = py - 3;
-    int rx = px + pw + 3, by2 = py + ph + 3;
-    m_guiRenderer->fillRect(ox, oy, len, th, 207, VPT_STRETCH);
-    m_guiRenderer->fillRect(ox, oy, th, len, 207, VPT_STRETCH);
-    m_guiRenderer->fillRect(rx - len, oy, len, th, 207, VPT_STRETCH);
-    m_guiRenderer->fillRect(rx - th, oy, th, len, 207, VPT_STRETCH);
-    m_guiRenderer->fillRect(ox, by2 - th, len, th, 207, VPT_STRETCH);
-    m_guiRenderer->fillRect(ox, by2 - len, th, len, 207, VPT_STRETCH);
-    m_guiRenderer->fillRect(rx - len, by2 - th, len, th, 207, VPT_STRETCH);
-    m_guiRenderer->fillRect(rx - th, by2 - len, th, len, 207, VPT_STRETCH);
 
     if (!menu->m_title.empty()) {
         drawTextShadowed(px + pw / 2 - Font::getHudFont().getStringWidth(menu->m_title) / 2, py + 5, menu->m_title,

@@ -1,5 +1,7 @@
 #include "platform/vulkan/vk_window.hpp"
+#include "embedded_icon.hpp"
 #include "settings.hpp"
+#include "stb/stb_image.h"
 
 VulkanWindow::VulkanWindow(int width, int height, const char* title) {
     glfwWindowHint(GLFW_CLIENT_API, GLFW_NO_API);
@@ -10,6 +12,15 @@ VulkanWindow::VulkanWindow(int width, int height, const char* title) {
                                 nullptr,
                                 nullptr);
     glfwSetWindowUserPointer(m_handle, this);
+
+    int iconWidth, iconHeight;
+    unsigned char* iconPixels =
+        stbi_load_from_memory(g_iconPng, (int)g_iconPngSize, &iconWidth, &iconHeight, nullptr, 4);
+    if (iconPixels) {
+        GLFWimage icon{iconWidth, iconHeight, iconPixels};
+        glfwSetWindowIcon(m_handle, 1, &icon);
+        stbi_image_free(iconPixels);
+    }
     glfwSetInputMode(m_handle, GLFW_RAW_MOUSE_MOTION, GLFW_TRUE);
 
     glfwSetWindowSizeCallback(m_handle, [](GLFWwindow* window, int w, int h) {
