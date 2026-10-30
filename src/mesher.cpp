@@ -751,8 +751,15 @@ std::vector<Shape> Mesher::detectShapes(int sectorIdx) {
 
         bool invalid = false;
 
+        ankerl::unordered_dense::set<uint32_t> soFar;
+
         do {
+            if (soFar.contains(current->m_from)) {
+                invalid = true;
+                break;
+            }
             shape.m_vertices.push_back(current->m_from);
+            soFar.insert(current->m_from);
             current->m_visited = true;
             current = &graph.m_list[current->m_next];
             if (current->m_next == current->m_twin) {
@@ -841,7 +848,7 @@ std::vector<GroundResult> Mesher::generateGround() {
 
     for (uint32_t secIdx = 0; secIdx < m_game.m_map.m_sectors.size(); secIdx++) {
         std::vector<Shape> shapes = detectShapes(secIdx);
-        if(shapes.empty()) continue;
+        if (shapes.empty()) continue;
         auto trees = buildTrees(shapes);
         for (auto& tree : trees) {
             std::vector<std::pair<const Shape*, std::vector<const Shape*>>> pairs;

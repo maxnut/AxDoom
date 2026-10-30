@@ -300,11 +300,11 @@ void VSMain(
     float x = i_pos.x * spriteData.width - spriteData.leftOffset;
     float y = i_pos.y * spriteData.height + spriteData.topOffset;
 
-    float y2 = spriteData.topOffset - spriteData.height;
+    float y1 = spriteData.topOffset;
+    float y2 = y1 - spriteData.height;
     bool applyOffset = (y2 < 0.0f) && (y2 >= -1280.0f) && ((data.flags & FLAG_VERTOFFSET) != 0);
-    y -= applyOffset ? y2 : 0.0f;
 
-    float3 worldPos = data.position + right * x + float3(0,1,0) * y;
+    float3 worldPos = data.position + (applyOffset ? -y2 : 0.f) + right * x + float3(0,1,0) * y;
 
     o_pos = mul(proj, mul(view, float4(worldPos, 1)));
     o_uv = flip ? float2(1.f - i_uv.x, i_uv.y) : i_uv;

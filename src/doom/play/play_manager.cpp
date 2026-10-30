@@ -56,15 +56,17 @@ void PlayManager::tick() {
 }
 
 void PlayManager::runThinkers() {
+    bool needClean = false;
     for (size_t i = 0; i < m_thinkers[th_all].size(); i++) {
         auto& thinker = m_thinkers[th_all][i];
         if (thinker->isMarkedForDeletion()) {
+            needClean = true;
             continue;
         }
         thinker->think();
     }
 
-    cleanThinkers();
+    if (needClean) cleanThinkers();
 }
 
 void PlayManager::cleanThinkers() {
