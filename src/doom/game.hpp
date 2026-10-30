@@ -346,7 +346,6 @@ public:
     Input& m_input;
     ankerl::unordered_dense::set<Sector*> m_dirtyHeightSectors;
     ankerl::unordered_dense::set<Sector*> m_dirtyOtherSectors;
-    ankerl::unordered_dense::set<Sidedef*> m_dirtySidedefs;
     MusicEnum m_musicPlaying = mus_None;
     std::string m_musicLumpPlaying{};
 

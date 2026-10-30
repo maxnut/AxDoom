@@ -128,7 +128,6 @@ void Game::loadMap(wad::Map& map, bool newGame, bool reborn) {
     m_ticCmdBuilder.m_doubleCarry.fill(0);
     m_dirtyHeightSectors.clear();
     m_dirtyOtherSectors.clear();
-    m_dirtySidedefs.clear();
     m_gameState = GameState::GS_LEVEL;
 
     m_map = Map(this, map);

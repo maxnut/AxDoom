@@ -17,6 +17,7 @@
 #include "doom/type.hpp"
 #include "events.hpp"
 #include "wad_manager.hpp"
+#include "shaders.hpp"
 
 namespace doom {
 
@@ -1766,27 +1767,30 @@ void PlayManager::changeSwitchTexture(Linedef* line, int useAgain) {
 
     /* search for a texture to change */
     texture = nullptr;
+    uint32_t* tData = nullptr;
     ButtonWhere position = top;
     size_t i = 0;
     for (; i < m_game->m_switchList.size(); i++) { /* this could be more efficient... */
         if (m_game->m_switchList[i].m_texture == ttop->m_texture) {
             texture = ttop;
             position = top;
+            tData = &side.m_gpuData->m_topTexture;
             break;
         } else if (m_game->m_switchList[i].m_texture == tmid->m_texture) {
             texture = tmid;
             position = middle;
+            tData = &side.m_gpuData->m_middleTexture;
             break;
         } else if (m_game->m_switchList[i].m_texture == tbot->m_texture) {
             texture = tbot;
             position = bottom;
+            tData = &side.m_gpuData->m_bottomTexture;
             break;
         }
     }
     if (texture == nullptr) return; /* no switch texture was found to change */
     *texture = m_game->m_switchList[i ^ 1];
-
-    m_game->m_dirtySidedefs.insert(&side);
+    *tData = texture->m_textureTableIndex;
 
     DegenMobj* soundorg = nullptr;
 
@@ -4632,17 +4636,19 @@ void PlayManager::updateSpecials() {
                 switch (m_buttonList[i].m_where) {
                 case top:
                     side.toptexture = *m_buttonList[i].m_switchIdx;
+                    side.m_gpuData->m_topTexture = side.toptexture.m_textureTableIndex;
                     break;
 
                 case middle:
                     side.midtexture = *m_buttonList[i].m_switchIdx;
+                    side.m_gpuData->m_middleTexture = side.midtexture.m_textureTableIndex;
                     break;
 
                 case bottom:
                     side.bottomtexture = *m_buttonList[i].m_switchIdx;
+                    side.m_gpuData->m_middleTexture = side.bottomtexture.m_textureTableIndex;
                     break;
                 }
-                m_game->m_dirtySidedefs.insert(&side);
                 if (!m_game->isHexen()) {
                     /* don't take the address of the switch's sound origin,
            * unless in a compatibility mode. */

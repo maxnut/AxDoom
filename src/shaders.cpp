@@ -108,6 +108,11 @@ struct SideData {
 };
 StructuredBuffer<SideData> g_sideBuf : register(t2);
 
+struct TextureInfo {
+    uint2 size;
+};
+StructuredBuffer<TextureInfo> g_textureInfo : register(t5);
+
 Texture2D<uint> g_textures[] : register(t0, space1);
 
 void VSMain(
@@ -153,7 +158,7 @@ void VSMain(
     lightLevel += extraLight;
 
     uint2 texSize;
-    g_textures[NonUniformResourceIndex(textureIndex)].GetDimensions(texSize.x, texSize.y);
+    g_textures[textureIndex].GetDimensions(texSize.x, texSize.y);
     uvs /= texSize;
 
     o_pos = mul(proj, mul(view, float4(pos, 1)));
@@ -172,10 +177,8 @@ float indexLight(float z, float lightlevel) {
 }
 
 uint indexColor(float2 uv, uint index) {
-    uint2 texSize;
-    g_textures[NonUniformResourceIndex(index)].GetDimensions(texSize.x, texSize.y);
-    uint2 pixel = uint2(uv * texSize);
-    uint colormapValue = g_textures[NonUniformResourceIndex(index)].Load(int3(pixel, 0));
+    uint2 pixel = uint2(uv * g_textureInfo[index].size);
+    uint colormapValue = g_textures[index].Load(int3(pixel, 0));
     bool transparent = (colormapValue & 0x100) == 0;
     if(transparent) discard;
     return colormapValue & 0xFF;
@@ -563,6 +566,11 @@ struct SideData {
 };
 StructuredBuffer<SideData> g_sideBuf : register(t2);
 
+struct TextureInfo {
+    uint2 size;
+};
+StructuredBuffer<TextureInfo> g_textureInfo : register(t5);
+
 void VSMain(
 	float3 i_pos : POSITION,
     float2 i_uv : TEXCOORD0,
@@ -612,7 +620,7 @@ Texture2D<uint> g_textures[] : register(t0, space1);
 
 uint indexColor(float2 uv, uint index, uint2 texSize) {
     uint2 pixel = uint2(uv * texSize);
-    uint colormapValue = g_textures[NonUniformResourceIndex(index)].Load(int3(pixel, 0));
+    uint colormapValue = g_textures[index].Load(int3(pixel, 0));
     bool transparent = (colormapValue & 0x100) == 0;
     if(transparent) discard;
     return colormapValue & 0xFF;
@@ -838,6 +846,11 @@ struct SideData {
 };
 StructuredBuffer<SideData> g_sideBuf : register(t1);
 
+struct TextureInfo {
+    uint2 size;
+};
+StructuredBuffer<TextureInfo> g_textureInfo : register(t4);
+
 Texture2D<uint> g_textures[] : register(t0, space1);
 
 void VSMain(
@@ -887,10 +900,8 @@ float indexLight(float z, float lightlevel) {
 }
 
 uint indexColor(float2 uv, uint index) {
-    uint2 texSize;
-    g_textures[NonUniformResourceIndex(index)].GetDimensions(texSize.x, texSize.y);
-    uint2 pixel = uint2(uv * texSize);
-    uint colormapValue = g_textures[NonUniformResourceIndex(index)].Load(int3(pixel, 0));
+    uint2 pixel = uint2(uv * g_textureInfo[index].size);
+    uint colormapValue = g_textures[index].Load(int3(pixel, 0));
     bool transparent = (colormapValue & 0x100) == 0;
     if(transparent) discard;
     return colormapValue & 0xFF;
@@ -930,60 +941,60 @@ void PSMain(
 
 std::shared_ptr<Shader> Shaders::getBaseVertexShader() {
     return App::get()->getAssetManager()->getShaderFromCode(
-        s_baseShaderCode, "VSMain", ShaderType::Vertex, ShaderLanguage::HLSL);
+        s_baseShaderCode, "VSMain", ShaderType::Vertex, ShaderLanguage::HLSL, "BaseVS");
 }
 
 std::shared_ptr<Shader> Shaders::getBasePixelShader() {
     return App::get()->getAssetManager()->getShaderFromCode(
-        s_baseShaderCode, "PSMain", ShaderType::Pixel, ShaderLanguage::HLSL);
+        s_baseShaderCode, "PSMain", ShaderType::Pixel, ShaderLanguage::HLSL, "BasePS");
 }
 
 std::shared_ptr<Shader> Shaders::getInstanceVertexShader() {
     return App::get()->getAssetManager()->getShaderFromCode(
-        s_instanceShaderCode, "VSMain", ShaderType::Vertex, ShaderLanguage::HLSL);
+        s_instanceShaderCode, "VSMain", ShaderType::Vertex, ShaderLanguage::HLSL, "InstanceVS");
 }
 
 std::shared_ptr<Shader> Shaders::getInstancePixelShader() {
     return App::get()->getAssetManager()->getShaderFromCode(
-        s_instanceShaderCode, "PSMain", ShaderType::Pixel, ShaderLanguage::HLSL);
+        s_instanceShaderCode, "PSMain", ShaderType::Pixel, ShaderLanguage::HLSL, "InstancePS");
 }
 
 std::shared_ptr<Shader> Shaders::getSkyVertexShader() {
     return App::get()->getAssetManager()->getShaderFromCode(
-        s_skyShaderCode, "VSMain", ShaderType::Vertex, ShaderLanguage::HLSL);
+        s_skyShaderCode, "VSMain", ShaderType::Vertex, ShaderLanguage::HLSL, "SkyVS");
 }
 
 std::shared_ptr<Shader> Shaders::getSkyPixelShader() {
     return App::get()->getAssetManager()->getShaderFromCode(
-        s_skyShaderCode, "PSMain", ShaderType::Pixel, ShaderLanguage::HLSL);
+        s_skyShaderCode, "PSMain", ShaderType::Pixel, ShaderLanguage::HLSL, "SkyPS");
 }
 
 std::shared_ptr<Shader> Shaders::getPspriteVertexShader() {
     return App::get()->getAssetManager()->getShaderFromCode(
-        s_pspriteShaderCode, "VSMain", ShaderType::Vertex, ShaderLanguage::HLSL);
+        s_pspriteShaderCode, "VSMain", ShaderType::Vertex, ShaderLanguage::HLSL, "PSpriteVS");
 }
 
 std::shared_ptr<Shader> Shaders::getPspritePixelShader() {
     return App::get()->getAssetManager()->getShaderFromCode(
-        s_pspriteShaderCode, "PSMain", ShaderType::Pixel, ShaderLanguage::HLSL);
+        s_pspriteShaderCode, "PSMain", ShaderType::Pixel, ShaderLanguage::HLSL, "PSpritePS");
 }
 
 std::shared_ptr<Shader> Shaders::getTranVertexShader() {
     return App::get()->getAssetManager()->getShaderFromCode(
-        s_tranShaderCode, "VSMain", ShaderType::Vertex, ShaderLanguage::HLSL);
+        s_tranShaderCode, "VSMain", ShaderType::Vertex, ShaderLanguage::HLSL, "TranVS");
 }
 
 std::shared_ptr<Shader> Shaders::getTranPixelShader() {
     return App::get()->getAssetManager()->getShaderFromCode(
-        s_tranShaderCode, "PSMain", ShaderType::Pixel, ShaderLanguage::HLSL);
+        s_tranShaderCode, "PSMain", ShaderType::Pixel, ShaderLanguage::HLSL, "TranPS");
 }
 
 std::shared_ptr<Shader> Shaders::getFuzzVertexShader() {
     return App::get()->getAssetManager()->getShaderFromCode(
-        s_fuzzShaderCode, "VSMain", ShaderType::Vertex, ShaderLanguage::HLSL);
+        s_fuzzShaderCode, "VSMain", ShaderType::Vertex, ShaderLanguage::HLSL, "FuzzVS");
 }
 
 std::shared_ptr<Shader> Shaders::getFuzzPixelShader() {
     return App::get()->getAssetManager()->getShaderFromCode(
-        s_fuzzShaderCode, "PSMain", ShaderType::Pixel, ShaderLanguage::HLSL);
+        s_fuzzShaderCode, "PSMain", ShaderType::Pixel, ShaderLanguage::HLSL, "FuzzPS");
 }

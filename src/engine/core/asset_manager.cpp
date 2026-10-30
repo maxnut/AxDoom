@@ -42,17 +42,18 @@ std::shared_ptr<Shader> AssetManager::getShaderFromBytecode(const std::filesyste
 std::shared_ptr<Shader> AssetManager::getShaderFromCode(const std::string& code,
                                                         const std::string& entrypoint,
                                                         ShaderType type,
-                                                        ShaderLanguage language) {
+                                                        ShaderLanguage language,
+                                                        const std::string& debugName) {
     ShaderKey key{code, entrypoint, type, language};
     if (auto it = m_shaderCache.find(key); it != m_shaderCache.end()) return it->second;
 
-    ShaderCompileResult vsRes = compiler.compile({code, entrypoint, type, language});
+    ShaderCompileResult vsRes = compiler.compile({code, entrypoint, type, language, {"."}, {}, true, true});
     if (!vsRes.errors.empty()) {
         std::cerr << vsRes.errors << std::endl;
         return nullptr;
     }
 
-    auto shader = getShaderFromBytecode(vsRes.spirv, entrypoint, toNvrhiShaderType(type));
+    auto shader = getShaderFromBytecode(vsRes.spirv, entrypoint, toNvrhiShaderType(type), debugName, language);
     if (shader) m_shaderCache.emplace(std::move(key), shader);
     return shader;
 }

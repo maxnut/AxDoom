@@ -74,9 +74,6 @@ const std::vector<SpriteEntry>& WadManager::getSprites() {
     for (auto it = getWadList().rbegin(); it != getWadList().rend(); it++) {
         wad::Wad* wad = *it;
         for (auto& sprite : wad->getSprites()) {
-            if(sprite.first->m_name == "PMAPA0") {
-                int a = 1;
-            }
             std::vector<uint16_t> indices = wad->getPatchAsIndices(*sprite.second);
             auto texture = App::get()->getAssetManager()->getTexture(
                 (uint8_t*)indices.data(), sprite.second->m_width, sprite.second->m_height, nvrhi::Format::R16_UINT);
@@ -126,6 +123,11 @@ LumpTexture WadManager::getTexture(const std::string& name, bool onlyPatch) {
     if (!App::get()->getDeviceManager()->getDevice()->writeDescriptorTable(getTextureTable(), item)) {
         throw std::runtime_error("Failed to write texture to table");
     }
+
+    TextureInfo info(width, height);
+    Buffer infoBuf = getTextureInfo();
+    infoBuf.write(
+        App::get()->getDeviceManager()->getCommandList(), &info, sizeof(TextureInfo), index * sizeof(TextureInfo));
 
     return entry;
 }
@@ -236,6 +238,8 @@ void WadManager::clearInternal() {
     m_textureTable = nullptr;
     m_spriteTable = nullptr;
     m_wadPreferences.reset();
+    m_spriteGPUData = {};
+    m_textureInfo = {};
 
     m_gameMode = doom::indetermined;
     m_mission = doom::Mission::none;
@@ -452,6 +456,19 @@ nvrhi::DescriptorTableHandle WadManager::getTextureTable() {
     m_textureTable = device->createDescriptorTable(bindlessLayout);
 
     return m_textureTable;
+}
+
+Buffer WadManager::getTextureInfo() {
+    if (m_textureInfo.getHandle()) return m_textureInfo;
+    size_t maxCapacity =
+        m_iwad->getTexture1().m_textures.size() + m_iwad->getTexture2().m_textures.size() + m_iwad->getPatches().size();
+    maxCapacity += m_iwad->getFlats().size();
+    for (auto& pwad : m_pwads) {
+        maxCapacity += pwad.getTexture1().m_textures.size() + pwad.getTexture2().m_textures.size();
+        maxCapacity += pwad.getFlats().size() + pwad.getPatches().size();
+    }
+    m_textureInfo = utils::getStructuredBuffer<TextureInfo>(App::get()->getDeviceManager(), maxCapacity);
+    return m_textureInfo;
 }
 
 std::vector<AnimationEntry>& WadManager::getAnimationList() {

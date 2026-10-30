@@ -45,8 +45,11 @@ public:
                                                   nvrhi::ShaderType shaderType,
                                                   const std::string& debugName = "",
                                                   ShaderLanguage language = ShaderLanguage::Count);
-    std::shared_ptr<Shader>
-    getShaderFromCode(const std::string& code, const std::string& entrypoint, ShaderType type, ShaderLanguage language);
+    std::shared_ptr<Shader> getShaderFromCode(const std::string& code,
+                                              const std::string& entrypoint,
+                                              ShaderType type,
+                                              ShaderLanguage language,
+                                              const std::string& debugName = "");
     std::shared_ptr<Shader> getShader(const std::filesystem::path& file,
                                       const std::string& entrypoint,
                                       ShaderType type,

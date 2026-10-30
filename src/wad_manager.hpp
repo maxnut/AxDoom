@@ -4,6 +4,7 @@
 #include "doom/type.hpp"
 #include "engine/render/buffer.hpp"
 #include "engine/render/texture.hpp"
+#include "shaders.hpp"
 #include "wad/wad.hpp"
 #include "wm_types.hpp"
 
@@ -48,6 +49,7 @@ public:
     std::shared_ptr<Texture> getFuzzyTexture();
     nvrhi::DescriptorTableHandle getSpriteTable();
     nvrhi::DescriptorTableHandle getTextureTable();
+    Buffer getTextureInfo();
     std::vector<wad::Wad*>& getWadList();
 
     std::vector<char> getLumpData(const std::string& name);
@@ -94,6 +96,7 @@ private:
     doom::Mission m_mission = doom::Mission::none;
     std::optional<Preferences> m_wadPreferences;
     SpriteGPUData m_spriteGPUData;
+    Buffer m_textureInfo;
 
     static WadManager* s_instance;
 };

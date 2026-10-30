@@ -141,19 +141,22 @@ void GameSession::reloadMapInternal() {
     OptimizedWalls walls = mesher.generateWalls();
     std::vector<GroundResult> ground = mesher.generateGround();
 
-    m_sidedefData.resize(m_game->m_map.m_sidedefs.size());
+    if (m_sidedefBuffer.getHandle()) deviceManager->getDevice()->unmapBuffer(m_sidedefBuffer.getHandle());
+
+    m_sidedefBuffer = utils::getStructuredBuffer<SidedefData>(
+        deviceManager, m_game->m_map.m_sidedefs.size(), nullptr, nvrhi::CpuAccessMode::Write);
+    m_sidedefDataMapped = cast<SidedefData>(
+        deviceManager->getDevice()->mapBuffer(m_sidedefBuffer.getHandle(), nvrhi::CpuAccessMode::Write));
 
     for (size_t i = 0; i < m_game->m_map.m_sidedefs.size(); i++) {
         auto& side = m_game->m_map.m_sidedefs[i];
-        m_sidedefData[i] = {side.toptexture.m_textureTableIndex,
-                            side.midtexture.m_textureTableIndex,
-                            side.bottomtexture.m_textureTableIndex,
-                            side.textureoffset.toFloat(),
-                            side.rowoffset.toFloat()};
+        m_sidedefDataMapped[i] = {side.toptexture.m_textureTableIndex,
+                                  side.midtexture.m_textureTableIndex,
+                                  side.bottomtexture.m_textureTableIndex,
+                                  side.textureoffset.toFloat(),
+                                  side.rowoffset.toFloat()};
+        side.m_gpuData = &m_sidedefDataMapped[i];
     }
-
-    m_sidedefBuffer =
-        utils::getStructuredBuffer<SidedefData>(deviceManager, m_sidedefData.size(), m_sidedefData.data());
 
     std::vector<Mobj*> mobjs;
     for (auto& mobj : m_game->m_mobjList) {
@@ -227,11 +230,9 @@ void GameSession::update(const FrameContext& ctx) {
     m_game->interpolateView(&m_game->m_players[m_game->m_displayPlayer], m_game->getTimeFrac(frac));
     updateWallHeigts();
     updateSectorData();
-    updateSidedefData();
 
     m_game->m_dirtyHeightSectors.clear();
     m_game->m_dirtyOtherSectors.clear();
-    m_game->m_dirtySidedefs.clear();
 
     auto& tr = m_doomCamera.getTransform();
     tr.setPosition({m_game->m_viewX.toFloat(), m_game->m_viewZ.toFloat(), m_game->m_viewY.toFloat()});
@@ -369,23 +370,6 @@ void GameSession::updateSectorData() {
     }
 }
 
-void GameSession::updateSidedefData() {
-    for (auto* sidedef : m_game->m_dirtySidedefs) {
-        SidedefData& data = m_sidedefData[sidedef->m_index];
-        data.m_topTexture = sidedef->toptexture.m_textureTableIndex;
-        data.m_middleTexture = sidedef->midtexture.m_textureTableIndex;
-        data.m_bottomTexture = sidedef->bottomtexture.m_textureTableIndex;
-        data.m_xOffset = sidedef->textureoffset.toFloat();
-        data.m_yOffset = sidedef->rowoffset.toFloat();
-    }
-
-    if (!m_game->m_dirtySidedefs.empty()) {
-        m_sidedefBuffer.write(App::get()->getDeviceManager()->getCommandList(),
-                              m_sidedefData.data(),
-                              m_sidedefData.size() * sizeof(SidedefData));
-    }
-}
-
 void GameSession::updateAnimations() {
     for (auto& anim : WadManager::get()->getAnimationList()) {
         for (size_t i = 0; i < anim.m_frames.size(); i++) {
@@ -446,5 +430,11 @@ void GameSession::drawMessage() {
             x += font.m_spaceWidth;
             if (x >= 320) break;
         }
+    }
+}
+
+GameSession::~GameSession() {
+    if (m_sidedefBuffer.getHandle()) {
+        App::get()->getDeviceManager()->getDevice()->unmapBuffer(m_sidedefBuffer.getHandle());
     }
 }

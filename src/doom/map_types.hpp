@@ -9,6 +9,8 @@
 #include "wad/types.hpp"
 #include "wm_types.hpp"
 
+class SidedefData;
+
 namespace doom {
 
 class Mobj;
@@ -243,6 +245,7 @@ struct Sidedef {
     unsigned short flags = 0;
 
     uint32_t m_index = 0;
+    SidedefData* m_gpuData = nullptr;
 };
 
 //

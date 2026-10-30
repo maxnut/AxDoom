@@ -33,6 +33,11 @@ struct alignas(4) SidedefData {
     float m_yOffset = 0;
 };
 
+struct alignas(4) TextureInfo {
+    uint32_t m_width = 0;
+    uint32_t m_height = 0;
+};
+
 struct alignas(16) InstanceData {
     enum Flags {
         Fullbright = 1 << 0,

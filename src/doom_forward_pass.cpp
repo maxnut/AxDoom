@@ -324,7 +324,8 @@ void DoomForwardPass::createBindingSets() {
             .addItem(nvrhi::BindingLayoutItem::StructuredBuffer_SRV(1))
             .addItem(nvrhi::BindingLayoutItem::StructuredBuffer_SRV(2))
             .addItem(nvrhi::BindingLayoutItem::Texture_SRV(3))
-            .addItem(nvrhi::BindingLayoutItem::Texture_SRV(4));
+            .addItem(nvrhi::BindingLayoutItem::Texture_SRV(4))
+            .addItem(nvrhi::BindingLayoutItem::StructuredBuffer_SRV(5));
 
         setDesc.addItem(nvrhi::BindingSetItem::ConstantBuffer(0, m_sceneConstants.getHandle()));
         setDesc.addItem(nvrhi::BindingSetItem::PushConstants(1, sizeof(DoomPushConstants)));
@@ -332,6 +333,8 @@ void DoomForwardPass::createBindingSets() {
         setDesc.addItem(nvrhi::BindingSetItem::StructuredBuffer_SRV(2, m_sidedefBuffer.getHandle()));
         setDesc.addItem(nvrhi::BindingSetItem::Texture_SRV(3, WadManager::get()->getPalettesTexture()->getHandle()));
         setDesc.addItem(nvrhi::BindingSetItem::Texture_SRV(4, WadManager::get()->getColormapTexture()->getHandle()));
+        setDesc.addItem(
+            nvrhi::BindingSetItem::StructuredBuffer_SRV(5, WadManager::get()->getTextureInfo().getHandle()));
 
         m_sceneBindingSet = deviceManager->getDevice()->createBindingSet(
             setDesc, deviceManager->getDevice()->createBindingLayout(layoutDesc));
