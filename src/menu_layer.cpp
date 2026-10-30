@@ -11,6 +11,7 @@
 #include "game_session.hpp"
 #include "font.hpp"
 
+#include <cmath>
 #include <cstring>
 #include <format>
 #include <random>
@@ -138,6 +139,20 @@ void MenuLayer::update(const FrameContext& ctx) {
         m_skullAnimationCounter = 8 * DOOM_DT;
     }
 
+    m_animTime += (float)ctx.dt;
+
+    if (m_currentMenu && m_currentMenu->m_panelStyle) {
+        float targetY =
+            (float)(m_currentMenu->m_panelY + 26 +
+                    (m_currentMenu->getItemOn() - m_currentMenu->m_scrollOffset) * m_currentMenu->m_rowHeight);
+        if (!m_highlightInit) {
+            m_highlightY = targetY;
+            m_highlightInit = true;
+        } else {
+            m_highlightY += (targetY - m_highlightY) * std::min(1.f, (float)ctx.dt * 18.f);
+        }
+    }
+
     if (!m_currentMenu) return;
 
     m_currentMenu->update();
@@ -186,6 +201,7 @@ void MenuLayer::toggle(bool state) {
     }
     m_toggleState = state;
     if (state) {
+        m_highlightInit = false;
         if (m_currentMenu) m_currentMenu->onOpen();
         m_gameSession.pause(PauseReason::Menu);
     } else {
@@ -197,6 +213,7 @@ void MenuLayer::setCurrentMenu(MenuKind menu) {
     Menu* next = m_menus[(size_t)menu].get();
     if (next && next != m_currentMenu) next->prevMenu = m_currentMenu;
     m_currentMenu = next;
+    m_highlightInit = false;
     if (m_currentMenu && m_toggleState) m_currentMenu->onOpen();
 }
 
@@ -231,6 +248,7 @@ void MenuLayer::responder(Key key) {
         if (getState() && m_currentMenu && m_currentMenu->prevMenu) {
             m_gameSession.getGame()->startVoidSound(m_gameSession.getGame()->m_sfxSwtchx);
             m_currentMenu = m_currentMenu->prevMenu;
+            m_highlightInit = false;
             if (m_currentMenu) m_currentMenu->onOpen();
         }
         break;
@@ -334,13 +352,17 @@ void MenuLayer::drawScrollIndicators() {
     }
 }
 
+void MenuLayer::drawTextShadowed(int x, int y, std::string_view str, std::string_view colorCode) {
+    utils::drawString(*m_guiRenderer, x + 1, y + 1, VPT_STRETCH, "\\c(000000)" + std::string(str));
+    utils::drawString(*m_guiRenderer, x, y, VPT_STRETCH, std::string(colorCode) + std::string(str));
+}
+
 void MenuLayer::drawDim() {
-    m_guiRenderer->fillRect(0, 0, 320, 200, 0, VPT_STRETCH, 0.6f);
+    m_guiRenderer->fillRect(-200, -50, 720, 300, 0, VPT_STRETCH, 0.6f);
 }
 
 void MenuLayer::drawPanelFrame() {
     auto* menu = m_currentMenu;
-    auto& font = Font::getHudFont();
 
     int px = menu->m_panelX;
     int py = menu->m_panelY;
@@ -352,25 +374,34 @@ void MenuLayer::drawPanelFrame() {
 
     m_guiRenderer->fillRect(px - 3, py - 3, pw + 6, ph + 6, 0, VPT_STRETCH);
     m_guiRenderer->fillRect(px - 1, py - 1, pw + 2, ph + 2, 204, VPT_STRETCH);
-    m_guiRenderer->fillRect(px, py, pw, ph, 109, VPT_STRETCH, 0.92f);
-    m_guiRenderer->fillRect(px, py, pw, 18, 200, VPT_STRETCH);
+    m_guiRenderer->fillRect(px, py, pw, ph, 109, VPT_STRETCH, 0.9f);
+
+    m_guiRenderer->fillRect(px, py, pw, 18, 203, VPT_STRETCH);
+    m_guiRenderer->fillRect(px, py, pw, 9, 200, VPT_STRETCH, 0.6f);
     m_guiRenderer->fillRect(px, py + 18, pw, 1, 0, VPT_STRETCH);
     m_guiRenderer->fillRect(px, py + ph - 14, pw, 1, 0, VPT_STRETCH);
 
+    int len = 8;
+    int th = 2;
+    int ox = px - 3, oy = py - 3;
+    int rx = px + pw + 3, by2 = py + ph + 3;
+    m_guiRenderer->fillRect(ox, oy, len, th, 207, VPT_STRETCH);
+    m_guiRenderer->fillRect(ox, oy, th, len, 207, VPT_STRETCH);
+    m_guiRenderer->fillRect(rx - len, oy, len, th, 207, VPT_STRETCH);
+    m_guiRenderer->fillRect(rx - th, oy, th, len, 207, VPT_STRETCH);
+    m_guiRenderer->fillRect(ox, by2 - th, len, th, 207, VPT_STRETCH);
+    m_guiRenderer->fillRect(ox, by2 - len, th, len, 207, VPT_STRETCH);
+    m_guiRenderer->fillRect(rx - len, by2 - th, len, th, 207, VPT_STRETCH);
+    m_guiRenderer->fillRect(rx - th, by2 - len, th, len, 207, VPT_STRETCH);
+
     if (!menu->m_title.empty()) {
-        utils::drawString(*m_guiRenderer,
-                          px + pw / 2 - font.getStringWidth(menu->m_title) / 2,
-                          py + 5,
-                          VPT_STRETCH,
-                          "\\c(FFFFFF)" + menu->m_title);
+        drawTextShadowed(px + pw / 2 - Font::getHudFont().getStringWidth(menu->m_title) / 2, py + 5, menu->m_title,
+                         "\\c(FFFFFF)");
     }
 
     if (!menu->m_footer.empty()) {
-        utils::drawString(*m_guiRenderer,
-                          px + pw / 2 - font.getStringWidth(menu->m_footer) / 2,
-                          py + ph - 11,
-                          VPT_STRETCH,
-                          "\\c(888888)" + menu->m_footer);
+        drawTextShadowed(px + pw / 2 - Font::getHudFont().getStringWidth(menu->m_footer) / 2, py + ph - 11,
+                         menu->m_footer, "\\c(7FB8E0)");
     }
 }
 
@@ -412,16 +443,23 @@ void MenuLayer::drawPanelItems() {
     int last =
         menu->m_visibleItems == 0 ? (int)items.size() : std::min<int>(first + menu->m_visibleItems, (int)items.size());
 
+    if (!items.empty()) {
+        float hy = m_highlightY;
+        int hx = menu->m_panelX + 4;
+        int hw = menu->m_panelWidth - 8;
+        int hh = menu->m_rowHeight - 1;
+
+        m_guiRenderer->fillRect(hx, hy - 3, hw, hh, 198, VPT_STRETCH, 0.9f);
+        m_guiRenderer->fillRect(hx, hy - 3, hw, 2, 196, VPT_STRETCH, 0.7f);
+        m_guiRenderer->fillRect(hx, hy - 3 + hh - 2, hw, 2, 204, VPT_STRETCH, 0.7f);
+        m_guiRenderer->fillRect(hx, hy - 3, 2, hh, 207, VPT_STRETCH, 0.9f);
+    }
+
     int y = menu->m_panelY + 26;
 
     for (int i = first; i < last; i++) {
         MenuItem* item = items[i].get();
         bool selected = (i == menu->getItemOn());
-
-        if (selected) {
-            m_guiRenderer->fillRect(
-                menu->m_panelX + 4, y - 3, menu->m_panelWidth - 8, menu->m_rowHeight - 1, 197, VPT_STRETCH);
-        }
 
         bool isAction = item->getKind() == MenuItem::Action;
 
@@ -451,7 +489,7 @@ void MenuLayer::drawPanelItems() {
                 break;
             }
             case MenuItem::Slider: {
-                vx = valueRight - 96;
+                vx = valueRight - 128;
                 break;
             }
             case MenuItem::TextInput: {
@@ -474,16 +512,22 @@ void MenuLayer::drawPanelItems() {
         }
         while (!label.empty() && (label.back() == ' ' || label.back() == ':')) label.pop_back();
 
+        int drawLabelX = labelX;
+        if (selected) {
+            float bob = (0.5f + 0.5f * std::sin(m_animTime * 6.f)) * 3.f;
+            drawTextShadowed(labelX - 4 - (int)bob, y, ">", "\\c(7FD4FF)");
+            drawLabelX = labelX + 6;
+        }
+
         if (!label.empty()) {
-            int labelLimit = (isAction ? valueRight : vx - 6) - labelX;
+            int labelLimit = (isAction ? valueRight : vx - 6) - drawLabelX;
             if (font.getStringWidth(label) > labelLimit) {
                 while (label.size() > 1 && font.getStringWidth(label + "..") > labelLimit) {
                     label.pop_back();
                 }
                 label += "..";
             }
-            std::string color = selected ? "\\c(FFFFFF)" : "\\c(CCCCCC)";
-            utils::drawString(*m_guiRenderer, labelX, y, VPT_STRETCH, color + label);
+            drawTextShadowed(drawLabelX, y, label, selected ? "\\c(FFFFFF)" : "\\c(AED6FF)");
         }
 
         if (isAction) {
@@ -497,12 +541,13 @@ void MenuLayer::drawPanelItems() {
 
     if (menu->m_visibleItems > 0) {
         int arrowX = valueRight - 4;
+        float bob = (0.5f + 0.5f * std::sin(m_animTime * 5.f)) * 2.f;
         if (menu->m_scrollOffset > 0) {
-            drawString(arrowX, menu->m_panelY + 22 + m_whichSkull, "^");
+            drawTextShadowed(arrowX, menu->m_panelY + 22 - (int)bob, "^", "\\c(7FD4FF)");
         }
         if (menu->m_scrollOffset + menu->m_visibleItems < (int)items.size()) {
-            drawString(
-                arrowX, menu->m_panelY + 26 + (menu->m_visibleItems - 1) * menu->m_rowHeight - m_whichSkull, "v");
+            drawTextShadowed(arrowX, menu->m_panelY + 26 + (menu->m_visibleItems - 1) * menu->m_rowHeight + (int)bob,
+                             "v", "\\c(7FD4FF)");
         }
     }
 }
@@ -545,9 +590,8 @@ void MenuLayer::visitor(MenuActionable* item, int x, int y, int i) {
 void MenuLayer::visitor(MenuTextInput* item, int x, int y, int i) {
     auto& font = Font::getHudFont();
 
-    std::string color = item->m_interactable ? "\\c(6EFF69)" : "\\c(43A340)";
-
     if (item->m_drawBackground) {
+        std::string color = item->m_interactable ? "\\c(6EFF69)" : "\\c(43A340)";
         m_guiRenderer->drawTexture(x - 8, y + 7, "M_LSLEFT", false, VPT_STRETCH);
         int boxx = x;
         for (size_t j = 0; j < 24; j++) {
@@ -555,12 +599,20 @@ void MenuLayer::visitor(MenuTextInput* item, int x, int y, int i) {
             boxx += 8;
         }
         m_guiRenderer->drawTexture(boxx, y + 7, "M_LSRGHT", false, VPT_STRETCH);
+        utils::drawString(*m_guiRenderer, x, y, VPT_STRETCH, color + item->m_text);
+        if (item->m_selected) {
+            int width = font.getStringWidth(item->m_text);
+            utils::drawString(*m_guiRenderer, x + width, y, VPT_STRETCH, color + "_");
+        }
+        return;
     }
-    utils::drawString(*m_guiRenderer, x, y, VPT_STRETCH, color + item->m_text);
+
+    int width = font.getStringWidth(item->m_text);
+    std::string color = item->m_interactable ? "\\c(9BE0FF)" : "\\c(5C7A99)";
+    drawTextShadowed(x, y, item->m_text, color);
 
     if (item->m_selected) {
-        int width = font.getStringWidth(item->m_text);
-        utils::drawString(*m_guiRenderer, x + width, y, VPT_STRETCH, color + "_");
+        drawTextShadowed(x + width + 1, y, "_", "\\c(FFFFFF)");
     }
 }
 
@@ -584,15 +636,17 @@ void MenuLayer::visitor(MenuSlider* item, int x, int y, int) {
     float width = (cx - x) - 10;
     float range = item->m_max - item->m_min;
     float value = std::clamp(float(item->m_value - item->m_min), 0.f, range);
+    float frac = range > 0 ? value / range : 0.f;
 
-    float opos = x + 5 + (value / range * width);
+    float opos = x + 5 + (frac * width);
 
     m_guiRenderer->drawTexture(opos, y, "M_THERMO", false, VPT_STRETCH);
+
+    std::string num = std::to_string((int)std::lround(frac * 100.f)) + "%";
+    drawTextShadowed(cx + 12, y + 2, num, "\\c(AED6FF)");
 }
 
 void MenuLayer::visitor(MenuKeybind* item, int x, int y, int) {
-    auto& font = Font::getHudFont();
-
     std::string text;
 
     if (item->m_waitingForInput) {
@@ -614,28 +668,31 @@ void MenuLayer::visitor(MenuKeybind* item, int x, int y, int) {
         text = "None";
     }
 
-    utils::drawString(*m_guiRenderer, x, y, VPT_STRETCH, "\\c(6EFF69)" + text);
+    std::string c = item->m_waitingForInput ? "\\c(FFFFFF)" : (item->m_bindings.empty() ? "\\c(6688AA)" : "\\c(9BE0FF)");
+    drawTextShadowed(x, y, text, c);
 }
 
 void MenuLayer::visitor(MenuToggle* item, int x, int y, int) {
-    auto& font = Font::getHudFont();
-
-    utils::drawString(
-        *m_guiRenderer, x, y, VPT_STRETCH, "\\c(6EFF69)" + (item->m_value ? item->m_trueText : item->m_falseText));
+    const std::string& s = item->m_value ? item->m_trueText : item->m_falseText;
+    drawTextShadowed(x, y, s, item->m_value ? "\\c(9BE0FF)" : "\\c(FFC9C0)");
 }
 
 void MenuLayer::visitor(MenuSelection* item, int x, int y, int) {
+    auto& font = Font::getHudFont();
     if (item->m_options.empty()) {
-        utils::drawString(*m_guiRenderer, x, y, VPT_STRETCH, "\\c(43A340)None");
+        drawTextShadowed(x, y, "None", "\\c(6688AA)");
         return;
     }
 
     if (item->m_selected) {
-        std::string text = "\\c(FFFF00)< " + item->m_options[item->m_tempIndex] + " >";
-        utils::drawString(*m_guiRenderer, x, y, VPT_STRETCH, text);
+        float bob = (0.5f + 0.5f * std::sin(m_animTime * 7.f)) * 2.f;
+        const std::string& opt = item->m_options[item->m_tempIndex];
+        int w = font.getStringWidth(opt);
+        drawTextShadowed(x - (int)bob, y, "<", "\\c(7FD4FF)");
+        drawTextShadowed(x + 8, y, opt, "\\c(FFFFA0)");
+        drawTextShadowed(x + 10 + w + (int)bob, y, ">", "\\c(7FD4FF)");
     } else {
-        std::string text = "\\c(6EFF69)" + item->m_options[item->m_selectedIndex];
-        utils::drawString(*m_guiRenderer, x, y, VPT_STRETCH, text);
+        drawTextShadowed(x, y, item->m_options[item->m_selectedIndex], "\\c(AED6FF)");
     }
 }
 

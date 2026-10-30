@@ -56,6 +56,7 @@ private:
     void drawPanelItems();
     void drawPanelFrame();
     void drawDim();
+    void drawTextShadowed(int x, int y, std::string_view str, std::string_view colorCode);
     void visitorValue(MenuItem* item, int x, int y, int i);
     void drawScrollIndicators();
     void visitor(MenuItem* item, int x, int y, int i);
@@ -77,6 +78,10 @@ private:
     int m_chosenEpisode = 1;
     float m_skullAnimationCounter = 0;
     bool m_toggleState = false;
+
+    float m_highlightY = 0.f;
+    bool m_highlightInit = false;
+    float m_animTime = 0.f;
     std::string m_message;
     Menu* m_messageLastMenu = nullptr;
     std::function<void(MenuLayer*, int)> m_messageRoutine;

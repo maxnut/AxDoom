@@ -463,7 +463,7 @@ SoundMenu::SoundMenu(GUIRenderer* renderer, MenuLayer* menuLayer)
     m_panelStyle = true;
     m_title = "SOUND";
     m_footer = "BKSP BACK    ESC CLOSE";
-    m_panelWidth = 220;
+    m_panelWidth = 248;
     m_panelX = 160 - m_panelWidth / 2;
     m_panelY = 56;
     x = m_panelX + 14;
