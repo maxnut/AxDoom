@@ -157,9 +157,7 @@ void VSMain(
 
     lightLevel += extraLight;
 
-    uint2 texSize;
-    g_textures[textureIndex].GetDimensions(texSize.x, texSize.y);
-    uvs /= texSize;
+    uvs /= g_textureInfo[NonUniformResourceIndex(textureIndex)].size;
 
     o_pos = mul(proj, mul(view, float4(pos, 1)));
     o_uv = uvs;
@@ -177,8 +175,8 @@ float indexLight(float z, float lightlevel) {
 }
 
 uint indexColor(float2 uv, uint index) {
-    uint2 pixel = uint2(uv * g_textureInfo[index].size);
-    uint colormapValue = g_textures[index].Load(int3(pixel, 0));
+    uint2 pixel = uint2(uv * g_textureInfo[NonUniformResourceIndex(index)].size);
+    uint colormapValue = g_textures[NonUniformResourceIndex(index)].Load(int3(pixel, 0));
     bool transparent = (colormapValue & 0x100) == 0;
     if(transparent) discard;
     return colormapValue & 0xFF;
@@ -596,7 +594,7 @@ void VSMain(
         pos.y += delta;
         o_textureIndex = secData.floorPic;
     }
-    else if(g_obj.kind == 5) { // skyCeiling
+    else { // skyCeiling
         float delta = secData.ceilingHeight - secData.baseCeilingHeight;
         pos.y += delta;
         o_textureIndex = secData.ceilingPic;
@@ -620,7 +618,7 @@ Texture2D<uint> g_textures[] : register(t0, space1);
 
 uint indexColor(float2 uv, uint index, uint2 texSize) {
     uint2 pixel = uint2(uv * texSize);
-    uint colormapValue = g_textures[index].Load(int3(pixel, 0));
+    uint colormapValue = g_textures[NonUniformResourceIndex(index)].Load(int3(pixel, 0));
     bool transparent = (colormapValue & 0x100) == 0;
     if(transparent) discard;
     return colormapValue & 0xFF;
@@ -683,9 +681,7 @@ void PSMain(
     nointerpolation in uint i_textureIndex : TEXCOORD2,
 	out float4 o_col : SV_Target0
 ) {
-    uint2 texSize;
-    g_textures[NonUniformResourceIndex(i_textureIndex)].GetDimensions(texSize.x, texSize.y);
-
+    uint2 texSize = g_textureInfo[NonUniformResourceIndex(i_textureIndex)].size;
     float2 uvs = calculateUVs(i_p, i_r, texSize);
     uint colormapIndex = indexColor(frac(uvs), i_textureIndex, texSize);
     o_col = indexRGB(colormapIndex);
@@ -880,9 +876,7 @@ void VSMain(
 
     lightLevel += extraLight;
 
-    uint2 texSize;
-    g_textures[NonUniformResourceIndex(textureIndex)].GetDimensions(texSize.x, texSize.y);
-    uvs /= texSize;
+    uvs /= g_textureInfo[NonUniformResourceIndex(textureIndex)].size;
 
     o_pos = mul(proj, mul(view, float4(pos, 1)));
     o_uv = uvs;
@@ -900,8 +894,8 @@ float indexLight(float z, float lightlevel) {
 }
 
 uint indexColor(float2 uv, uint index) {
-    uint2 pixel = uint2(uv * g_textureInfo[index].size);
-    uint colormapValue = g_textures[index].Load(int3(pixel, 0));
+    uint2 pixel = uint2(uv * g_textureInfo[NonUniformResourceIndex(index)].size);
+    uint colormapValue = g_textures[NonUniformResourceIndex(index)].Load(int3(pixel, 0));
     bool transparent = (colormapValue & 0x100) == 0;
     if(transparent) discard;
     return colormapValue & 0xFF;
