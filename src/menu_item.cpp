@@ -54,9 +54,8 @@ bool MenuTextInput::keyCallback(Key key, bool down, short item, MenuLayer* layer
         if ((key >= Key::First && key <= Key::Z) || (key >= Key::Kp_0 && key <= Key::Kp_equal)) {
             if (m_text.length() < m_maxLength) m_text += std::tolower((char)key);
         }
-        return false;
     }
-    return true;
+    return false;
 }
 
 bool MenuSlider::keyCallback(Key key, bool down, short item, MenuLayer* layer) {

@@ -123,7 +123,8 @@ void VSMain(
 	out float4 o_pos : SV_Position,
 	out float2 o_uv : TEXCOORD0,
     nointerpolation out float o_lightLevel : TEXCOORD1,
-    nointerpolation out uint o_textureIndex : TEXCOORD2
+    nointerpolation out uint o_textureIndex : TEXCOORD2,
+    nointerpolation out uint o_slot : TEXCOORD3
 ) {
     SectorData secData = g_sectorBuf[i_sectorIdx];
 
@@ -149,7 +150,7 @@ void VSMain(
     else {
         SideData sideData = g_sideBuf[i_sideAndTextureIdx.x];
         if(i_sideAndTextureIdx.y == 0) textureIndex = sideData.topTexture;
-        else if(i_sideAndTextureIdx.y == 1) textureIndex = sideData.middleTexture;
+        else if(i_sideAndTextureIdx.y != 3) textureIndex = sideData.middleTexture;
         else textureIndex = sideData.bottomTexture;
         uvs.x += sideData.xOffset;
         uvs.y += sideData.yOffset;
@@ -163,6 +164,7 @@ void VSMain(
     o_uv = uvs;
     o_lightLevel = lightLevel / 256.f;
     o_textureIndex = textureIndex;
+    o_slot = i_sideAndTextureIdx.y;
 }
 
 Texture2D g_palettes : register(t3);
@@ -174,11 +176,11 @@ float indexLight(float z, float lightlevel) {
     return clamp(59.0 + DOOMLIGHTFACTOR - L - DOOMLIGHTFACTOR / max(0.0, z), min_L, 31.0);
 }
 
-uint indexColor(float2 uv, uint index) {
+uint indexColor(float2 uv, uint index, bool isMid) {
     uint2 pixel = uint2(uv * g_textureInfo[NonUniformResourceIndex(index)].size);
     uint colormapValue = g_textures[NonUniformResourceIndex(index)].Load(int3(pixel, 0));
     bool transparent = (colormapValue & 0x100) == 0;
-    if(transparent) discard;
+    if(transparent && isMid) discard;
     return colormapValue & 0xFF;
 }
 
@@ -198,12 +200,13 @@ void PSMain(
 	in float2 i_uv : TEXCOORD0,
     nointerpolation in float i_lightLevel : TEXCOORD1,
     nointerpolation in uint i_textureIndex : TEXCOORD2,
+    nointerpolation in uint i_slot : TEXCOORD3,
 	out float4 o_col : SV_Target0
 ) {
     float2 uvs = i_uv;
     float lightLevel = i_lightLevel;
     float light = indexLight(linearizeDepth(i_pos.z, 0.01f, 1.f), lightLevel);
-    uint colormapIndex = indexColor(frac(uvs), i_textureIndex);
+    uint colormapIndex = indexColor(frac(uvs), i_textureIndex, i_slot == 2);
     o_col = indexRGB(colormapIndex, light);
 }
 )";
@@ -586,7 +589,7 @@ void VSMain(
     if(g_obj.kind == 3) {// skyWall
         SideData sideData = g_sideBuf[i_sideAndTextureIdx.x];
         if(i_sideAndTextureIdx.y == 0) o_textureIndex = sideData.topTexture;
-        else if(i_sideAndTextureIdx.y == 1) o_textureIndex = sideData.middleTexture;
+        else if(i_sideAndTextureIdx.y != 3) o_textureIndex = sideData.middleTexture;
         else o_textureIndex = sideData.bottomTexture;
     }
     else if(g_obj.kind == 4) { // skyFloor
@@ -857,7 +860,8 @@ void VSMain(
 	out float4 o_pos : SV_Position,
 	out float2 o_uv : TEXCOORD0,
     nointerpolation out float o_lightLevel : TEXCOORD1,
-    nointerpolation out uint o_textureIndex : TEXCOORD2
+    nointerpolation out uint o_textureIndex : TEXCOORD2,
+    nointerpolation out uint o_slot : TEXCOORD3
 ) {
     SectorData secData = g_sectorBuf[i_sectorIdx];
 
@@ -869,7 +873,7 @@ void VSMain(
 
     SideData sideData = g_sideBuf[i_sideAndTextureIdx.x];
     if(i_sideAndTextureIdx.y == 0) textureIndex = sideData.topTexture;
-    else if(i_sideAndTextureIdx.y == 1) textureIndex = sideData.middleTexture;
+    else if(i_sideAndTextureIdx.y != 3) textureIndex = sideData.middleTexture;
     else textureIndex = sideData.bottomTexture;
     uvs.x += sideData.xOffset;
     uvs.y += sideData.yOffset;
@@ -882,6 +886,7 @@ void VSMain(
     o_uv = uvs;
     o_lightLevel = lightLevel / 256.f;
     o_textureIndex = textureIndex;
+    o_slot = i_sideAndTextureIdx.y;
 }
 
 Texture2D g_palettes : register(t2);
@@ -893,11 +898,11 @@ float indexLight(float z, float lightlevel) {
     return clamp(59.0 + DOOMLIGHTFACTOR - L - DOOMLIGHTFACTOR / max(0.0, z), min_L, 31.0);
 }
 
-uint indexColor(float2 uv, uint index) {
+uint indexColor(float2 uv, uint index, bool isMid) {
     uint2 pixel = uint2(uv * g_textureInfo[NonUniformResourceIndex(index)].size);
     uint colormapValue = g_textures[NonUniformResourceIndex(index)].Load(int3(pixel, 0));
     bool transparent = (colormapValue & 0x100) == 0;
-    if(transparent) discard;
+    if(transparent && isMid) discard;
     return colormapValue & 0xFF;
 }
 
@@ -917,13 +922,14 @@ void PSMain(
 	in float2 i_uv : TEXCOORD0,
     nointerpolation in float i_lightLevel : TEXCOORD1,
     nointerpolation in uint i_textureIndex : TEXCOORD2,
+    nointerpolation in uint i_slot : TEXCOORD3,
 	out float4 o_accum : SV_Target0,
 	out float4 o_reveal : SV_Target1
 ) {
     float2 uvs = i_uv;
     float lightLevel = i_lightLevel;
     float light = indexLight(linearizeDepth(i_pos.z, 0.01f, 1.f), lightLevel);
-    uint colormapIndex = indexColor(frac(uvs), i_textureIndex);
+    uint colormapIndex = indexColor(frac(uvs), i_textureIndex, i_slot == 2);
     float4 color = indexRGB(colormapIndex, light);
 
     const float alpha = 0.66f;

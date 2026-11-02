@@ -55,7 +55,6 @@ private:
     void drawNewItems();
     void drawPanelItems();
     void drawPanelFrame();
-    void drawDim();
     void drawTextShadowed(int x, int y, std::string_view str, std::string_view colorCode);
     void visitorValue(MenuItem* item, int x, int y, int i);
     void drawScrollIndicators();

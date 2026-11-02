@@ -126,8 +126,6 @@ private:
 class OptionsMenu : public Menu {
 public:
     OptionsMenu(GUIRenderer* renderer, MenuLayer* menuLayer);
-
-    void draw() override;
 };
 
 class KeybindsMenu : public Menu {

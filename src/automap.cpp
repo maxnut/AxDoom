@@ -786,6 +786,7 @@ void Automap::processSubsector(int ssi, Fixed x, Fixed y, Angle a, float fov, Cl
 
     for (int i = 0; i < ss.numlines; i++) {
         const Seg& seg = m_game->m_map.m_segs[ss.firstline + i];
+        if(!seg.linedef) continue;
 
         AngleInterval interval = getInterval(seg.linedef, {x.toDouble(), y.toDouble()});
         if (interval.isFullyOut(cameraInterval)) continue;

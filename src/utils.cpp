@@ -202,14 +202,12 @@ void utils::drawString(
     for (size_t i = 0; i < string.size(); ++i) {
         char c = string[i];
 
-        // Begin/end coloring:
         // \c(RRGGBB) starts a color
         // \c ends the current color
         if (c == '\\' && i + 1 < string.size() && string[i + 1] == 'c') {
             i += 2;
 
             if (i < string.size() && string[i] == '(') {
-                // \c(RRGGBB)
                 if (i + 7 < string.size() && string[i + 7] == ')') {
                     auto hex = [](char c) -> int {
                         if (c >= '0' && c <= '9') return c - '0';
@@ -228,15 +226,14 @@ void utils::drawString(
                     if (r >= 0 && rg >= 0 && g >= 0 && gb >= 0 && b >= 0 && ba >= 0) {
                         color = glm::vec4{(r * 16 + rg) / 255.0f, (g * 16 + gb) / 255.0f, (b * 16 + ba) / 255.0f, 1.0f};
 
-                        i += 7; // Skip the ')'
+                        i += 7;
                         continue;
                     }
                 }
             }
 
-            // Plain \c means "end coloring".
             color = glm::vec4{0, 0, 0, 0};
-            --i; // account for the loop increment
+            --i;
             continue;
         }
 
@@ -260,14 +257,12 @@ std::string utils::stripColorCodes(std::string_view string) {
     result.reserve(string.size());
 
     for (size_t i = 0; i < string.size(); ++i) {
-        // Begin/end coloring:
         // \c(RRGGBB) starts a color
         // \c ends the current color
         if (string[i] == '\\' && i + 1 < string.size() && string[i + 1] == 'c') {
             i += 2;
 
             if (i < string.size() && string[i] == '(') {
-                // \c(RRGGBB)
                 if (i + 7 < string.size() && string[i + 7] == ')') {
                     auto hex = [](char c) -> int {
                         if (c >= '0' && c <= '9') return c - '0';
@@ -284,14 +279,13 @@ std::string utils::stripColorCodes(std::string_view string) {
                     int ba = hex(string[i + 6]);
 
                     if (r >= 0 && rg >= 0 && g >= 0 && gb >= 0 && b >= 0 && ba >= 0) {
-                        i += 7; // Skip ')'
+                        i += 7;
                         continue;
                     }
                 }
             }
 
-            // Plain \c means "end coloring".
-            --i; // account for the loop increment
+            --i;
             continue;
         }
 

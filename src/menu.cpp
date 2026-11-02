@@ -190,8 +190,16 @@ SaveMenu::SaveMenu(GUIRenderer* renderer, MenuLayer* menuLayer)
     for (size_t i = 0; i < load_end; i++) {
         auto item = std::make_unique<MenuTextInput>();
         item->m_text = "";
+        item->m_onSelected = [&, menuLayer](int i, std::string str) {
+            if (!str.empty()) return;
+            auto& map = menuLayer->getGame()->m_map;
+            std::string mapName = WadManager::get()->getGameMode() == doom::commercial
+                ? std::format("MAP{:02d}", map.m_mapNum)
+                : std::format("E{}M{}", map.m_episode, map.m_mapNum);
+            this->item<MenuTextInput>(i)->m_text = mapName;
+        };
         item->m_onStopEditing = [&, i](std::optional<std::string> opt) {
-            if (!opt) return;
+            if (!opt || opt->empty()) return;
             m_menuLayer->clearSaveFile(i, m_currentPage);
             std::filesystem::path path = utils::getWadDirectory(utils::AppDirectory::Data);
             SaveSerializer serializer(m_menuLayer->getGame());
@@ -209,6 +217,8 @@ SaveMenu::SaveMenu(GUIRenderer* renderer, MenuLayer* menuLayer)
 
 bool SaveMenu::keyCallback(Key key, bool down) {
     if (!down) return Menu::keyCallback(key, down);
+
+    if (!Menu::keyCallback(key, down)) return false;
 
     if (m_wantsDelete) {
         if (key == Key::Y) {
@@ -249,7 +259,7 @@ bool SaveMenu::keyCallback(Key key, bool down) {
         return false;
     }
 
-    return Menu::keyCallback(key, down);
+    return true;
 }
 
 constexpr int VERIFYBOXXORG = 66;
@@ -380,8 +390,6 @@ OptionsMenu::OptionsMenu(GUIRenderer* renderer, MenuLayer* menuLayer)
     x = m_panelX + 20;
     y = m_panelY + 26;
 }
-
-void OptionsMenu::draw() {}
 
 KeybindsMenu::KeybindsMenu(GUIRenderer* renderer, MenuLayer* menuLayer)
     : Menu(renderer, menuLayer, MenuKind::MainMenu) {
@@ -654,7 +662,7 @@ HudMenu::HudMenu(GUIRenderer* renderer, MenuLayer* menuLayer)
     m_footer = "BKSP BACK    ESC CLOSE";
     m_panelWidth = 220;
     m_panelX = 160 - m_panelWidth / 2;
-    m_panelY = 50;
+    m_panelY = 30;
     x = m_panelX + 14;
     y = m_panelY + 26;
 }

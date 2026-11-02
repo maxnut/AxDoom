@@ -358,10 +358,6 @@ void MenuLayer::drawTextShadowed(int x, int y, std::string_view str, std::string
     utils::drawString(*m_guiRenderer, x, y, VPT_STRETCH, std::string(colorCode) + std::string(str));
 }
 
-void MenuLayer::drawDim() {
-    m_guiRenderer->fillRect(-200, -50, 720, 300, 0, VPT_STRETCH, 0.6f);
-}
-
 void MenuLayer::drawPanelFrame() {
     auto* menu = m_currentMenu;
 
@@ -421,7 +417,7 @@ void MenuLayer::drawPanelItems() {
     auto& font = Font::getHudFont();
     auto& items = menu->m_menuItems;
 
-    drawDim();
+    m_guiRenderer->fillRect(-200, -50, 720, 300, 0, VPT_STRETCH, 0.6f);
     drawPanelFrame();
 
     int labelX = menu->m_panelX + 14;
