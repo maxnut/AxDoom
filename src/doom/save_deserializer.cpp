@@ -8,7 +8,6 @@
 #include "doom/play/lights.hpp"
 #include "doom/play/plat.hpp"
 #include "doom/save.hpp"
-#include "game_session.hpp"
 #include "doom/game.hpp"
 #include "wad_manager.hpp"
 

@@ -47,7 +47,7 @@ std::shared_ptr<Shader> AssetManager::getShaderFromCode(const std::string& code,
     ShaderKey key{code, entrypoint, type, language};
     if (auto it = m_shaderCache.find(key); it != m_shaderCache.end()) return it->second;
 
-    ShaderCompileResult vsRes = compiler.compile({code, entrypoint, type, language, {"."}, {}, true, true});
+    ShaderCompileResult vsRes = compiler.compile({code, entrypoint, type, language});
     if (!vsRes.errors.empty()) {
         std::cerr << vsRes.errors << std::endl;
         return nullptr;

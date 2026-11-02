@@ -16,7 +16,6 @@ enum class PauseReason { Menu = 1 << 0, ImGui = 1 << 1 };
 class GameSession {
 public:
     GameSession(const Args& args);
-    ~GameSession();
 
     void update(const FrameContext& ctx);
     void draw(const FrameContext& ctx);
@@ -55,7 +54,7 @@ private:
     Buffer m_sectorBuffer;
     Buffer m_sidedefBuffer;
     std::vector<SectorData> m_sectorData;
-    SidedefData* m_sidedefDataMapped = nullptr;
+    std::vector<SidedefData> m_sidedefData;
     bool m_canMove = true;
     bool m_resizeRequested = false;
     glm::vec2 m_viewportSize = {0, 0};

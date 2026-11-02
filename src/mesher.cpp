@@ -464,8 +464,6 @@ std::vector<WallResult> Mesher::wallsFromLinedef(const doom::Linedef& linedef) {
         mesh.m_floorHeight = &frontHeightSector->floorheight;
         mesh.m_ceilingHeight = &frontHeightSector->ceilingheight;
 
-        frontSide->rowoffset = 0;
-
         meshes.push_back(mesh);
     }
 
@@ -491,8 +489,6 @@ std::vector<WallResult> Mesher::wallsFromLinedef(const doom::Linedef& linedef) {
         mesh.m_ceilingSector = backHeightSector->m_sectorIndex;
         mesh.m_floorHeight = &backHeightSector->floorheight;
         mesh.m_ceilingHeight = &backHeightSector->ceilingheight;
-
-        backSide->rowoffset = 0;
 
         meshes.push_back(mesh);
     }

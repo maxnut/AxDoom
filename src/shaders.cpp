@@ -153,7 +153,7 @@ void VSMain(
         else if(i_sideAndTextureIdx.y != 3) textureIndex = sideData.middleTexture;
         else textureIndex = sideData.bottomTexture;
         uvs.x += sideData.xOffset;
-        uvs.y += sideData.yOffset;
+        if(i_sideAndTextureIdx.y != 2) uvs.y += sideData.yOffset;
     }
 
     lightLevel += extraLight;
@@ -876,7 +876,7 @@ void VSMain(
     else if(i_sideAndTextureIdx.y != 3) textureIndex = sideData.middleTexture;
     else textureIndex = sideData.bottomTexture;
     uvs.x += sideData.xOffset;
-    uvs.y += sideData.yOffset;
+    if(i_sideAndTextureIdx.y != 2) uvs.y += sideData.yOffset;
 
     lightLevel += extraLight;
 
