@@ -179,10 +179,12 @@ WallResult Mesher::wallFromHeight(float floorHeight,
     }
 
     glm::ivec2 sideAndTextureIndex = {sidedefIndex, 0};
-    if (type == WallType::MIDDLE || type == WallType::MIDDLE_FLOATING)
+    if (type == WallType::MIDDLE)
         sideAndTextureIndex.y = 1;
-    else if (type == WallType::LOWER)
+    else if(type == WallType::MIDDLE_FLOATING)
         sideAndTextureIndex.y = 2;
+    else if (type == WallType::LOWER)
+        sideAndTextureIndex.y = 3;
 
     mesh->addVertex(DoomVertex(
         {start->m_x.toFloat(), floorHeight, start->m_y.toFloat()}, {x1, y1}, sectorIdx, sideAndTextureIndex));
