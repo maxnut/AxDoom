@@ -117,9 +117,6 @@ void PlayManager::spawnMobj(std::shared_ptr<Mobj> mobj, Fixed x, Fixed y, Fixed 
     mobj->height = info->m_height; // phares
     mobj->flags = info->m_flags;
     mobj->flags2 = info->m_flags2;
-    if (info->m_flags2 != 0) {
-        int a = 1 + 1;
-    }
     if (m_game->isRaven()) mobj->damage = info->m_damage;
 
     /* killough 8/23/98: no friends, bouncers, or touchy things in old demos */

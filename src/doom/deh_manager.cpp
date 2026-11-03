@@ -1249,9 +1249,6 @@ void DehManager::procFrame(std::istream& stream, std::string_view line) {
         } else if (!svCaseCompare(key, deh_state_fields[3])) // Next frame
         {
             state.m_state.m_nextState = (Statenum)value;
-            if (state.m_state.m_nextState == S_DOGS_RUN3) {
-                int a = 5;
-            }
         } else if (!svCaseCompare(key, deh_state_fields[4])) // Codep frame (not set in Frame deh block)
         {
             /* nop */;
