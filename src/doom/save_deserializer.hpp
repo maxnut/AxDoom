@@ -16,6 +16,7 @@ public:
     SaveDeserializer(doom::Game* game) : m_game(game) {}
 
     bool deserialize(const std::filesystem::path& path);
+    bool deserialize(std::istream& stream);
 
 private:
     void deserializeContext();
@@ -28,8 +29,6 @@ private:
 
     doom::Mobj* getMobj(int64_t i);
     std::shared_ptr<doom::Mobj> getMobjRef(int64_t i);
-
-    bool readFromFile(const std::filesystem::path& path);
 
     uint8_t readByte();
     void read(void* ptr, size_t size);

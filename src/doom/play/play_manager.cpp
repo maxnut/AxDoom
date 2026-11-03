@@ -1791,6 +1791,8 @@ void PlayManager::changeSwitchTexture(Linedef* line, int useAgain) {
     if (texture == nullptr) return; /* no switch texture was found to change */
     *texture = m_game->m_switchList[i ^ 1];
     *tData = texture->m_textureTableIndex;
+    m_game->m_dirtySidedefRange = {std::min(m_game->m_dirtySidedefRange.x, side.m_index),
+                                   std::max(m_game->m_dirtySidedefRange.y, side.m_index)};
 
     DegenMobj* soundorg = nullptr;
 
@@ -4663,6 +4665,9 @@ void PlayManager::updateSpecials() {
                     m_game->startLineSound(m_buttonList[i].m_line, so, m_game->m_sfxSwtchn);
                 }
                 m_buttonList.fill(Button{});
+
+                m_game->m_dirtySidedefRange = {std::min(m_game->m_dirtySidedefRange.x, side.m_index),
+                                               std::max(m_game->m_dirtySidedefRange.y, side.m_index)};
             }
         }
     }

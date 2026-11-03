@@ -23,7 +23,6 @@ public:
     void loadMap(int episode, int map, bool newGame);
     void loadMap(wad::Map* map, bool newGame);
     void reloadMap();
-    void loadFromSave(const std::filesystem::path& path);
 
     void pause(PauseReason reason) { m_pauseReasons |= (uint8_t)reason; }
     void unpause(PauseReason reason) { m_pauseReasons &= ~(uint8_t)reason; }
@@ -57,6 +56,7 @@ private:
     std::vector<SidedefData> m_sidedefData;
     bool m_canMove = true;
     bool m_resizeRequested = false;
+    bool m_skipNextFrameSim = false;
     glm::vec2 m_viewportSize = {0, 0};
     double m_doomAccumulator = 0.0;
     int m_speedLevel = 0;

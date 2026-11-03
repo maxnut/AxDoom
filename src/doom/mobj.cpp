@@ -122,7 +122,7 @@ void Mobj::unlinkFromPosition() {
 void Mobj::linkFromPosition() {
     auto& map = m_game->m_map;
     Subsector* ss = this->subsector = m_game->pointInSubsector(this->x, this->y);
-    if(ss) m_sectorIndex = ss->sector->m_sectorIndex;
+    if (ss) m_sectorIndex = ss->sector->m_sectorIndex;
     if (!(this->flags & MF_NOSECTOR)) {
         // invisible things don't go into the sector links
 
@@ -273,7 +273,7 @@ void Mobj::kill(Mobj* source) {
                 m_game->m_players[0].killcount++;
             } else if (!m_game->m_deathmatch) {
                 if (lastenemy && lastenemy->health > 0) {
-                    if (auto lastPlayer = dyn_cast<Player>(lastenemy.get())) lastPlayer->killcount++;
+                    if (lastenemy->player) lastenemy->player->killcount++;
                     // dsda_WatchKill(lastPlayer, target);
                 } else {
                     for (size_t i = 0; i < m_game->m_maxPlayers; i++) {
@@ -1596,7 +1596,8 @@ floater:
                     // but can be applied globally for all demo_compatibility complevels,
                     // because original sources do not exclude voodoo dolls from condition above,
                     // but Boom does it.
-                    (m_game->hasDemoCompatibility() || player->mo == this) && momz < -gravity * 8 && !(flags2 & MF2_FLY)) {
+                    (m_game->hasDemoCompatibility() || player->mo == this) && momz < -gravity * 8 &&
+                    !(flags2 & MF2_FLY)) {
                     // Squat down.
                     // Decrease viewheight for a moment
                     // after hitting the ground (hard),

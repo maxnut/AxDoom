@@ -16,6 +16,12 @@
 using namespace doom;
 
 bool SaveSerializer::serialize(const std::filesystem::path& path) {
+    std::ofstream file(path, std::ios::binary);
+    if (!file) return false;
+    return serialize(file);
+}
+
+bool SaveSerializer::serialize(std::ostream& stream) {
     serializeContext();
     serializePlayerInfo();
     serializeWorld();
@@ -25,7 +31,8 @@ bool SaveSerializer::serialize(const std::filesystem::path& path) {
     write(m_game->m_rng.m_prndIndex);
     write(m_game->m_rng.m_rndIndex);
 
-    return writeToFile(path);
+    stream.write((const char*)m_data.data(), m_data.size());
+    return stream.good();
 }
 
 void SaveSerializer::serializeContext() {
@@ -33,6 +40,7 @@ void SaveSerializer::serializeContext() {
     writeByte(m_game->m_skillInfo - m_game->m_skillInfos.data());
     writeByte(m_game->m_map.m_episode);
     writeByte(m_game->m_map.m_mapNum);
+    write(m_game->m_playManager.m_levelTime);
     int tmp = m_game->boomLogicTic();
     write(tmp);
     tmp = m_game->trueLogicTic();
@@ -282,9 +290,9 @@ void SaveSerializer::serializeThinkers() {
     }
 
     writeByte(tc_end);
-    
+
     for (size_t i = 0; i < m_game->m_maxPlayers; i++) {
-        if(!m_game->m_playerInfo[i].m_inGame) continue;
+        if (!m_game->m_playerInfo[i].m_inGame) continue;
         write(&m_game->m_players[i]);
     }
 
@@ -385,14 +393,6 @@ void SaveSerializer::serializeSecNodes() {
             }
         }
     }
-}
-
-bool SaveSerializer::writeToFile(const std::filesystem::path& path) {
-    std::ofstream file(path, std::ios::binary);
-    if (!file) return false;
-
-    file.write((const char*)m_data.data(), m_data.size());
-    return file.good();
 }
 
 void SaveSerializer::writeByte(uint8_t byte) {

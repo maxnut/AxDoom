@@ -59,15 +59,22 @@ void Game::tick(bool paused) {
         }
 
         TicCmd& cmd = m_ticCmdBuilder.m_localCmds[m_consolePlayer][m_gameTic % BACKUPTICS];
-        if (m_demoPlayback) {
-            m_demoManager.tryPlaybackOneTick(cmd);
-        } else {
-            m_ticCmdBuilder.buildTicCmd(cmd);
-            if (m_demoRecording) m_demoManager.writeTicCmd(cmd);
-        }
 
-        m_input.update();
-        glfwPollEvents();
+        if (m_rewindCmd) {
+            cmd = *m_rewindCmd;
+        } else {
+            if (m_demoPlayback) {
+                m_demoManager.tryPlaybackOneTick(cmd);
+            } else {
+                m_ticCmdBuilder.buildTicCmd(cmd);
+                if (m_demoRecording) m_demoManager.writeTicCmd(cmd);
+            }
+
+            m_rewindManager.saveTic(cmd);
+
+            m_input.update();
+            glfwPollEvents();
+        }
 
         for (size_t i = 0; i < m_playerInfo.size(); i++) {
             if (!m_playerInfo[i].m_inGame) continue;
@@ -172,6 +179,8 @@ void Game::loadMap(wad::Map& map, bool newGame, bool reborn) {
     }
 
     playSong(m_map.m_episode, m_map.m_mapNum);
+
+    m_rewindManager.resetTimeout();
 
     events::mapLoaded();
 }

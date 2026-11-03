@@ -2,9 +2,9 @@
 #include "doom/save_deserializer.hpp"
 #include "doom/save_serializer.hpp"
 #include "engine/core/input.hpp"
+#include "events.hpp"
 #include "menu_item.hpp"
 #include "menu_layer.hpp"
-#include "game_session.hpp"
 #include "settings.hpp"
 #include "utils.hpp"
 #include "wad_manager.hpp"
@@ -303,7 +303,10 @@ LoadMenu::LoadMenu(GUIRenderer* renderer, MenuLayer* menuLayer)
         auto item = std::make_unique<MenuTextInput>();
         item->m_onSelected = [&](int i, std::string str) {
             if (str.empty()) return;
-            m_menuLayer->getGameSession().loadFromSave(utils::saveFilePath(str, i, m_currentPage, load_count));
+            events::preLoad.invoke();
+            SaveDeserializer deserializer(menuLayer->getGame());
+            deserializer.deserialize(utils::saveFilePath(str, i, m_currentPage, load_count));
+            events::postLoad.invoke();
             m_menuLayer->toggle(false);
         };
         item->m_interactable = false;

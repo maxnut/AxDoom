@@ -12,6 +12,7 @@
 #include "doom/finale.hpp"
 #include "doom/mapinfo/mapinfo_manager.hpp"
 #include "doom/message_manager.hpp"
+#include "doom/rewind_manager.hpp"
 #include "doom/ticcmd_builder.hpp"
 #include "doom/type.hpp"
 #include "doom/info.hpp"
@@ -189,6 +190,7 @@ public:
     IntermissionScreen m_intermissionScreen{this};
     FinaleScreen m_finaleScreen{this};
     MessageManager m_messageManager{this};
+    RewindManager m_rewindManager{this};
     std::unique_ptr<MapFormat> m_mapFormat = nullptr;
     std::vector<std::shared_ptr<Mobj>> m_mobjList;
     std::vector<Mobj*> m_brainTargets;
@@ -346,8 +348,10 @@ public:
     Input& m_input;
     ankerl::unordered_dense::set<Sector*> m_dirtyHeightSectors;
     ankerl::unordered_dense::set<Sector*> m_dirtyOtherSectors;
+    glm::uvec2 m_dirtySidedefRange{0};
     MusicEnum m_musicPlaying = mus_None;
     std::string m_musicLumpPlaying{};
+    TicCmd* m_rewindCmd = nullptr;
 
     std::function<bool(int)> m_crossSubsectorFunc = nullptr;
     std::array<PrBoomComp, PC_MAX> m_prboomComp{

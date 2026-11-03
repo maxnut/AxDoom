@@ -2,6 +2,7 @@
 #include "doom/defs.hpp"
 #include "doom/save_deserializer.hpp"
 #include "app.hpp"
+#include "events.hpp"
 #include "font.hpp"
 #include "mesher.hpp"
 #include "settings.hpp"
@@ -27,6 +28,15 @@ GameSession::GameSession(const Args& args) {
     m_subscriptions.push_back(settings::addCallback("display.resolution.height", [this]() {
         m_viewportSize.y = settings::get("display.resolution.height", 200);
         m_resizeRequested = true;
+    }));
+
+    m_subscriptions.push_back(events::preLoad.subscribe([&]() {
+        m_loadMapSubscription.unsubscribe();
+        m_sceneRenderer = nullptr;
+    }));
+    m_subscriptions.push_back(events::postLoad.subscribe([&]() {
+        reloadMapInternal();
+        m_loadMapSubscription = events::mapLoaded.subscribe([&]() { reloadMapInternal(); });
     }));
 
     m_doomCamera.setFOV(90.f);
@@ -97,15 +107,6 @@ void GameSession::reloadMap() {
     m_game->loadMap(m_game->m_map.m_episode, m_game->m_map.m_mapNum, false, true);
 }
 
-void GameSession::loadFromSave(const std::filesystem::path& path) {
-    m_loadMapSubscription.unsubscribe();
-    m_sceneRenderer = nullptr;
-    SaveDeserializer deserializer(m_game.get());
-    deserializer.deserialize(path);
-    reloadMapInternal();
-    m_loadMapSubscription = events::mapLoaded.subscribe([&]() { reloadMapInternal(); });
-}
-
 void GameSession::reloadMapInternal() {
     float save1 = m_automap->getZoom();
     glm::vec2 save2 = m_automap->getOffset();
@@ -139,8 +140,6 @@ void GameSession::reloadMapInternal() {
     Mesher mesher(*m_game);
     OptimizedWalls walls = mesher.generateWalls();
     std::vector<GroundResult> ground = mesher.generateGround();
-
-    if (m_sidedefBuffer.getHandle()) deviceManager->getDevice()->unmapBuffer(m_sidedefBuffer.getHandle());
 
     m_sidedefData.clear();
     m_sidedefData.resize(m_game->m_map.m_sidedefs.size());
@@ -183,7 +182,7 @@ void GameSession::reloadMapInternal() {
 
     m_game->m_input.update();
 
-    m_doomAccumulator = getDoomDT();
+    m_skipNextFrameSim = true;
 }
 
 void GameSession::update(const FrameContext& ctx) {
@@ -195,7 +194,12 @@ void GameSession::update(const FrameContext& ctx) {
         m_resizeRequested = false;
     }
 
-    m_doomAccumulator += ctx.dt;
+    if (m_skipNextFrameSim) {
+        m_doomAccumulator = 0.0;
+        m_skipNextFrameSim = false;
+    } else {
+        m_doomAccumulator += ctx.dt;
+    }
 
     while (m_doomAccumulator >= getDoomDT()) {
         switch (m_game->m_gameState) {
@@ -229,12 +233,18 @@ void GameSession::update(const FrameContext& ctx) {
     m_game->interpolateView(&m_game->m_players[m_game->m_displayPlayer], m_game->getTimeFrac(frac));
     updateWallHeigts();
     updateSectorData();
-    m_sidedefBuffer.write(App::get()->getDeviceManager()->getCommandList(),
-                          m_sidedefData.data(),
-                          m_sidedefData.size() * sizeof(SidedefData));
+
+    size_t updateSize = m_game->m_dirtySidedefRange.y - m_game->m_dirtySidedefRange.x;
+    if (updateSize > 0) {
+        m_sidedefBuffer.write(App::get()->getDeviceManager()->getCommandList(),
+                              m_sidedefData.data() + m_game->m_dirtySidedefRange.x,
+                              updateSize * sizeof(SidedefData),
+                              m_game->m_dirtySidedefRange.x * sizeof(SidedefData));
+    }
 
     m_game->m_dirtyHeightSectors.clear();
     m_game->m_dirtyOtherSectors.clear();
+    m_game->m_dirtySidedefRange = {0, 0};
 
     auto& tr = m_doomCamera.getTransform();
     tr.setPosition({m_game->m_viewX.toFloat(), m_game->m_viewZ.toFloat(), m_game->m_viewY.toFloat()});
@@ -285,6 +295,9 @@ void GameSession::update(const FrameContext& ctx) {
         bool enabled = !settings::get("game.autorun", true);
         settings::set("game.autorun", enabled);
         m_game->m_messageManager.addMessage(std::format("Autorun {}", enabled ? "on" : "off"));
+    } else if (utils::isKeybindPressed(Keybind::Rewind, ctx.input)) {
+        m_game->m_rewindManager.rewind(35);
+        m_skipNextFrameSim = true;
     }
 }
 

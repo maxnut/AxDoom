@@ -19,7 +19,14 @@
 using namespace doom;
 
 bool SaveDeserializer::deserialize(const std::filesystem::path& path) {
-    if (!readFromFile(path)) return false;
+    std::ifstream stream(path, std::ios::binary);
+    if (!stream.is_open()) return false;
+    return deserialize(stream);
+}
+
+bool SaveDeserializer::deserialize(std::istream& stream) {
+    m_data = std::vector<uint8_t>((std::istreambuf_iterator<char>(stream)), std::istreambuf_iterator<char>());
+    m_ptr = m_data.data();
 
     m_game->m_map.mapStart();
     deserializeContext();
@@ -41,11 +48,15 @@ void SaveDeserializer::deserializeContext() {
     m_game->setGameSkill(skill);
     uint8_t episode = readByte(), mapNum = readByte();
 
+    size_t levelTime = read<size_t>();
+
     int boomLogicTic = read<int>(), trueLogicTic = read<int>();
     m_game->m_boomBaseTic = m_game->m_gameTic - boomLogicTic;
     m_game->m_trueBaseTic = m_game->m_gameTic - trueLogicTic;
 
     m_game->loadMap(episode, mapNum, false, false);
+
+    m_game->m_playManager.m_levelTime = levelTime;
 }
 
 void SaveDeserializer::deserializePlayerInfo() {
@@ -144,13 +155,6 @@ void SaveDeserializer::deserializeThinkers() {
             mobj->tracer = nullptr;
             mobj->lastenemy = nullptr;
 
-            if (auto player = dyn_cast<Player>(mobj)) {
-                player->attacker = nullptr;
-                player->rain1 = nullptr;
-                player->rain2 = nullptr;
-                player->poisoner = nullptr;
-            }
-
             pl.removeMobj(mobj);
         }
     }
@@ -172,6 +176,9 @@ void SaveDeserializer::deserializeThinkers() {
             read(mobj.get());
             pl.addThinker(mobj);
             mlist.push_back(mobj);
+            if (!((mobj->flags ^ MF_COUNTKILL) & (MF_FRIEND | MF_COUNTKILL))) {
+                m_game->m_totalLive++;
+            }
             break;
         }
         case tc_ceiling: {
@@ -298,8 +305,8 @@ void SaveDeserializer::deserializeThinkers() {
         }
     }
 
-    for(size_t i = 0; i < m_game->m_maxPlayers; i++) {
-        if(!m_game->m_playerInfo[i].m_inGame) continue;
+    for (size_t i = 0; i < m_game->m_maxPlayers; i++) {
+        if (!m_game->m_playerInfo[i].m_inGame) continue;
 
         Player& pl = m_game->m_players[i];
         read(&pl);
@@ -480,15 +487,6 @@ std::shared_ptr<doom::Mobj> SaveDeserializer::getMobjRef(int64_t i) {
         throw std::runtime_error("Corrupted savegame");
     }
     return m_game->m_mobjList[i];
-}
-
-bool SaveDeserializer::readFromFile(const std::filesystem::path& path) {
-    std::ifstream stream(path, std::ios::binary);
-    if (!stream.is_open()) return false;
-
-    m_data = std::vector<uint8_t>((std::istreambuf_iterator<char>(stream)), std::istreambuf_iterator<char>());
-    m_ptr = m_data.data();
-    return true;
 }
 
 uint8_t SaveDeserializer::readByte() {

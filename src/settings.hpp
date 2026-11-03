@@ -47,6 +47,7 @@ enum class Keybind {
     GameSpeedDecrease,
     GameSpeedReset,
     Autorun,
+    Rewind,
     Count
 };
 

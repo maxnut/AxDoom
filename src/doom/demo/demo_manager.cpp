@@ -472,38 +472,6 @@ void DemoManager::tryPlaybackOneTick(TicCmd& cmd) {
 void DemoManager::playbackOneTick(TicCmd& cmd, const uint8_t** dataP) {
     unsigned char at = 0; // e6y: for tasdoom demo format
 
-    // static int ncall = 0;
-    // struct DemoData {
-    //     bool operator!=(const DemoData& o) const {
-    //         return x!=o.x||y!=o.y||z!=o.z||mx!=o.mx||my!=o.my||mz!=o.mz||a!=o.a;
-    //     }
-    //     int x,y,z,mx,my,mz,a;
-    // };
-
-    // static std::vector<DemoData> booms;
-    // if (booms.empty()) {
-    //     std::ifstream file("diocan.bin", std::ios::binary);
-    //     file.seekg(0, std::ios::end);
-    //     std::size_t size = file.tellg();
-    //     file.seekg(0, std::ios::beg);
-    //     booms.resize(size / sizeof(DemoData));
-    //     file.read(reinterpret_cast<char*>(booms.data()), size);
-    // }
-
-    // if (ncall++ < booms.size()) {
-    //     DemoData expected = booms[ncall - 1];
-    //     Player* p = m_game->m_playerInfo[m_game->m_consolePlayer].m_player;
-    //     DemoData got;
-    //     if(p) got = {p->x,p->y,p->z,p->momx,p->momy,p->momz,(int)p->angle.m_value};
-    //     else got = {INT_MIN,INT_MIN,INT_MIN,INT_MIN,INT_MIN,INT_MIN,INT_MIN};
-    //     if (got != expected) {
-    //         spdlog::error("rng desync {}", ncall);
-    //     }
-    // }
-    // else if(ncall >= booms.size()) {
-    //     spdlog::debug("done0");
-    // }
-
     cmd.forwardmove = (signed char)(*(*dataP)++);
     cmd.sidemove = (signed char)(*(*dataP)++);
     if (!m_game->m_longTics) {

@@ -97,5 +97,7 @@ inline Event<void()> resumeSong;
 inline Event<void()> mapLoaded;
 inline Event<void(doom::Mobj*)> mobjAdded;
 inline Event<void(doom::Mobj*)> mobjRemoved;
+inline Event<void()> preLoad;
+inline Event<void()> postLoad;
 
 }

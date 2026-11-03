@@ -34,6 +34,8 @@ void Scroll::updateSideScrollerPosition(Fixed dx, Fixed dy) {
             side.rowoffset_bottom += dy;
         }
     }
+    m_game->m_dirtySidedefRange = {std::min(m_game->m_dirtySidedefRange.x, side.m_index),
+                                   std::max(m_game->m_dirtySidedefRange.y, side.m_index)};
 }
 
 }

@@ -7,6 +7,7 @@ public:
     SaveSerializer(doom::Game* game) : m_game(game) {}
 
     bool serialize(const std::filesystem::path& path);
+    bool serialize(std::ostream& stream);
 
 private:
     void serializeContext();
@@ -16,8 +17,6 @@ private:
     void serializeBlocklinks();
     void serializeThinkerSubclass(doom::ThinkerClass tclass);
     void serializeSecNodes();
-
-    bool writeToFile(const std::filesystem::path& path);
 
     void writeByte(uint8_t byte);
     void write(void* ptr, size_t size);
