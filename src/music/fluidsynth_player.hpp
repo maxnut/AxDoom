@@ -4,11 +4,9 @@
 #include "music_player.hpp"
 #include <fluidsynth.h>
 
-namespace doom {
-
 class FluidSynthPlayer : public MusicPlayer {
 public:
-    ~FluidSynthPlayer();
+    ~FluidSynthPlayer() override { unregisterSong(); }
 
     const char* getName() override;
     int init(int sampleRate) override;
@@ -26,20 +24,18 @@ private:
     void writeSamples(short* dest, int nsamp);
 
 private:
-    fluid_settings_t* f_set = nullptr;
-    fluid_synth_t* f_syn = nullptr;
-    int f_font = 0;
-    midi_event_t** events = nullptr;
-    int eventpos = 0;
-    midi_file_t* midifile = nullptr;
+    fluid_settings_t* m_settings = nullptr;
+    fluid_synth_t* m_synth = nullptr;
+    int m_font = 0;
+    midi_event_t** m_events = nullptr;
+    int m_eventpos = 0;
+    midi_file_t* m_midifile = nullptr;
 
-    bool f_playing = 0;
-    bool f_paused = 0;
-    bool f_looping = 0;
-    double spmc = 0;
-    double f_delta = 0;
-    float f_volume = 0;
-    int f_soundrate = 0;
+    bool m_playing = 0;
+    bool m_paused = 0;
+    bool m_looping = 0;
+    double m_spmc = 0;
+    double m_delta = 0;
+    float m_volume = 0;
+    int m_soundrate = 0;
 };
-
-}

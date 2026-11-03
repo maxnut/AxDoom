@@ -209,8 +209,7 @@ static void err(const char* fmt, ...) {
     va_start(argptr, fmt);
     vsnprintf(errmsg, sizeof(errmsg), fmt, argptr);
     va_end(argptr);
-    spdlog::error("{}", errmsg);
-    abort();
+    utils::abort(errmsg);
 }
 
 void MapInfoManager::loadDoomMapInfo() {
@@ -329,6 +328,8 @@ void MapInfoManager::addCustomEpisodes() {
 wad::Map* MapInfoManager::nextMap() {
     wad::Map* res = doomNextMap();
     if (res) return res;
+    res = uNextMap();
+    if(res) return res;
     res = legacyNextMap();
     return res;
 }
@@ -336,6 +337,8 @@ wad::Map* MapInfoManager::nextMap() {
 wad::Map* MapInfoManager::prevMap() {
     wad::Map* res = doomPrevMap();
     if (res) return res;
+    res = uPrevMap();
+    if(res) return res;
     res = legacyPrevMap();
     return res;
 }
@@ -667,7 +670,7 @@ bool MapInfoManager::uPrepareIntermission(int& behavior) {
     // }
 
     if (m_game->m_mapFormat->zdoom && m_game->leave_data.map > 0) {
-        throw std::runtime_error("UMAPINFO maps are incompatible with this exit (use MAPINFO)");
+        utils::abort("UMAPINFO maps are incompatible with this exit (use MAPINFO)");
     }
 
     if (m_game->m_secretExit) next = m_uCurrentMap->nextsecret;

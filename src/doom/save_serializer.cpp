@@ -9,6 +9,7 @@
 #include "doom/play/lights.hpp"
 #include "doom/play/plat.hpp"
 #include "doom/save.hpp"
+#include "utils.hpp"
 
 #pragma GCC diagnostic push
 #pragma GCC diagnostic ignored "-Winvalid-offsetof"
@@ -132,6 +133,9 @@ void SaveSerializer::serializeWorld() {
 MobjHandle SaveSerializer::replaceMobjWithIndex(MobjHandle& mobj) {
     auto og = mobj;
     if (!mobj) {
+        mobj.m_data = (int64_t)-1;
+    } else if (!m_mobjIndices.contains(mobj.get())) {
+        spdlog::warn("Mobj not found, will fail to save!");
         mobj.m_data = (int64_t)-1;
     } else {
         mobj.m_data = (int64_t)m_mobjIndices.at(mobj.get());
@@ -269,13 +273,13 @@ void SaveSerializer::serializeThinkers() {
                 writeByte(tc_scroll_side);
                 break;
             case Scroll::Control:
-                abort();
+                utils::abort("SaveSerializer::serializeThinkers: unreachable");
             }
             write(T_PTR(Scroll, scroll), T_SIZE(Scroll));
             continue;
         }
 
-        throw std::runtime_error("Unknown thinker");
+        utils::abort("Unknown thinker");
     }
 
     for (auto& button : m_game->m_playManager.m_buttonList) {

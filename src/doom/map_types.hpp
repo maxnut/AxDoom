@@ -479,9 +479,9 @@ struct Subsector {
 
 struct Seg {
     Seg() = default;
-    void initializeDefault(const wad::Seg& seg, Map& map);
-    void initializeV4(const wad::Seg& seg, Map& map);
-    void initializeZNodes(const wad::Seg& seg, Map& map);
+    void initializeDefault(const wad::Seg& seg, Map& map, size_t i);
+    void initializeV4(const wad::Seg& seg, Map& map, size_t i);
+    void initializeZNodes(const wad::Seg& seg, Map& map, size_t i);
 
     Vertex *v1 = nullptr, *v2 = nullptr;
     Sidedef* sidedef = nullptr;

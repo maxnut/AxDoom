@@ -9,6 +9,7 @@
 #include "doom/play/plat.hpp"
 #include "doom/save.hpp"
 #include "doom/game.hpp"
+#include "utils.hpp"
 #include "wad_manager.hpp"
 
 #include <cstring>
@@ -290,7 +291,7 @@ void SaveDeserializer::deserializeThinkers() {
             break;
         }
         default:
-            throw std::runtime_error("Unknown thinker");
+            utils::abort("Unknown thinker");
         }
     }
 
@@ -335,7 +336,7 @@ void SaveDeserializer::deserializeBlocklinks() {
         Mobj** bprev = &links[i];
         for (size_t j = 0; j < count; ++j) {
             Mobj* mobj = getMobj(read<size_t>());
-            if (!mobj) throw std::runtime_error("mobj does not exist!");
+            if (!mobj) utils::abort("mobj does not exist!");
 
             *bprev = mobj;
             mobj->bprev = bprev;
@@ -353,7 +354,7 @@ void SaveDeserializer::deserializeThinkerSubclass(doom::ThinkerClass tclass) {
 
     for (size_t i = 0; i < count; i++) {
         Mobj* mobj = getMobj(read<size_t>());
-        if (!mobj) throw std::runtime_error("mobj does not exist!");
+        if (!mobj) utils::abort("mobj does not exist!");
 
         std::erase(pl.m_thinkers[mobj->getClass()], mobj->shared_from_this());
         pl.m_thinkers[tclass].push_back(mobj->shared_from_this());
@@ -401,7 +402,7 @@ void SaveDeserializer::deserializeSecNodes() {
             }
 
             msecnode->m_thing = getMobj(read<int64_t>());
-            if (!msecnode->m_thing) throw std::runtime_error("Mobj not found");
+            if (!msecnode->m_thing) utils::abort("Mobj not found");
 
             msecnode_prev = msecnode;
             msecnode_next = &msecnode->m_snext;
@@ -415,7 +416,7 @@ void SaveDeserializer::deserializeSecNodes() {
             msecnode->m_sector = &map.m_sectors[sector_i];
 
             msecnode->m_thing = getMobj(read<int64_t>());
-            if (!msecnode->m_thing) throw std::runtime_error("Mobj not found");
+            if (!msecnode->m_thing) utils::abort("Mobj not found");
 
             // This will be filled in below
             msecnode->m_tprev = nullptr;
@@ -460,7 +461,7 @@ void SaveDeserializer::deserializeSecNodes() {
                     msecnode = msecnode->m_snext;
                 }
 
-                if (!found) throw std::runtime_error("mobj missing in sector msecnodes!\n");
+                if (!found) utils::abort("mobj missing in sector msecnodes!");
 
                 // Rewrite the m_tnext chain with the new msecnodes
                 msecnode->m_tprev = msecnode_prev;
@@ -476,7 +477,7 @@ void SaveDeserializer::deserializeSecNodes() {
 doom::Mobj* SaveDeserializer::getMobj(int64_t i) {
     if (i == -1) return nullptr;
     if (i >= m_game->m_mobjList.size()) {
-        throw std::runtime_error("Corrupted savegame");
+        utils::abort("Corrupted savegame");
     }
     return m_game->m_mobjList[i].get();
 }
@@ -484,7 +485,7 @@ doom::Mobj* SaveDeserializer::getMobj(int64_t i) {
 std::shared_ptr<doom::Mobj> SaveDeserializer::getMobjRef(int64_t i) {
     if (i == -1) return nullptr;
     if (i >= m_game->m_mobjList.size()) {
-        throw std::runtime_error("Corrupted savegame");
+        utils::abort("Corrupted savegame");
     }
     return m_game->m_mobjList[i];
 }

@@ -1,6 +1,7 @@
 #include "map_types.hpp"
 #include "map.hpp"
 #include "unchanged/m_swap.hpp"
+#include "utils.hpp"
 #include "wad_manager.hpp"
 #include "game.hpp"
 #include <cmath>
@@ -241,7 +242,7 @@ void Subsector::initializeZNodes(const wad::Subsector& subsec, Map& map) {
     numlines = LittleLong(subsec.m_numSeg);
 }
 
-void Seg::initializeDefault(const wad::Seg& seg, Map& map) {
+void Seg::initializeDefault(const wad::Seg& seg, Map& map, size_t i) {
     unsigned short nv1 = (unsigned short)LittleShort(seg.m_startVertex);
     unsigned short nv2 = (unsigned short)LittleShort(seg.m_endVertex);
 
@@ -261,9 +262,8 @@ void Seg::initializeDefault(const wad::Seg& seg, Map& map) {
 
     //e6y: check for wrong indexes
     if ((unsigned)nlinedef >= (unsigned)map.m_linedefs.size()) {
-        // I_Error("P_LoadSegs: seg %d references a non-existent linedef %d",
-        //     i, (unsigned)linedef);
-        abort();
+        utils::abort(
+            std::format("Seg::initializeDefault: seg {} references a non-existent linedef {}", i, (unsigned)nlinedef));
     }
 
     Linedef* ldef = &map.m_linedefs[nlinedef];
@@ -278,9 +278,10 @@ void Seg::initializeDefault(const wad::Seg& seg, Map& map) {
 
     //e6y: check for wrong indexes
     if ((unsigned)ldef->sidenum[nside] >= (unsigned)map.m_sidedefs.size()) {
-        // I_Error("P_LoadSegs: linedef %d for seg %d references a non-existent sidedef %d",
-        //     linedef, i, (unsigned)ldef->sidenum[side]);
-        abort();
+        utils::abort(std::format("Seg::initializeDefault: linedef {} for seg {} references a non-existent sidedef {}",
+                                 nlinedef,
+                                 i,
+                                 (unsigned)ldef->sidenum[nside]));
     }
 
     sidedef = &map.m_sidedefs[ldef->sidenum[nside]];
@@ -313,19 +314,19 @@ void Seg::initializeDefault(const wad::Seg& seg, Map& map) {
     // see e1m9 @ NIVELES.WAD
     // http://www.doomworld.com/idgames/index.php?id=12647
     if (nv1 >= map.m_vertices.size() || nv2 >= map.m_vertices.size()) {
-        // char str[200] =
-        //     "P_LoadSegs: compatibility loss - seg %d references a non-existent vertex %d\n";
-
         if (map.m_game->m_demoRecording) {
-            //     I_Error(strcat(str, "Demo recording on levels with invalid nodes is not allowed"),
-            //     i, (v1 >= numvertexes ? v1 : v2));
-            abort();
+            utils::abort(std::format("Seg::initializeDefault: compatibility loss - seg {} references a non-existent "
+                                     "vertex {}\nDemo recording on levels with invalid nodes is not allowed",
+                                     i,
+                                     (nv1 >= map.m_vertices.size() ? nv1 : nv2)));
         }
 
-        // if (v1 >= numvertexes)
-        //     lprintf(LO_WARN, str, i, v1);
-        // if (v2 >= numvertexes)
-        //     lprintf(LO_WARN, str, i, v2);
+        if (nv1 >= map.m_vertices.size())
+            spdlog::warn(
+                "Seg::initializeDefault: compatibility loss - seg {} references a non-existent vertex {}", i, nv1);
+        if (nv2 >= map.m_vertices.size())
+            spdlog::warn(
+                "Seg::initializeDefault: compatibility loss - seg {} references a non-existent vertex {}", i, nv2);
 
         if (sidedef == &map.m_sidedefs[linedef->sidenum[0]]) {
             v1 = map.m_linedefs[seg.m_linedef].v1;
@@ -345,7 +346,7 @@ void Seg::initializeDefault(const wad::Seg& seg, Map& map) {
     offset = getOffset(v1, (seg.m_direction ? ldef->v2 : ldef->v1));
 }
 
-void Seg::initializeV4(const wad::Seg& seg, Map& map) {
+void Seg::initializeV4(const wad::Seg& seg, Map& map, size_t i) {
     int v1 = LittleLong(seg.m_startVertex);
     int v2 = LittleLong(seg.m_endVertex);
     angle = (LittleShort(seg.m_angle)) << 16;
@@ -354,9 +355,8 @@ void Seg::initializeV4(const wad::Seg& seg, Map& map) {
 
     //e6y: check for wrong indexes
     if ((unsigned)linedef >= (unsigned)map.m_linedefs.size()) {
-        //   I_Error("P_LoadSegs_V4: seg %d references a non-existent linedef %d",
-        //     i, (unsigned)linedef);
-        abort();
+        utils::abort(
+            std::format("Seg::initializeV4: seg {} references a non-existent linedef {}", i, (unsigned)linedef));
     }
 
     Linedef& ldef = map.m_linedefs[linedef];
@@ -370,11 +370,10 @@ void Seg::initializeV4(const wad::Seg& seg, Map& map) {
 
     //e6y: check for wrong indexes
     if ((unsigned)ldef.sidenum[side] >= (unsigned)map.m_sidedefs.size()) {
-        //     I_Error("P_LoadSegs_V4: linedef %d for seg %d references a non-existent sidedef %d",
-        //             linedef,
-        //             i,
-        //             (unsigned)ldef->sidenum[side]);
-        abort();
+        utils::abort(std::format("Seg::initializeV4: linedef {} for seg {} references a non-existent sidedef {}",
+                                 linedef,
+                                 i,
+                                 (unsigned)ldef.sidenum[side]));
     }
 
     this->sidedef = &map.m_sidedefs[ldef.sidenum[side]];
@@ -399,19 +398,17 @@ void Seg::initializeV4(const wad::Seg& seg, Map& map) {
     // see e1m9 @ NIVELES.WAD
     // http://www.doomworld.com/idgames/index.php?id=12647
     if (v1 >= map.m_vertices.size() || v2 >= map.m_vertices.size()) {
-        char str[200] = "P_LoadSegs_V4: compatibility loss - seg %d references a non-existent vertex %d\n";
-
         if (map.m_game->m_demoRecording) {
-            // I_Error(strcat(str, "Demo recording on levels with invalid nodes is not allowed"),
-            //         i,
-            //         (v1 >= numvertexes ? v1 : v2));
-            abort();
+            utils::abort(std::format("Seg::initializeV4: compatibility loss - seg {} references a non-existent "
+                                     "vertex {}\nDemo recording on levels with invalid nodes is not allowed",
+                                     i,
+                                     (v1 >= map.m_vertices.size() ? v1 : v2)));
         }
 
-        // if (v1 >= numvertexes)
-        //     lprintf(LO_WARN, str, i, v1);
-        // if (v2 >= numvertexes)
-        //     lprintf(LO_WARN, str, i, v2);
+        if (v1 >= map.m_vertices.size())
+            spdlog::warn("Seg::initializeV4: compatibility loss - seg {} references a non-existent vertex {}", i, v1);
+        if (v2 >= map.m_vertices.size())
+            spdlog::warn("Seg::initializeV4: compatibility loss - seg {} references a non-existent vertex {}", i, v2);
 
         if (sidedef == &map.m_sidedefs[this->linedef->sidenum[0]]) {
             this->v1 = map.m_linedefs[seg.m_linedef].v1;
@@ -431,15 +428,15 @@ void Seg::initializeV4(const wad::Seg& seg, Map& map) {
     offset = getOffset(this->v1, (seg.m_direction ? ldef.v2 : ldef.v1));
 }
 
-void Seg::initializeZNodes(const wad::Seg& seg, Map& map) {
+void Seg::initializeZNodes(const wad::Seg& seg, Map& map, size_t i) {
     unsigned int v1 = LittleLong(seg.m_startVertex);
     unsigned int v2 = LittleLong(seg.m_endVertex);
     unsigned int linedef = (unsigned short)LittleShort(seg.m_linedef);
 
     //e6y: check for wrong indexes
     if ((unsigned int)linedef >= (unsigned int)map.m_linedefs.size()) {
-        // I_Error("P_LoadZSegs: seg %d references a non-existent linedef %d", i, (unsigned)linedef);
-        abort();
+        utils::abort(
+            std::format("Seg::initializeZNodes: seg {} references a non-existent linedef {}", i, (unsigned)linedef));
     }
 
     Linedef& ldef = map.m_linedefs[linedef];
@@ -454,11 +451,10 @@ void Seg::initializeZNodes(const wad::Seg& seg, Map& map) {
 
     //e6y: check for wrong indexes
     if ((unsigned)ldef.sidenum[side] >= (unsigned)map.m_sidedefs.size()) {
-        // I_Error("P_LoadZSegs: linedef %d for seg %d references a non-existent sidedef %d",
-        //         linedef,
-        //         i,
-        //         (unsigned)ldef.sidenum[side]);
-        abort();
+        utils::abort(std::format("Seg::initializeZNodes: linedef {} for seg {} references a non-existent sidedef {}",
+                                 linedef,
+                                 i,
+                                 (unsigned)ldef.sidenum[side]));
     }
 
     this->sidedef = &map.m_sidedefs[ldef.sidenum[side]];
@@ -505,7 +501,7 @@ void Node::initializeDefault(const wad::Node& node, Map& map) {
 
             // haleyjd 11/06/10: check for invalid subsector reference
             if (children[j] >= map.m_subsectors.size()) {
-                // lprintf(LO_ERROR, "P_LoadNodes: BSP tree references invalid subsector %d.\n", children[j]);
+                spdlog::error("Node::initializeDefault: BSP tree references invalid subsector {}.", children[j]);
                 children[j] = 0;
             }
 

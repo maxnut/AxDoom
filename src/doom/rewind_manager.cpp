@@ -98,36 +98,40 @@ private:
 
 namespace doom {
 
-void RewindManager::saveTic(const TicCmd& tic) {
-    if (m_timeout) return;
+RewindManager::RewindManager(Game* game)
+    : m_game(game) {
+    m_subscriptions.push_back(events::mapLoaded.subscribe([&]() {
+        if (m_rewinding) return;
 
-    const TimePoint begin = Clock::now();
+        resetTimeout();
+        const size_t maxSnapshots = std::max(1, settings::get("rewind.max_snapshots", 20));
+        if (m_snapshots.size() >= maxSnapshots) m_snapshots.erase(m_snapshots.begin());
+        makeSnapshot();
+    }));
+
+    m_subscriptions.push_back(settings::addCallback("rewind.enabled", [&]() {
+        bool enabled = settings::get("rewind.enabled", true);
+        if(!enabled) m_snapshots.clear();
+    }));
+}
+
+void RewindManager::saveTic(const TicCmd& tic) {
+    if (m_timeout || !settings::get("rewind.enabled", true)) return;
 
     const size_t ticsPerSnapshot = std::max(1, settings::get("rewind.tics_per_snapshot", 350));
     const size_t maxSnapshots = std::max(1, settings::get("rewind.max_snapshots", 20));
-    const size_t timeout = settings::get("rewind.timeout", 250);
 
     if (m_snapshots.empty() || m_snapshots.back().m_tics.size() >= ticsPerSnapshot) {
         if (m_snapshots.size() >= maxSnapshots) m_snapshots.erase(m_snapshots.begin());
-
         makeSnapshot();
+        if (m_timeout) return;
     }
 
     m_snapshots.back().m_tics.push_back(tic);
-
-    const TimePoint end = Clock::now();
-
-    const auto elapsed = std::chrono::duration_cast<std::chrono::milliseconds>(end - begin).count();
-
-    if (elapsed >= timeout) {
-        m_timeout = true;
-        m_snapshots.clear();
-        m_game->m_messageManager.addMessage("Slow key framing: rewind disabled");
-    }
 }
 
 void RewindManager::rewind(size_t frames) {
-    if (frames == 0 || m_snapshots.empty() || m_timeout) return;
+    if (frames == 0 || m_snapshots.empty() || m_timeout || !settings::get("rewind.enabled", true)) return;
 
     Snapshot* target = nullptr;
 
@@ -145,7 +149,14 @@ void RewindManager::rewind(size_t frames) {
         frames -= count;
     }
 
+    if (!target && m_snapshots.size() == 1) {
+        target = m_snapshots.data();
+        to = 0;
+    }
+
     if (!target) return;
+
+    m_rewinding = true;
 
     VectorInputStream istream(target->m_saveData);
 
@@ -164,9 +175,13 @@ void RewindManager::rewind(size_t frames) {
     size_t del = target->m_gameTic;
     target = nullptr;
     std::erase_if(m_snapshots, [del](auto& sn) { return sn.m_gameTic > del; });
+
+    m_rewinding = false;
 }
 
 Snapshot& RewindManager::makeSnapshot() {
+    const TimePoint begin = Clock::now();
+
     Snapshot& sn = m_snapshots.emplace_back();
     sn.m_levelTime = m_game->m_playManager.m_levelTime;
     sn.m_gameTic = m_game->m_gameTic;
@@ -174,6 +189,17 @@ Snapshot& RewindManager::makeSnapshot() {
     VectorOutputStream ostream(sn.m_saveData);
     SaveSerializer serializer(m_game);
     serializer.serialize(ostream);
+
+    const TimePoint end = Clock::now();
+
+    const auto elapsed = std::chrono::duration_cast<std::chrono::milliseconds>(end - begin).count();
+
+    if (elapsed >= settings::get("rewind.timeout", 250)) {
+        m_timeout = true;
+        m_snapshots.clear();
+        m_game->m_messageManager.addMessage("Slow key framing: rewind disabled");
+    }
+
     return sn;
 }
 }

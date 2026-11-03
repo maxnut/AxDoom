@@ -99,7 +99,8 @@ const std::vector<SpriteEntry>& WadManager::getSprites() {
 LumpTexture WadManager::getTexture(const std::string& name, bool onlyPatch) {
     assert(m_iwad);
 
-    if (m_cachedTextures.count(name) > 0) return m_cachedTextures.at(name);
+    std::string cacheName = name + (onlyPatch ? "OP" : "");
+    if (m_cachedTextures.count(cacheName) > 0) return m_cachedTextures.at(cacheName);
 
     size_t width, height;
     std::string outname;
@@ -111,17 +112,17 @@ LumpTexture WadManager::getTexture(const std::string& name, bool onlyPatch) {
     size_t index = m_cachedTextures.size();
 
     if (index > UINT16_MAX) {
-        throw std::runtime_error("Too many textures!");
+        utils::abort("WadManager::getTexture: Too many textures!");
     }
 
     auto texture =
         App::get()->getAssetManager()->getTexture((uint8_t*)data.data(), width, height, nvrhi::Format::R16_UINT);
     LumpTexture entry = {outname, texture, outpatch, (uint16_t)index};
-    m_cachedTextures.insert({name, entry});
+    m_cachedTextures.insert({cacheName, entry});
 
     nvrhi::BindingSetItem item = nvrhi::BindingSetItem::Texture_SRV(index, texture->getHandle());
     if (!App::get()->getDeviceManager()->getDevice()->writeDescriptorTable(getTextureTable(), item)) {
-        throw std::runtime_error("Failed to write texture to table");
+        utils::abort("WadManager::getTexture: Failed to write texture to table");
     }
 
     TextureInfo info(width, height);

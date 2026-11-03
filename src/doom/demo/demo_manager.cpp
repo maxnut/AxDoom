@@ -3,6 +3,7 @@
 #include "doom/game.hpp"
 #include "doom/unchanged/m_swap.hpp"
 #include "project_info.hpp"
+#include "utils.hpp"
 #include "wad_manager.hpp"
 
 namespace doom {
@@ -159,7 +160,7 @@ const uint8_t* DemoManager::readOptions21(const uint8_t* demoP) {
 
     int count = *demoP++;
 
-    if (count > MBF21_COMP_TOTAL) throw std::runtime_error("Encountered unknown mbf21 compatibility options!");
+    if (count > MBF21_COMP_TOTAL) utils::abort("Encountered unknown mbf21 compatibility options!");
 
     for (size_t i = 0; i < count; i++) m_game->m_comp[mbf21_comp_translation[i]] = *demoP++;
 
@@ -181,7 +182,7 @@ const uint8_t* DemoManager::loadDemoHeader(const uint8_t* demoP, unsigned int pa
     m_game->m_longTics = false;
 
     if (m_demoVersion == 255) {
-        throw std::runtime_error("TODO");
+        utils::abort("Demo version 255 unsupported");
     }
 
     // e6y
@@ -191,7 +192,7 @@ const uint8_t* DemoManager::loadDemoHeader(const uint8_t* demoP, unsigned int pa
     // BOOM's demoversion starts from 200
     if (!((m_demoVersion >= 0 && m_demoVersion <= 4) || (m_demoVersion >= 104 && m_demoVersion <= 111) ||
           (m_demoVersion >= 200 && m_demoVersion <= 214) || (m_demoVersion == 221))) {
-        throw std::runtime_error("Unknown demo format: " + std::to_string(m_demoVersion));
+        utils::abort("Unknown demo format: " + std::to_string(m_demoVersion));
     }
 
     if (m_demoVersion < 200) // Autodetect old demos
@@ -553,7 +554,7 @@ void DemoManager::beginRecording() {
                 m_game->m_shortTics = true;
                 break;
             default:
-                throw std::runtime_error("PrBoom compatibility level unrecognised?");
+                utils::abort("PrBoom compatibility level unrecognised?");
             }
             *ptr++ = v;
         }
@@ -601,7 +602,7 @@ void DemoManager::beginRecording() {
             v = 202, c = 0;
             break;
         default:
-            throw std::runtime_error("Boom compatibility level unrecognised?");
+            utils::abort("Boom compatibility level unrecognised?");
         }
         *ptr++ = v;
 
@@ -730,7 +731,7 @@ uint8_t* DemoManager::writeOptions21(uint8_t* demoP) {
     *demoP++ = MBF21_COMP_TOTAL;
     for (size_t i = 0; i < MBF21_COMP_TOTAL; i++) *demoP++ = m_game->m_comp[mbf21_comp_translation[i]] != 0;
 
-    if (demoP != target) throw std::runtime_error("dsda_GameOptionSize is too small");
+    if (demoP != target) utils::abort("optionsSize is too small");
 
     return demoP;
 }
@@ -806,7 +807,7 @@ uint8_t* DemoManager::writeOptions(uint8_t* demoP) {
     //----------------
     while (demoP < target) *demoP++ = 0;
 
-    if (demoP != target) throw std::runtime_error("optionsSize is too small");
+    if (demoP != target) utils::abort("optionsSize is too small");
 
     return target;
 }
@@ -924,7 +925,7 @@ const uint8_t* DemoManager::skipDemoHeader(const uint8_t* demoP, int& bpt, GameT
     bool longTics = false;
 
     if (demoVersion == 255) {
-        throw std::runtime_error("TODO");
+        utils::abort("Demo version 255 unsupported");
     }
 
     // e6y
@@ -934,7 +935,7 @@ const uint8_t* DemoManager::skipDemoHeader(const uint8_t* demoP, int& bpt, GameT
     // BOOM's demoversion starts from 200
     if (!((demoVersion >= 0 && demoVersion <= 4) || (demoVersion >= 104 && demoVersion <= 111) ||
           (demoVersion >= 200 && demoVersion <= 214) || (demoVersion == 221))) {
-        throw std::runtime_error("Unknown demo format: " + std::to_string(demoVersion));
+        utils::abort("Unknown demo format: " + std::to_string(demoVersion));
     }
 
     if (demoVersion < 200) // Autodetect old demos
@@ -1059,7 +1060,7 @@ struct WadTable {
         int lumpnum;
 
         if (name.length() > 8) {
-            throw std::runtime_error("W_AddLump: wrong parameters.");
+            utils::abort("WadTable::addPWADTableLump: wrong parameters.");
             return;
         }
 

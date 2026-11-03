@@ -6,6 +6,7 @@
 #include "engine/render/stretch.hpp"
 #include "settings.hpp"
 #include "wm_types.hpp"
+#include <functional>
 
 class GUIRenderer;
 
@@ -36,26 +37,30 @@ void drawString(
     GUIRenderer& guiRenderer, int cx, int cy, PatchTranslation flags, std::string_view string, int spacing = 0);
 std::string stripColorCodes(std::string_view string);
 
-Buffer getConstantBuffer(DeviceManager* device, size_t size,
+Buffer getConstantBuffer(DeviceManager* device,
+                         size_t size,
                          void* data = nullptr,
                          nvrhi::CpuAccessMode accessMode = nvrhi::CpuAccessMode::None,
                          const std::string& debugName = "");
 
 template <typename T>
-Buffer getConstantBuffer(DeviceManager* device, T* data = nullptr,
+Buffer getConstantBuffer(DeviceManager* device,
+                         T* data = nullptr,
                          nvrhi::CpuAccessMode accessMode = nvrhi::CpuAccessMode::None,
                          const std::string& debugName = "") {
     return getConstantBuffer(device, sizeof(T), data, accessMode, debugName);
 }
-                         
-Buffer getStructuredBuffer(DeviceManager* device, size_t elemSize,
+
+Buffer getStructuredBuffer(DeviceManager* device,
+                           size_t elemSize,
                            size_t size,
                            void* data = nullptr,
                            nvrhi::CpuAccessMode accessMode = nvrhi::CpuAccessMode::None,
                            const std::string& debugName = "");
 
 template <typename T>
-Buffer getStructuredBuffer(DeviceManager* device, size_t size,
+Buffer getStructuredBuffer(DeviceManager* device,
+                           size_t size,
                            T* data = nullptr,
                            nvrhi::CpuAccessMode accessMode = nvrhi::CpuAccessMode::None,
                            const std::string& debugName = "") {
@@ -63,5 +68,14 @@ Buffer getStructuredBuffer(DeviceManager* device, size_t size,
 }
 
 ImGuiKey keyToImGuiKey(Key key);
+
+[[noreturn]] void abort(const std::string& message);
+
+// NSM helper routine for some of the streaming audio
+void resampleStream(void* dest,
+                    unsigned nsamp,
+                    std::move_only_function<void(void* dest, unsigned nsamp)> proc,
+                    unsigned sratein,
+                    unsigned srateout); // assumes 16 bit signed interleaved stereo
 
 }

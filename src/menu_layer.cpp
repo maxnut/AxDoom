@@ -94,6 +94,16 @@ MenuLayer::MenuLayer(GameSession& gameSession)
     m_menus[(size_t)MenuKind::LoadMenu] = std::make_unique<LoadMenu>(m_guiRenderer.get(), this);
     m_menus[(size_t)MenuKind::OptionsMenu] = std::make_unique<OptionsMenu>(m_guiRenderer.get(), this);
     m_menus[(size_t)MenuKind::KeybindsMenu] = std::make_unique<KeybindsMenu>(m_guiRenderer.get(), this);
+    m_menus[(size_t)MenuKind::KeybindsMovementMenu] =
+        std::make_unique<KeybindCategoryMenu>(m_guiRenderer.get(), this, KeybindCategory::Movement);
+    m_menus[(size_t)MenuKind::KeybindsWeaponsMenu] =
+        std::make_unique<KeybindCategoryMenu>(m_guiRenderer.get(), this, KeybindCategory::Weapons);
+    m_menus[(size_t)MenuKind::KeybindsAutomapMenu] =
+        std::make_unique<KeybindCategoryMenu>(m_guiRenderer.get(), this, KeybindCategory::Automap);
+    m_menus[(size_t)MenuKind::KeybindsGameMenu] =
+        std::make_unique<KeybindCategoryMenu>(m_guiRenderer.get(), this, KeybindCategory::Game);
+    m_menus[(size_t)MenuKind::KeybindsCheatsMenu] =
+        std::make_unique<KeybindCategoryMenu>(m_guiRenderer.get(), this, KeybindCategory::Cheats);
     m_menus[(size_t)MenuKind::SoundMenu] = std::make_unique<SoundMenu>(m_guiRenderer.get(), this);
     m_menus[(size_t)MenuKind::DisplayMenu] = std::make_unique<DisplayMenu>(m_guiRenderer.get(), this);
     m_menus[(size_t)MenuKind::HudMenu] = std::make_unique<HudMenu>(m_guiRenderer.get(), this);

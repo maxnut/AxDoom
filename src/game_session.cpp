@@ -62,10 +62,10 @@ void GameSession::handleArgs(const Args& args) {
         m_game->loadMap(m_game->m_demoManager.m_episode, m_game->m_demoManager.m_map, true, true);
         return;
     } else if (args.demoRecord) {
-        if (!args.skill) throw std::runtime_error("Missing -skill arg!");
-        if (!args.warpEpisode) throw std::runtime_error("Missing -episode arg!");
-        if (!args.warpMap) throw std::runtime_error("Missing -warp arg!");
-        if (!args.complevel) throw std::runtime_error("Missing -complevel arg!");
+        if (!args.skill) utils::abort("Missing -skill arg!");
+        if (!args.warpEpisode) utils::abort("Missing -episode arg!");
+        if (!args.warpMap) utils::abort("Missing -warp arg!");
+        if (!args.complevel) utils::abort("Missing -complevel arg!");
 
         m_game->m_demoRecording = true;
         m_game->loadMap(args.warpEpisode.value(), args.warpEpisode.value(), true, true);
@@ -258,9 +258,13 @@ void GameSession::update(const FrameContext& ctx) {
     if (m_game->m_gameState == GS_LEVEL) m_automap->update(ctx);
 
     if (utils::isKeybindPressed(Keybind::VertMouseMovement, ctx.input)) {
-        m_game->m_verticalMouseMovement = !m_game->m_verticalMouseMovement;
+        bool enabled = !settings::get("game.vert_mouse_movement", false);
+        settings::set("game.vert_mouse_movement", enabled);
+        m_game->m_messageManager.addMessage(std::format("Vertical mouse movement {}", enabled ? "on" : "off"));
     } else if (utils::isKeybindPressed(Keybind::FreeAim, ctx.input)) {
-        m_game->m_freeAim = !m_game->m_freeAim;
+        bool enabled = !settings::get("game.freeaim", false);
+        settings::set("game.freeaim", enabled);
+        m_game->m_messageManager.addMessage(std::format("Freelook {}", enabled ? "on" : "off"));
     } else if (utils::isKeybindPressed(Keybind::ReloadMap, ctx.input)) {
         if (m_game->m_demoPlayback) {
             m_game->m_demoManager.restartPlayback();
@@ -298,6 +302,28 @@ void GameSession::update(const FrameContext& ctx) {
     } else if (utils::isKeybindPressed(Keybind::Rewind, ctx.input)) {
         m_game->m_rewindManager.rewind(35);
         m_skipNextFrameSim = true;
+    } else if (utils::isKeybindPressed(Keybind::CheatGod, ctx.input)) {
+        m_game->m_cheatsManager.activateCheat("iddqd");
+    } else if (utils::isKeybindPressed(Keybind::CheatNoClip, ctx.input)) {
+        m_game->m_cheatsManager.activateCheat("idclip");
+    } else if (utils::isKeybindPressed(Keybind::CheatFullAmmo, ctx.input)) {
+        m_game->m_cheatsManager.activateCheat("idfa");
+    } else if (utils::isKeybindPressed(Keybind::CheatFullAmmoKeys, ctx.input)) {
+        m_game->m_cheatsManager.activateCheat("idkfa");
+    } else if (utils::isKeybindPressed(Keybind::CheatChainsaw, ctx.input)) {
+        m_game->m_cheatsManager.activateCheat("idchoppers");
+    } else if (utils::isKeybindPressed(Keybind::CheatFly, ctx.input)) {
+        m_game->m_cheatsManager.activateCheat("fly");
+    } else if (utils::isKeybindPressed(Keybind::CheatNoTarget, ctx.input)) {
+        m_game->m_cheatsManager.activateCheat("notarget");
+    } else if (utils::isKeybindPressed(Keybind::CheatFastMonsters, ctx.input)) {
+        m_game->m_cheatsManager.activateCheat("tntfast");
+    } else if (utils::isKeybindPressed(Keybind::CheatSmartMonsters, ctx.input)) {
+        m_game->m_cheatsManager.activateCheat("tntsmart");
+    } else if (utils::isKeybindPressed(Keybind::CheatKillAll, ctx.input)) {
+        m_game->m_cheatsManager.activateCheat("tntem");
+    } else if (utils::isKeybindPressed(Keybind::CheatMap, ctx.input)) {
+        m_game->m_cheatsManager.activateCheat("iddt");
     }
 }
 

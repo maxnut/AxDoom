@@ -1131,7 +1131,7 @@ void DehManager::setMobjInfoValue(int mobjInfoIndex, int keyIndex, uint64_t valu
     case 25:
         mi.m_infighting_group = (int)(value);
         if (mi.m_infighting_group < 0) {
-            throw std::runtime_error("Infighting groups must be >= 0 (check your dehacked)");
+            utils::abort("Infighting groups must be >= 0 (check your dehacked)");
         }
         mi.m_infighting_group = mi.m_infighting_group + IG_END;
         return;
@@ -1145,7 +1145,7 @@ void DehManager::setMobjInfoValue(int mobjInfoIndex, int keyIndex, uint64_t valu
     case 27:
         mi.m_splash_group = (int)(value);
         if (mi.m_splash_group < 0) {
-            throw std::runtime_error("Splash groups must be >= 0 (check your dehacked)");
+            utils::abort("Splash groups must be >= 0 (check your dehacked)");
         }
         mi.m_splash_group = mi.m_splash_group + SG_END;
         return;
@@ -1825,7 +1825,7 @@ void DehManager::procBexMusic(std::istream& stream, std::string_view line) {
         if (!line.empty() && line.back() == '\r') line.remove_suffix(1);
 
         line = trimLeft(line);
-        
+
         if (line.empty() || !line[0]) break;
 
         if (line[0] == '#') continue;
@@ -1948,17 +1948,20 @@ void DehManager::postProcessDehacked() {
     // sanity-check bfgcells and bfg ammopershot
     if (m_bfgCellsModified && m_game->m_weaponInfo[wp_bfg].intflags & WIF_ENABLEAPS &&
         m_game->m_bfgCells != m_game->m_weaponInfo[wp_bfg].ammopershot)
-        abort(); // I_Error("Mismatch between bfgcells and bfg ammo per shot modifications! Check your dehacked.");
+        utils::abort("Mismatch between bfgcells and bfg ammo per shot modifications! Check your dehacked.");
 
     if (m_processed) {
         for (int i = 0; i < m_game->m_states.size(); i++) {
             auto& state = m_game->m_states[i];
-            DehBexptr& bexptrMatch = s_nullBexptr;
+            DehBexptr bexptrMatch = s_nullBexptr;
+
+            std::string name;
 
             for (auto& dehBexptr : deh_bexptrs) {
                 if (state.m_action.mobjFn == dehBexptr.second.cptr.mobjFn ||
                     state.m_action.pspFn == dehBexptr.second.cptr.pspFn) {
                     bexptrMatch = dehBexptr.second;
+                    name = dehBexptr.first;
                     break;
                 }
             }
@@ -1967,13 +1970,15 @@ void DehManager::postProcessDehacked() {
             // action pointer expects, for future-proofing's sake
             int j;
             for (j = MAXSTATEARGS - 1; j >= bexptrMatch.argcount; j--)
-                if (state.m_args[j] != 0) abort();
-            // I_Error(
-            //     "Action %s on state %d expects no more than %d nonzero args (%d found). Check your dehacked.",
-            //     bexptrMatch->lookup,
-            //     i,
-            //     bexptrMatch->argcount,
-            //     j + 1);
+                if (state.m_args[j] != 0) {
+                    utils::abort(
+                        std::format("Action {} on state {} expects no more than {} nonzero args ({} found). Check your "
+                                    "dehacked.",
+                                    name,
+                                    i,
+                                    bexptrMatch.argcount,
+                                    j + 1));
+                }
 
             // replace unset fields with default values
             for (; j >= 0; j--)

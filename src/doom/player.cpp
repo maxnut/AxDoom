@@ -11,6 +11,7 @@
 #include "doom/strings.hpp"
 #include "settings.hpp"
 #include "sounds.hpp"
+#include "utils.hpp"
 #include "wad_manager.hpp"
 
 static const int g_recoilValues[] = {
@@ -52,8 +53,7 @@ void Player::bringUpWeapon() {
 
     if (pendingweapon == getGame()->m_wpChainsaw) mo->startSound(getGame()->m_sfxSawup);
 
-    // if (pendingweapon >= NUMWEAPONS)
-    //     lprintf(LO_WARN, "P_BringUpWeapon: weaponinfo overrun has occurred.\n");
+    if (pendingweapon >= NUMWEAPONS) spdlog::warn("Player::bringUpWeapon: weaponinfo overrun has occurred.");
 
     // if (pclass) {
     //     if (pclass == PCLASS_FIGHTER && pendingweapon == wp_second && ammo[MANA_1]) {
@@ -336,7 +336,7 @@ void Player::handleExCmdLook() {
 }
 
 Angle Player::getPitch() const {
-    return getGame()->m_freeAim ? Angle(mo->pitch) : Angle(-(Angle)(lookdir * ANG1 / M_PI));
+    return settings::get("game.freeaim", false) ? Angle(mo->pitch) : Angle(-(Angle)(lookdir * ANG1 / M_PI));
 }
 
 void Player::move() {
@@ -943,6 +943,8 @@ void Player::deathThink() {
 
     movePsprites();
 
+    bool freeAim = settings::get("game.freeaim", false);
+
     // fall to the ground
 
     m_onGround = (mo->z <= mo->floorz);
@@ -951,7 +953,7 @@ void Player::deathThink() {
         this->viewheight = 6 * FRACUNIT;
         this->deltaviewheight = 0;
         if (m_onGround) {
-            if (getGame()->isRaven() && !getGame()->m_freeAim) {
+            if (getGame()->isRaven() && !freeAim) {
                 if (this->lookdir < 60) {
                     int lookDelta;
 
@@ -974,7 +976,7 @@ void Player::deathThink() {
 
         this->deltaviewheight = 0;
 
-        if (getGame()->m_freeAim) {
+        if (freeAim) {
             const int delta = (Angle)-Fixed::div(-6 * ANG1, FIXED_PI);
 
             if ((int)mo->pitch > 0) {
@@ -1152,7 +1154,7 @@ void Player::doAim(Angle angle, Aim& aim, uint64_t targetMask) {
 
     aim.m_angle = angle;
 
-    if (getGame()->m_freeAim) {
+    if (settings::get("game.freeaim", false)) {
         aim.m_slope = getGame()->m_fineTangent[(ANG90 - mo->pitch) >> ANGLETOFINESHIFT];
         aim.m_zOffset = 0;
     } else {
@@ -1183,7 +1185,7 @@ void Player::doAimBad(Angle angle, Aim& aim, uint64_t targetMask) {
     aim.m_angle = angle;
     aim.m_zOffset = 0;
 
-    if (getGame()->m_freeAim) {
+    if (settings::get("game.freeaim", false)) {
         aim.m_slope = getGame()->m_fineTangent[(ANG90 - mo->pitch) >> ANGLETOFINESHIFT];
         aim.m_zOffset = 0;
     } else {
@@ -1959,8 +1961,7 @@ void Player::touchSpecialThing(Mobj* special) {
         break;
 
     default:
-        // I_Error("P_SpecialThing: Unknown gettable thing");
-        abort();
+        utils::abort("Player::touchSpecialThing: Unknown gettable thing");
     }
 
     if (special->special) {
@@ -2047,7 +2048,7 @@ std::shared_ptr<Mobj> Player::spawnPlayerMissile(MobjType type) {
     th->target = this->mo;
     th->angle = aim.m_angle;
 
-    if (getGame()->m_freeAim) {
+    if (settings::get("game.freeaim", false)) {
         Fixed horizontal_speed;
 
         horizontal_speed = Fixed::mul(th->info->m_speed, getGame()->m_fineCosine[mo->pitch >> ANGLETOFINESHIFT]);

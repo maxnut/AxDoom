@@ -1,6 +1,7 @@
 #pragma once
 
 #include "ticcmd.hpp"
+#include "events.hpp"
 
 namespace doom {
 
@@ -13,8 +14,7 @@ struct Snapshot {
 
 class RewindManager {
 public:
-    RewindManager(Game* game)
-        : m_game(game) {}
+    RewindManager(Game* game);
 
     void saveTic(const TicCmd& tic);
     void rewind(size_t frames);
@@ -26,6 +26,8 @@ private:
 private:
     std::vector<Snapshot> m_snapshots;
     bool m_timeout = false;
+    bool m_rewinding = false;
+    std::vector<Subscription> m_subscriptions;
 
     Game* m_game = nullptr;
 };

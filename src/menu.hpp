@@ -2,6 +2,7 @@
 
 #include "events.hpp"
 #include "menu_item.hpp"
+#include "settings.hpp"
 #include "engine/core/input.hpp"
 #undef LoadMenu
 
@@ -20,6 +21,11 @@ enum class MenuKind {
     LoadMenu,
     OptionsMenu,
     KeybindsMenu,
+    KeybindsMovementMenu,
+    KeybindsWeaponsMenu,
+    KeybindsAutomapMenu,
+    KeybindsGameMenu,
+    KeybindsCheatsMenu,
     SoundMenu,
     DisplayMenu,
     HudMenu,
@@ -135,6 +141,11 @@ public:
 class KeybindsMenu : public Menu {
 public:
     KeybindsMenu(GUIRenderer* renderer, MenuLayer* menuLayer);
+};
+
+class KeybindCategoryMenu : public Menu {
+public:
+    KeybindCategoryMenu(GUIRenderer* renderer, MenuLayer* menuLayer, KeybindCategory category);
 };
 
 class SoundMenu : public Menu {

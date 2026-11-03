@@ -16,6 +16,7 @@
 #include "doom/strings.hpp"
 #include "doom/type.hpp"
 #include "events.hpp"
+#include "utils.hpp"
 #include "wad_manager.hpp"
 #include "shaders.hpp"
 
@@ -383,7 +384,7 @@ void PlayManager::spawnPlayer(const Thing& mthing, int player) {
     * indicate whether the start really exists in the level.
     */
     if (!mthing.options) {
-        throw std::runtime_error("P_SpawnPlayer: attempt to spawn player at unavailable start point");
+        utils::abort("PlayManager::spawnPlayer: attempt to spawn player at unavailable start point");
     }
 
     Fixed x = mthing.x;
@@ -761,9 +762,9 @@ std::shared_ptr<Mobj> PlayManager::spawnMapThing(const Thing& mthing) {
 
     if (!m_game->m_mapFormat->hexen &&
         (m_game->hasDemoCompatibility() || (m_game->m_compLevel >= lxdoom_1_compatibility && options & MTF_RESERVED))) {
-        // if (!demo_compatibility) { // cph - Add warning about bad thing flags
-        //     lprintf(LO_WARN, "P_SpawnMapThing: correcting bad flags (%u) (thing type %d)\n", options, thingtype);
-        // }
+        if (!m_game->hasDemoCompatibility()) { // cph - Add warning about bad thing flags
+            spdlog::warn("PlayManager::spawnMapThing: correcting bad flags ({}) (thing type {})\n", options, thingtype);
+        }
         options &= MTF_SKILL1 | MTF_SKILL2 | MTF_SKILL3 | MTF_SKILL4 | MTF_SKILL5 | MTF_AMBUSH | MTF_NOTSINGLE;
     }
 
@@ -883,7 +884,10 @@ std::shared_ptr<Mobj> PlayManager::spawnMapThing(const Thing& mthing) {
     // warning message for the player.
 
     if (type == m_game->m_mobjInfo.size()) {
-        // lprintf(LO_INFO, "P_SpawnMapThing: Unknown Thing type %i at (%i, %i)\n", thingtype, mthing->x, mthing->y);
+        spdlog::info("PlayManager::spawnMapThing: Unknown Thing type {} at ({}, {})\n",
+                     thingtype,
+                     mthing.x.m_value,
+                     mthing.y.m_value);
         return nullptr;
     }
 
@@ -952,8 +956,7 @@ void PlayManager::startButton(Linedef* linedef, ButtonWhere where, LumpTexture* 
         }
     }
 
-    // I_Error("P_StartButton: no button slots left!");
-    abort();
+    utils::abort("PlayManager::startButton: no button slots left!");
 }
 
 PlaneMoveResult
@@ -1016,16 +1019,15 @@ PlayManager::moveFloorPlane(Sector* sector, Fixed speed, Fixed dest, int crush, 
                 /* jff 1/25/98 fix floor crusher */
                 if (!hexencrush && m_game->m_comp[comp_floors]) {
                     //e6y: warning about potential desynch
-                    // if (crush == STAIRS_UNINITIALIZED_CRUSH_FIELD_VALUE) {
-                    //     lprintf(LO_WARN,
-                    //             "T_MoveFloorPlane: Stairs which can potentially crush may lead to desynch in "
-                    //             "compatibility mode.\n");
-                    //     lprintf(LO_WARN,
-                    //             " gametic: %d, sector: %d, complevel: %d\n",
-                    //             gametic,
-                    //             sector->iSectorID,
-                    //             compatibility_level);
-                    // }
+                    if (crush == STAIRS_UNINITIALIZED_CRUSH_FIELD_VALUE) {
+                        spdlog::warn(
+                            "PlayManager::moveFloorPlane: Stairs which can potentially crush may lead to desynch in "
+                            "compatibility mode.");
+                        spdlog::warn("Gametic: {}, sector: {}, complevel: {}",
+                                     m_game->m_gameTic,
+                                     sector->m_sectorIndex,
+                                     (int)m_game->m_compLevel);
+                    }
 
                     if (crush >= 0) return crushed;
                 }
@@ -1532,28 +1534,26 @@ Fixed PlayManager::findNextHighestFloor(Sector* sec, int currentheight) {
                     if (h == MAX_ADJOINING_SECTORS + 1) height = other->floorheight;
 
                     // 20 & 21 are common and not "warning" worthy
-                    // if (h > MAX_ADJOINING_SECTORS + 1) {
-                    //     lprintf(LO_WARN,
-                    //             "P_FindNextHighestFloor: Overflow of heightlist[%d] array is detected.\n",
-                    //             MAX_ADJOINING_SECTORS);
-                    //     lprintf(LO_WARN,
-                    //             " Sector %d, line %d, heightlist index %d: ",
-                    //             sec->iSectorID,
-                    //             sec->lines[i]->iLineID,
-                    //             h);
+                    if (h > MAX_ADJOINING_SECTORS + 1) {
+                        spdlog::warn("PlayManager::findNextHighestFloor: Overflow of heightlist[{}] array is detected.",
+                                     MAX_ADJOINING_SECTORS);
+                        spdlog::warn("Sector {} line {} heightlist index {}:",
+                                     sec->m_sectorIndex,
+                                     sec->m_lines[i]->m_linedefIndex,
+                                     h);
 
-                    //     if (h <= MAX_ADJOINING_SECTORS + 6)
-                    //         lprintf(LO_WARN, "cannot be emulated - unpredictable behaviour.\n");
-                    //     else
-                    //         lprintf(LO_WARN, "cannot be emulated - crash with high probability.\n");
-                    // }
+                        if (h <= MAX_ADJOINING_SECTORS + 6)
+                            spdlog::warn("cannot be emulated - unpredictable behaviour.");
+                        else
+                            spdlog::warn("cannot be emulated - crash with high probability.");
+                    }
                 }
                 heightlist[h++] = other->floorheight;
             }
 
             // Check for overflow. Warning.
             if (m_game->m_compLevel >= dosdoom_compatibility && h >= MAX_ADJOINING_SECTORS) {
-                // lprintf(LO_WARN, "Sector with more than 20 adjoining sectors\n");
+                spdlog::warn("Sector with more than 20 adjoining sectors");
                 break;
             }
         }
@@ -4056,12 +4056,11 @@ int PlayManager::spawnDonut(Sector* s1, Linedef* line, Fixed pillarspeed, Fixed 
     // pillar must be two-sided
     if (!s2) {
         if (m_game->hasDemoCompatibility()) {
-            // lprintf(LO_ERROR,
-            //         "DoDonut: lowest numbered line (linedef: %d) "
-            //         "around pillar (sector: %d) must be two-sided. "
-            //         "Unexpected behavior may occur in Vanilla Doom.\n",
-            //         s1->lines[0]->iLineID,
-            //         s1->iSectorID);
+            spdlog::error("PlayManager::spawnDonut: lowest numbered line (linedef: {}) "
+                          "around pillar (sector: {}) must be two-sided. "
+                          "Unexpected behavior may occur in Vanilla Doom.",
+                          s1->m_lines[0]->m_linedefIndex,
+                          s1->m_sectorIndex);
             return 0;
         } else {
             return 0;
@@ -4096,18 +4095,17 @@ int PlayManager::spawnDonut(Sector* s1, Linedef* line, Fixed pillarspeed, Fixed 
             // s3->floorheight is an int at 0000:0000
             // s3->floorpic is a short at 0000:0008
             // Trying to emulate
-            // lprintf(LO_ERROR,
-            //         "doDonut: Access violation at linedef %d, sector %d. "
-            //         "Unexpected behavior may occur in Vanilla Doom.\n",
-            //         line->iLineID,
-            //         s1->iSectorID);
+            spdlog::error("PlayManager::spawnDonut: Access violation at linedef {}, sector {}. "
+                          "Unexpected behavior may occur in Vanilla Doom.",
+                          line->m_linedefIndex,
+                          s1->m_sectorIndex);
             // if (DonutOverrun(&s3_floorheight, &s3_floorpic)) {
             //     lprintf(LO_WARN,
             //             "doDonut: Emulated with floorheight %d, floor pic %d.\n",
             //             s3_floorheight >> 16,
             //             s3_floorpic);
             // } else {
-            //     lprintf(LO_WARN, "doDonut: Not emulated.\n");
+            spdlog::warn("Not emulated.");
             break;
             // } TODO overrun
         } else {

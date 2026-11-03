@@ -126,6 +126,16 @@ void CheatsManager::responder(Key key, bool down) {
     if (down) findCheats((int)key);
 }
 
+void CheatsManager::activateCheat(const std::string& code) {
+    for (auto& cheat : m_cheats) {
+        if (cheat.cheat != code) continue;
+        if (cheat.arg < 0) continue;
+        if (!cheatAllowed(cheat.when)) continue;
+        cheat.func(m_game, {cheat.arg});
+        return;
+    }
+}
+
 bool CheatsManager::findCheats(int key) {
     bool ret = false;
 
@@ -391,7 +401,8 @@ void CheatsManager::comp(Game* game, std::vector<int> args) {
     int compinput = (args[0] - '0') * 10 + args[1] - '0';
 
     if (compinput < 0 || compinput >= MAX_COMPATIBILITY_LEVEL || (compinput > 17 && compinput < 21)) {
-        return; //doom_printf("Invalid complevel");
+        game->m_messageManager.addMessage("Invalid complevel");
+        return;
     }
 
     game->m_compLevel = (CompLevel)compinput;

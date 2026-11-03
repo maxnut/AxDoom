@@ -12,6 +12,7 @@
 #include "doom/play/thinker.hpp"
 #include "doom/sounds.hpp"
 #include "doom/specials.hpp"
+#include "utils.hpp"
 #include "wad_manager.hpp"
 
 namespace doom {
@@ -4108,7 +4109,7 @@ void Mobj::brainSpit(Mobj& mo) {
 
     // e6y: do not crash with 'incorrect' DEHs
     if (!newmobj || !newmobj->state || newmobj->momy == 0 || newmobj->state->m_tics == 0)
-        abort(); // I_Error("A_BrainSpit: can't spawn brain missile (incorrect DEH)");
+        utils::abort("Mobj::brainSpit: can't spawn brain missile (incorrect DEH)");
 
     newmobj->target = Mobj::ref(targ);
     newmobj->reactiontime = (short)(((targ->y - mo.y) / newmobj->momy) / newmobj->state->m_tics);

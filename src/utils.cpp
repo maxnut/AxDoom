@@ -577,3 +577,52 @@ ImGuiKey utils::keyToImGuiKey(Key key) {
         return ImGuiKey_None;
     }
 }
+
+[[noreturn]] void utils::abort(const std::string& message) {
+#ifdef _WIN32
+    MessageBoxA(nullptr, message.c_str(), "Fatal Error", MB_OK | MB_ICONERROR | MB_TASKMODAL);
+#elif defined(__APPLE__)
+    spdlog::error("{}", message);
+#elif defined(__linux__)
+    spdlog::error("{}", message);
+#endif
+
+    std::abort();
+}
+
+void utils::resampleStream(void* dest,
+                           unsigned nsamp,
+                           std::move_only_function<void(void* dest, unsigned nsamp)> proc,
+                           unsigned sratein,
+                           unsigned srateout) {
+    int j = 0;
+
+    short* sout = (short*)dest;
+
+    static short* sin = nullptr;
+    static unsigned sinsamp = 0;
+
+    static unsigned remainder = 0;
+    unsigned step = (sratein << 16) / (unsigned)srateout;
+
+    unsigned nreq = (step * nsamp + remainder) >> 16;
+
+    if (nreq > sinsamp) {
+        sin = (short*)std::realloc(sin, (nreq + 1) * 4);
+        if (!sinsamp) // avoid pop when first starting stream
+            sin[0] = sin[1] = 0;
+        sinsamp = nreq;
+    }
+
+    proc(sin + 2, nreq);
+
+    for (unsigned i = 0; i < nsamp; i++) {
+        *sout++ = ((unsigned)sin[j + 0] * (0x10000 - remainder) + (unsigned)sin[j + 2] * remainder) >> 16;
+        *sout++ = ((unsigned)sin[j + 1] * (0x10000 - remainder) + (unsigned)sin[j + 3] * remainder) >> 16;
+        remainder += step;
+        j += remainder >> 16 << 1;
+        remainder &= 0xffff;
+    }
+    sin[0] = sin[nreq * 2];
+    sin[1] = sin[nreq * 2 + 1];
+}

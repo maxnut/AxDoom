@@ -20,9 +20,9 @@ set(GLFW_BUILD_DOCS OFF CACHE BOOL "" FORCE)
 set(GLFW_BUILD_TESTS OFF CACHE BOOL "" FORCE)
 set(GLFW_BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
 
-if (CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
+if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
     find_program(MOLD mold)
-    if (MOLD)
+    if(MOLD)
         add_link_options("-fuse-ld=mold")
     endif()
 endif()
@@ -108,6 +108,51 @@ FetchContent_Declare(
 )
 FetchContent_MakeAvailable(zlib)
 
+FetchContent_Declare(
+    libxmp
+    GIT_REPOSITORY https://github.com/libxmp/libxmp
+    GIT_TAG master
+)
+FetchContent_MakeAvailable(libxmp)
+
+FetchContent_Declare(
+    libmad
+    GIT_REPOSITORY https://github.com/markjeee/libmad
+    GIT_TAG master
+)
+FetchContent_GetProperties(libmad)
+
+if(NOT libmad_POPULATED)
+    FetchContent_Populate(libmad)
+endif()
+
+file(GLOB_RECURSE LIBMAD_SOURCES CONFIGURE_DEPENDS
+    "${libmad_SOURCE_DIR}/*.c"
+)
+
+add_library(libmad STATIC ${LIBMAD_SOURCES})
+
+target_include_directories(libmad PUBLIC
+    ${libmad_SOURCE_DIR}
+)
+
+target_compile_definitions(libmad PUBLIC
+    FPM_64BIT
+    HAVE_ASSERT_H
+)
+
+if(WIN32)
+    find_package(Vorbis CONFIG REQUIRED)
+
+    set(VORBIS_LIBS Vorbis::vorbis Vorbis::vorbisfile)
+else()
+    find_package(PkgConfig REQUIRED)
+
+    pkg_check_modules(VORBIS REQUIRED IMPORTED_TARGET vorbisfile)
+
+    set(VORBIS_LIBS PkgConfig::VORBIS)
+endif()
+
 file(GLOB_RECURSE sources
     src/*.cpp
     src/*.c
@@ -154,7 +199,21 @@ configure_file(
 
 target_include_directories(AxDoom PRIVATE include src ${imgui_SOURCE_DIR} ${glm_SOURCE_DIR} ${Vulkan_INCLUDE_DIRS} ${CMAKE_BINARY_DIR}/generated)
 
-target_link_libraries(AxDoom nvrhi_vk nvrhi spdlog::spdlog glfw unordered_dense::unordered_dense vk-bootstrap::vk-bootstrap Vulkan::Vulkan ${DXC_LIB} ZLIB::ZLIB FluidSynth::libfluidsynth)
+target_link_libraries(AxDoom PRIVATE
+    nvrhi_vk 
+    nvrhi
+    spdlog::spdlog
+    glfw
+    unordered_dense::unordered_dense
+    vk-bootstrap::vk-bootstrap
+    Vulkan::Vulkan
+    ${DXC_LIB}
+    ZLIB::ZLIB
+    FluidSynth::libfluidsynth
+    libmad
+    xmp_static
+    ${VORBIS_LIBS}
+)
 
 target_precompile_headers(AxDoom PRIVATE
     "$<$<COMPILE_LANGUAGE:CXX>:${CMAKE_SOURCE_DIR}/src/pch.hpp>"

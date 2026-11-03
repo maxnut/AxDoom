@@ -6,8 +6,6 @@
 
 extern std::array<unsigned char, 3283278> DEFAULT_SNDFONT;
 
-namespace doom {
-
 #if (FLUIDSYNTH_VERSION_MAJOR < 2 || (FLUIDSYNTH_VERSION_MAJOR == 2 && FLUIDSYNTH_VERSION_MINOR < 2))
 typedef int fl_sfread_count_t;
 typedef long fl_sfseek_offset_t;
@@ -65,8 +63,7 @@ static int fl_sfseek(void* handle, fl_sfseek_offset_t offset, int origin) {
 
 static int fl_sfclose(void* handle) {
     auto bytes = WadManager::get()->getLumpData("SNDFONT");
-    if (!bytes.empty())
-        std::free(((MEMFILE*)handle)->buf);
+    if (!bytes.empty()) std::free(((MEMFILE*)handle)->buf);
     mem_fclose((MEMFILE*)handle);
     return FLUID_OK;
 }
@@ -77,10 +74,6 @@ static fl_sftell_t fl_sftell(void* handle) {
 
 static void fl_null_logger(int level, const char* message, void* data) {
     // no op
-}
-
-FluidSynthPlayer::~FluidSynthPlayer() {
-    unregisterSong();
 }
 
 int FluidSynthPlayer::init(int samplerate) {
@@ -118,7 +111,7 @@ int FluidSynthPlayer::init(int samplerate) {
     mus_fluidsynth_reverb_width = 400;
     mus_fluidsynth_reverb_room_size = 60;
 
-    f_soundrate = samplerate;
+    m_soundrate = samplerate;
     // fluidsynth 1.1.4 supports sample rates as low as 8000hz.  earlier versions only go down to 22050hz
     // since the versions are ABI compatible, detect at runtime, not compile time
     {
@@ -132,13 +125,13 @@ int FluidSynthPlayer::init(int samplerate) {
             sratemin = 8000;
         else
             sratemin = 22050;
-        if (f_soundrate < sratemin) {
-            // lprintf(LO_WARN, "Fluidplayer: samplerates under %i are not supported\n", sratemin);
+        if (m_soundrate < sratemin) {
+            spdlog::warn("Fluidplayer: samplerates under {} are not supported", sratemin);
             return 0;
         }
     }
 
-    f_set = new_fluid_settings();
+    m_settings = new_fluid_settings();
 
 // #if FLUIDSYNTH_VERSION_MAJOR == 1
 // #define FSET(a, b, c)                                                                                                  \
@@ -149,9 +142,9 @@ int FluidSynthPlayer::init(int samplerate) {
 //     if (fluid_settings_set##a(f_set, b, c) == FLUID_FAILED)                                                            \
 //     lprintf(LO_WARN, "fl_init: Couldn't set " b "\n")
 // #endif
-#define FSET(a, b, c) fluid_settings_set##a(f_set, b, c)
+#define FSET(a, b, c) fluid_settings_set##a(m_settings, b, c)
 
-    FSET(num, "synth.sample-rate", f_soundrate);
+    FSET(num, "synth.sample-rate", m_soundrate);
 
     FSET(int, "synth.chorus.active", mus_fluidsynth_chorus);
     FSET(int, "synth.reverb.active", mus_fluidsynth_reverb);
@@ -187,10 +180,10 @@ int FluidSynthPlayer::init(int samplerate) {
 
 #undef FSET
 
-    f_syn = new_fluid_synth(f_set);
-    if (!f_syn) {
-        // lprintf(LO_WARN, "fl_init: error creating fluidsynth object\n");
-        delete_fluid_settings(f_set);
+    m_synth = new_fluid_synth(m_settings);
+    if (!m_synth) {
+        spdlog::warn("FluidSynthPlayer::init: error creating fluidsynth object\n");
+        delete_fluid_settings(m_settings);
         return 0;
     }
 
@@ -216,27 +209,27 @@ int FluidSynthPlayer::init(int samplerate) {
         //     f_font = fluid_synth_sfload(f_syn, filename, 1);
         // }
 
-        if ((!checked_file || f_font == FLUID_FAILED)/* && lumpnum >= 0*/) {
+        if ((!checked_file || m_font == FLUID_FAILED) /* && lumpnum >= 0*/) {
             fluid_sfloader_t* sfloader;
 
             checked_f_font = "SNDFONT";
-            sfloader = new_fluid_defsfloader(f_set);
+            sfloader = new_fluid_defsfloader(m_settings);
             fluid_sfloader_set_callbacks(sfloader, fl_sfopen, fl_sfread, fl_sfseek, fl_sftell, fl_sfclose);
-            fluid_synth_add_sfloader(f_syn, sfloader);
-            f_font = fluid_synth_sfload(f_syn, "SNDFONT", 1);
+            fluid_synth_add_sfloader(m_synth, sfloader);
+            m_font = fluid_synth_sfload(m_synth, "SNDFONT", 1);
         }
 
         if (!checked_f_font) {
-            // lprintf(LO_WARN, "fl_init: no soundfont detected!\n");
-            delete_fluid_synth(f_syn);
-            delete_fluid_settings(f_set);
+            spdlog::warn("FluidSynthPlayer::init: no soundfont detected!");
+            delete_fluid_synth(m_synth);
+            delete_fluid_settings(m_settings);
             return 0;
         }
 
-        if (f_font == FLUID_FAILED) {
-            // lprintf(LO_WARN, "fl_init: error loading soundfont %s\n", checked_f_font);
-            delete_fluid_synth(f_syn);
-            delete_fluid_settings(f_set);
+        if (m_font == FLUID_FAILED) {
+            spdlog::warn("FluidSynthPlayer::init: error loading soundfont {}", checked_f_font);
+            delete_fluid_synth(m_synth);
+            delete_fluid_settings(m_settings);
             return 0;
         }
     }
@@ -245,15 +238,15 @@ int FluidSynthPlayer::init(int samplerate) {
 }
 
 void FluidSynthPlayer::shutdown() {
-    if (f_syn) {
-        delete_fluid_synth(f_syn);
-        f_syn = nullptr;
-        f_font = 0;
+    if (m_synth) {
+        delete_fluid_synth(m_synth);
+        m_synth = nullptr;
+        m_font = 0;
     }
 
-    if (f_set) {
-        delete_fluid_settings(f_set);
-        f_set = nullptr;
+    if (m_settings) {
+        delete_fluid_settings(m_settings);
+        m_settings = nullptr;
     }
 }
 
@@ -264,94 +257,91 @@ bool FluidSynthPlayer::registerSong(std::span<char> data) {
     mf.pos = 0;
     mf.data = (const byte*)data.data();
 
-    midifile = MIDI_LoadFile(&mf);
+    m_midifile = MIDI_LoadFile(&mf);
 
-    if (!midifile) {
+    if (!m_midifile) {
         return false;
     }
 
-    events = MIDI_GenerateFlatList(midifile);
-    if (!events) {
-        MIDI_FreeFile(midifile);
+    m_events = MIDI_GenerateFlatList(m_midifile);
+    if (!m_events) {
+        MIDI_FreeFile(m_midifile);
         return false;
     }
-    eventpos = 0;
+    m_eventpos = 0;
 
     // implicit 120BPM (this is correct to spec)
     //spmc = compute_spmc (MIDI_GetFileTimeDivision (midifile), 500000, f_soundrate);
-    spmc = MIDI_spmc(midifile, NULL, f_soundrate);
+    m_spmc = MIDI_spmc(m_midifile, NULL, m_soundrate);
     return true;
 }
 
 void FluidSynthPlayer::unregisterSong() {
-    if (events) {
-        MIDI_DestroyFlatList(events);
-        events = nullptr;
+    if (m_events) {
+        MIDI_DestroyFlatList(m_events);
+        m_events = nullptr;
     }
-    if (midifile) {
-        MIDI_FreeFile(midifile);
-        midifile = nullptr;
+    if (m_midifile) {
+        MIDI_FreeFile(m_midifile);
+        m_midifile = nullptr;
     }
 }
 
 void FluidSynthPlayer::pause() {
     //int i;
-    f_paused = true;
+    m_paused = true;
     // instead of cutting notes, pause the synth so they can resume seamlessly
     //for (i = 0; i < 16; i++)
     //  fluid_synth_cc (f_syn, i, 123, 0); // ALL NOTES OFF
 }
 void FluidSynthPlayer::resume() {
-    f_paused = false;
+    m_paused = false;
 }
 void FluidSynthPlayer::play(bool looping) {
-    eventpos = 0;
-    f_looping = looping;
-    f_playing = true;
+    m_eventpos = 0;
+    m_looping = looping;
+    m_playing = true;
     //f_paused = 0;
-    f_delta = 0.0;
-    fluid_synth_program_reset(f_syn);
-    fluid_synth_system_reset(f_syn);
+    m_delta = 0.0;
+    fluid_synth_program_reset(m_synth);
+    fluid_synth_system_reset(m_synth);
 }
 
 void FluidSynthPlayer::stop() {
     int i;
-    f_playing = false;
+    m_playing = false;
 
     for (i = 0; i < 16; i++) {
-        fluid_synth_cc(f_syn, i, 123, 0); // ALL NOTES OFF
-        fluid_synth_cc(f_syn, i, 121, 0); // RESET ALL CONTROLLERS
+        fluid_synth_cc(m_synth, i, 123, 0); // ALL NOTES OFF
+        fluid_synth_cc(m_synth, i, 121, 0); // RESET ALL CONTROLLERS
     }
 }
 
 void FluidSynthPlayer::setVolume(float v) {
-    f_volume = v;
+    m_volume = v;
 }
 
 void FluidSynthPlayer::writeSamples(short* dest, int nsamp) { // does volume conversion and then writes samples
     int i;
-    float multiplier = 16384.0f / 15.0f * f_volume;
+    float multiplier = 16384.0f / 15.0f * m_volume;
 
     static float* fbuff = nullptr;
     static int fbuff_siz = 0;
 
     if (nsamp * 2 > fbuff_siz) {
         float* newfbuff = (float*)std::realloc(fbuff, nsamp * 2 * sizeof(float));
-        if (!newfbuff)
-            return;
+        if (!newfbuff) return;
         fbuff = newfbuff;
         fbuff_siz = nsamp * 2;
     }
 
-    fluid_synth_write_float(f_syn, nsamp, fbuff, 0, 2, fbuff, 1, 2);
+    fluid_synth_write_float(m_synth, nsamp, fbuff, 0, 2, fbuff, 1, 2);
 
     for (i = 0; i < nsamp * 2; i++) {
         // data is NOT already clipped
         float f = fbuff[i];
-        if (f > 1.0f)
-            f = 1.0f;
-        if (f < -1.0f)
-            f = -1.0f;
+        if (f > 1.0f) f = 1.0f;
+        if (f < -1.0f) f = -1.0f;
         dest[i] = (short)(f * multiplier);
     }
 }
@@ -364,7 +354,7 @@ void FluidSynthPlayer::render(void* vdest, unsigned length) {
 
     midi_event_t* currevent;
 
-    if (!f_playing || f_paused) {
+    if (!m_playing || m_paused) {
         // save CPU time and allow for seamless resume after pause
         memset(vdest, 0, length * 4);
         //writeSamples(vdest, length);
@@ -373,13 +363,13 @@ void FluidSynthPlayer::render(void* vdest, unsigned length) {
 
     while (1) {
         double eventdelta;
-        currevent = events[eventpos];
+        currevent = m_events[m_eventpos];
 
         // how many samples away event is
-        eventdelta = currevent->delta_time * spmc;
+        eventdelta = currevent->delta_time * m_spmc;
 
         // how many we will render (rounding down); include delta offset
-        samples = (unsigned)(eventdelta + f_delta);
+        samples = (unsigned)(eventdelta + m_delta);
 
         if (samples + sampleswritten > length) { // overshoot; render some samples without processing an event
             break;
@@ -388,51 +378,51 @@ void FluidSynthPlayer::render(void* vdest, unsigned length) {
         if (samples) {
             writeSamples(dest, samples);
             sampleswritten += samples;
-            f_delta -= samples;
+            m_delta -= samples;
             dest += samples * 2;
         }
 
         // process event
         switch (currevent->event_type) {
         case MIDI_EVENT_NOTE_OFF:
-            fluid_synth_noteoff(f_syn, currevent->data.channel.channel, currevent->data.channel.param1);
+            fluid_synth_noteoff(m_synth, currevent->data.channel.channel, currevent->data.channel.param1);
             break;
         case MIDI_EVENT_NOTE_ON:
             fluid_synth_noteon(
-                f_syn, currevent->data.channel.channel, currevent->data.channel.param1, currevent->data.channel.param2);
+                m_synth, currevent->data.channel.channel, currevent->data.channel.param1, currevent->data.channel.param2);
             break;
         case MIDI_EVENT_AFTERTOUCH:
             // not suipported?
             break;
         case MIDI_EVENT_CONTROLLER:
             fluid_synth_cc(
-                f_syn, currevent->data.channel.channel, currevent->data.channel.param1, currevent->data.channel.param2);
+                m_synth, currevent->data.channel.channel, currevent->data.channel.param1, currevent->data.channel.param2);
             break;
         case MIDI_EVENT_PROGRAM_CHANGE:
-            fluid_synth_program_change(f_syn, currevent->data.channel.channel, currevent->data.channel.param1);
+            fluid_synth_program_change(m_synth, currevent->data.channel.channel, currevent->data.channel.param1);
             break;
         case MIDI_EVENT_CHAN_AFTERTOUCH:
-            fluid_synth_channel_pressure(f_syn, currevent->data.channel.channel, currevent->data.channel.param1);
+            fluid_synth_channel_pressure(m_synth, currevent->data.channel.channel, currevent->data.channel.param1);
             break;
         case MIDI_EVENT_PITCH_BEND:
-            fluid_synth_pitch_bend(f_syn,
+            fluid_synth_pitch_bend(m_synth,
                                    currevent->data.channel.channel,
                                    currevent->data.channel.param1 | currevent->data.channel.param2 << 7);
             break;
         case MIDI_EVENT_META:
             if (currevent->data.meta.type == MIDI_META_SET_TEMPO)
-                spmc = MIDI_spmc(midifile, currevent, f_soundrate);
+                m_spmc = MIDI_spmc(m_midifile, currevent, m_soundrate);
             else if (currevent->data.meta.type == MIDI_META_END_OF_TRACK) {
-                if (f_looping) {
+                if (m_looping) {
                     int i;
-                    eventpos = 0;
-                    f_delta += eventdelta;
+                    m_eventpos = 0;
+                    m_delta += eventdelta;
                     // fix buggy songs that forget to terminate notes held over loop point
                     // sdl_mixer does this as well
                     for (i = 0; i < 16; i++) {
-                        fluid_synth_cc(f_syn, i, 123, 0); // ALL NOTES OFF
-                        fluid_synth_cc(f_syn, i, 121, 0); // RESET ALL CONTROLLERS
-                        fluid_synth_cc(f_syn, i, 7, 100); // reset volume
+                        fluid_synth_cc(m_synth, i, 123, 0); // ALL NOTES OFF
+                        fluid_synth_cc(m_synth, i, 121, 0); // RESET ALL CONTROLLERS
+                        fluid_synth_cc(m_synth, i, 7, 100); // reset volume
                     }
                     continue;
                 }
@@ -452,8 +442,8 @@ void FluidSynthPlayer::render(void* vdest, unsigned length) {
             break;
         }
         // event processed so advance midiclock
-        f_delta += eventdelta;
-        eventpos++;
+        m_delta += eventdelta;
+        m_eventpos++;
     }
 
     if (samples + sampleswritten > length) { // broke due to next event being past the end of current render buffer
@@ -462,12 +452,10 @@ void FluidSynthPlayer::render(void* vdest, unsigned length) {
         if (samples) {
             writeSamples(dest, samples);
             sampleswritten += samples;
-            f_delta -= samples; // save offset
+            m_delta -= samples; // save offset
             dest += samples * 2;
         }
     } else { // huh?
         return;
     }
-}
-
 }

@@ -48,6 +48,26 @@ enum class Keybind {
     GameSpeedReset,
     Autorun,
     Rewind,
+    CheatGod,
+    CheatNoClip,
+    CheatFullAmmo,
+    CheatFullAmmoKeys,
+    CheatChainsaw,
+    CheatFly,
+    CheatNoTarget,
+    CheatFastMonsters,
+    CheatSmartMonsters,
+    CheatKillAll,
+    CheatMap,
+    Count
+};
+
+enum class KeybindCategory {
+    Movement,
+    Weapons,
+    Automap,
+    Game,
+    Cheats,
     Count
 };
 
@@ -82,4 +102,7 @@ void loadSettings(const std::filesystem::path& path);
 void saveSettings(const std::filesystem::path& path);
 
 const std::string& getKeybindName(Keybind key);
+
+KeybindCategory getKeybindCategory(Keybind key);
+const std::string& getKeybindCategoryName(KeybindCategory category);
 }

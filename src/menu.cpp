@@ -302,7 +302,7 @@ LoadMenu::LoadMenu(GUIRenderer* renderer, MenuLayer* menuLayer)
 
     for (size_t i = 0; i < load_end; i++) {
         auto item = std::make_unique<MenuTextInput>();
-        item->m_onSelected = [&](int i, std::string str) {
+        item->m_onSelected = [&, menuLayer](int i, std::string str) {
             if (str.empty()) return;
             events::preLoad.invoke();
             SaveDeserializer deserializer(menuLayer->getGame());
@@ -399,7 +399,32 @@ OptionsMenu::OptionsMenu(GUIRenderer* renderer, MenuLayer* menuLayer)
 
 KeybindsMenu::KeybindsMenu(GUIRenderer* renderer, MenuLayer* menuLayer)
     : Menu(renderer, menuLayer, MenuKind::MainMenu) {
+    m_menuItems.push_back(std::make_unique<MenuActionable>(
+        "", "Movement", [](MenuLayer* ml, short) { ml->setCurrentMenu(MenuKind::KeybindsMovementMenu); }));
+    m_menuItems.push_back(std::make_unique<MenuActionable>(
+        "", "Weapons", [](MenuLayer* ml, short) { ml->setCurrentMenu(MenuKind::KeybindsWeaponsMenu); }));
+    m_menuItems.push_back(std::make_unique<MenuActionable>(
+        "", "Automap", [](MenuLayer* ml, short) { ml->setCurrentMenu(MenuKind::KeybindsAutomapMenu); }));
+    m_menuItems.push_back(std::make_unique<MenuActionable>(
+        "", "Game", [](MenuLayer* ml, short) { ml->setCurrentMenu(MenuKind::KeybindsGameMenu); }));
+    m_menuItems.push_back(std::make_unique<MenuActionable>(
+        "", "Cheats", [](MenuLayer* ml, short) { ml->setCurrentMenu(MenuKind::KeybindsCheatsMenu); }));
+
+    m_panelStyle = true;
+    m_title = "KEY BINDINGS";
+    m_footer = "BKSP BACK    ESC CLOSE";
+    m_panelWidth = 200;
+    m_panelX = 160 - m_panelWidth / 2;
+    m_panelY = 46;
+    x = m_panelX + 20;
+    y = m_panelY + 26;
+}
+
+KeybindCategoryMenu::KeybindCategoryMenu(GUIRenderer* renderer, MenuLayer* menuLayer, KeybindCategory category)
+    : Menu(renderer, menuLayer, MenuKind::MainMenu) {
     for (size_t i = 0; i < settings::getKeybinds().size(); i++) {
+        if (settings::getKeybindCategory((Keybind)i) != category) continue;
+
         auto& binds = settings::getKeybinds()[i];
         auto k = std::make_unique<MenuKeybind>();
         k->m_bindings = binds;
@@ -411,7 +436,7 @@ KeybindsMenu::KeybindsMenu(GUIRenderer* renderer, MenuLayer* menuLayer)
     }
 
     m_panelStyle = true;
-    m_title = "KEY BINDINGS";
+    m_title = settings::getKeybindCategoryName(category);
     m_footer = "BKSP BACK    ESC CLOSE";
     m_panelWidth = 288;
     m_panelX = 160 - m_panelWidth / 2;
@@ -712,18 +737,28 @@ static std::unique_ptr<MenuTextInput> makeIntInput(const std::string& prefix, co
 
 RewindMenu::RewindMenu(GUIRenderer* renderer, MenuLayer* menuLayer)
     : Menu(renderer, menuLayer, MenuKind::MainMenu) {
+    {
+        auto t = std::make_unique<MenuToggle>();
+        t->m_prefix = "Enabled: ";
+        t->m_value = settings::get("rewind.enabled", true);
+        t->m_onChanged = [](bool v) { settings::set("rewind.enabled", v); };
+        m_menuItems.push_back(std::move(t));
+    }
     m_menuItems.push_back(makeIntInput("Snapshots kept: ", "rewind.max_snapshots", 20));
     m_menuItems.push_back(makeIntInput("Tics per snapshot: ", "rewind.tics_per_snapshot", 350));
     m_menuItems.push_back(makeIntInput("Timeout (ms): ", "rewind.timeout", 250));
 
+    m_subscriptions.push_back(settings::addCallback("rewind.enabled", [&]() {
+        item<MenuToggle>(0)->m_value = settings::get("rewind.enabled", true);
+    }));
     m_subscriptions.push_back(settings::addCallback("rewind.max_snapshots", [&]() {
-        item<MenuTextInput>(0)->m_text = std::to_string(settings::get("rewind.max_snapshots", 20));
+        item<MenuTextInput>(1)->m_text = std::to_string(settings::get("rewind.max_snapshots", 20));
     }));
     m_subscriptions.push_back(settings::addCallback("rewind.tics_per_snapshot", [&]() {
-        item<MenuTextInput>(1)->m_text = std::to_string(settings::get("rewind.tics_per_snapshot", 350));
+        item<MenuTextInput>(2)->m_text = std::to_string(settings::get("rewind.tics_per_snapshot", 350));
     }));
     m_subscriptions.push_back(settings::addCallback("rewind.timeout", [&]() {
-        item<MenuTextInput>(2)->m_text = std::to_string(settings::get("rewind.timeout", 250));
+        item<MenuTextInput>(3)->m_text = std::to_string(settings::get("rewind.timeout", 250));
     }));
 
     m_panelStyle = true;
@@ -809,18 +844,39 @@ BehaviorMenu::BehaviorMenu(GUIRenderer* renderer, MenuLayer* menuLayer)
         m_menuItems.push_back(std::move(t));
     }
 
+    {
+        auto t = std::make_unique<MenuToggle>();
+        t->m_prefix = "Vertical mouse movement: ";
+        t->m_value = settings::get("game.vert_mouse_movement", false);
+        t->m_onChanged = [](bool v) { settings::set("game.vert_mouse_movement", v); };
+        m_menuItems.push_back(std::move(t));
+    }
+
+    {
+        auto t = std::make_unique<MenuToggle>();
+        t->m_prefix = "Freelook: ";
+        t->m_value = settings::get("game.freeaim", false);
+        t->m_onChanged = [](bool v) { settings::set("game.freeaim", v); };
+        m_menuItems.push_back(std::move(t));
+    }
+
     m_subscriptions.push_back(settings::addCallback(
         "game.autorun", [&]() { item<MenuToggle>(0)->m_value = settings::get("game.autorun", true); }));
     m_subscriptions.push_back(settings::addCallback("game.switch_weapon_on_pickup", [&]() {
         item<MenuToggle>(1)->m_value = settings::get("game.switch_weapon_on_pickup", true);
     }));
+    m_subscriptions.push_back(settings::addCallback("game.vert_mouse_movement", [&]() {
+        item<MenuToggle>(2)->m_value = settings::get("game.vert_mouse_movement", false);
+    }));
+    m_subscriptions.push_back(settings::addCallback(
+        "game.freeaim", [&]() { item<MenuToggle>(3)->m_value = settings::get("game.freeaim", false); }));
 
     m_panelStyle = true;
     m_title = "BEHAVIOR";
     m_footer = "BKSP BACK    ESC CLOSE";
     m_panelWidth = 260;
     m_panelX = 160 - m_panelWidth / 2;
-    m_panelY = 60;
+    m_panelY = 50;
     x = m_panelX + 14;
     y = m_panelY + 26;
 }

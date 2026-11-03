@@ -45,7 +45,18 @@ static std::array<std::vector<std::variant<Key, MouseButton>>, (size_t)Keybind::
     {},
     {},
     {Key::Caps_lock},
-    {}
+    {},
+    {},
+    {},
+    {},
+    {},
+    {},
+    {},
+    {},
+    {},
+    {},
+    {},
+    {},
 };
 
 static nlohmann::json s_settings;
@@ -114,6 +125,80 @@ static std::array<std::string, (size_t)Keybind::Count> s_keybindNames = {
     "Reset Gamespeed",
     "Autorun",
     "Rewind",
+    "God Mode",
+    "Noclip",
+    "Full Ammo",
+    "Ammo and Keys",
+    "Give Chainsaw",
+    "Fly",
+    "No Target",
+    "Fast Monsters",
+    "Smart Monsters",
+    "Kill Monsters",
+    "Reveal Map",
+};
+
+static std::array<KeybindCategory, (size_t)Keybind::Count> s_keybindCategories = {
+    KeybindCategory::Movement, // MoveForwards
+    KeybindCategory::Movement, // MoveBackwards
+    KeybindCategory::Movement, // MoveLeft
+    KeybindCategory::Movement, // MoveRight
+    KeybindCategory::Movement, // TurnLeft
+    KeybindCategory::Movement, // TurnRight
+    KeybindCategory::Movement, // Strafe
+    KeybindCategory::Movement, // Walk
+    KeybindCategory::Weapons,  // Shoot
+    KeybindCategory::Movement, // Use
+    KeybindCategory::Weapons,  // Fist
+    KeybindCategory::Weapons,  // Pistol
+    KeybindCategory::Weapons,  // Shotgun
+    KeybindCategory::Weapons,  // Chaingun
+    KeybindCategory::Weapons,  // RocketLauncher
+    KeybindCategory::Weapons,  // Plasma
+    KeybindCategory::Weapons,  // BFG
+    KeybindCategory::Weapons,  // Chainsaw
+    KeybindCategory::Weapons,  // SSG
+    KeybindCategory::Movement, // Turn180
+    KeybindCategory::Game,     // PrevMap
+    KeybindCategory::Game,     // NextMap
+    KeybindCategory::Game,     // VertMouseMovement
+    KeybindCategory::Game,     // FreeAim
+    KeybindCategory::Game,     // ReloadMap
+    KeybindCategory::Game,     // BlockUp
+    KeybindCategory::Game,     // BlockDown
+    KeybindCategory::Automap,  // Automap
+    KeybindCategory::Automap,  // AutomapForward
+    KeybindCategory::Automap,  // AutomapBackward
+    KeybindCategory::Automap,  // AutomapLeft
+    KeybindCategory::Automap,  // AutomapRight
+    KeybindCategory::Automap,  // AutomapFollow
+    KeybindCategory::Automap,  // AutomapRotate
+    KeybindCategory::Automap,  // AutomapZoomIn
+    KeybindCategory::Automap,  // AutomapZoomOut
+    KeybindCategory::Game,     // GameSpeedIncrease
+    KeybindCategory::Game,     // GameSpeedDecrease
+    KeybindCategory::Game,     // GameSpeedReset
+    KeybindCategory::Game,     // Autorun
+    KeybindCategory::Game,     // Rewind
+    KeybindCategory::Cheats,   // CheatGod
+    KeybindCategory::Cheats,   // CheatNoClip
+    KeybindCategory::Cheats,   // CheatFullAmmo
+    KeybindCategory::Cheats,   // CheatFullAmmoKeys
+    KeybindCategory::Cheats,   // CheatChainsaw
+    KeybindCategory::Cheats,   // CheatFly
+    KeybindCategory::Cheats,   // CheatNoTarget
+    KeybindCategory::Cheats,   // CheatFastMonsters
+    KeybindCategory::Cheats,   // CheatSmartMonsters
+    KeybindCategory::Cheats,   // CheatKillAll
+    KeybindCategory::Cheats,   // CheatMap
+};
+
+static std::array<std::string, (size_t)KeybindCategory::Count> s_keybindCategoryNames = {
+    "Movement",
+    "Weapons",
+    "Automap",
+    "Game",
+    "Cheats",
 };
 
 nlohmann::json& settings::getStorage() {
@@ -211,6 +296,14 @@ Subscription settings::addCallback(const std::string& key, std::function<void()>
 
 const std::string& settings::getKeybindName(Keybind key) {
     return s_keybindNames[(size_t)key];
+}
+
+KeybindCategory settings::getKeybindCategory(Keybind key) {
+    return s_keybindCategories[(size_t)key];
+}
+
+const std::string& settings::getKeybindCategoryName(KeybindCategory category) {
+    return s_keybindCategoryNames[(size_t)category];
 }
 
 void settings::runCallbacks(const std::string& key) {

@@ -304,8 +304,6 @@ public:
     bool m_shortTics = false;
     bool m_movementSmooth = true;
     bool m_noInterpolateView = false;
-    bool m_freeAim = false;
-    bool m_verticalMouseMovement = false;
     bool m_weaponRecoil = false;
     bool m_skipBlStart = false;
     bool m_allowPushers = false;

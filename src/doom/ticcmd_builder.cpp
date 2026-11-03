@@ -230,11 +230,13 @@ void TicCmdBuilder::buildTicCmd(TicCmd& cmd) {
     //     }
     // }
 
-    if (cinfo.m_inGame && cplayer.mo->pitch && !m_game->m_freeAim) {
+    bool freeAim = settings::get("game.freeaim", false);
+
+    if (cinfo.m_inGame && cplayer.mo->pitch && !freeAim) {
         queueExCmdLook(XC_LOOK_RESET);
     }
 
-    if (m_game->m_freeAim) {
+    if (freeAim) {
         short look = m_mouseLookY;
 
         if (look) {
@@ -399,7 +401,7 @@ void TicCmdBuilder::buildTicCmd(TicCmd& cmd) {
     //     }
     // }
 
-    if (m_game->m_verticalMouseMovement) {
+    if (settings::get("game.vert_mouse_movement", false)) {
         forward += m_mousey;
     }
 
@@ -591,7 +593,7 @@ void TicCmdBuilder::responder() {
     double mouseSensM = settings::get("camera.sensitivity.mouselook", 20);
     double value = input.getMouseDelta().x * mouseSensH;
     m_mousex += carryDouble(carry_mousex, value);
-    if (m_game->m_freeAim) {
+    if (settings::get("game.freeaim", false)) {
         value = mouseSensM * input.getMouseDelta().y;
         // if (dsda_IntConfig(dsda_config_movement_mouseinvert))
         //     mlooky += G_CarryDouble(carry_mousey, value);

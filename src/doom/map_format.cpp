@@ -7,6 +7,7 @@
 #include "doom/play/floor.hpp"
 #include "doom/play/plat.hpp"
 #include "doom/specials.hpp"
+#include "utils.hpp"
 #include "wad_manager.hpp"
 
 namespace doom {
@@ -1329,13 +1330,12 @@ void DoomMapFormat::platRaise(Plat* plat) {
                 // For these types vanilla did not initialize plat->low in p.doPlat,
                 // so they may descend to any depth, or not at all.
                 // See https://sourceforge.net/p/prboom-plus/bugs/211/ .
-                // lprintf(LO_WARN,
-                //         "T_PlatRaise: raise-and-change type has reversed "
-                //         "direction in compatibility mode - may lead to desync\n"
-                //         " gametic: %d sector: %d complevel: %d\n",
-                //         gametic,
-                //         plat->sector->iSectorID,
-                //         compatibility_level);
+                spdlog::warn("DoomMapFormat::platRaise: raise-and-change type has reversed "
+                             "direction in compatibility mode - may lead to desync\n"
+                             " gametic: {} sector: {} complevel: {}\n",
+                             m_game->m_gameTic,
+                             plat->sector->m_sectorIndex,
+                             (int)m_game->m_compLevel);
             }
         } else // else handle reaching end of up stroke
         {
@@ -1777,8 +1777,7 @@ void DoomMapFormat::spawnScroller(Linedef* l, int i) {
     case 1025:
     case 1026:
         if (l->special_args[0] == 0) {
-            // I_Error("Line %d is missing a tag!", i);
-            abort();
+            utils::abort(std::format("Line {} is missing a tag!", i));
         }
 
         if (special > 1024) control = map.m_sidedefs[l->sidenum[0]].sector->m_sectorIndex;

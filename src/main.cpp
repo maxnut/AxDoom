@@ -134,7 +134,7 @@ static Args parseDoomArgs(int argc, char** argv) {
         if (file.ends_with(".wad"))
             args.pwads.push_back(file);
         else if (file.ends_with(".lmp")) {
-            if (args.demo) throw std::runtime_error("Cannot play more than 1 demo!");
+            if (args.demo) utils::abort("Cannot play more than 1 demo!");
             args.demo = file;
         }
     }
@@ -159,7 +159,7 @@ static Args parseDoomArgs(int argc, char** argv) {
         auto footer = doom::DemoManager::getExDemoFooter(args.demo.value(), doom::GameType::Doom);
         if (!footer.empty()) {
             auto header = doom::DemoManager::readPWADTable(footer);
-            if (!header) throw std::runtime_error("Demo footer is corrupted!");
+            if (!header) utils::abort("Demo footer is corrupted!");
 
             const doom::FileLump* params = header->lumpForName("CMDLINE");
             if (params) {
@@ -208,12 +208,12 @@ int main(int argc, char** argv) {
             continue;
         }
         bool format = !map->getId().empty() && map->getId()[0] == 'E' && map->getId()[2] == 'M';
-        if (format != episodicFormat) throw std::runtime_error("Cannot combine episodic and non-episodic PWADS!");
+        if (format != episodicFormat) utils::abort("Cannot combine episodic and non-episodic PWADS!");
     }
 
     if (args.iwad) {
         if (!std::filesystem::exists(args.iwad.value())) {
-            throw std::runtime_error("Cannot find specified IWAD: " + args.iwad.value());
+            utils::abort("Cannot find specified IWAD: " + args.iwad.value());
         }
         wm->loadIWAD(args.iwad.value());
     } else {
@@ -224,7 +224,7 @@ int main(int argc, char** argv) {
             if (path) break;
         }
         if (!path) {
-            throw std::runtime_error("No IWAD specified or found.");
+            utils::abort("No IWAD specified or found.");
         }
         wm->loadIWAD(path->string());
     }
@@ -238,7 +238,7 @@ int main(int argc, char** argv) {
     {
         glfwInit();
         InitAudioDevice();
-        if (!IsAudioDeviceReady()) throw std::runtime_error("Failed to init audio device");
+        if (!IsAudioDeviceReady()) utils::abort("Failed to init audio device");
 
         std::unique_ptr<App> app = App::create(GraphicsAPI::Vulkan);
         app->getWindow()->setTitle("AxDoom");

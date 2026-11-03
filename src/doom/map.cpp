@@ -9,6 +9,7 @@
 #include "doom/game.hpp"
 #include "doom/sounds.hpp"
 #include "doom/unchanged/m_swap.hpp"
+#include "utils.hpp"
 #include "wad/wad.hpp"
 
 namespace doom {
@@ -364,21 +365,24 @@ Map::Map(Game* game, const wad::Map& map)
     int glnodes = -1;
     switch (map.getNodeVersion()) {
     case wad::NodeVersion::DefaultBspNodes: {
-        for (auto& wadSeg : map.getSegs()) m_segs.emplace_back().initializeDefault(wadSeg, *this);
+        for (size_t i = 0; i < map.getSegs().size(); i++)
+            m_segs.emplace_back().initializeDefault(map.getSegs()[i], *this, i);
         for (auto& wadSubsector : map.getSubsectors())
             m_subsectors.emplace_back().initializeDefault(wadSubsector, *this);
         for (auto& wadNode : map.getNodes()) m_nodes.emplace_back().initializeDefault(wadNode, *this);
         break;
     }
     case wad::NodeVersion::DeepBspV4Nodes: {
-        for (auto& wadSeg : map.getSegs()) m_segs.emplace_back().initializeV4(wadSeg, *this);
+        for (size_t i = 0; i < map.getSegs().size(); i++)
+            m_segs.emplace_back().initializeV4(map.getSegs()[i], *this, i);
         for (auto& wadSubsector : map.getSubsectors()) m_subsectors.emplace_back().initializeV4(wadSubsector, *this);
         for (auto& wadNode : map.getNodes()) m_nodes.emplace_back().initializeV4(wadNode, *this);
         break;
     }
     case wad::NodeVersion::ZDoomXNODNodes:
     case wad::NodeVersion::ZDoomZNODNodes: {
-        for (auto& wadSeg : map.getSegs()) m_segs.emplace_back().initializeZNodes(wadSeg, *this);
+        for (size_t i = 0; i < map.getSegs().size(); i++)
+            m_segs.emplace_back().initializeZNodes(map.getSegs()[i], *this, i);
         for (auto& wadSubsector : map.getSubsectors())
             m_subsectors.emplace_back().initializeZNodes(wadSubsector, *this);
         for (auto& wadNode : map.getNodes()) m_nodes.emplace_back().initializeZNodes(wadNode, *this);
@@ -486,25 +490,25 @@ void Map::loadGLZSegs(Game* game, const wad::Map& map, int type) {
                 Linedef* ldef;
 
                 if ((unsigned int)line >= (unsigned int)m_linedefs.size()) {
-                    // I_Error("P_LoadGLZSegs: seg %d, %d references a non-existent linedef %d", i, j, (unsigned int)line);
-                    abort();
+                    utils::abort(
+                        std::format("Map::loadGLZSegs: seg {}, {} references a non-existent linedef {}", i, j, line));
                 }
 
                 ldef = &m_linedefs[line];
                 seg->linedef = ldef;
 
                 if (side != 0 && side != 1) {
-                    // I_Error("P_LoadGLZSegs: seg %d, %d references a non-existent side %d", i, j, (unsigned int)side);
-                    abort();
+                    utils::abort(
+                        std::format("Map::loadGLZSegs: seg {}, {} references a non-existent side {}", i, j, side));
                 }
 
                 if ((unsigned)ldef->sidenum[side] >= (unsigned)m_sidedefs.size()) {
-                    // I_Error("P_LoadGLZSegs: linedef %d for seg %d, %d references a non-existent sidedef %d",
-                    //         line,
-                    //         i,
-                    //         j,
-                    //         (unsigned)ldef->sidenum[side]);
-                    abort();
+                    utils::abort(
+                        std::format("Map::loadGLZSegs: linedef {} for seg {}, {} references a non-existent sidedef {}",
+                                    line,
+                                    i,
+                                    j,
+                                    ldef->sidenum[side]));
                 }
 
                 seg->sidedef = &m_sidedefs[ldef->sidenum[side]];
@@ -558,7 +562,7 @@ int Map::groupLines() {
             seg++;
         }
         if (!sub.sector) {
-            throw std::runtime_error("Subsector a part of no sector!");
+            utils::abort("Subsector a part of no sector!");
         }
     }
 
@@ -1868,8 +1872,7 @@ bool Map::traverseIntercepts(std::function<bool(Intercept&)> func, Fixed maxFrac
 
 bool Map::PTRSlideTraverse(Intercept& in) {
     if (!in.m_isaline) {
-        // I_Error ("PTR_SlideTraverse: not a line?");
-        throw std::runtime_error("Not a line?");
+        utils::abort("Map::PTRSlideTraverse: not a line?");
     }
 
     Linedef* li = in.m_d.line;
@@ -2251,8 +2254,7 @@ void Map::slideMove(Mobj* mo) {
 
 bool Map::PTRBounceTraverse(Intercept& in) {
     if (!in.m_isaline) {
-        // I_Error("PTR_BounceTraverse: not a line?");
-        throw std::runtime_error("Not a line?");
+        utils::abort("Map::PTRBounceTraverse: not a line?");
     }
 
     Linedef* li = in.m_d.line;
@@ -2969,7 +2971,7 @@ bool Map::PTRShootTraverse(Intercept& in) {
         // hit line
         // position a bit closer
 
-        if (m_game->m_freeAim) {
+        if (settings::get("game.freeaim", false)) {
             int64_t real_z;
             int side = m_game->m_mapFormat->pointOnLineSide(m_trace.m_x, m_trace.m_y, *li);
             Sector* sec = side ? li->backsector : li->frontsector;
@@ -3133,7 +3135,7 @@ void Map::rejectOverrun(uint32_t length, int totalLines) {
     // }
 
     if (length) {
-        // lprintf(LO_WARN, "P_LoadReject: REJECT too short (%u<%u) - padded\n", length, required);
+        spdlog::warn("REJECT too short ({}<{}) - padded\n", length, required);
     }
 }
 
@@ -3964,7 +3966,7 @@ void Map::spawnVanillaExtras() {
 }
 
 void Map::mapStart() {
-    if (m_tmThing) abort();
+    if (m_tmThing) utils::abort("Map::mapStart: m_tmThing is not null!");
 }
 
 short Map::getFloorLightLevel(Sector* sec) {

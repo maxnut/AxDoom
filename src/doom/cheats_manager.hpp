@@ -47,6 +47,7 @@ public:
     CheatsManager(Game* game);
 
     void responder(Key key, bool down);
+    void activateCheat(const std::string& code);
     IDDTState getIDDTState() const { return m_iddtState; }
 
 private:

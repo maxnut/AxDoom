@@ -1,6 +1,9 @@
 #include "music_manager.hpp"
 #include "cast.hpp"
 #include "events.hpp"
+#include "music/mad_player.hpp"
+#include "music/vorbis_player.hpp"
+#include "music/xmp_player.hpp"
 #include "settings.hpp"
 #include "fluidsynth_player.hpp"
 #include "memio.h"
@@ -16,6 +19,9 @@ void MusicManager::dataCallback(ma_device* pDevice, void* pOutput, const void* p
 }
 
 MusicManager::MusicManager() {
+    m_musicPlayers.push_back(std::make_unique<VorbisPlayer>());
+    m_musicPlayers.push_back(std::make_unique<MadPlayer>());
+    m_musicPlayers.push_back(std::make_unique<XmpPlayer>());
     m_musicPlayers.push_back(std::make_unique<FluidSynthPlayer>());
     for (auto& p : m_musicPlayers) p->init(44100);
     ma_device_config config = ma_device_config_init(ma_device_type_playback);
@@ -105,13 +111,16 @@ bool MusicManager::registerSong(std::span<char> data) {
 bool MusicManager::registerSongEx(std::span<char> data, bool trymus2mid) {
     int i, j;
 
+    if(m_currentPlayer) m_currentPlayer->unregisterSong();
+
     MEMFILE* instream;
     MEMFILE* outstream;
     void* outbuf;
     size_t outbuf_len;
     int result;
 
-    std::array<const char*, 1> music_player_order{"fluidsynth midi player"};
+    std::array<const char*, 4> music_player_order{
+        "libxmp tracker player", "vorbis player", "mad mp3 player", "fluidsynth midi player"};
 
     // e6y: new logic by me
     // Now you can hear title music in deca.wad
@@ -123,14 +132,9 @@ bool MusicManager::registerSongEx(std::span<char> data, bool trymus2mid) {
         // Let's try to load this song directly
 
         // go through music players in order
-        int found = 0;
-
-        for (j = 0; j < m_musicPlayers.size(); j++) {
-            found = 0;
+        for (j = 0; j < music_player_order.size(); j++) {
             for (i = 0; i < m_musicPlayers.size(); i++) {
                 if (std::strcmp(m_musicPlayers[i]->getName(), music_player_order[j]) == 0) {
-                    found = 1;
-                    // if (music_player_was_init[i]) {
                     if (m_musicPlayers[i]->registerSong(data)) {
                         m_mutex.lock();
                         m_currentPlayer = m_musicPlayers[i].get();
@@ -139,17 +143,8 @@ bool MusicManager::registerSongEx(std::span<char> data, bool trymus2mid) {
                         // lprintf(LO_DEBUG, "RegisterSongEx: Using player %s\n", music_players[i]->name());
                         return true;
                     }
-                    // } else
-                    //     lprintf(LO_DEBUG,
-                    //             "RegisterSongEx: Music player %s on preferred list but it failed to init\n",
-                    //             music_players[i]->name());
                 }
             }
-            // if (!found)
-            //     lprintf(LO_DEBUG,
-            //             "RegisterSongEx: Couldn't find preferred music player %s in list\n  (typo or support not "
-            //             "included at compile time)\n",
-            //             music_player_order[j]);
         }
         // load failed
     }
@@ -201,7 +196,7 @@ bool MusicManager::registerSongEx(std::span<char> data, bool trymus2mid) {
         }
     }
 
-    // lprintf(LO_ERROR, "RegisterSongEx: Failed\n");
+    spdlog::error("MusicManager::registerSongEx: Failed");
     return false;
 }
 
