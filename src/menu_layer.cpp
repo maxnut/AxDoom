@@ -97,6 +97,10 @@ MenuLayer::MenuLayer(GameSession& gameSession)
     m_menus[(size_t)MenuKind::SoundMenu] = std::make_unique<SoundMenu>(m_guiRenderer.get(), this);
     m_menus[(size_t)MenuKind::DisplayMenu] = std::make_unique<DisplayMenu>(m_guiRenderer.get(), this);
     m_menus[(size_t)MenuKind::HudMenu] = std::make_unique<HudMenu>(m_guiRenderer.get(), this);
+    m_menus[(size_t)MenuKind::GameplayMenu] = std::make_unique<GameplayMenu>(m_guiRenderer.get(), this);
+    m_menus[(size_t)MenuKind::RewindMenu] = std::make_unique<RewindMenu>(m_guiRenderer.get(), this);
+    m_menus[(size_t)MenuKind::CameraMenu] = std::make_unique<CameraMenu>(m_guiRenderer.get(), this);
+    m_menus[(size_t)MenuKind::BehaviorMenu] = std::make_unique<BehaviorMenu>(m_guiRenderer.get(), this);
 }
 
 void MenuLayer::onInit() {

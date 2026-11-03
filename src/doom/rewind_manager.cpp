@@ -119,7 +119,7 @@ void RewindManager::saveTic(const TicCmd& tic) {
 
     const auto elapsed = std::chrono::duration_cast<std::chrono::milliseconds>(end - begin).count();
 
-    if (elapsed >= 250) {
+    if (elapsed >= timeout) {
         m_timeout = true;
         m_snapshots.clear();
         m_game->m_messageManager.addMessage("Slow key framing: rewind disabled");

@@ -9,6 +9,7 @@
 #include "doom/sounds.hpp"
 #include "app.hpp"
 #include "doom/strings.hpp"
+#include "settings.hpp"
 #include "sounds.hpp"
 #include "wad_manager.hpp"
 
@@ -1540,8 +1541,7 @@ bool Player::givePower(int power) {
 }
 
 void Player::autoSwitchWeapon(WeaponType weapon) {
-    // int autoswitch_config = dsda_IntConfig(dsda_config_switch_weapon_on_pickup);
-    int autoswitch_config = 1;
+    int autoswitch_config = settings::get("game.switch_weapon_on_pickup", true) ? 1 : 0;
     int autoswitch =
         ((getGame()->allowIncompatibility() && !getGame()->m_deathmatch && !getGame()->m_netGame) ? autoswitch_config
                                                                                                   : true);

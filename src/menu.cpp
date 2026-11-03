@@ -1,6 +1,7 @@
 #include "menu.hpp"
 #include "doom/save_deserializer.hpp"
 #include "doom/save_serializer.hpp"
+#include "doom/game.hpp"
 #include "engine/core/input.hpp"
 #include "events.hpp"
 #include "menu_item.hpp"
@@ -376,6 +377,8 @@ void LoadMenu::onOpen() {
 OptionsMenu::OptionsMenu(GUIRenderer* renderer, MenuLayer* menuLayer)
     : Menu(renderer, menuLayer, MenuKind::MainMenu) {
     m_menuItems.push_back(std::make_unique<MenuActionable>(
+        "", "Gameplay", [](MenuLayer* ml, short) { ml->setCurrentMenu(MenuKind::GameplayMenu); }));
+    m_menuItems.push_back(std::make_unique<MenuActionable>(
         "", "Keybinds", [](MenuLayer* ml, short) { ml->setCurrentMenu(MenuKind::KeybindsMenu); }));
     m_menuItems.push_back(std::make_unique<MenuActionable>(
         "", "Sound", [](MenuLayer* ml, short) { ml->setCurrentMenu(MenuKind::SoundMenu); }));
@@ -666,6 +669,158 @@ HudMenu::HudMenu(GUIRenderer* renderer, MenuLayer* menuLayer)
     m_panelWidth = 220;
     m_panelX = 160 - m_panelWidth / 2;
     m_panelY = 30;
+    x = m_panelX + 14;
+    y = m_panelY + 26;
+}
+
+GameplayMenu::GameplayMenu(GUIRenderer* renderer, MenuLayer* menuLayer)
+    : Menu(renderer, menuLayer, MenuKind::MainMenu) {
+    m_menuItems.push_back(std::make_unique<MenuActionable>(
+        "", "Behavior", [](MenuLayer* ml, short) { ml->setCurrentMenu(MenuKind::BehaviorMenu); }));
+    m_menuItems.push_back(std::make_unique<MenuActionable>(
+        "", "Rewind", [](MenuLayer* ml, short) { ml->setCurrentMenu(MenuKind::RewindMenu); }));
+    m_menuItems.push_back(std::make_unique<MenuActionable>(
+        "", "Camera", [](MenuLayer* ml, short) { ml->setCurrentMenu(MenuKind::CameraMenu); }));
+
+    m_panelStyle = true;
+    m_title = "GAMEPLAY";
+    m_footer = "BKSP BACK    ESC CLOSE";
+    m_panelWidth = 200;
+    m_panelX = 160 - m_panelWidth / 2;
+    m_panelY = 52;
+    x = m_panelX + 14;
+    y = m_panelY + 26;
+}
+
+static std::unique_ptr<MenuTextInput> makeIntInput(const std::string& prefix, const std::string& key, int def) {
+    auto t = std::make_unique<MenuTextInput>();
+    t->m_prefix = prefix;
+    t->m_drawBackground = false;
+    t->m_inputMode = MenuTextInput::InputMode::Numeric;
+    t->m_allowDecimal = false;
+    t->m_allowNegative = false;
+    t->m_text = std::to_string(settings::get(key, def));
+    t->m_onStopEditing = [key](std::optional<std::string> s) {
+        if (!s) return;
+        uint32_t v;
+        auto res = std::from_chars(s->data(), s->data() + s->size(), v);
+        if (res.ec != std::errc{}) return;
+        settings::set(key, v);
+    };
+    return t;
+}
+
+RewindMenu::RewindMenu(GUIRenderer* renderer, MenuLayer* menuLayer)
+    : Menu(renderer, menuLayer, MenuKind::MainMenu) {
+    m_menuItems.push_back(makeIntInput("Snapshots kept: ", "rewind.max_snapshots", 20));
+    m_menuItems.push_back(makeIntInput("Tics per snapshot: ", "rewind.tics_per_snapshot", 350));
+    m_menuItems.push_back(makeIntInput("Timeout (ms): ", "rewind.timeout", 250));
+
+    m_subscriptions.push_back(settings::addCallback("rewind.max_snapshots", [&]() {
+        item<MenuTextInput>(0)->m_text = std::to_string(settings::get("rewind.max_snapshots", 20));
+    }));
+    m_subscriptions.push_back(settings::addCallback("rewind.tics_per_snapshot", [&]() {
+        item<MenuTextInput>(1)->m_text = std::to_string(settings::get("rewind.tics_per_snapshot", 350));
+    }));
+    m_subscriptions.push_back(settings::addCallback("rewind.timeout", [&]() {
+        item<MenuTextInput>(2)->m_text = std::to_string(settings::get("rewind.timeout", 250));
+    }));
+
+    m_panelStyle = true;
+    m_title = "REWIND";
+    m_footer = "BKSP BACK    ESC CLOSE";
+    m_panelWidth = 260;
+    m_panelX = 160 - m_panelWidth / 2;
+    m_panelY = 60;
+    x = m_panelX + 14;
+    y = m_panelY + 26;
+}
+
+CameraMenu::CameraMenu(GUIRenderer* renderer, MenuLayer* menuLayer)
+    : Menu(renderer, menuLayer, MenuKind::MainMenu) {
+    {
+        auto s = std::make_unique<MenuSlider>();
+        s->m_prefix = "Turn sensitivity: ";
+        s->m_min = 1;
+        s->m_max = 50;
+        s->m_step = 1;
+        s->m_value = settings::get("camera.sensitivity.horizontal", 20);
+        s->m_onChanged = [](int v) { settings::set("camera.sensitivity.horizontal", v); };
+        m_menuItems.push_back(std::move(s));
+    }
+
+    {
+        auto s = std::make_unique<MenuSlider>();
+        s->m_prefix = "Vertical sensitivity: ";
+        s->m_min = 1;
+        s->m_max = 50;
+        s->m_step = 1;
+        s->m_value = settings::get("camera.sensitivity.vertical", 5);
+        s->m_onChanged = [](int v) { settings::set("camera.sensitivity.vertical", v); };
+        m_menuItems.push_back(std::move(s));
+    }
+
+    {
+        auto s = std::make_unique<MenuSlider>();
+        s->m_prefix = "Free-aim sensitivity: ";
+        s->m_min = 1;
+        s->m_max = 50;
+        s->m_step = 1;
+        s->m_value = settings::get("camera.sensitivity.mouselook", 20);
+        s->m_onChanged = [](int v) { settings::set("camera.sensitivity.mouselook", v); };
+        m_menuItems.push_back(std::move(s));
+    }
+
+    m_subscriptions.push_back(settings::addCallback("camera.sensitivity.horizontal", [&]() {
+        item<MenuSlider>(0)->m_value = settings::get("camera.sensitivity.horizontal", 20);
+    }));
+    m_subscriptions.push_back(settings::addCallback("camera.sensitivity.vertical", [&]() {
+        item<MenuSlider>(1)->m_value = settings::get("camera.sensitivity.vertical", 5);
+    }));
+    m_subscriptions.push_back(settings::addCallback("camera.sensitivity.mouselook", [&]() {
+        item<MenuSlider>(2)->m_value = settings::get("camera.sensitivity.mouselook", 20);
+    }));
+
+    m_panelStyle = true;
+    m_title = "CAMERA";
+    m_footer = "BKSP BACK    ESC CLOSE";
+    m_panelWidth = 260;
+    m_panelX = 160 - m_panelWidth / 2;
+    m_panelY = 60;
+    x = m_panelX + 14;
+    y = m_panelY + 26;
+}
+
+BehaviorMenu::BehaviorMenu(GUIRenderer* renderer, MenuLayer* menuLayer)
+    : Menu(renderer, menuLayer, MenuKind::MainMenu) {
+    {
+        auto t = std::make_unique<MenuToggle>();
+        t->m_prefix = "Autorun: ";
+        t->m_value = settings::get("game.autorun", true);
+        t->m_onChanged = [](bool v) { settings::set("game.autorun", v); };
+        m_menuItems.push_back(std::move(t));
+    }
+
+    {
+        auto t = std::make_unique<MenuToggle>();
+        t->m_prefix = "Switch weapon on pickup: ";
+        t->m_value = settings::get("game.switch_weapon_on_pickup", true);
+        t->m_onChanged = [](bool v) { settings::set("game.switch_weapon_on_pickup", v); };
+        m_menuItems.push_back(std::move(t));
+    }
+
+    m_subscriptions.push_back(settings::addCallback(
+        "game.autorun", [&]() { item<MenuToggle>(0)->m_value = settings::get("game.autorun", true); }));
+    m_subscriptions.push_back(settings::addCallback("game.switch_weapon_on_pickup", [&]() {
+        item<MenuToggle>(1)->m_value = settings::get("game.switch_weapon_on_pickup", true);
+    }));
+
+    m_panelStyle = true;
+    m_title = "BEHAVIOR";
+    m_footer = "BKSP BACK    ESC CLOSE";
+    m_panelWidth = 260;
+    m_panelX = 160 - m_panelWidth / 2;
+    m_panelY = 60;
     x = m_panelX + 14;
     y = m_panelY + 26;
 }

@@ -23,6 +23,10 @@ enum class MenuKind {
     SoundMenu,
     DisplayMenu,
     HudMenu,
+    GameplayMenu,
+    RewindMenu,
+    CameraMenu,
+    BehaviorMenu,
     Count
 };
 enum LoadEntries { load1, load2, load3, load4, load5, load6, load7, load_end, load_count };
@@ -146,4 +150,24 @@ public:
 class HudMenu : public Menu {
 public:
     HudMenu(GUIRenderer* renderer, MenuLayer* menuLayer);
+};
+
+class GameplayMenu : public Menu {
+public:
+    GameplayMenu(GUIRenderer* renderer, MenuLayer* menuLayer);
+};
+
+class RewindMenu : public Menu {
+public:
+    RewindMenu(GUIRenderer* renderer, MenuLayer* menuLayer);
+};
+
+class CameraMenu : public Menu {
+public:
+    CameraMenu(GUIRenderer* renderer, MenuLayer* menuLayer);
+};
+
+class BehaviorMenu : public Menu {
+public:
+    BehaviorMenu(GUIRenderer* renderer, MenuLayer* menuLayer);
 };
