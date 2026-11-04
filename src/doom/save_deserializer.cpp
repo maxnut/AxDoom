@@ -184,6 +184,7 @@ void SaveDeserializer::deserializeThinkers() {
         }
         case tc_ceiling: {
             auto th = std::make_shared<Ceiling>(m_game);
+            read(T_PTR(Thinker, th.get()), T_SIZE(Thinker));
             read(T_PTR(Ceiling, th.get()), T_SIZE(Ceiling));
             th->sector = &m_game->m_map.m_sectors[(size_t)th->sector];
             pl.addThinker(th);
@@ -191,6 +192,7 @@ void SaveDeserializer::deserializeThinkers() {
         }
         case tc_floor: {
             auto th = std::make_shared<Floor>(m_game);
+            read(T_PTR(Thinker, th.get()), T_SIZE(Thinker));
             read(T_PTR(Floor, th.get()), T_SIZE(Floor));
             th->sector = &m_game->m_map.m_sectors[(size_t)th->sector];
             pl.addThinker(th);
@@ -198,6 +200,7 @@ void SaveDeserializer::deserializeThinkers() {
         }
         case tc_door: {
             auto th = std::make_shared<Door>(m_game);
+            read(T_PTR(Thinker, th.get()), T_SIZE(Thinker));
             read(T_PTR(Door, th.get()), T_SIZE(Door));
             th->sector = &m_game->m_map.m_sectors[(size_t)th->sector];
             th->line = (int64_t(th->line) == -1) ? nullptr : &m_game->m_map.m_linedefs[int64_t(th->line)];
@@ -206,6 +209,7 @@ void SaveDeserializer::deserializeThinkers() {
         }
         case tc_plat: {
             auto th = std::make_shared<Plat>(m_game);
+            read(T_PTR(Thinker, th.get()), T_SIZE(Thinker));
             read(T_PTR(Plat, th.get()), T_SIZE(Plat));
             th->sector = &m_game->m_map.m_sectors[(size_t)th->sector];
             pl.addThinker(th);
@@ -213,6 +217,7 @@ void SaveDeserializer::deserializeThinkers() {
         }
         case tc_flicker: {
             auto th = std::make_shared<FireFlicker>(m_game);
+            read(T_PTR(Thinker, th.get()), T_SIZE(Thinker));
             read(T_PTR(FireFlicker, th.get()), T_SIZE(FireFlicker));
             th->sector = &m_game->m_map.m_sectors[(size_t)th->sector];
             pl.addThinker(th);
@@ -220,6 +225,7 @@ void SaveDeserializer::deserializeThinkers() {
         }
         case tc_flash: {
             auto th = std::make_shared<LightFlash>(m_game);
+            read(T_PTR(Thinker, th.get()), T_SIZE(Thinker));
             read(T_PTR(LightFlash, th.get()), T_SIZE(LightFlash));
             th->sector = &m_game->m_map.m_sectors[(size_t)th->sector];
             pl.addThinker(th);
@@ -227,6 +233,7 @@ void SaveDeserializer::deserializeThinkers() {
         }
         case tc_strobe: {
             auto th = std::make_shared<Strobe>(m_game);
+            read(T_PTR(Thinker, th.get()), T_SIZE(Thinker));
             read(T_PTR(Strobe, th.get()), T_SIZE(Strobe));
             th->sector = &m_game->m_map.m_sectors[(size_t)th->sector];
             pl.addThinker(th);
@@ -234,6 +241,7 @@ void SaveDeserializer::deserializeThinkers() {
         }
         case tc_glow: {
             auto th = std::make_shared<Glow>(m_game);
+            read(T_PTR(Thinker, th.get()), T_SIZE(Thinker));
             read(T_PTR(Glow, th.get()), T_SIZE(Glow));
             th->sector = &m_game->m_map.m_sectors[(size_t)th->sector];
             pl.addThinker(th);
@@ -241,6 +249,7 @@ void SaveDeserializer::deserializeThinkers() {
         }
         case tc_elevator: {
             auto th = std::make_shared<Elevator>(m_game);
+            read(T_PTR(Thinker, th.get()), T_SIZE(Thinker));
             read(T_PTR(Elevator, th.get()), T_SIZE(Elevator));
             th->sector = &m_game->m_map.m_sectors[(size_t)th->sector];
             pl.addThinker(th);
@@ -248,6 +257,7 @@ void SaveDeserializer::deserializeThinkers() {
         }
         case tc_scroll_floor_control: {
             auto th = std::make_shared<ControlScroll>(m_game, ControlScroll::Floor);
+            read(T_PTR(Thinker, th.get()), T_SIZE(Thinker));
             read(T_PTR(ControlScroll, th.get()), T_SIZE(ControlScroll));
             read(T_PTR(Scroll, th.get()), T_SIZE(Scroll));
             pl.addThinker(th);
@@ -255,6 +265,7 @@ void SaveDeserializer::deserializeThinkers() {
         }
         case tc_scroll_floor_carry_control: {
             auto th = std::make_shared<ControlScroll>(m_game, ControlScroll::Carry);
+            read(T_PTR(Thinker, th.get()), T_SIZE(Thinker));
             read(T_PTR(ControlScroll, th.get()), T_SIZE(ControlScroll));
             read(T_PTR(Scroll, th.get()), T_SIZE(Scroll));
             pl.addThinker(th);
@@ -262,6 +273,7 @@ void SaveDeserializer::deserializeThinkers() {
         }
         case tc_scroll_side_control: {
             auto th = std::make_shared<ControlScroll>(m_game, ControlScroll::Side);
+            read(T_PTR(Thinker, th.get()), T_SIZE(Thinker));
             read(T_PTR(ControlScroll, th.get()), T_SIZE(ControlScroll));
             read(T_PTR(Scroll, th.get()), T_SIZE(Scroll));
             pl.addThinker(th);
@@ -269,6 +281,7 @@ void SaveDeserializer::deserializeThinkers() {
         }
         case tc_scroll_ceiling_control: {
             auto th = std::make_shared<ControlScroll>(m_game, ControlScroll::Ceiling);
+            read(T_PTR(Thinker, th.get()), T_SIZE(Thinker));
             read(T_PTR(ControlScroll, th.get()), T_SIZE(ControlScroll));
             read(T_PTR(Scroll, th.get()), T_SIZE(Scroll));
             pl.addThinker(th);
@@ -276,6 +289,7 @@ void SaveDeserializer::deserializeThinkers() {
         }
         case tc_scroll_side: {
             auto th = std::make_shared<Scroll>(m_game, Scroll::Side);
+            read(T_PTR(Thinker, th.get()), T_SIZE(Thinker));
             read(T_PTR(Scroll, th.get()), T_SIZE(Scroll));
             pl.addThinker(th);
             break;
@@ -411,7 +425,7 @@ void SaveDeserializer::deserializeSecNodes() {
 
         // If the count is too low, add the missing msecnodes
         for (i = existing_count; i < count; ++i) {
-            msecnode = (SecNode*)std::malloc(sizeof(SecNode));
+            msecnode = SecNode::allocate();
             msecnode->visited = 0;
             msecnode->m_sector = &map.m_sectors[sector_i];
 
@@ -519,11 +533,11 @@ void SaveDeserializer::read(doom::Player* player) {
 }
 
 void SaveDeserializer::read(doom::Mobj* mobj) {
+    read(T_PTR(Thinker, mobj), T_SIZE(Thinker));
     read(T_PTR(Mobj, mobj), T_SIZE(Mobj));
     mobj->floorpic = readLumpTexture();
 
-    mobj->state = &m_game->m_states.at((size_t)mobj->state);
-    assert(mobj->state);
+    mobj->state = !mobj->state ? nullptr : &m_game->m_states.at(size_t(mobj->state) - 1);
     mobj->bprev = nullptr;
     mobj->bnext = nullptr;
     mobj->info = &m_game->m_mobjInfo[mobj->type];

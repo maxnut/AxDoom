@@ -805,12 +805,9 @@ std::optional<doom::CompLevel> WadManager::getWadCompLevel() {
     return std::nullopt;
 }
 
-wad::Map* WadManager::getMap(int episode, int map) {
-    std::string mapName =
-        getGameMode() == doom::commercial ? std::format("MAP{:02d}", map) : std::format("E{}M{}", episode, map);
-
+wad::Map* WadManager::getMap(const std::string& lumpName) {
     for (auto& map : getMaps()) {
-        if (map->getId() == mapName) return map;
+        if (map->getId() == lumpName) return map;
     }
 
     return nullptr;

@@ -12,6 +12,7 @@
 #include "doom/finale.hpp"
 #include "doom/mapinfo/mapinfo_manager.hpp"
 #include "doom/message_manager.hpp"
+#include "doom/musinfo.hpp"
 #include "doom/rewind_manager.hpp"
 #include "doom/ticcmd_builder.hpp"
 #include "doom/type.hpp"
@@ -179,6 +180,7 @@ private:
     void doCompleted();
     void doWorldDone();
     void updateSounds();
+    void updateMusic();
 
 public:
     PlayManager m_playManager{this};
@@ -349,6 +351,7 @@ public:
     glm::uvec2 m_dirtySidedefRange{0};
     MusicEnum m_musicPlaying = mus_None;
     std::string m_musicLumpPlaying{};
+    MusInfo m_musInfo{};
     TicCmd* m_rewindCmd = nullptr;
 
     std::function<bool(int)> m_crossSubsectorFunc = nullptr;

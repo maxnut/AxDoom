@@ -70,16 +70,17 @@ class Linedef;
 class Player;
 
 struct SecNode {
+    static SecNode* allocate();
     static SecNode* deleteSecNode(SecNode* node);
     static void deleteSecNodeList(SecNode* node);
 
-    Sector* m_sector; // a sector containing this object
-    Mobj* m_thing; // this object
-    SecNode* m_tprev; // prev msecnode_t for this thing
-    SecNode* m_tnext; // next msecnode_t for this thing
-    SecNode* m_sprev; // prev msecnode_t for this sector
-    SecNode* m_snext; // next msecnode_t for this sector
-    bool visited; // killough 4/4/98, 4/7/98: used in search algorithms
+    Sector* m_sector = nullptr; // a sector containing this object
+    Mobj* m_thing = nullptr; // this object
+    SecNode* m_tprev = nullptr; // prev msecnode_t for this thing
+    SecNode* m_tnext = nullptr; // next msecnode_t for this thing
+    SecNode* m_sprev = nullptr; // prev msecnode_t for this sector
+    SecNode* m_snext = nullptr; // next msecnode_t for this sector
+    bool visited = false; // killough 4/4/98, 4/7/98: used in search algorithms
 };
 
 struct Sector {

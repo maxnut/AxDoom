@@ -194,9 +194,8 @@ SaveMenu::SaveMenu(GUIRenderer* renderer, MenuLayer* menuLayer)
         item->m_onSelected = [&, menuLayer](int i, std::string str) {
             if (!str.empty()) return;
             auto& map = menuLayer->getGame()->m_map;
-            std::string mapName = WadManager::get()->getGameMode() == doom::commercial
-                ? std::format("MAP{:02d}", map.m_mapNum)
-                : std::format("E{}M{}", map.m_episode, map.m_mapNum);
+            std::string mapName;
+            menuLayer->getGame()->m_mapInfoManager.mapLumpName(mapName, map.m_episode, map.m_mapNum);
             this->item<MenuTextInput>(i)->m_text = mapName;
         };
         item->m_onStopEditing = [&, i](std::optional<std::string> opt) {
@@ -748,9 +747,8 @@ RewindMenu::RewindMenu(GUIRenderer* renderer, MenuLayer* menuLayer)
     m_menuItems.push_back(makeIntInput("Tics per snapshot: ", "rewind.tics_per_snapshot", 350));
     m_menuItems.push_back(makeIntInput("Timeout (ms): ", "rewind.timeout", 250));
 
-    m_subscriptions.push_back(settings::addCallback("rewind.enabled", [&]() {
-        item<MenuToggle>(0)->m_value = settings::get("rewind.enabled", true);
-    }));
+    m_subscriptions.push_back(settings::addCallback(
+        "rewind.enabled", [&]() { item<MenuToggle>(0)->m_value = settings::get("rewind.enabled", true); }));
     m_subscriptions.push_back(settings::addCallback("rewind.max_snapshots", [&]() {
         item<MenuTextInput>(1)->m_text = std::to_string(settings::get("rewind.max_snapshots", 20));
     }));

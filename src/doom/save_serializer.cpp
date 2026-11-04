@@ -167,6 +167,7 @@ void SaveSerializer::serializeThinkers() {
             auto tmp = ceil->sector;
             ceil->sector = (Sector*)(size_t)tmp->m_sectorIndex;
             writeByte(tc_ceiling);
+            write(T_PTR(Thinker, ceil), T_SIZE(Thinker));
             write(T_PTR(Ceiling, ceil), T_SIZE(Ceiling));
             ceil->sector = tmp;
             continue;
@@ -176,6 +177,7 @@ void SaveSerializer::serializeThinkers() {
             auto tmp = floor->sector;
             floor->sector = (Sector*)(size_t)tmp->m_sectorIndex;
             writeByte(tc_floor);
+            write(T_PTR(Thinker, floor), T_SIZE(Thinker));
             write(T_PTR(Floor, floor), T_SIZE(Floor));
             floor->sector = tmp;
             continue;
@@ -187,6 +189,7 @@ void SaveSerializer::serializeThinkers() {
             door->sector = (Sector*)(size_t)tmp->m_sectorIndex;
             door->line = (Linedef*)(int64_t)(tmp2 ? tmp2->m_linedefIndex : -1);
             writeByte(tc_door);
+            write(T_PTR(Thinker, door), T_SIZE(Thinker));
             write(T_PTR(Door, door), T_SIZE(Door));
             door->sector = tmp;
             door->line = tmp2;
@@ -197,6 +200,7 @@ void SaveSerializer::serializeThinkers() {
             auto tmp = plat->sector;
             plat->sector = (Sector*)(size_t)tmp->m_sectorIndex;
             writeByte(tc_plat);
+            write(T_PTR(Thinker, plat), T_SIZE(Thinker));
             write(T_PTR(Plat, plat), T_SIZE(Plat));
             plat->sector = tmp;
             continue;
@@ -206,6 +210,7 @@ void SaveSerializer::serializeThinkers() {
             auto tmp = ff->sector;
             ff->sector = (Sector*)(size_t)tmp->m_sectorIndex;
             writeByte(tc_flicker);
+            write(T_PTR(Thinker, ff), T_SIZE(Thinker));
             write(T_PTR(FireFlicker, ff), T_SIZE(FireFlicker));
             ff->sector = tmp;
             continue;
@@ -215,6 +220,7 @@ void SaveSerializer::serializeThinkers() {
             auto tmp = lf->sector;
             lf->sector = (Sector*)(size_t)tmp->m_sectorIndex;
             writeByte(tc_flash);
+            write(T_PTR(Thinker, lf), T_SIZE(Thinker));
             write(T_PTR(LightFlash, lf), T_SIZE(LightFlash));
             lf->sector = tmp;
             continue;
@@ -224,6 +230,7 @@ void SaveSerializer::serializeThinkers() {
             auto tmp = strobe->sector;
             strobe->sector = (Sector*)(size_t)tmp->m_sectorIndex;
             writeByte(tc_strobe);
+            write(T_PTR(Thinker, strobe), T_SIZE(Thinker));
             write(T_PTR(Strobe, strobe), T_SIZE(Strobe));
             strobe->sector = tmp;
             continue;
@@ -233,6 +240,7 @@ void SaveSerializer::serializeThinkers() {
             auto tmp = glow->sector;
             glow->sector = (Sector*)(size_t)tmp->m_sectorIndex;
             writeByte(tc_glow);
+            write(T_PTR(Thinker, glow), T_SIZE(Thinker));
             write(T_PTR(Glow, glow), T_SIZE(Glow));
             glow->sector = tmp;
             continue;
@@ -242,6 +250,7 @@ void SaveSerializer::serializeThinkers() {
             auto tmp = elevator->sector;
             elevator->sector = (Sector*)(size_t)tmp->m_sectorIndex;
             writeByte(tc_elevator);
+            write(T_PTR(Thinker, elevator), T_SIZE(Thinker));
             write(T_PTR(Elevator, elevator), T_SIZE(Elevator));
             elevator->sector = tmp;
             continue;
@@ -262,6 +271,7 @@ void SaveSerializer::serializeThinkers() {
                 writeByte(tc_scroll_ceiling_control);
                 break;
             }
+            write(T_PTR(Thinker, cscroll), T_SIZE(Thinker));
             write(T_PTR(ControlScroll, cscroll), T_SIZE(ControlScroll));
             write(T_PTR(Scroll, cscroll), T_SIZE(Scroll));
             continue;
@@ -275,6 +285,7 @@ void SaveSerializer::serializeThinkers() {
             case Scroll::Control:
                 utils::abort("SaveSerializer::serializeThinkers: unreachable");
             }
+            write(T_PTR(Thinker, scroll), T_SIZE(Thinker));
             write(T_PTR(Scroll, scroll), T_SIZE(Scroll));
             continue;
         }
@@ -442,7 +453,7 @@ void SaveSerializer::write(Player* player) {
 }
 
 void SaveSerializer::write(Mobj* mobj) {
-    size_t now = m_data.size();
+    write(T_PTR(Thinker, mobj), T_SIZE(Thinker));
 
     auto tmp1 = mobj->state;
     auto tmp2 = replaceMobjWithIndex(mobj->target);
@@ -458,7 +469,7 @@ void SaveSerializer::write(Mobj* mobj) {
     auto tmp7 = mobj->player;
     mobj->player = (Player*)int64_t(m_game->getPlayerID(mobj->player) + 1);
 
-    mobj->state = (State*)(mobj->state - m_game->m_states.data());
+    mobj->state = (State*)(mobj->state ? size_t(mobj->state - m_game->m_states.data()) + 1 : 0);
     write(T_PTR(Mobj, mobj), T_SIZE(Mobj));
     write(mobj->floorpic);
     mobj->state = tmp1;

@@ -1,6 +1,5 @@
 #include "music_manager.hpp"
 #include "cast.hpp"
-#include "events.hpp"
 #include "music/mad_player.hpp"
 #include "music/vorbis_player.hpp"
 #include "music/xmp_player.hpp"
@@ -42,14 +41,6 @@ MusicManager::MusicManager() {
         m_currentPlayer->setVolume(settings::get<float>("music.volume", 8.f));
         m_mutex.unlock();
     }));
-
-    m_subscriptions.push_back(events::playSong.subscribe([&](std::span<char> data, bool looping) {
-        if (!registerSong(data)) return;
-        playSong(looping);
-    }));
-    m_subscriptions.push_back(events::stopSong.subscribe([&]() { stopSong(); }));
-    m_subscriptions.push_back(events::pauseSong.subscribe([&]() { pauseSong(); }));
-    m_subscriptions.push_back(events::resumeSong.subscribe([&]() { resumeSong(); }));
 }
 
 MusicManager::~MusicManager() {

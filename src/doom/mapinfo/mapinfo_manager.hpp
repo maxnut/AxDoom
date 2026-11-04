@@ -73,6 +73,7 @@ public:
     bool finaleTicker();
     bool finaleDrawer(GUIRenderer& renderer);
     void mapName(std::string& out);
+    void mapLumpName(std::string& out, int episode, int map);
     void mapMusic(MusicEnum& musicIndex, std::string& musicLump, int episode, int map);
 
     int showNextLocBehaviour();
@@ -158,6 +159,9 @@ private:
     bool doomMapName(std::string& out);
     bool uMapName(std::string& out);
     bool legacyMapName(std::string& out);
+
+    bool doomMapLumpName(std::string& out, int episode, int map);
+    bool legacyMapLumpName(std::string& out, int episode, int map);
 
     bool doomMapMusic(MusicEnum& musicIndex, std::string& musicLump, int episode, int map);
     bool uMapMusic(MusicEnum& musicIndex, std::string& musicLump, int episode, int map);

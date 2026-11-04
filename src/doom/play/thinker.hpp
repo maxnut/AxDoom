@@ -1,5 +1,6 @@
 #pragma once
 
+#include "doom/save.hpp"
 namespace doom {
 
 enum ThinkerClass {
@@ -16,7 +17,8 @@ class Game;
 
 class Thinker : public std::enable_shared_from_this<Thinker> {
 public:
-    Thinker(Game* game) : m_game(game) {}
+    Thinker(Game* game)
+        : m_game(game) {}
     virtual ~Thinker() = default;
 
     virtual void think() = 0;
@@ -28,10 +30,17 @@ public:
     ThinkerClass getClass() const { return m_class; }
     Game* getGame() const { return m_game; }
 
+public:
+    T_BEGIN(Thinker);
+
 protected:
     bool m_deleted = false;
     ThinkerClass m_class = th_null;
 
+public:
+    T_END(Thinker);
+
+protected:
     Game* m_game = nullptr;
 };
 

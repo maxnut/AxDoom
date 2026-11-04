@@ -90,10 +90,6 @@ class Mobj;
 
 namespace events {
 
-inline Event<void(std::span<char> songData, bool looping)> playSong;
-inline Event<void()> stopSong;
-inline Event<void()> pauseSong;
-inline Event<void()> resumeSong;
 inline Event<void()> mapLoaded;
 inline Event<void(doom::Mobj*)> mobjAdded;
 inline Event<void(doom::Mobj*)> mobjRemoved;

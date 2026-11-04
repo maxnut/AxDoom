@@ -1,10 +1,12 @@
 #include "game.hpp"
+#include "app.hpp"
 #include "defs.hpp"
 #include "doom/event.hpp"
 #include "doom/fixed.hpp"
 #include "doom/info.hpp"
 #include "doom/items.hpp"
 #include "doom/map_format.hpp"
+#include "doom/musinfo.hpp"
 #include "doom/skill_info.hpp"
 #include "doom/sounds.hpp"
 #include "doom/specials.hpp"
@@ -100,6 +102,7 @@ void Game::tick(bool paused) {
     }
 
     updateSounds();
+    updateMusic();
 
     m_ticCmdBuilder.m_mouseLookY = 0;
 
@@ -107,7 +110,9 @@ void Game::tick(bool paused) {
 }
 
 void Game::loadMap(int episode, int map, bool newGame, bool reborn) {
-    loadMap(*WadManager::get()->getMap(episode, map), newGame, reborn);
+    std::string lumpName;
+    m_mapInfoManager.mapLumpName(lumpName, episode, map);
+    loadMap(*WadManager::get()->getMap(lumpName), newGame, reborn);
 }
 
 void Game::loadMap(wad::Map& map, bool newGame, bool reborn) {
@@ -137,6 +142,8 @@ void Game::loadMap(wad::Map& map, bool newGame, bool reborn) {
     m_dirtyHeightSectors.clear();
     m_dirtyOtherSectors.clear();
     m_gameState = GameState::GS_LEVEL;
+
+    m_musInfo = MusInfo::parse(this, map.getId());
 
     m_map = Map(this, map);
     m_mapInfoManager.updateMapInfo();
@@ -198,6 +205,7 @@ DoomGame::DoomGame(Input& input)
     for (size_t i = 0; i < DOOM_NUMMUSIC; i++) {
         m_music.push_back(g_doomMusic[i]);
     }
+    m_music.resize(mus_custom + 1);
     m_weaponInfo = std::span<WeaponInfo>(g_doomWeaponInfo);
 
     m_sfx.resize(500);
@@ -1521,10 +1529,15 @@ void Game::playSong(MusicEnum song, bool looping) {
     info.data = WadManager::get()->getLumpData(nameUpper);
     if (info.data.empty() || m_musicLumpPlaying == nameUpper) return;
 
-    events::stopSong();
+    auto& mm = App::get()->getMusicManager();
+
+    mm.stopSong();
+
     m_musicPlaying = song;
     m_musicLumpPlaying = nameUpper;
-    events::playSong(info.data, true);
+
+    if (!mm.registerSong(info.data)) return;
+    mm.playSong(true);
 }
 
 bool Game::playSong(const std::string& lumpname, bool looping) {
@@ -1540,17 +1553,20 @@ bool Game::playSong(const std::string& lumpname, bool looping) {
 
     if (m_musicLumpPlaying == nameUpper) return true;
 
-    events::stopSong();
+    auto& mm = App::get()->getMusicManager();
+
+    mm.stopSong();
 
     m_musicPlaying = mus_custom;
     m_musicLumpPlaying = nameUpper;
 
-    events::playSong(info.data, true);
+    if (!mm.registerSong(info.data)) return false;
+    mm.playSong(true);
     return true;
 }
 
 void Game::stopSong() {
-    events::stopSong();
+    App::get()->getMusicManager().stopSong();
 }
 
 bool Game::finaleShortcut() const {
@@ -1586,6 +1602,30 @@ void Game::stopSounds() {
         UnloadSoundAlias(sound.m_sound);
     }
     m_playingSounds.clear();
+}
+
+void Game::updateMusic() {
+    if (m_musInfo.tics < 0 || !m_musInfo.mapthing) {
+        return;
+    }
+
+    if (m_musInfo.tics > 0) {
+        m_musInfo.tics--;
+    } else {
+        if (!m_musInfo.tics && m_musInfo.lastmapthing != m_musInfo.mapthing) {
+            int arraypt = TIDNUM(m_musInfo.mapthing);
+
+            if (arraypt >= 0 && arraypt < MAX_MUS_ENTRIES) {
+                std::string lump = m_musInfo.items[arraypt];
+
+                if (!lump.empty()) {
+                    playSong(lump, true);
+                }
+            }
+
+            m_musInfo.tics = -1;
+        }
+    }
 }
 
 }

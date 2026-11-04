@@ -62,7 +62,7 @@ void PlayManager::runThinkers() {
     for (size_t i = 0; i < m_thinkers[th_all].size(); i++) {
         auto& thinker = m_thinkers[th_all][i];
         if (thinker->isMarkedForDeletion()) {
-            needClean = true;
+            if (thinker.use_count() <= 2) needClean = true;
             continue;
         }
         thinker->think();
@@ -73,7 +73,8 @@ void PlayManager::runThinkers() {
 
 void PlayManager::cleanThinkers() {
     for (auto& tclass : m_thinkers) {
-        std::erase_if(tclass, [](auto& t) { return t->isMarkedForDeletion(); });
+        std::erase_if(tclass,
+                      [](std::shared_ptr<Thinker>& t) { return t->isMarkedForDeletion() && t.use_count() <= 2; });
     }
 }
 
@@ -613,7 +614,7 @@ std::shared_ptr<Mobj> PlayManager::spawnMapThing(const Thing& mthing) {
         //     P_SpawnMobj(x, y, ONFLOORZ, HEXEN_MT_BLOODPOOL);
         // }
 
-        auto mobj = spawnMobj<Mobj>(x, y, z, type);
+        auto mobj = type == MT_MUSICSOURCE ? spawnMobj<MusicSource>(x, y, z, type) : spawnMobj<Mobj>(x, y, z, type);
 
         if (!(mobj->flags & MF_FRIEND) &&
             // options & (map_format.zdoom ? MTF_FRIENDLY : MTF_FRIEND) &&

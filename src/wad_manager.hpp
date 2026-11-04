@@ -58,7 +58,7 @@ public:
     doom::GameMode getGameMode();
     doom::Mission getMission();
     std::optional<doom::CompLevel> getWadCompLevel();
-    wad::Map* getMap(int episode, int map);
+    wad::Map* getMap(const std::string& lumpName);
     Preferences getWadPreferences();
     const SpriteGPUData& getSpriteGPUData(doom::Game& game);
 

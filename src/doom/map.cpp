@@ -1242,7 +1242,7 @@ SecNode* Map::addSecnode(Sector* s, Mobj* thing, SecNode* nextnode) {
     // Couldn't find an existing node for this sector. Add one at the head
     // of the list.
 
-    node = (SecNode*)std::malloc(sizeof(SecNode));
+    node = SecNode::allocate();
 
     // killough 4/4/98, 4/7/98: mark new nodes unvisited.
     node->visited = 0;

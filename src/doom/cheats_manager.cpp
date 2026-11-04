@@ -5,6 +5,7 @@
 #include "doom/game.hpp"
 #include "doom/play/thinker.hpp"
 #include "doom/strings.hpp"
+#include "utils.hpp"
 #include "wad_manager.hpp"
 #include <cctype>
 #include <format>
@@ -348,9 +349,9 @@ void CheatsManager::behold(Game* game, std::vector<int> args) {
 }
 
 void CheatsManager::clev0(Game* game, std::vector<int> args) {
-    std::string mapName = WadManager::get()->getGameMode() == doom::commercial
-        ? std::format("MAP{:02d}", game->m_map.m_mapNum)
-        : std::format("E{}M{}", game->m_map.m_episode, game->m_map.m_mapNum);
+    std::string mapName =
+        utils::vanillaMapLumpName(game->m_map.m_episode, game->m_map.m_mapNum, game->m_mapFormat->map99);
+
     auto next = game->m_mapInfoManager.nextMap();
     if (next)
         game->m_messageManager.addMessage(std::format("Current: {}, next: {}", mapName, next->getId()));
@@ -372,7 +373,10 @@ void CheatsManager::clev(Game* game, std::vector<int> args) {
         map = args[1] - '0';
     }
 
-    if (auto m = WadManager::get()->getMap(epsd, map)) {
+    std::string lumpName;
+    game->m_mapInfoManager.mapLumpName(lumpName, epsd, map);
+
+    if (auto m = WadManager::get()->getMap(lumpName)) {
         game->m_messageManager.addMessage(s_STSTR_CLEV);
         game->loadMap(*m, false, true);
     } else {

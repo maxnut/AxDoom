@@ -62,8 +62,7 @@ DoomMapInfoCluster* MapInfoManager::getDoomClusterEntry(int id) {
 MapEntry* MapInfoManager::getUMapEntry(int episode, int map) {
     char lumpname[9];
 
-    std::string mapName = WadManager::get()->getGameMode() == doom::commercial ? std::format("MAP{:02d}", map)
-                                                                               : std::format("E{}M{}", episode, map);
+    std::string mapName = utils::vanillaMapLumpName(episode, map, m_game->m_mapFormat->map99);
 
     snprintf(lumpname, sizeof(lumpname), "%s", mapName.c_str());
 
@@ -276,7 +275,7 @@ wad::Map* MapInfoManager::doomNameToMap(std::string_view name) {
 
     for (auto& map : m_doomMapInfo.m_maps) {
         if (!utils::icompare(map.lump_name, name)) {
-            return WadManager::get()->getMap(1, map.level_num);
+            return WadManager::get()->getMap(map.lump_name);
         }
     }
 
@@ -285,6 +284,8 @@ wad::Map* MapInfoManager::doomNameToMap(std::string_view name) {
 
 wad::Map* MapInfoManager::legacyNameToMap(std::string_view name) {
     if (name.length() > 8) return nullptr;
+
+    std::string lumpName;
 
     if (WadManager::get()->getGameMode() != commercial) {
         if (std::toupper(name[0]) != 'E' || std::toupper(name[2]) != 'M') return nullptr;
@@ -297,7 +298,8 @@ wad::Map* MapInfoManager::legacyNameToMap(std::string_view name) {
         res = std::from_chars(name.data(), name.data() + name.size(), map);
         if (res.ec != std::errc()) return nullptr;
 
-        return WadManager::get()->getMap(episode, map);
+        mapLumpName(lumpName, episode, map);
+        return WadManager::get()->getMap(lumpName);
     }
 
     if (std::toupper(name[0]) != 'M' || std::toupper(name[1]) != 'A' || std::toupper(name[2]) != 'P') return nullptr;
@@ -307,7 +309,8 @@ wad::Map* MapInfoManager::legacyNameToMap(std::string_view name) {
     auto res = std::from_chars(name.data(), name.data() + name.size(), map);
     if (res.ec != std::errc()) return nullptr;
 
-    return WadManager::get()->getMap(1, map);
+    mapLumpName(lumpName, 1, map);
+    return WadManager::get()->getMap(lumpName);
 }
 
 void MapInfoManager::addCustomEpisodes() {
@@ -329,7 +332,7 @@ wad::Map* MapInfoManager::nextMap() {
     wad::Map* res = doomNextMap();
     if (res) return res;
     res = uNextMap();
-    if(res) return res;
+    if (res) return res;
     res = legacyNextMap();
     return res;
 }
@@ -338,7 +341,7 @@ wad::Map* MapInfoManager::prevMap() {
     wad::Map* res = doomPrevMap();
     if (res) return res;
     res = uPrevMap();
-    if(res) return res;
+    if (res) return res;
     res = legacyPrevMap();
     return res;
 }
@@ -363,7 +366,7 @@ wad::Map* MapInfoManager::doomNextMap() {
 
     if (!entry) return doomFirstMap();
 
-    return WadManager::get()->getMap(1, entry->level_num);
+    return WadManager::get()->getMap(entry->lump_name);
 }
 
 wad::Map* MapInfoManager::uNextMap() {
@@ -376,7 +379,9 @@ wad::Map* MapInfoManager::uNextMap() {
     else if (m_uCurrentMap->nextmap[0])
         name = m_uCurrentMap->nextmap;
     else if (m_uCurrentMap->endpic[0] && m_uCurrentMap->endpic[0] != '-') {
-        return WadManager::get()->getMap(1, 1);
+        std::string lumpName;
+        mapLumpName(lumpName, 1, 1);
+        return WadManager::get()->getMap(lumpName);
     }
 
     if (name) return nameToMap(name);
@@ -445,7 +450,7 @@ wad::Map* MapInfoManager::legacyNextMap() {
         map = next % 10;
     }
 
-    return WadManager::get()->getMap(episode, map);
+    return WadManager::get()->getMap(utils::vanillaMapLumpName(episode, map, m_game->m_mapFormat->map99));
 }
 
 wad::Map* MapInfoManager::doomPrevMap() {
@@ -453,12 +458,12 @@ wad::Map* MapInfoManager::doomPrevMap() {
 
     for (auto& map : m_doomMapInfo.m_maps)
         if (map.secret_next.map && !stricmp(map.secret_next.map, m_doomCurrentMap->lump_name)) {
-            return WadManager::get()->getMap(1, map.level_num);
+            return WadManager::get()->getMap(map.lump_name);
         }
 
     for (auto& map : m_doomMapInfo.m_maps)
         if (map.next.map && !stricmp(map.next.map, m_doomCurrentMap->lump_name)) {
-            return WadManager::get()->getMap(1, map.level_num);
+            return WadManager::get()->getMap(map.lump_name);
         }
 
     return nullptr;
@@ -525,7 +530,7 @@ wad::Map* MapInfoManager::legacyPrevMap() {
         map = prev % 10;
     }
 
-    return WadManager::get()->getMap(episode, map);
+    return WadManager::get()->getMap(utils::vanillaMapLumpName(episode, map, m_game->m_mapFormat->map99));
 }
 
 wad::Map* MapInfoManager::doomFirstMap() {
@@ -534,7 +539,8 @@ wad::Map* MapInfoManager::doomFirstMap() {
     if (!m_game->m_episodes.empty()) {
         return m_game->m_episodes.front().m_map;
     }
-    return WadManager::get()->getMap(1, 1);
+
+    return WadManager::get()->getMap(utils::vanillaMapLumpName(1, 1, m_game->m_mapFormat->map99));
 }
 
 const char* MapInfoManager::getBorderTexture() {
@@ -1293,6 +1299,24 @@ bool MapInfoManager::legacyMapName(std::string& out) {
                                             : std::format("E{}M{}", gameepisode, gamemap);
     }
 
+    return true;
+}
+
+void MapInfoManager::mapLumpName(std::string& out, int episode, int map) {
+    if (doomMapLumpName(out, episode, map)) return;
+    legacyMapLumpName(out, episode, map);
+}
+
+bool MapInfoManager::doomMapLumpName(std::string& out, int episode, int map) {
+    if (!m_doomMapInfo.loaded) return false;
+    const DoomMapInfoMap* entry = getDoomMapEntry(map);
+    if (!entry) return false;
+    out = entry->lump_name;
+    return true;
+}
+
+bool MapInfoManager::legacyMapLumpName(std::string& out, int episode, int map) {
+    out = utils::vanillaMapLumpName(episode, map, m_game->m_mapFormat->map99);
     return true;
 }
 

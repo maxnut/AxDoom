@@ -623,4 +623,10 @@ void SecNode::deleteSecNodeList(SecNode* node) {
     }
 }
 
+SecNode* SecNode::allocate() {
+    SecNode* node = (SecNode*)std::malloc(sizeof(SecNode));
+    std::memset(node, 0, sizeof(SecNode));
+    return node;
+}
+
 }

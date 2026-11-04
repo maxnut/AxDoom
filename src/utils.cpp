@@ -626,3 +626,8 @@ void utils::resampleStream(void* dest,
     sin[0] = sin[nreq * 2];
     sin[1] = sin[nreq * 2 + 1];
 }
+
+std::string utils::vanillaMapLumpName(int episode, int map, bool map99) {
+    return WadManager::get()->getGameMode() == doom::commercial || map99 ? std::format("MAP{:02d}", map)
+                                                                         : std::format("E{}M{}", episode, map);
+}

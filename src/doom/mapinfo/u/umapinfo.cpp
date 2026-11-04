@@ -25,6 +25,7 @@
 #include "umapinfo.hpp"
 #include "doom/defs.hpp"
 #include "doom/game.hpp"
+#include "utils.hpp"
 #include "wad_manager.hpp"
 
 #ifdef _WIN32
@@ -38,8 +39,7 @@ namespace doom {
 
 static char* M_Strupr(char* str) {
     char* p;
-    for (p = str; *p; p++)
-        *p = toupper(*p);
+    for (p = str; *p; p++) *p = toupper(*p);
     return str;
 }
 
@@ -48,26 +48,21 @@ static int G_ValidateMapName(const char* mapname, int* pEpi, int* pMap) {
     char lumpname[9], mapuname[9];
     int epi = -1, map = -1;
 
-    if (strlen(mapname) > 8)
-        return 0;
+    if (strlen(mapname) > 8) return 0;
     strncpy(mapuname, mapname, 8);
     mapuname[8] = 0;
     M_Strupr(mapuname);
 
     if (WadManager::get()->getGameMode() != doom::commercial) {
-        if (sscanf(mapuname, "E%dM%d", &epi, &map) != 2)
-            return 0;
+        if (sscanf(mapuname, "E%dM%d", &epi, &map) != 2) return 0;
         snprintf(lumpname, sizeof(lumpname), "E%dM%d", epi, map);
     } else {
-        if (sscanf(mapuname, "MAP%d", &map) != 1)
-            return 0;
+        if (sscanf(mapuname, "MAP%d", &map) != 1) return 0;
         snprintf(lumpname, sizeof(lumpname), "MAP%02d", map);
         epi = 1;
     }
-    if (pEpi)
-        *pEpi = epi;
-    if (pMap)
-        *pMap = map;
+    if (pEpi) *pEpi = epi;
+    if (pMap) *pMap = map;
     return !strcmp(mapuname, lumpname);
 }
 
@@ -77,30 +72,21 @@ static int G_ValidateMapName(const char* mapname, int* pEpi, int* pMap) {
 // -----------------------------------------------
 
 static void FreeMap(MapEntry* mape) {
-    if (mape->mapname)
-        std::free(mape->mapname);
-    if (mape->levelname)
-        std::free(mape->levelname);
-    if (mape->label)
-        std::free(mape->label);
-    if (mape->author)
-        std::free(mape->author);
-    if (mape->intertext)
-        std::free(mape->intertext);
-    if (mape->intertextsecret)
-        std::free(mape->intertextsecret);
-    if (mape->properties)
-        std::free(mape->properties);
-    if (mape->bossactions)
-        std::free(mape->bossactions);
+    if (mape->mapname) std::free(mape->mapname);
+    if (mape->levelname) std::free(mape->levelname);
+    if (mape->label) std::free(mape->label);
+    if (mape->author) std::free(mape->author);
+    if (mape->intertext) std::free(mape->intertext);
+    if (mape->intertextsecret) std::free(mape->intertextsecret);
+    if (mape->properties) std::free(mape->properties);
+    if (mape->bossactions) std::free(mape->bossactions);
     mape->propertycount = 0;
     mape->mapname = NULL;
     mape->properties = NULL;
 }
 
 void ReplaceString(char** pptr, const char* newstring) {
-    if (*pptr != NULL)
-        std::free(*pptr);
+    if (*pptr != NULL) std::free(*pptr);
     *pptr = strdup(newstring);
 }
 
@@ -238,17 +224,13 @@ int UMapInfoParser::parseStandardProperty(MapEntry& mape) {
         mape.partime = TICRATE * m_scanner->number;
     } else if (!stricmp(pname, "intertext")) {
         char* lname = parseMultiString(1);
-        if (!lname)
-            return 0;
-        if (mape.intertext != NULL)
-            std::free(mape.intertext);
+        if (!lname) return 0;
+        if (mape.intertext != NULL) std::free(mape.intertext);
         mape.intertext = lname;
     } else if (!stricmp(pname, "intertextsecret")) {
         char* lname = parseMultiString(1);
-        if (!lname)
-            return 0;
-        if (mape.intertextsecret != NULL)
-            std::free(mape.intertextsecret);
+        if (!lname) return 0;
+        if (mape.intertextsecret != NULL) std::free(mape.intertextsecret);
         mape.intertextsecret = lname;
     } else if (!stricmp(pname, "interbackdrop")) {
         parseLumpName(mape.interbackdrop);
@@ -279,8 +261,7 @@ int UMapInfoParser::parseStandardProperty(MapEntry& mape) {
 
             m_game->addEpisode(mape.mapname, alttext, lumpname, key, false);
 
-            if (alttext)
-                std::free(alttext);
+            if (alttext) std::free(alttext);
         }
     } else if (!stricmp(pname, "bossaction")) {
         m_scanner->MustGetToken(TK_Identifier);
@@ -288,8 +269,7 @@ int UMapInfoParser::parseStandardProperty(MapEntry& mape) {
         if (m_scanner->StringMatch("clear")) {
             // mark level free of boss actions
             special = tag = -1;
-            if (mape.bossactions)
-                std::free(mape.bossactions);
+            if (mape.bossactions) std::free(mape.bossactions);
             mape.bossactions = NULL;
             mape.numbossactions = -1;
         } else {
@@ -321,8 +301,7 @@ int UMapInfoParser::parseStandardProperty(MapEntry& mape) {
         }
     } else {
         do {
-            if (!m_scanner->CheckFloat())
-                m_scanner->GetNextToken();
+            if (!m_scanner->CheckFloat()) m_scanner->GetNextToken();
             if (m_scanner->token > TK_BoolConst) {
                 m_scanner->Error(TK_Identifier);
             }
@@ -393,9 +372,7 @@ std::vector<MapEntry> UMapInfoParser::parseUMapInfo(const unsigned char* buffer,
                 int ep, map;
                 G_ValidateMapName(parsed.mapname, &ep, &map);
                 map++;
-                std::string mapName = WadManager::get()->getGameMode() == doom::commercial
-                    ? std::format("MAP{:02d}", map)
-                    : std::format("E{}M{}", ep, map);
+                std::string mapName = utils::vanillaMapLumpName(ep, map, m_game->m_mapFormat->map99);
                 snprintf(parsed.nextmap, sizeof(parsed.nextmap), "%s", mapName.c_str());
             }
         }
@@ -671,8 +648,7 @@ static const char* const actor_names[] = {"DoomPlayer",
 
 int UMapInfoParser::actorNameToType(const char* name) {
     for (int i = 0; actor_names[i]; ++i)
-        if (!stricmp(name, actor_names[i]))
-            return m_game->m_dehManager.getDehMobjIndex(i);
+        if (!stricmp(name, actor_names[i])) return m_game->m_dehManager.getDehMobjIndex(i);
 
     return -1;
 }

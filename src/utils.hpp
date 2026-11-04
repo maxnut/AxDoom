@@ -78,4 +78,6 @@ void resampleStream(void* dest,
                     unsigned sratein,
                     unsigned srateout); // assumes 16 bit signed interleaved stereo
 
+std::string vanillaMapLumpName(int episode, int map, bool map99);
+
 }
