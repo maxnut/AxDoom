@@ -113,6 +113,7 @@ FetchContent_Declare(
     GIT_REPOSITORY https://github.com/libxmp/libxmp
     GIT_TAG master
 )
+
 FetchContent_MakeAvailable(libxmp)
 
 FetchContent_Declare(
@@ -120,17 +121,28 @@ FetchContent_Declare(
     GIT_REPOSITORY https://github.com/markjeee/libmad
     GIT_TAG master
 )
-FetchContent_GetProperties(libmad)
 
-if(NOT libmad_POPULATED)
-    FetchContent_Populate(libmad)
-endif()
+FetchContent_MakeAvailable(libmad)
 
-file(GLOB_RECURSE LIBMAD_SOURCES CONFIGURE_DEPENDS
-    "${libmad_SOURCE_DIR}/*.c"
+add_library(libmad STATIC
+    ${libmad_SOURCE_DIR}/timer.c
+    ${libmad_SOURCE_DIR}/synth.c
+    ${libmad_SOURCE_DIR}/stream.c
+    ${libmad_SOURCE_DIR}/bit.c
+    ${libmad_SOURCE_DIR}/decoder.c
+    ${libmad_SOURCE_DIR}/fixed.c
+    ${libmad_SOURCE_DIR}/frame.c
+    ${libmad_SOURCE_DIR}/huffman.c
+    ${libmad_SOURCE_DIR}/layer3.c
+    ${libmad_SOURCE_DIR}/layer12.c
 )
 
-add_library(libmad STATIC ${LIBMAD_SOURCES})
+if(EXISTS "${libmad_SOURCE_DIR}/version")
+    file(RENAME
+        "${libmad_SOURCE_DIR}/version"
+        "${libmad_SOURCE_DIR}/libmad_version"
+    )
+endif()
 
 target_include_directories(libmad PUBLIC
     ${libmad_SOURCE_DIR}
@@ -139,6 +151,10 @@ target_include_directories(libmad PUBLIC
 target_compile_definitions(libmad PUBLIC
     FPM_64BIT
     HAVE_ASSERT_H
+)
+
+set_target_properties(xmp_static PROPERTIES
+    ARCHIVE_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/lib/xmp"
 )
 
 if(WIN32)

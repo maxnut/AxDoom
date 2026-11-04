@@ -449,8 +449,6 @@ void SaveDeserializer::deserializeSecNodes() {
     //   but the m_tnext chains now weave through the wrong msecnodes
     for (auto& thinker : m_game->m_playManager.m_thinkers[th_all]) {
         if (auto mobj = dyn_cast<Mobj>(thinker)) {
-            continue;
-
             // The rewriting going on in this loop reorganizes the m_tnext chains,
             //   so we cannot trust the existing chain length
             read(count);
