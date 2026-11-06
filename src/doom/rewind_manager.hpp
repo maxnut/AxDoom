@@ -10,6 +10,7 @@ struct Snapshot {
     std::vector<TicCmd> m_tics;
     size_t m_levelTime = 0;
     size_t m_gameTic = 0;
+    size_t m_demoProgress = 0;
 };
 
 class RewindManager {
@@ -19,6 +20,7 @@ public:
     void saveTic(const TicCmd& tic);
     void rewind(size_t frames);
     void resetTimeout() { m_timeout = false; }
+    bool isRewinding() const { return m_rewinding; }
 
 private:
     Snapshot& makeSnapshot();

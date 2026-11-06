@@ -1,5 +1,7 @@
 #pragma once
 
+#ifdef HAVE_VORBIS
+
 #include "music/music_player.hpp"
 
 #include <vorbis/vorbisfile.h>
@@ -51,3 +53,5 @@ private:
 
     OggVorbis_File vf{};
 };
+
+#endif // HAVE_VORBIS

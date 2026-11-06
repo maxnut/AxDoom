@@ -27,10 +27,13 @@ public:
     void loadDemo(const std::filesystem::path& path);
     void tryPlaybackOneTick(TicCmd& cmd);
     void restartPlayback();
+    void resetRecording(size_t upTo) { m_recordData.resize(upTo); }
 
     void beginRecording();
     void writeTicCmd(TicCmd& cmd);
     int endRecording(const std::filesystem::path& path);
+    
+    size_t recordedSoFar() const { return m_recordData.size(); }
 
     static std::vector<uint8_t> getExDemoFooter(const std::filesystem::path& path, GameType type);
     static WadInfo* readPWADTable(std::span<uint8_t> data);

@@ -1,5 +1,7 @@
 #pragma once
 
+#ifdef HAVE_MAD
+
 #include "music/music_player.hpp"
 
 extern "C" {
@@ -47,3 +49,5 @@ private:
     // left over in mad decoder
     int m_leftoversamppos = 0;
 };
+
+#endif // HAVE_MAD

@@ -67,9 +67,14 @@ void GameSession::handleArgs(const Args& args) {
         if (!args.warpMap) utils::abort("Missing -warp arg!");
         if (!args.complevel) utils::abort("Missing -complevel arg!");
 
+        m_startEpisode = args.warpEpisode ? args.warpEpisode.value() : 1;
+        m_startMap = args.warpMap ? args.warpMap.value() : 1;
+
         m_game->m_demoRecording = true;
-        m_game->loadMap(args.warpEpisode.value(), args.warpEpisode.value(), true, true);
+        m_game->loadMap(m_startEpisode, m_startMap, true, true);
         m_game->m_demoManager.beginRecording();
+        m_demoBeginning = m_game->m_demoManager.recordedSoFar();
+
         return;
     } else {
         m_game->m_gameState = GS_DEMOSCREEN;
@@ -100,11 +105,6 @@ void GameSession::handleArgs(const Args& args) {
     m_game->m_fastParam = args.fastMonsters;
     m_game->m_respawnParam = args.monstersRespawn;
     m_game->m_nomonsters = args.noMonsters;
-}
-
-void GameSession::reloadMap() {
-    m_sceneRenderer = nullptr;
-    m_game->loadMap(m_game->m_map.m_episode, m_game->m_map.m_mapNum, false, true);
 }
 
 void GameSession::reloadMapInternal() {
@@ -180,9 +180,11 @@ void GameSession::reloadMapInternal() {
 
     m_automap.emplace(m_guiRenderer, m_game.get(), save1, save2);
 
-    m_game->m_input.update();
+    m_game->tick(false);
 
     m_skipNextFrameSim = true;
+    m_wipeRequested = settings::get("display.wipe_screen", true) && !m_game->m_rewindManager.isRewinding();
+    m_gameStateLate = GS_DEFAULT;
 }
 
 void GameSession::update(const FrameContext& ctx) {
@@ -220,6 +222,8 @@ void GameSession::update(const FrameContext& ctx) {
         m_game->m_input.getEvents().clear();
         m_doomAccumulator -= getDoomDT();
     }
+
+    m_gameStateLate = m_game->m_gameState;
 
     double frac = m_doomAccumulator / getDoomDT();
 
@@ -268,19 +272,26 @@ void GameSession::update(const FrameContext& ctx) {
     } else if (utils::isKeybindPressed(Keybind::ReloadMap, ctx.input)) {
         if (m_game->m_demoPlayback) {
             m_game->m_demoManager.restartPlayback();
+            m_game->loadMap(m_game->m_demoManager.m_episode, m_game->m_demoManager.m_map, true, true);
+        } else if (m_game->m_demoRecording) {
+            m_game->m_demoManager.resetRecording(m_demoBeginning);
+            m_game->loadMap(m_game->m_map.m_episode, m_game->m_map.m_mapNum, true, true);
+        } else {
+            m_game->loadMap(m_game->m_map.m_episode, m_game->m_map.m_mapNum, false, true);
         }
-        reloadMap();
     } else if (utils::isKeybindPressed(Keybind::BlockUp, ctx.input)) {
         int cur = settings::get("display.blocks", 10);
         if (cur < 11) settings::set("display.blocks", cur + 1);
     } else if (utils::isKeybindPressed(Keybind::BlockDown, ctx.input)) {
         int cur = settings::get("display.blocks", 10);
         if (cur > 10) settings::set("display.blocks", cur - 1);
-    } else if (utils::isKeybindPressed(Keybind::NextMap, ctx.input)) {
+    } else if (utils::isKeybindPressed(Keybind::NextMap, ctx.input) && !m_game->m_demoRecording &&
+               !m_game->m_demoPlayback) {
         if (wad::Map* map = m_game->m_mapInfoManager.nextMap()) {
             m_game->loadMap(*map, false, true);
         }
-    } else if (utils::isKeybindPressed(Keybind::PrevMap, ctx.input)) {
+    } else if (utils::isKeybindPressed(Keybind::PrevMap, ctx.input) && !m_game->m_demoRecording &&
+               !m_game->m_demoPlayback) {
         if (wad::Map* map = m_game->m_mapInfoManager.prevMap()) {
             m_game->loadMap(*map, false, true);
         }
@@ -328,8 +339,13 @@ void GameSession::update(const FrameContext& ctx) {
 }
 
 void GameSession::draw(const FrameContext& ctx) {
-    switch (m_game->m_gameState) {
+    switch (m_gameStateLate) {
     case GS_LEVEL: {
+        if (m_wipeRequested) {
+            App::get()->getRenderer()->startWipe();
+            m_wipeRequested = false;
+        }
+
         auto& fbi = App::get()->getRenderer()->getFramebuffer()->getFramebufferInfo();
 
         if (m_bgTexture.m_texture) m_guiRenderer.fillTexture(0, 0, m_bgTexture, fbi.width, fbi.height, VPT_STRETCH);
@@ -344,6 +360,7 @@ void GameSession::draw(const FrameContext& ctx) {
         drawMessage();
         m_extendedHud->draw(ctx);
         m_guiRenderer.draw();
+
         break;
     }
     case GS_INTERMISSION: {

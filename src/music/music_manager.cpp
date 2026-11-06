@@ -18,10 +18,18 @@ void MusicManager::dataCallback(ma_device* pDevice, void* pOutput, const void* p
 }
 
 MusicManager::MusicManager() {
+#ifdef HAVE_VORBIS
     m_musicPlayers.push_back(std::make_unique<VorbisPlayer>());
+#endif
+#ifdef HAVE_MAD
     m_musicPlayers.push_back(std::make_unique<MadPlayer>());
+#endif
+#ifdef HAVE_XMP
     m_musicPlayers.push_back(std::make_unique<XmpPlayer>());
+#endif
+#ifdef HAVE_FLUIDSYNTH
     m_musicPlayers.push_back(std::make_unique<FluidSynthPlayer>());
+#endif
     for (auto& p : m_musicPlayers) p->init(44100);
     ma_device_config config = ma_device_config_init(ma_device_type_playback);
 

@@ -165,6 +165,8 @@ void RewindManager::rewind(size_t frames) {
     deserializer.deserialize(istream);
     events::postLoad.invoke();
 
+    m_game->m_demoManager.resetRecording(target->m_demoProgress);
+
     for (size_t i = 0; i < to; i++) {
         m_game->m_rewindCmd = &target->m_tics.at(i);
         m_game->tick(false);
@@ -185,6 +187,7 @@ Snapshot& RewindManager::makeSnapshot() {
     Snapshot& sn = m_snapshots.emplace_back();
     sn.m_levelTime = m_game->m_playManager.m_levelTime;
     sn.m_gameTic = m_game->m_gameTic;
+    sn.m_demoProgress = m_game->m_demoManager.recordedSoFar();
 
     VectorOutputStream ostream(sn.m_saveData);
     SaveSerializer serializer(m_game);

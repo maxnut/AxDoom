@@ -391,7 +391,7 @@ OptionsMenu::OptionsMenu(GUIRenderer* renderer, MenuLayer* menuLayer)
     m_footer = "BKSP BACK    ESC CLOSE";
     m_panelWidth = 180;
     m_panelX = 160 - m_panelWidth / 2;
-    m_panelY = 46;
+    m_panelY = 40;
     x = m_panelX + 20;
     y = m_panelY + 26;
 }
@@ -594,6 +594,14 @@ DisplayMenu::DisplayMenu(GUIRenderer* renderer, MenuLayer* menuLayer)
         m_menuItems.push_back(std::move(t));
     }
 
+    {
+        auto t = std::make_unique<MenuToggle>();
+        t->m_prefix = "Wipe screen effect: ";
+        t->m_value = settings::get("display.wipe_screen", true);
+        t->m_onChanged = [](bool v) { settings::set("display.wipe_screen", v); };
+        m_menuItems.push_back(std::move(t));
+    }
+
     m_subscriptions.push_back(settings::addCallback(
         "display.fullscreen", [&]() { item<MenuToggle>(0)->m_value = settings::get("display.fullscreen", true); }));
     m_subscriptions.push_back(settings::addCallback("display.vsyncMode", [&]() {
@@ -613,13 +621,15 @@ DisplayMenu::DisplayMenu(GUIRenderer* renderer, MenuLayer* menuLayer)
     }));
     m_subscriptions.push_back(settings::addCallback(
         "display.fps", [&]() { item<MenuTextInput>(5)->m_text = std::to_string(settings::get("display.fps", 0)); }));
+    m_subscriptions.push_back(settings::addCallback(
+        "display.fullscreen", [&]() { item<MenuToggle>(6)->m_value = settings::get("display.wipe_screen", true); }));
 
     m_panelStyle = true;
     m_title = "DISPLAY";
     m_footer = "BKSP BACK    ESC CLOSE";
     m_panelWidth = 260;
     m_panelX = 160 - m_panelWidth / 2;
-    m_panelY = 36;
+    m_panelY = 24;
     x = m_panelX + 14;
     y = m_panelY + 26;
 }

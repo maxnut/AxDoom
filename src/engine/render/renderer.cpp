@@ -29,6 +29,44 @@ void PSMain(
 }
 )";
 
+static std::string s_wipeShader = R"(
+#define COLUMNS 320
+
+void VSMain(
+	float3 i_pos : POSITION,
+    float2 i_uv : TEXCOORD0,
+	out float4 o_pos : SV_Position,
+	out float2 o_uv : TEXCOORD0
+) {
+    o_pos = float4(i_pos, 1);
+    o_uv = i_uv;
+}
+
+Texture2D g_start : register(t0);
+Texture2D g_end : register(t1);
+SamplerState g_sampler : register(s0);
+
+StructuredBuffer<float> g_colOffset : register(t2);
+
+void PSMain(
+    float4 pos : SV_Position,
+    float2 uv : TEXCOORD0,
+    out float4 o_col : SV_Target0
+) {
+    uint col = (uint)(uv.x * COLUMNS);
+    float yoff = g_colOffset[col] / 200.f;
+    if(yoff < 0) yoff = 0;
+    float yPix = uv.y;
+
+    if (yPix < yoff) {
+        o_col = g_end.Sample(g_sampler, uv);
+    } else {
+        float2 suv = float2(uv.x, (yPix - yoff));
+        o_col = g_start.Sample(g_sampler, suv);
+    }
+}
+)";
+
 Renderer::Renderer(DeviceManager* deviceManager, AssetManager* assetManager)
     : m_deviceManager(deviceManager) {
 #ifdef AXDOOM_DEBUG
@@ -58,27 +96,32 @@ Renderer::Renderer(DeviceManager* deviceManager, AssetManager* assetManager)
 
     m_vs = assetManager->getShaderFromCode(s_shader, "VSMain", ShaderType::Vertex, ShaderLanguage::HLSL);
     m_ps = assetManager->getShaderFromCode(s_shader, "PSMain", ShaderType::Pixel, ShaderLanguage::HLSL);
+    m_wipeVs = assetManager->getShaderFromCode(s_wipeShader, "VSMain", ShaderType::Vertex, ShaderLanguage::HLSL);
+    m_wipePs = assetManager->getShaderFromCode(s_wipeShader, "PSMain", ShaderType::Pixel, ShaderLanguage::HLSL);
 
-    nvrhi::BindingLayoutDesc layoutDesc;
-    layoutDesc.setVisibility(nvrhi::ShaderType::All)
-        .addItem(nvrhi::BindingLayoutItem::Texture_SRV(0))
-        .addItem(nvrhi::BindingLayoutItem::Sampler(0));
-    m_layout = deviceManager->getDevice()->createBindingLayout(layoutDesc);
+    m_columnBuffer = utils::getStructuredBuffer<float>(deviceManager, COLUMNS);
+
+    {
+        nvrhi::BindingLayoutDesc layoutDesc;
+        layoutDesc.setVisibility(nvrhi::ShaderType::All)
+            .addItem(nvrhi::BindingLayoutItem::Texture_SRV(0))
+            .addItem(nvrhi::BindingLayoutItem::Sampler(0));
+        m_layout = deviceManager->getDevice()->createBindingLayout(layoutDesc);
+    }
+
+    {
+        nvrhi::BindingLayoutDesc layoutDesc;
+        layoutDesc.setVisibility(nvrhi::ShaderType::All)
+            .addItem(nvrhi::BindingLayoutItem::Texture_SRV(0))
+            .addItem(nvrhi::BindingLayoutItem::Texture_SRV(1))
+            .addItem(nvrhi::BindingLayoutItem::StructuredBuffer_SRV(2))
+            .addItem(nvrhi::BindingLayoutItem::Sampler(0));
+        m_wipeLayout = deviceManager->getDevice()->createBindingLayout(layoutDesc);
+    }
 
     gameplayResize(
         glm::ivec2(settings::get("display.resolution.width", 320), settings::get("display.resolution.height", 200)),
         deviceManager);
-
-    nvrhi::InputLayoutHandle inputLayout = deviceManager->getDevice()->createInputLayout(
-        Vertex::attributes.data(), uint32_t(Vertex::attributes.size()), m_vs->getHandle());
-
-    nvrhi::GraphicsPipelineDesc desc;
-    desc.setPrimType(nvrhi::PrimitiveType::TriangleList);
-    desc.renderState.depthStencilState.disableDepthWrite();
-    desc.renderState.depthStencilState.disableDepthTest();
-    desc.renderState.rasterState.cullMode = nvrhi::RasterCullMode::Back;
-    desc.addBindingLayout(m_layout);
-    desc.setInputLayout(inputLayout).setVertexShader(m_vs->getHandle()).setPixelShader(m_ps->getHandle());
 
     nvrhi::FramebufferInfo fbInfo;
     fbInfo.sampleCount = 1;
@@ -86,7 +129,35 @@ Renderer::Renderer(DeviceManager* deviceManager, AssetManager* assetManager)
     fbInfo.depthFormat = nvrhi::Format::D32;
     fbInfo.addColorFormat(nvrhi::Format::BGRA8_UNORM);
 
-    m_gPipeline = deviceManager->getDevice()->createGraphicsPipeline(desc, fbInfo);
+    {
+        nvrhi::InputLayoutHandle inputLayout = deviceManager->getDevice()->createInputLayout(
+            Vertex::attributes.data(), uint32_t(Vertex::attributes.size()), m_vs->getHandle());
+
+        nvrhi::GraphicsPipelineDesc desc;
+        desc.setPrimType(nvrhi::PrimitiveType::TriangleList);
+        desc.renderState.depthStencilState.disableDepthWrite();
+        desc.renderState.depthStencilState.disableDepthTest();
+        desc.renderState.rasterState.cullMode = nvrhi::RasterCullMode::Back;
+        desc.addBindingLayout(m_layout);
+        desc.setInputLayout(inputLayout).setVertexShader(m_vs->getHandle()).setPixelShader(m_ps->getHandle());
+
+        m_gPipeline = deviceManager->getDevice()->createGraphicsPipeline(desc, fbInfo);
+    }
+
+    {
+        nvrhi::InputLayoutHandle inputLayout = deviceManager->getDevice()->createInputLayout(
+            Vertex::attributes.data(), uint32_t(Vertex::attributes.size()), m_wipeVs->getHandle());
+
+        nvrhi::GraphicsPipelineDesc desc;
+        desc.setPrimType(nvrhi::PrimitiveType::TriangleList);
+        desc.renderState.depthStencilState.disableDepthWrite();
+        desc.renderState.depthStencilState.disableDepthTest();
+        desc.renderState.rasterState.cullMode = nvrhi::RasterCullMode::Back;
+        desc.addBindingLayout(m_wipeLayout);
+        desc.setInputLayout(inputLayout).setVertexShader(m_wipeVs->getHandle()).setPixelShader(m_wipePs->getHandle());
+
+        m_gWipePipeline = deviceManager->getDevice()->createGraphicsPipeline(desc, fbInfo);
+    }
 }
 
 Renderer::~Renderer() {
@@ -125,17 +196,35 @@ bool Renderer::beginFrame() {
     return true;
 }
 
-void Renderer::drawGameplayFramebuffer() {
+void Renderer::drawGameplayFramebuffer(const FrameContext& ctx) {
     nvrhi::ICommandList* cmd = App::get()->getDeviceManager()->getCommandList();
     nvrhi::IFramebuffer* fb = getSwapchainFramebuffer();
-
     cmd->clearState();
-    nvrhi::GraphicsState state;
-    state.pipeline = m_gPipeline;
-    state.bindings = {m_set};
-    state.viewport.addViewportAndScissorRect(fb->getFramebufferInfo().getViewport());
-    state.framebuffer = fb;
-    drawFullScreenQuad(state);
+
+    if (!m_wiping) {
+        nvrhi::GraphicsState state;
+        state.pipeline = m_gPipeline;
+        state.bindings = {m_set};
+        state.viewport.addViewportAndScissorRect(fb->getFramebufferInfo().getViewport());
+        state.framebuffer = fb;
+        drawFullScreenQuad(state);
+    } else {
+        if (!m_copied) {
+            cmd->copyTexture(m_wipeNew, {}, m_out, {});
+            m_copied = true;
+        }
+
+        m_wiping = !doWipe(ctx.dt);
+        m_columnBuffer.write(cmd, m_columns.data(), m_columns.size() * sizeof(float));
+
+        cmd->clearState();
+        nvrhi::GraphicsState state;
+        state.pipeline = m_gWipePipeline;
+        state.bindings = {m_wipeSet};
+        state.viewport.addViewportAndScissorRect(fb->getFramebufferInfo().getViewport());
+        state.framebuffer = fb;
+        drawFullScreenQuad(state);
+    }
 }
 
 void Renderer::endFrame(const FrameContext& ctx) {
@@ -276,27 +365,44 @@ void Renderer::createGameplayFramebuffer(glm::ivec2 res, DeviceManager* dm) {
         .setHeight(res.y)
         .setSampleCount(1)
         .setIsRenderTarget(true)
-        .enableAutomaticStateTracking(nvrhi::ResourceStates::RenderTarget)
-        .setKeepInitialState(true);
+        .enableAutomaticStateTracking(nvrhi::ResourceStates::RenderTarget);
 
     texDesc.setFormat(nvrhi::Format::RGBA8_UNORM);
-    auto out = device->createTexture(texDesc);
+    m_out = device->createTexture(texDesc);
 
     texDesc.setFormat(nvrhi::Format::D32);
     texDesc.enableAutomaticStateTracking(nvrhi::ResourceStates::DepthWrite);
     auto depth = device->createTexture(texDesc);
 
     nvrhi::FramebufferDesc fbDesc;
-    fbDesc.addColorAttachment(out);
+    fbDesc.addColorAttachment(m_out);
     fbDesc.setDepthAttachment(depth);
     m_gameplayFramebuffer = device->createFramebuffer(fbDesc);
 
+    texDesc.setFormat(nvrhi::Format::RGBA8_UNORM)
+        .setIsRenderTarget(false)
+        .enableAutomaticStateTracking(nvrhi::ResourceStates::ShaderResource);
+    m_wipeOld = device->createTexture(texDesc);
+    m_wipeNew = device->createTexture(texDesc);
+
     auto sampler = device->createSampler(
         nvrhi::SamplerDesc().setAllAddressModes(nvrhi::SamplerAddressMode::Wrap).setAllFilters(false));
-    auto setDesc = nvrhi::BindingSetDesc()
-                       .addItem(nvrhi::BindingSetItem::Sampler(0, sampler))
-                       .addItem(nvrhi::BindingSetItem::Texture_SRV(0, out));
-    m_set = device->createBindingSet(setDesc, m_layout);
+
+    {
+        auto setDesc = nvrhi::BindingSetDesc()
+                           .addItem(nvrhi::BindingSetItem::Sampler(0, sampler))
+                           .addItem(nvrhi::BindingSetItem::Texture_SRV(0, m_out));
+        m_set = device->createBindingSet(setDesc, m_layout);
+    }
+
+    {
+        auto setDesc = nvrhi::BindingSetDesc()
+                           .addItem(nvrhi::BindingSetItem::Sampler(0, sampler))
+                           .addItem(nvrhi::BindingSetItem::Texture_SRV(0, m_wipeOld))
+                           .addItem(nvrhi::BindingSetItem::Texture_SRV(1, m_wipeNew))
+                           .addItem(nvrhi::BindingSetItem::StructuredBuffer_SRV(2, m_columnBuffer.getHandle()));
+        m_wipeSet = device->createBindingSet(setDesc, m_wipeLayout);
+    }
 }
 
 void Renderer::drawFullScreenQuad(nvrhi::GraphicsState& state) {
@@ -339,4 +445,43 @@ void Renderer::drawFullScreenQuad(nvrhi::GraphicsState& state) {
     nvrhi::DrawArguments args;
     args.setVertexCount(6);
     cmd->drawIndexed(args);
+}
+
+void Renderer::startWipe() {
+    m_wiping = true;
+    m_copied = false;
+
+    m_columns[0] = -(random() % 16);
+    for (size_t i = 1; i < COLUMNS; i++) {
+        int r = (random() % 3) - 1;
+        m_columns[i] = m_columns[i - 1] + r;
+        if (m_columns[i] > 0) m_columns[i] = 0;
+        if (m_columns[i] == -16) m_columns[i] = -15;
+    }
+
+    nvrhi::ICommandList* cmd = App::get()->getDeviceManager()->getCommandList();
+    m_columnBuffer.write(cmd, m_columns.data(), m_columns.size() * sizeof(float));
+    cmd->copyTexture(m_wipeOld, {}, m_out, {});
+}
+
+bool Renderer::doWipe(float dt) {
+    static constexpr float TICRATE = 35.0f;
+
+    dt = std::min(dt, 0.1f);
+
+    bool done = true;
+    for (size_t i = 0; i < COLUMNS; i++) {
+        if (m_columns[i] < 0.0f) {
+            m_columns[i] += TICRATE * dt;
+            if (m_columns[i] > 0.0f) m_columns[i] = 0.0f; // don't overshoot into slide
+            done = false;
+        } else if (m_columns[i] < 200.0f) {
+            float dy = (m_columns[i] < 16.0f) ? (m_columns[i] + 1.0f) : 8.0f;
+            float vel = dy * TICRATE; // pixels per second
+            m_columns[i] += vel * dt;
+            if (m_columns[i] > 200.0f) m_columns[i] = 200.0f;
+            done = false;
+        }
+    }
+    return done;
 }

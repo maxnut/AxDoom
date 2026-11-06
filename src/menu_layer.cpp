@@ -72,11 +72,12 @@ void MenuLayer::selectEpisode(MenuLayer* menuLayer, int choice) {
 }
 
 void MenuLayer::saveGame(MenuLayer* menuLayer, int choice) {
-    if (menuLayer->getGame()->m_gameState != GS_LEVEL) return;
+    if (menuLayer->getGame()->m_gameState != GS_LEVEL || menuLayer->getGame()->m_demoRecording) return;
     menuLayer->setCurrentMenu(MenuKind::SaveMenu);
 }
 
 void MenuLayer::loadGame(MenuLayer* menuLayer, int choice) {
+    if(menuLayer->getGame()->m_demoRecording) return;
     menuLayer->setCurrentMenu(MenuKind::LoadMenu);
 }
 

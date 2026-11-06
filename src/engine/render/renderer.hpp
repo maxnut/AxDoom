@@ -2,6 +2,7 @@
 
 #include "engine/core/device_manager.hpp"
 #include "engine/core/asset_manager.hpp"
+#include "engine/core/frame_context.hpp"
 #include "events.hpp"
 #include "imgui_nvrhi.hpp"
 #include "stretch.hpp"
@@ -15,8 +16,9 @@ public:
     virtual void endFrame(const FrameContext& ctx);
     virtual nvrhi::FramebufferHandle getSwapchainFramebuffer() = 0;
 
-    void drawGameplayFramebuffer();
+    void drawGameplayFramebuffer(const FrameContext& ctx);
     void drawFullScreenQuad(nvrhi::GraphicsState& state);
+    void startWipe();
 
     nvrhi::FramebufferHandle getFramebuffer() { return m_gameplayFramebuffer; }
     Stretch& getStretch() { return m_stretch; }
@@ -30,6 +32,7 @@ public:
     int getViewHeight() const { return m_viewHeight; }
     int getPspriteOffset() const { return m_pspriteOffset; }
     float getRenderRatio() const { return m_renderRatio; }
+    bool isWiping() const { return m_wiping; }
 
 protected:
     void resizeInternal(glm::ivec2 size);
@@ -38,6 +41,8 @@ private:
     void gameplayResize(glm::ivec2 size, DeviceManager* dm);
     void createGameplayFramebuffer(glm::ivec2 size, DeviceManager* dm);
     void changeViewHeight();
+
+    bool doWipe(float dt);
 
 protected:
     ImGuiNVRHI m_imgui;
@@ -53,15 +58,27 @@ protected:
     std::vector<Subscription> m_subscriptions;
 
 private:
+    static constexpr size_t COLUMNS = 320;
+
     DeviceManager* m_deviceManager = nullptr;
     Stretch m_stretch{*this};
     nvrhi::FramebufferHandle m_gameplayFramebuffer = nullptr;
     nvrhi::GraphicsPipelineHandle m_gPipeline = nullptr;
+    nvrhi::GraphicsPipelineHandle m_gWipePipeline = nullptr;
     nvrhi::BindingLayoutHandle m_layout = nullptr;
+    nvrhi::BindingLayoutHandle m_wipeLayout = nullptr;
     nvrhi::BindingSetHandle m_set = nullptr;
+    nvrhi::BindingSetHandle m_wipeSet = nullptr;
     std::shared_ptr<Shader> m_vs = nullptr;
     std::shared_ptr<Shader> m_ps = nullptr;
+    std::shared_ptr<Shader> m_wipeVs = nullptr;
+    std::shared_ptr<Shader> m_wipePs = nullptr;
+    nvrhi::TextureHandle m_out = nullptr, m_wipeOld = nullptr, m_wipeNew = nullptr;
     nvrhi::BufferHandle m_quadVertexBuffer = nullptr, m_quadIndexBuffer = nullptr;
+    Buffer m_columnBuffer;
+    std::array<float, COLUMNS> m_columns;
+    bool m_wiping = false;
+    bool m_copied = false;
 
     friend class App;
 };

@@ -1,5 +1,7 @@
 #pragma once
 
+#ifdef HAVE_XMP
+
 #include "music/music_player.hpp"
 
 #include <xmp.h>
@@ -28,3 +30,5 @@ private:
     bool m_playing = false;
     bool m_paused = false;
 };
+
+#endif // HAVE_XMP

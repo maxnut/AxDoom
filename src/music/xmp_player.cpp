@@ -1,5 +1,7 @@
 #include "xmp_player.hpp"
 
+#ifdef HAVE_XMP
+
 const char* XmpPlayer::getName() {
     return "libxmp tracker player";
 }
@@ -85,3 +87,5 @@ void XmpPlayer::render(void* dest, unsigned nsamp) {
         memset(dest, 0, nsamp * 4);
     }
 }
+
+#endif // HAVE_XMP

@@ -20,10 +20,6 @@ public:
     void update(const FrameContext& ctx);
     void draw(const FrameContext& ctx);
 
-    void loadMap(int episode, int map, bool newGame);
-    void loadMap(wad::Map* map, bool newGame);
-    void reloadMap();
-
     void pause(PauseReason reason) { m_pauseReasons |= (uint8_t)reason; }
     void unpause(PauseReason reason) { m_pauseReasons &= ~(uint8_t)reason; }
 
@@ -56,12 +52,16 @@ private:
     std::vector<SidedefData> m_sidedefData;
     bool m_canMove = true;
     bool m_resizeRequested = false;
+    bool m_wipeRequested = false;
     bool m_skipNextFrameSim = false;
     glm::vec2 m_viewportSize = {0, 0};
     double m_doomAccumulator = 0.0;
     int m_speedLevel = 0;
     uint8_t m_pauseReasons = 0;
     LumpTexture m_bgTexture;
+    doom::GameState m_gameStateLate{};
+    size_t m_demoBeginning = 0;
+    uint32_t m_startEpisode = 0, m_startMap = 0;
     Input m_input;
     InputHandle m_inputHandle;
     Subscription m_loadMapSubscription;

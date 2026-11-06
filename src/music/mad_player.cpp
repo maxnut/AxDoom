@@ -1,4 +1,7 @@
 #include "mad_player.hpp"
+
+#ifdef HAVE_MAD
+
 #include "utils.hpp"
 
 const char* MadPlayer::getName() {
@@ -181,3 +184,5 @@ void MadPlayer::render(void* dest, unsigned nsamp) {
         m_header.samplerate,
         m_samplerate_target);
 }
+
+#endif // HAVE_MAD

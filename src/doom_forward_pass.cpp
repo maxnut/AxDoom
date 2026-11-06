@@ -9,6 +9,7 @@
 #include "instance_group.hpp"
 #include "shaders.hpp"
 #include "doom/game.hpp"
+#include "utils.hpp"
 #include "wad_manager.hpp"
 #include <ranges>
 
@@ -16,12 +17,15 @@ using namespace doom;
 
 struct DoomPushConstants {
     uint32_t kind;
+    uint32_t colormapOverride;
 };
 
 struct PspritePushConstants {
     glm::vec4 position;
     uint32_t texture;
     uint32_t sector;
+    float m_ratio;
+    float m_seed;
 };
 
 DoomForwardPass::DoomForwardPass(
@@ -260,8 +264,20 @@ void DoomForwardPass::drawPsprites(nvrhi::ICommandList* cmd, bool paused) {
         state.bindings = {m_pspriteBindingSet, WadManager::get()->getSpriteTable()};
         cmd->setGraphicsState(state);
 
-        PspritePushConstants pc{
-            {toNdcX(vx1), toNdcX(vx2), toNdcY(vy1), toNdcY(vy2)}, idx, player.mo->subsector->sector->m_sectorIndex};
+        float seedF = -2.f;
+        if (player.powers[pw_invisibility]) {
+            constexpr int factor = 1103515245;
+            int seed = 0xD00D;
+            seed = seed * factor + m_game->m_gameTic;
+            seed = seed * factor + (-1);
+            seed *= factor;
+            seedF = float(seed) / float(INT_MAX);
+        }
+        PspritePushConstants pc{{toNdcX(vx1), toNdcX(vx2), toNdcY(vy1), toNdcY(vy2)},
+                                idx,
+                                player.mo->subsector->sector->m_sectorIndex,
+                                0,
+                                seedF};
         cmd->setPushConstants(&pc, sizeof(PspritePushConstants));
         cmd->drawIndexed(args);
     }
@@ -349,13 +365,15 @@ void DoomForwardPass::createBindingSets() {
             .addItem(nvrhi::BindingLayoutItem::PushConstants(1, sizeof(PspritePushConstants)))
             .addItem(nvrhi::BindingLayoutItem::StructuredBuffer_SRV(1))
             .addItem(nvrhi::BindingLayoutItem::Texture_SRV(2))
-            .addItem(nvrhi::BindingLayoutItem::Texture_SRV(3));
+            .addItem(nvrhi::BindingLayoutItem::Texture_SRV(3))
+            .addItem(nvrhi::BindingLayoutItem::Texture_SRV(4));
 
         setDesc.addItem(nvrhi::BindingSetItem::ConstantBuffer(0, m_sceneConstants.getHandle()));
         setDesc.addItem(nvrhi::BindingSetItem::PushConstants(1, sizeof(PspritePushConstants)));
         setDesc.addItem(nvrhi::BindingSetItem::StructuredBuffer_SRV(1, m_sectorBuffer.getHandle()));
         setDesc.addItem(nvrhi::BindingSetItem::Texture_SRV(2, WadManager::get()->getPalettesTexture()->getHandle()));
         setDesc.addItem(nvrhi::BindingSetItem::Texture_SRV(3, WadManager::get()->getColormapTexture()->getHandle()));
+        setDesc.addItem(nvrhi::BindingSetItem::Texture_SRV(4, WadManager::get()->getFuzzyTexture()->getHandle()));
 
         m_pspriteBindingSet = deviceManager->getDevice()->createBindingSet(
             setDesc, deviceManager->getDevice()->createBindingLayout(layoutDesc));
@@ -419,6 +437,15 @@ void DoomForwardPass::createPipelines() {
         pDesc.setInputLayout(inputLayout)
             .setVertexShader(Shaders::getPspriteVertexShader()->getHandle())
             .setPixelShader(Shaders::getPspritePixelShader()->getHandle());
+        pDesc.renderState.blendState.setRenderTarget(0,
+                                                     nvrhi::BlendState::RenderTarget()
+                                                         .enableBlend()
+                                                         .setSrcBlend(nvrhi::BlendFactor::SrcAlpha)
+                                                         .setDestBlend(nvrhi::BlendFactor::InvSrcAlpha)
+                                                         .setSrcBlendAlpha(nvrhi::BlendFactor::One)
+                                                         .setDestBlendAlpha(nvrhi::BlendFactor::InvSrcAlpha)
+                                                         .setBlendOp(nvrhi::BlendOp::Add)
+                                                         .setBlendOpAlpha(nvrhi::BlendOp::Add));
 
         m_pspritePipeline = device->createGraphicsPipeline(pDesc, fbInfo);
     }

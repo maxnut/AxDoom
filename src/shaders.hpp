@@ -10,6 +10,7 @@ struct alignas(16) SceneConstants {
     glm::vec3 m_right;
     uint32_t m_palette = 0;
     uint32_t m_extraLight = 0;
+    uint32_t m_colormapOverride = 0;
 };
 
 struct alignas(8) SectorData {

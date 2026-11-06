@@ -1,4 +1,7 @@
 #include "fluidsynth_player.hpp"
+
+#ifdef HAVE_FLUIDSYNTH
+
 #include "memio.h"
 #include "wad_manager.hpp"
 
@@ -459,3 +462,5 @@ void FluidSynthPlayer::render(void* vdest, unsigned length) {
         return;
     }
 }
+
+#endif // HAVE_FLUIDSYNTH

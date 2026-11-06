@@ -1,4 +1,7 @@
 #include "vorbis_player.hpp"
+
+#ifdef HAVE_VORBIS
+
 #include "utils.hpp"
 
 #include <vorbis/codec.h>
@@ -301,3 +304,5 @@ void VorbisPlayer::render(void* dest, unsigned nsamp) {
     utils::resampleStream(
         dest, nsamp, [&](void* d, unsigned n) { renderEx(d, n); }, m_samplerate_in, m_samplerate_target);
 }
+
+#endif // HAVE_VORBIS

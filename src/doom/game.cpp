@@ -65,6 +65,7 @@ void Game::tick(bool paused) {
 
         if (m_rewindCmd) {
             cmd = *m_rewindCmd;
+            if (m_demoRecording) m_demoManager.writeTicCmd(cmd);
         } else {
             if (m_demoPlayback) {
                 m_demoManager.tryPlaybackOneTick(cmd);

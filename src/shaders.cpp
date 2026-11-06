@@ -77,6 +77,7 @@ cbuffer SceneConstants : register(b0) {
     float3 right;
     uint palette;
     uint extraLight;
+    uint colormapOverride;
 };
 
 struct ObjectConstants {
@@ -184,9 +185,8 @@ uint indexColor(float2 uv, uint index, bool isMid) {
     return colormapValue & 0xFF;
 }
 
-float4 indexRGB(uint colorIndex, float lightIndex) {
-    uint li = uint(clamp(floor(lightIndex + 0.5), 0.0, 31.0));
-    uint paletteIndex = g_colormaps.Load(int3(colorIndex, li, 0));
+float4 indexRGB(uint colorIndex, uint lightIndex) {
+    uint paletteIndex = g_colormaps.Load(int3(colorIndex, lightIndex, 0));
     return g_palettes.Load(int3(paletteIndex, palette, 0));
 }
 
@@ -204,10 +204,14 @@ void PSMain(
 	out float4 o_col : SV_Target0
 ) {
     float2 uvs = i_uv;
-    float lightLevel = i_lightLevel;
-    float light = indexLight(linearizeDepth(i_pos.z, 0.01f, 1.f), lightLevel);
+    uint li = colormapOverride;
+    if(li == 0) {
+        float lightLevel = i_lightLevel;
+        float light = indexLight(linearizeDepth(i_pos.z, 0.01f, 1.f), lightLevel);
+        li = uint(clamp(floor(light + 0.5), 0.0, 31.0));
+    }
     uint colormapIndex = indexColor(frac(uvs), i_textureIndex, i_slot == 2);
-    o_col = indexRGB(colormapIndex, light);
+    o_col = indexRGB(colormapIndex, li);
 }
 )";
 
@@ -228,6 +232,7 @@ cbuffer SceneConstants : register(b0) {
     float3 right;
     uint palette;
     uint extraLight;
+    uint colormapOverride;
 };
 
 struct SData {
@@ -335,8 +340,7 @@ uint indexColor(float2 uv, uint index) {
     return colormapValue & 0xFF;
 }
 
-float4 indexRGB(uint colorIndex, float lightIndex) {
-    uint li = uint(clamp(floor(lightIndex + 0.5), 0.0, 31.0));
+float4 indexRGB(uint colorIndex, uint li) {
     uint paletteIndex = g_colormaps.Load(int3(colorIndex, li, 0));
     return g_palettes.Load(int3(paletteIndex, palette, 0));
 }
@@ -353,9 +357,13 @@ void PSMain(
     nointerpolation in float i_lightLevel : TEXCOORD2,
 	out float4 o_col : SV_Target0
 ) {
-    float light = i_lightLevel == FULLBRIGHT ? 0.0 : indexLight(linearizeDepth(i_pos.z, 0.01f, 1.f), i_lightLevel);
+    uint li = colormapOverride;
+    if(li == 0) {
+        float light = i_lightLevel == FULLBRIGHT ? 0.0 : indexLight(linearizeDepth(i_pos.z, 0.01f, 1.f), i_lightLevel);
+        li = uint(clamp(floor(light + 0.5), 0.0, 31.0));
+    }
     uint colormapIndex = indexColor(frac(i_uv), i_index);
-    o_col = indexRGB(colormapIndex, light);
+    o_col = indexRGB(colormapIndex, li);
 }
 )";
 
@@ -376,6 +384,7 @@ cbuffer SceneConstants : register(b0) {
     float3 right;
     uint palette;
     uint extraLight;
+    uint colormapOverride;
 };
 
 struct SData {
@@ -536,6 +545,8 @@ cbuffer SceneConstants : register(b0) {
     float3 cameraPosition;
     float3 cameraRight;
     uint palette;
+    uint extraLight;
+    uint colormapOverride;
 };
 
 struct ObjectConstants {
@@ -627,8 +638,7 @@ uint indexColor(float2 uv, uint index, uint2 texSize) {
     return colormapValue & 0xFF;
 }
 
-float4 indexRGB(uint colorIndex) {
-    uint li = 0;
+float4 indexRGB(uint colorIndex, uint li) {
     uint paletteIndex = g_colormaps.Load(int3(colorIndex, li, 0));
     return g_palettes.Load(int3(paletteIndex, palette, 0));
 }
@@ -687,7 +697,7 @@ void PSMain(
     uint2 texSize = g_textureInfo[NonUniformResourceIndex(i_textureIndex)].size;
     float2 uvs = calculateUVs(i_p, i_r, texSize);
     uint colormapIndex = indexColor(frac(uvs), i_textureIndex, texSize);
-    o_col = indexRGB(colormapIndex);
+    o_col = indexRGB(colormapIndex, colormapOverride);
 }
 )";
 
@@ -701,12 +711,16 @@ cbuffer SceneConstants : register(b0) {
     float3 position;
     float3 right;
     uint palette;
+    uint extraLight;
+    uint colormapOverride;
 };
 
 struct ObjectConstants {
     float4 position;
     uint texture;
     uint sector;
+    float ratio;
+    float seed;
 };
 
 DECLARE_PUSH_CONSTANTS(ObjectConstants, g_obj, 1, 0);
@@ -767,6 +781,7 @@ void VSMain(
 
 Texture2D g_palettes : register(t2);
 Texture2D<uint> g_colormaps : register(t3);
+Texture2D<float> g_fuzz : register(t4);
 
 float indexLight(float z, float lightlevel) {
     float L = floor(63.0 * lightlevel + 0.5);
@@ -774,9 +789,7 @@ float indexLight(float z, float lightlevel) {
     return clamp(59.0 + DOOMLIGHTFACTOR - L - DOOMLIGHTFACTOR / max(0.0, z), min_L, 31.0);
 }
 
-uint indexColor(float2 uv, uint index) {
-    uint2 texSize;
-    g_textures[NonUniformResourceIndex(index)].GetDimensions(texSize.x, texSize.y);
+uint indexColor(float2 uv, uint index, uint2 texSize) {
     uint2 pixel = uint2(uv * texSize);
     uint colormapValue = g_textures[NonUniformResourceIndex(index)].Load(int3(pixel, 0));
     bool transparent = (colormapValue & 0x100) == 0;
@@ -784,8 +797,7 @@ uint indexColor(float2 uv, uint index) {
     return colormapValue & 0xFF;
 }
 
-float4 indexRGB(uint colorIndex, float lightIndex) {
-    uint li = uint(clamp(floor(lightIndex + 0.5), 0.0, 31.0));
+float4 indexRGB(uint colorIndex, uint li) {
     uint paletteIndex = g_colormaps.Load(int3(colorIndex, li, 0));
     return g_palettes.Load(int3(paletteIndex, palette, 0));
 }
@@ -795,17 +807,63 @@ float linearizeDepth(float z, float nearZ, float farZ)
     return nearZ / (farZ - z * (farZ - nearZ));
 }
 
+float random(float2 n) {
+    return frac(sin(dot(n, float2(12.9898, 78.233))) * 143758.5453);
+}
+
+float darkness(float2 c) {
+    // Compute random offset based on seed and x coordinate
+    float r = random(float2(g_obj.seed, c.x));
+    // Sample fuzz lookup texture at y coordinate plus random offset modulo size
+    float u = frac(c.y / 50.0 + r);
+
+    return g_fuzz.Load(int3(u * 50.0, 0, 0));
+}
+
+void clip(float2 uv, uint index, uint2 texSize) {
+    uint2 pixel = uint2(uv * texSize);
+    uint colormapValue = g_textures[NonUniformResourceIndex(index)].Load(int3(pixel, 0));
+    bool transparent = (colormapValue & 0x100) == 0;
+    if(transparent) discard;
+}
+
 void PSMain(
 	in float4 i_pos : SV_Position,
 	in float2 i_uv : TEXCOORD0,
     nointerpolation in float i_lightLevel : TEXCOORD1,
 	out float4 o_col : SV_Target0
 ) {
-    float2 uvs = i_uv;
-    float lightLevel = i_lightLevel;
-    float light = indexLight(linearizeDepth(i_pos.z, 0.01f, 1.f), lightLevel);
-    uint colormapIndex = indexColor(frac(uvs), g_obj.texture);
-    o_col = indexRGB(colormapIndex, light);
+    uint2 texSize;
+    g_textures[NonUniformResourceIndex(g_obj.texture)].GetDimensions(texSize.x, texSize.y);
+
+    if(g_obj.seed == -2.f) {
+        float2 uvs = i_uv;
+        uint li = colormapOverride;
+        if(li == 0) {
+            float light = indexLight(linearizeDepth(i_pos.z, 0.01f, 1.f), i_lightLevel);
+            li = uint(clamp(floor(light + 0.5), 0.0, 31.0));
+        }
+        uint colormapIndex = indexColor(frac(uvs), g_obj.texture, texSize);
+        o_col = indexRGB(colormapIndex, li);
+        return;
+    }
+
+    clip(frac(i_uv), g_obj.texture, texSize);
+
+    // Ensure fuzz coordinate is identical for each fragment in fuzz macro-pixel
+    float2 c;
+
+    // Use window coordinates if ratio is non-zero
+    if (g_obj.ratio != 0.0)
+        // Invert y coordinate since GL convention is opposite Doom's
+        c = floor(float2(i_pos.x / g_obj.ratio, -i_pos.y / g_obj.ratio));
+    else
+        // Use texture coordinates
+        c = floor(i_uv * texSize);
+
+    // [XA] new for 0.25: use darkness as an alpha value so the game can
+    // pass in a non-black gl_color for pain/gamma support in indexed lightmode
+    o_col = float4(0.f, 0.f, 0.f, darkness(c));
 }
 )";
 
@@ -820,6 +878,7 @@ cbuffer SceneConstants : register(b0) {
     float3 right;
     uint palette;
     uint extraLight;
+    uint colormapOverride;
 };
 
 struct SectorData {
@@ -906,8 +965,7 @@ uint indexColor(float2 uv, uint index, bool isMid) {
     return colormapValue & 0xFF;
 }
 
-float4 indexRGB(uint colorIndex, float lightIndex) {
-    uint li = uint(clamp(floor(lightIndex + 0.5), 0.0, 31.0));
+float4 indexRGB(uint colorIndex, uint li) {
     uint paletteIndex = g_colormaps.Load(int3(colorIndex, li, 0));
     return g_palettes.Load(int3(paletteIndex, palette, 0));
 }
@@ -927,10 +985,13 @@ void PSMain(
 	out float4 o_reveal : SV_Target1
 ) {
     float2 uvs = i_uv;
-    float lightLevel = i_lightLevel;
-    float light = indexLight(linearizeDepth(i_pos.z, 0.01f, 1.f), lightLevel);
+    uint li = colormapOverride;
+    if(li == 0) {
+        float light = indexLight(linearizeDepth(i_pos.z, 0.01f, 1.f), i_lightLevel);
+        li = uint(clamp(floor(light + 0.5), 0.0, 31.0));
+    }
     uint colormapIndex = indexColor(frac(uvs), i_textureIndex, i_slot == 2);
-    float4 color = indexRGB(colormapIndex, light);
+    float4 color = indexRGB(colormapIndex, li);
 
     const float alpha = 0.66f;
 

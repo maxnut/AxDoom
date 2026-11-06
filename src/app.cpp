@@ -144,7 +144,7 @@ void App::draw(const FrameContext& ctx) {
 
     for (auto& layer : m_currentLayers) layer->gui(ctx);
 
-    m_renderer->drawGameplayFramebuffer();
+    m_renderer->drawGameplayFramebuffer(ctx);
 
     cmd->commitBarriers();
     cmd->close();

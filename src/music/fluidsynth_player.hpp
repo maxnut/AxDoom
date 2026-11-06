@@ -1,5 +1,7 @@
 #pragma once
 
+#ifdef HAVE_FLUIDSYNTH
+
 #include "midifile.h"
 #include "music_player.hpp"
 #include <fluidsynth.h>
@@ -39,3 +41,5 @@ private:
     float m_volume = 0;
     int m_soundrate = 0;
 };
+
+#endif // HAVE_FLUIDSYNTH

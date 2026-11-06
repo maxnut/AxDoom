@@ -167,10 +167,6 @@ void InstanceGroup::draw(nvrhi::ICommandList* cmd, nvrhi::GraphicsState& state) 
     cmd->setGraphicsState(state);
 
     if (m_fuzz) {
-        // Large integers converted to float can lose precision, causing
-        // problems in the shader.  Since the tic and sprite count are just
-        // used for randomness, munge them down and convert to float with
-        // double precision here
         constexpr int factor = 1103515245;
         int seed = 0xD00D;
 
