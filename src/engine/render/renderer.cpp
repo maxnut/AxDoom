@@ -451,10 +451,15 @@ void Renderer::startWipe() {
     m_wiping = true;
     m_copied = false;
 
-    m_columns[0] = -(random() % 16);
+    std::uniform_int_distribution<int> firstDist(0, 15);
+    std::uniform_int_distribution<int> stepDist(-1, 1);
+
+    m_columns[0] = -firstDist(m_rng);
+
     for (size_t i = 1; i < COLUMNS; i++) {
-        int r = (random() % 3) - 1;
+        int r = stepDist(m_rng);
         m_columns[i] = m_columns[i - 1] + r;
+
         if (m_columns[i] > 0) m_columns[i] = 0;
         if (m_columns[i] == -16) m_columns[i] = -15;
     }

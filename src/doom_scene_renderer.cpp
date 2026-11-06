@@ -138,6 +138,13 @@ void DoomSceneRenderer::resize(const glm::vec2& size) {
     m_set = deviceManager->getDevice()->createBindingSet(setDesc, m_gPipeline->getDesc().bindingLayouts.at(0));
 }
 
+static uint32_t getColormap(doom::Player& player) {
+    return player.fixedcolormap =
+               (player.powers[doom::pw_invulnerability] > 4 * 32 || player.powers[doom::pw_invulnerability] & 8)
+        ? 32
+        : player.powers[doom::pw_infrared] > 4 * 32 || player.powers[doom::pw_infrared] & 8;
+}
+
 void DoomSceneRenderer::draw(Camera& camera, bool paused) {
     nvrhi::ICommandList* cmd = App::get()->getDeviceManager()->getCommandList();
 
@@ -152,6 +159,7 @@ void DoomSceneRenderer::draw(Camera& camera, bool paused) {
     con.m_right = camera.m_cameraRight;
     con.m_palette = getPalette(paused);
     con.m_extraLight = m_game->m_players[m_game->m_displayPlayer].extralight << 4;
+    con.m_colormapOverride = getColormap(m_game->m_players[m_game->m_displayPlayer]);
     m_sceneConstants.write(cmd, &con);
 
     m_pass->draw(m_renderContext, {m_meshes.data(), m_firstTranIndex});

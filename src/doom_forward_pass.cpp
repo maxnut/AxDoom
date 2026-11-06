@@ -265,7 +265,7 @@ void DoomForwardPass::drawPsprites(nvrhi::ICommandList* cmd, bool paused) {
         cmd->setGraphicsState(state);
 
         float seedF = -2.f;
-        if (player.powers[pw_invisibility]) {
+        if (player.powers[pw_invisibility] > 4 * 32 || player.powers[pw_invisibility] & 8) {
             constexpr int factor = 1103515245;
             int seed = 0xD00D;
             seed = seed * factor + m_game->m_gameTic;

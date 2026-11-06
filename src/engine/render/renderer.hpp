@@ -6,6 +6,7 @@
 #include "events.hpp"
 #include "imgui_nvrhi.hpp"
 #include "stretch.hpp"
+#include <random>
 
 class Renderer {
 public:
@@ -79,6 +80,7 @@ private:
     std::array<float, COLUMNS> m_columns;
     bool m_wiping = false;
     bool m_copied = false;
+    std::mt19937 m_rng{std::random_device{}()};
 
     friend class App;
 };
