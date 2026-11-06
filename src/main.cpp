@@ -97,7 +97,7 @@ static Args parseDoomArgs(int argc, char** argv) {
     cxxopts::Options options("AxDoom");
 
     options.add_options()("iwad", "IWAD file", cxxopts::value<std::string>())(
-        "skill", "Skill level (e.g. 0-4)", cxxopts::value<int>())
+        "skill", "Skill level (e.g. 1-5)", cxxopts::value<int>())
 
         ("warp", "Warp to map (e.g. 1 or 01)", cxxopts::value<int>())("episode", "Episode warp", cxxopts::value<int>())(
             "record", "Demo recording file", cxxopts::value<std::string>())
@@ -117,7 +117,7 @@ static Args parseDoomArgs(int argc, char** argv) {
 
     Args args;
 
-    if (result.count("iwad")) args.iwad = result["iwad"].as<std::string>();
+    if (result.count("iwad")) args.iwad = utils::expandLongPath(result["iwad"].as<std::string>());
 
     std::vector<std::string> allFiles;
 
@@ -130,10 +130,12 @@ static Args parseDoomArgs(int argc, char** argv) {
         allFiles.insert(allFiles.begin(), list.begin(), list.end());
     }
 
-    for (auto& file : allFiles) {
-        if (file.ends_with(".wad"))
+    for (auto& rawFile : allFiles) {
+        std::string file = utils::expandLongPath(rawFile);
+        std::string lower = toLower(file);
+        if (lower.ends_with(".wad"))
             args.pwads.push_back(file);
-        else if (file.ends_with(".lmp")) {
+        else if (lower.ends_with(".lmp")) {
             if (args.demo) utils::abort("Cannot play more than 1 demo!");
             args.demo = file;
         }
@@ -147,7 +149,7 @@ static Args parseDoomArgs(int argc, char** argv) {
 
     if (result.count("complevel")) args.complevel = result["complevel"].as<int>();
 
-    if (result.count("record")) args.demoRecord = result["record"].as<std::string>();
+    if (result.count("record")) args.demoRecord = utils::expandLongPath(result["record"].as<std::string>());
 
     if (result.count("fast")) args.fastMonsters = true;
 
@@ -168,9 +170,9 @@ static Args parseDoomArgs(int argc, char** argv) {
                 auto cmd = parseCmdLine(str);
                 for (size_t i = 0; i < cmd.size(); i++) {
                     if (cmd[i] == "-iwad" && !args.iwad) {
-                        args.iwad = cmd[++i];
+                        args.iwad = utils::expandLongPath(cmd[++i]);
                     } else if (cmd[i] == "-file") {
-                        args.pwads.push_back(cmd[++i]);
+                        args.pwads.push_back(utils::expandLongPath(cmd[++i]));
                     } else if (cmd[i] == "-complevel" && !args.complevel) {
                         args.complevel = std::stoi(cmd[++i]);
                     }

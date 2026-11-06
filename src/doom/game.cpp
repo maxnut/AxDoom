@@ -1325,7 +1325,7 @@ void Game::addOriginalEpisodes() {
 }
 
 void Game::setGameSkill(int skill) {
-    m_skillInfo = &m_skillInfos[skill];
+    m_skillInfo = &m_skillInfos.at(skill);
     m_skillInfoIdx = skill;
     if (m_respawnParam && !m_skillInfo->respawn_time) m_skillInfo->respawn_time = 12;
 

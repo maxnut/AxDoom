@@ -55,7 +55,7 @@ void GameSession::handleArgs(const Args& args) {
     else if (auto opt = WadManager::get()->getWadCompLevel()) {
         m_game->m_compLevel = opt.value();
     }
-    if (args.skill) m_game->setGameSkill(args.skill.value());
+    if (args.skill) m_game->setGameSkill(args.skill.value() - 1);
 
     if (args.demo) {
         m_game->m_demoManager.loadDemo(args.demo.value());

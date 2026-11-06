@@ -49,6 +49,33 @@ bool utils::isSky(const std::string& name) {
     return name == "F_SKY1";
 }
 
+std::string utils::expandLongPath(const std::string& path) {
+#ifdef _WIN32
+    if (path.empty()) return path;
+
+    int wlen = MultiByteToWideChar(CP_UTF8, 0, path.c_str(), (int)path.size(), nullptr, 0);
+    if (wlen <= 0) return path;
+    std::wstring wide(wlen, L'\0');
+    MultiByteToWideChar(CP_UTF8, 0, path.c_str(), (int)path.size(), wide.data(), wlen);
+
+    DWORD needed = GetLongPathNameW(wide.c_str(), nullptr, 0);
+    if (needed == 0) return path;
+
+    std::wstring longWide(needed, L'\0');
+    DWORD written = GetLongPathNameW(wide.c_str(), longWide.data(), needed);
+    if (written == 0 || written >= needed) return path;
+    longWide.resize(written);
+
+    int ulen = WideCharToMultiByte(CP_UTF8, 0, longWide.c_str(), (int)longWide.size(), nullptr, 0, nullptr, nullptr);
+    if (ulen <= 0) return path;
+    std::string out(ulen, '\0');
+    WideCharToMultiByte(CP_UTF8, 0, longWide.c_str(), (int)longWide.size(), out.data(), ulen, nullptr, nullptr);
+    return out;
+#else
+    return path;
+#endif
+}
+
 int utils::icompare(std::string_view a, std::string_view b) {
     auto tolower = [](unsigned char c) { return std::tolower(c); };
 
