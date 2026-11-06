@@ -63,8 +63,6 @@ void GameSession::handleArgs(const Args& args) {
         return;
     } else if (args.demoRecord) {
         if (!args.skill) utils::abort("Missing -skill arg!");
-        if (!args.warpEpisode) utils::abort("Missing -episode arg!");
-        if (!args.warpMap) utils::abort("Missing -warp arg!");
         if (!args.complevel) utils::abort("Missing -complevel arg!");
 
         m_startEpisode = args.warpEpisode ? args.warpEpisode.value() : 1;
@@ -73,7 +71,6 @@ void GameSession::handleArgs(const Args& args) {
         m_game->m_demoRecording = true;
         m_game->loadMap(m_startEpisode, m_startMap, true, true);
         m_game->m_demoManager.beginRecording();
-        m_demoBeginning = m_game->m_demoManager.recordedSoFar();
 
         return;
     } else {
@@ -180,9 +177,8 @@ void GameSession::reloadMapInternal() {
 
     m_automap.emplace(m_guiRenderer, m_game.get(), save1, save2);
 
-    m_game->tick(false);
-
-    m_skipNextFrameSim = true;
+    m_doomAccumulator = DOOM_DT;
+    m_skipNextFrameAccum = true;
     m_wipeRequested = settings::get("display.wipe_screen", true) && !m_game->m_rewindManager.isRewinding();
     m_gameStateLate = GS_DEFAULT;
 }
@@ -196,9 +192,8 @@ void GameSession::update(const FrameContext& ctx) {
         m_resizeRequested = false;
     }
 
-    if (m_skipNextFrameSim) {
-        m_doomAccumulator = 0.0;
-        m_skipNextFrameSim = false;
+    if (m_skipNextFrameAccum) {
+        m_skipNextFrameAccum = false;
     } else {
         m_doomAccumulator += ctx.dt;
     }
@@ -274,8 +269,8 @@ void GameSession::update(const FrameContext& ctx) {
             m_game->m_demoManager.restartPlayback();
             m_game->loadMap(m_game->m_demoManager.m_episode, m_game->m_demoManager.m_map, true, true);
         } else if (m_game->m_demoRecording) {
-            m_game->m_demoManager.resetRecording(m_demoBeginning);
-            m_game->loadMap(m_game->m_map.m_episode, m_game->m_map.m_mapNum, true, true);
+            m_game->loadMap(m_startEpisode, m_startMap, true, true);
+            m_game->m_demoManager.beginRecording();
         } else {
             m_game->loadMap(m_game->m_map.m_episode, m_game->m_map.m_mapNum, false, true);
         }
@@ -312,7 +307,8 @@ void GameSession::update(const FrameContext& ctx) {
         m_game->m_messageManager.addMessage(std::format("Autorun {}", enabled ? "on" : "off"));
     } else if (utils::isKeybindPressed(Keybind::Rewind, ctx.input)) {
         m_game->m_rewindManager.rewind(35);
-        m_skipNextFrameSim = true;
+        m_doomAccumulator = DOOM_DT;
+        m_skipNextFrameAccum = true;
     } else if (utils::isKeybindPressed(Keybind::CheatGod, ctx.input)) {
         m_game->m_cheatsManager.activateCheat("iddqd");
     } else if (utils::isKeybindPressed(Keybind::CheatNoClip, ctx.input)) {

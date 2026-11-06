@@ -67,14 +67,14 @@ void Game::tick(bool paused) {
             cmd = *m_rewindCmd;
             if (m_demoRecording) m_demoManager.writeTicCmd(cmd);
         } else {
+            m_rewindManager.saveTic(cmd);
+            
             if (m_demoPlayback) {
                 m_demoManager.tryPlaybackOneTick(cmd);
             } else {
                 m_ticCmdBuilder.buildTicCmd(cmd);
                 if (m_demoRecording) m_demoManager.writeTicCmd(cmd);
             }
-
-            m_rewindManager.saveTic(cmd);
 
             m_input.update();
             glfwPollEvents();
@@ -1484,8 +1484,8 @@ void Game::worldDone() {
 
 void Game::doWorldDone() {
     m_gameState = GS_LEVEL;
-    loadMap(m_intermissionScreen.wminfo.nextep + 1, m_intermissionScreen.wminfo.next + 1, false, false);
     m_gameAction = ga_nothing;
+    loadMap(m_intermissionScreen.wminfo.nextep + 1, m_intermissionScreen.wminfo.next + 1, false, false);
 }
 
 void Game::startFinale() {

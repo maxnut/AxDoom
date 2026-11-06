@@ -519,6 +519,8 @@ void DemoManager::readExCmd(TicCmd& cmd, const uint8_t** dataP) {
 }
 
 void DemoManager::beginRecording() {
+    m_recordData.clear();
+
     std::vector<uint8_t> demostart(1000);
     uint8_t* ptr = demostart.data();
     m_game->m_longTics = false;

@@ -53,14 +53,13 @@ private:
     bool m_canMove = true;
     bool m_resizeRequested = false;
     bool m_wipeRequested = false;
-    bool m_skipNextFrameSim = false;
+    bool m_skipNextFrameAccum = false;
     glm::vec2 m_viewportSize = {0, 0};
     double m_doomAccumulator = 0.0;
     int m_speedLevel = 0;
     uint8_t m_pauseReasons = 0;
     LumpTexture m_bgTexture;
     doom::GameState m_gameStateLate{};
-    size_t m_demoBeginning = 0;
     uint32_t m_startEpisode = 0, m_startMap = 0;
     Input m_input;
     InputHandle m_inputHandle;

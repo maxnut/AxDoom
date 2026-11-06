@@ -29,6 +29,7 @@ private:
     std::vector<Snapshot> m_snapshots;
     bool m_timeout = false;
     bool m_rewinding = false;
+    bool m_forceSnapshot = false;
     std::vector<Subscription> m_subscriptions;
 
     Game* m_game = nullptr;

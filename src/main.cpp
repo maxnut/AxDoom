@@ -97,7 +97,7 @@ static Args parseDoomArgs(int argc, char** argv) {
     cxxopts::Options options("AxDoom");
 
     options.add_options()("iwad", "IWAD file", cxxopts::value<std::string>())(
-        "skill", "Skill (1-5)", cxxopts::value<int>())
+        "skill", "Skill level (e.g. 0-4)", cxxopts::value<int>())
 
         ("warp", "Warp to map (e.g. 1 or 01)", cxxopts::value<int>())("episode", "Episode warp", cxxopts::value<int>())(
             "record", "Demo recording file", cxxopts::value<std::string>())

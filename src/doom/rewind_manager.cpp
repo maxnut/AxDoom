@@ -104,9 +104,7 @@ RewindManager::RewindManager(Game* game)
         if (m_rewinding) return;
 
         resetTimeout();
-        const size_t maxSnapshots = std::max(1, settings::get("rewind.max_snapshots", 20));
-        if (m_snapshots.size() >= maxSnapshots) m_snapshots.erase(m_snapshots.begin());
-        makeSnapshot();
+        m_forceSnapshot = true;
     }));
 
     m_subscriptions.push_back(settings::addCallback("rewind.enabled", [&]() {
@@ -121,9 +119,10 @@ void RewindManager::saveTic(const TicCmd& tic) {
     const size_t ticsPerSnapshot = std::max(1, settings::get("rewind.tics_per_snapshot", 350));
     const size_t maxSnapshots = std::max(1, settings::get("rewind.max_snapshots", 20));
 
-    if (m_snapshots.empty() || m_snapshots.back().m_tics.size() >= ticsPerSnapshot) {
+    if (m_snapshots.empty() || m_snapshots.back().m_tics.size() >= ticsPerSnapshot || m_forceSnapshot) {
         if (m_snapshots.size() >= maxSnapshots) m_snapshots.erase(m_snapshots.begin());
         makeSnapshot();
+        m_forceSnapshot = false;
         if (m_timeout) return;
     }
 
