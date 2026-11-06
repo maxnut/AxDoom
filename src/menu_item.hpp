@@ -44,28 +44,49 @@ public:
 
 class MenuTextInput : public MenuItem {
 public:
-    enum class InputMode { Text, Numeric };
-
     MenuTextInput()
-        : MenuItem(Kind::TextInput) {}
+        : MenuItem(Kind::TextInput) {
+        m_confirmFilters.push_back(notEmptyFilter);
+        m_keyFilters.push_back(validKeyFilter);
+    }
 
     MenuTextInput(const std::string& text)
         : MenuItem(Kind::TextInput)
-        , m_text(text) {}
+        , m_text(text) {
+        m_confirmFilters.push_back(notEmptyFilter);
+        m_keyFilters.push_back(validKeyFilter);
+    }
 
     bool keyCallback(Key key, bool down, short item, MenuLayer* layer);
 
+    MenuTextInput& numeric();
+    MenuTextInput& notNegative();
+    MenuTextInput& notDecimal();
+    MenuTextInput& maxLength(size_t max);
+
+private:
+    static bool notEmptyFilter(const std::string& str) { return !str.empty(); }
+    static bool validKeyFilter(Key key, const std::string& str);
+    static bool numericFilter(Key key, const std::string& str);
+    static bool notNegativeFilter(Key key, const std::string& str);
+    static bool notDecimalFilter(Key key, const std::string& str);
+
+    bool validForConfirm();
+    bool validForKey(Key key);
+
+public:
     std::string m_text = "";
     bool m_interactable = true;
     bool m_selected = false;
     bool m_drawBackground = true;
-    InputMode m_inputMode = InputMode::Text;
-    size_t m_maxLength = 23;
-    bool m_allowNegative = true;
-    bool m_allowDecimal = true;
 
     std::function<void(int, std::string)> m_onSelected = nullptr;
     std::function<void(std::optional<std::string>)> m_onStopEditing = nullptr;
+    std::vector<std::function<bool(Key key, const std::string&)>> m_keyFilters;
+    std::vector<std::function<bool(const std::string&)>> m_confirmFilters;
+
+private:
+    std::string m_textOld = "";
 };
 
 class MenuSlider : public MenuItem {

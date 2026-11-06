@@ -1,5 +1,6 @@
 #include "game_session.hpp"
 #include "doom/defs.hpp"
+#include "doom/game.hpp"
 #include "doom/save_deserializer.hpp"
 #include "app.hpp"
 #include "events.hpp"
@@ -13,6 +14,7 @@ using namespace doom;
 
 GameSession::GameSession(const Args& args) {
     m_inputHandle = App::get()->getWindow()->attachInput(m_input);
+    m_input.disableMouse();
     m_game = std::make_unique<DoomGame>(m_input);
     m_loadMapSubscription = events::mapLoaded.subscribe([&]() { reloadMapInternal(); });
 
@@ -105,6 +107,8 @@ void GameSession::handleArgs(const Args& args) {
 }
 
 void GameSession::reloadMapInternal() {
+    m_input.disableMouse();
+
     float save1 = m_automap->getZoom();
     glm::vec2 save2 = m_automap->getOffset();
     m_automap = std::nullopt;
@@ -184,6 +188,8 @@ void GameSession::reloadMapInternal() {
 }
 
 void GameSession::update(const FrameContext& ctx) {
+    m_input.enableMouse();
+
     if (m_resizeRequested) {
         auto r = App::get()->getRenderer();
         if (m_sceneRenderer) m_sceneRenderer->resize({m_viewportSize.x, m_viewportSize.y});
@@ -214,7 +220,7 @@ void GameSession::update(const FrameContext& ctx) {
             break;
         }
 
-        m_game->m_input.getEvents().clear();
+        m_input.getEvents().clear();
         m_doomAccumulator -= getDoomDT();
     }
 
@@ -233,8 +239,8 @@ void GameSession::update(const FrameContext& ctx) {
     updateWallHeigts();
     updateSectorData();
 
-    size_t updateSize = m_game->m_dirtySidedefRange.y - m_game->m_dirtySidedefRange.x;
-    if (updateSize > 0) {
+    if (m_game->m_dirtySidedefRange != NO_DIRTY_SIDEDEFS) {
+        size_t updateSize = m_game->m_dirtySidedefRange.y - m_game->m_dirtySidedefRange.x + 1;
         m_sidedefBuffer.write(App::get()->getDeviceManager()->getCommandList(),
                               m_sidedefData.data() + m_game->m_dirtySidedefRange.x,
                               updateSize * sizeof(SidedefData),
@@ -243,7 +249,7 @@ void GameSession::update(const FrameContext& ctx) {
 
     m_game->m_dirtyHeightSectors.clear();
     m_game->m_dirtyOtherSectors.clear();
-    m_game->m_dirtySidedefRange = {0, 0};
+    m_game->m_dirtySidedefRange = NO_DIRTY_SIDEDEFS;
 
     auto& tr = m_doomCamera.getTransform();
     tr.setPosition({m_game->m_viewX.toFloat(), m_game->m_viewZ.toFloat(), m_game->m_viewY.toFloat()});
@@ -306,7 +312,7 @@ void GameSession::update(const FrameContext& ctx) {
         settings::set("game.autorun", enabled);
         m_game->m_messageManager.addMessage(std::format("Autorun {}", enabled ? "on" : "off"));
     } else if (utils::isKeybindPressed(Keybind::Rewind, ctx.input)) {
-        m_game->m_rewindManager.rewind(35);
+        m_game->m_rewindManager.rewind(settings::get("rewind.tics", 35));
         m_doomAccumulator = DOOM_DT;
         m_skipNextFrameAccum = true;
     } else if (utils::isKeybindPressed(Keybind::CheatGod, ctx.input)) {
@@ -338,6 +344,7 @@ void GameSession::draw(const FrameContext& ctx) {
     switch (m_gameStateLate) {
     case GS_LEVEL: {
         if (m_wipeRequested) {
+            m_input.disableMouse();
             App::get()->getRenderer()->startWipe();
             m_wipeRequested = false;
         }

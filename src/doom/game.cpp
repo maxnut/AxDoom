@@ -67,15 +67,15 @@ void Game::tick(bool paused) {
             cmd = *m_rewindCmd;
             if (m_demoRecording) m_demoManager.writeTicCmd(cmd);
         } else {
-            m_rewindManager.saveTic(cmd);
-            
             if (m_demoPlayback) {
                 m_demoManager.tryPlaybackOneTick(cmd);
+                m_rewindManager.saveTic(cmd);
             } else {
                 m_ticCmdBuilder.buildTicCmd(cmd);
+                m_rewindManager.saveTic(cmd);
                 if (m_demoRecording) m_demoManager.writeTicCmd(cmd);
             }
-
+            
             m_input.update();
             glfwPollEvents();
         }

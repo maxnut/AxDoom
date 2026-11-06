@@ -190,6 +190,7 @@ SaveMenu::SaveMenu(GUIRenderer* renderer, MenuLayer* menuLayer)
 
     for (size_t i = 0; i < load_end; i++) {
         auto item = std::make_unique<MenuTextInput>();
+        item->maxLength(23);
         item->m_text = "";
         item->m_onSelected = [&, menuLayer](int i, std::string str) {
             if (!str.empty()) return;
@@ -199,7 +200,7 @@ SaveMenu::SaveMenu(GUIRenderer* renderer, MenuLayer* menuLayer)
             this->item<MenuTextInput>(i)->m_text = mapName;
         };
         item->m_onStopEditing = [&, i](std::optional<std::string> opt) {
-            if (!opt || opt->empty()) return;
+            if (!opt) return;
             m_menuLayer->clearSaveFile(i, m_currentPage);
             std::filesystem::path path = utils::getWadDirectory(utils::AppDirectory::Data);
             SaveSerializer serializer(m_menuLayer->getGame());
@@ -301,6 +302,7 @@ LoadMenu::LoadMenu(GUIRenderer* renderer, MenuLayer* menuLayer)
 
     for (size_t i = 0; i < load_end; i++) {
         auto item = std::make_unique<MenuTextInput>();
+        item->maxLength(23);
         item->m_onSelected = [&, menuLayer](int i, std::string str) {
             if (str.empty()) return;
             events::preLoad.invoke();
@@ -478,11 +480,9 @@ SoundMenu::SoundMenu(GUIRenderer* renderer, MenuLayer* menuLayer)
 
     {
         auto t = std::make_unique<MenuTextInput>();
+        t->numeric().notDecimal().notNegative().maxLength(4);
         t->m_prefix = "Max Sfx playing:";
         t->m_drawBackground = false;
-        t->m_inputMode = MenuTextInput::InputMode::Numeric;
-        t->m_allowDecimal = false;
-        t->m_allowNegative = false;
         t->m_text = std::to_string(settings::get("sfx.max_playing", 32));
         t->m_onStopEditing = [](std::optional<std::string> s) {
             if (!s) return;
@@ -540,11 +540,9 @@ DisplayMenu::DisplayMenu(GUIRenderer* renderer, MenuLayer* menuLayer)
 
     {
         auto t = std::make_unique<MenuTextInput>();
+        t->numeric().notDecimal().notNegative().maxLength(6);
         t->m_prefix = "Resolution width: ";
         t->m_drawBackground = false;
-        t->m_inputMode = MenuTextInput::InputMode::Numeric;
-        t->m_allowDecimal = false;
-        t->m_allowNegative = false;
         t->m_interactable = !autoRes;
         t->m_text = std::to_string(settings::get("display.resolution.width", 320));
         t->m_onStopEditing = [](std::optional<std::string> s) {
@@ -560,10 +558,8 @@ DisplayMenu::DisplayMenu(GUIRenderer* renderer, MenuLayer* menuLayer)
     {
         auto t = std::make_unique<MenuTextInput>();
         t->m_prefix = "Resolution height: ";
+        t->numeric().notDecimal().notNegative().maxLength(6);
         t->m_drawBackground = false;
-        t->m_inputMode = MenuTextInput::InputMode::Numeric;
-        t->m_allowDecimal = false;
-        t->m_allowNegative = false;
         t->m_interactable = !autoRes;
         t->m_text = std::to_string(settings::get("display.resolution.height", 200));
         t->m_onStopEditing = [](std::optional<std::string> s) {
@@ -578,11 +574,9 @@ DisplayMenu::DisplayMenu(GUIRenderer* renderer, MenuLayer* menuLayer)
 
     {
         auto t = std::make_unique<MenuTextInput>();
+        t->numeric().notDecimal().notNegative().maxLength(5);
         t->m_prefix = "Max FPS: ";
         t->m_drawBackground = false;
-        t->m_inputMode = MenuTextInput::InputMode::Numeric;
-        t->m_allowDecimal = false;
-        t->m_allowNegative = false;
         t->m_text = std::to_string(settings::get("display.fps", 0));
         t->m_onStopEditing = [](std::optional<std::string> s) {
             if (!s) return;
@@ -726,13 +720,11 @@ GameplayMenu::GameplayMenu(GUIRenderer* renderer, MenuLayer* menuLayer)
     y = m_panelY + 26;
 }
 
-static std::unique_ptr<MenuTextInput> makeIntInput(const std::string& prefix, const std::string& key, int def) {
+static std::unique_ptr<MenuTextInput> makeIntInput(const std::string& prefix, const std::string& key, int def, size_t maxLen) {
     auto t = std::make_unique<MenuTextInput>();
+    t->numeric().notDecimal().notNegative().maxLength(maxLen);
     t->m_prefix = prefix;
     t->m_drawBackground = false;
-    t->m_inputMode = MenuTextInput::InputMode::Numeric;
-    t->m_allowDecimal = false;
-    t->m_allowNegative = false;
     t->m_text = std::to_string(settings::get(key, def));
     t->m_onStopEditing = [key](std::optional<std::string> s) {
         if (!s) return;
@@ -753,9 +745,10 @@ RewindMenu::RewindMenu(GUIRenderer* renderer, MenuLayer* menuLayer)
         t->m_onChanged = [](bool v) { settings::set("rewind.enabled", v); };
         m_menuItems.push_back(std::move(t));
     }
-    m_menuItems.push_back(makeIntInput("Snapshots kept: ", "rewind.max_snapshots", 20));
-    m_menuItems.push_back(makeIntInput("Tics per snapshot: ", "rewind.tics_per_snapshot", 350));
-    m_menuItems.push_back(makeIntInput("Timeout (ms): ", "rewind.timeout", 250));
+    m_menuItems.push_back(makeIntInput("Snapshots kept: ", "rewind.max_snapshots", 20, 4));
+    m_menuItems.push_back(makeIntInput("Tics per snapshot: ", "rewind.tics_per_snapshot", 350, 5));
+    m_menuItems.push_back(makeIntInput("Timeout (ms): ", "rewind.timeout", 250, 5));
+    m_menuItems.push_back(makeIntInput("Rewind tics: ", "rewind.tics", 35, 4));
 
     m_subscriptions.push_back(settings::addCallback(
         "rewind.enabled", [&]() { item<MenuToggle>(0)->m_value = settings::get("rewind.enabled", true); }));
@@ -768,13 +761,16 @@ RewindMenu::RewindMenu(GUIRenderer* renderer, MenuLayer* menuLayer)
     m_subscriptions.push_back(settings::addCallback("rewind.timeout", [&]() {
         item<MenuTextInput>(3)->m_text = std::to_string(settings::get("rewind.timeout", 250));
     }));
+    m_subscriptions.push_back(settings::addCallback("rewind.tics", [&]() {
+        item<MenuTextInput>(4)->m_text = std::to_string(settings::get("rewind.tics", 35));
+    }));
 
     m_panelStyle = true;
     m_title = "REWIND";
     m_footer = "BKSP BACK    ESC CLOSE";
     m_panelWidth = 260;
     m_panelX = 160 - m_panelWidth / 2;
-    m_panelY = 60;
+    m_panelY = 40;
     x = m_panelX + 14;
     y = m_panelY + 26;
 }

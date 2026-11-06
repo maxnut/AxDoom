@@ -112,8 +112,7 @@ void App::update(const FrameContext& ctx) {
 
     m_window->pollEvents();
 
-    if ((ctx.input.isKeyHeld(Key::Left_alt) && ctx.input.isKeyPressed(Key::Enter)) ||
-        ctx.input.isKeyPressed(Key::F11)) {
+    if (ctx.input.isKeyHeld(Key::Left_alt) && ctx.input.isKeyPressed(Key::Enter)) {
         bool fullscreen = settings::get<bool>("display.fullscreen", false);
         settings::set("display.fullscreen", !fullscreen);
     }

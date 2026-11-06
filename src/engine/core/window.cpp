@@ -1,9 +1,4 @@
 #include "engine/core/window.hpp"
-#include "utils.hpp"
-
-Window::Window() {
-    m_inputHandle = attachInput(m_input);
-}
 
 Window::~Window() {
     if (m_handle) glfwDestroyWindow(m_handle);
@@ -65,6 +60,7 @@ void Window::setTitle(const char* title) {
 
 InputHandle Window::attachInput(Input& input) {
     m_inputs.push_back(&input);
+    input.onAttach(*this);
     return {*this, input};
 }
 

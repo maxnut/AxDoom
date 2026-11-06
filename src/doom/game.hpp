@@ -31,6 +31,7 @@
 namespace doom {
 
 static constexpr double DOOM_DT = 1.0 / 35.0;
+static constexpr glm::uvec2 NO_DIRTY_SIDEDEFS = glm::uvec2{std::numeric_limits<uint32_t>::max(), std::numeric_limits<uint32_t>::min()};
 
 constexpr int MAX_PLAYER_STARTS = 8;
 constexpr int BASETHRESHOLD = 100;
@@ -348,7 +349,7 @@ public:
     Input& m_input;
     ankerl::unordered_dense::set<Sector*> m_dirtyHeightSectors;
     ankerl::unordered_dense::set<Sector*> m_dirtyOtherSectors;
-    glm::uvec2 m_dirtySidedefRange{0};
+    glm::uvec2 m_dirtySidedefRange = NO_DIRTY_SIDEDEFS;
     MusicEnum m_musicPlaying = mus_None;
     std::string m_musicLumpPlaying{};
     MusInfo m_musInfo{};

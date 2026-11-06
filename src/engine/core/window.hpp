@@ -70,7 +70,7 @@ public:
     void detachInput(Input& input);
 
 protected:
-    Window();
+    Window() = default;
 
     static void scrollCallback(GLFWwindow* window, double xoffset, double yoffset);
     static void keyCallback(GLFWwindow* window, int key, int scancode, int action, int mods);

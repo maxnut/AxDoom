@@ -168,6 +168,9 @@ struct ButtonEvent {
 class Input {
 public:
     void update();
+    void onAttach(Window& window);
+    void enableMouse() { m_mouseEnabled = true; }
+    void disableMouse() { m_mouseEnabled = false; }
 
     void scrollCallback(double xoffset, double yoffset);
     void keyCallback(int key, int scancode, int action, int mods);
@@ -192,14 +195,15 @@ public:
     std::vector<ButtonEvent>& getEvents() { return m_events; }
 
 private:
-    glm::vec2 m_lastMousePosition = {0, 0};
-    glm::vec2 m_mousePosition = {0, 0};
-    glm::vec2 m_lastScrollPosition = {9, 0};
-    glm::vec2 m_scrollPosition;
+    glm::vec2 m_lastMousePosition{0};
+    glm::vec2 m_mousePosition{0};
+    glm::vec2 m_lastScrollPosition{0};
+    glm::vec2 m_scrollPosition{0};
 
     std::array<ButtonState, (size_t)MouseButton::Count> m_mouseButtons;
     std::array<ButtonState, (size_t)Key::Count> m_keys;
     std::vector<ButtonEvent> m_events;
 
     uint64_t m_inputFrame = 0;
+    bool m_mouseEnabled = true;
 };

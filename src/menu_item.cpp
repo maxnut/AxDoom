@@ -12,16 +12,72 @@ bool MenuActionable::keyCallback(Key key, bool down, short item, MenuLayer* laye
     return true;
 }
 
+bool MenuTextInput::validKeyFilter(Key key, const std::string& str) {
+    return (key >= Key::First && key <= Key::Z) || (key >= Key::Kp_0 && key <= Key::Kp_equal);
+}
+
+bool MenuTextInput::numericFilter(Key key, const std::string& str) {
+    return (key >= Key::Zero && key <= Key::Nine) || (key >= Key::Kp_0 && key <= Key::Kp_9) ||
+        (key == Key::Period || key == Key::Kp_decimal || key == Key::Minus || key == Key::Kp_subtract);
+}
+
+bool MenuTextInput::notNegativeFilter(Key key, const std::string& str) {
+    return key != Key::Minus && key != Key::Kp_subtract;
+}
+
+bool MenuTextInput::notDecimalFilter(Key key, const std::string& str) {
+    return key != Key::Period && key != Key::Kp_decimal;
+}
+
+bool MenuTextInput::validForConfirm() {
+    for (auto& fn : m_confirmFilters) {
+        if (!fn(m_text)) return false;
+    }
+    return true;
+}
+
+bool MenuTextInput::validForKey(Key key) {
+    for (auto& fn : m_keyFilters) {
+        if (!fn(key, m_text)) return false;
+    }
+    return true;
+}
+
+MenuTextInput& MenuTextInput::numeric() {
+    m_keyFilters.push_back(numericFilter);
+    return *this;
+}
+
+MenuTextInput& MenuTextInput::notNegative() {
+    m_keyFilters.push_back(notNegativeFilter);
+    return *this;
+}
+
+MenuTextInput& MenuTextInput::notDecimal() {
+    m_keyFilters.push_back(notDecimalFilter);
+    return *this;
+}
+
+MenuTextInput& MenuTextInput::maxLength(size_t max) {
+    m_keyFilters.push_back([max](Key key, const std::string& str) { return str.length() < max; });
+    return *this;
+}
+
 bool MenuTextInput::keyCallback(Key key, bool down, short item, MenuLayer* layer) {
     if (!down) return true;
 
     if (key == Key::Enter) {
         if (m_interactable) {
             if (m_selected) {
-                m_onStopEditing(m_text);
-                m_selected = false;
+                if (validForConfirm()) {
+                    if (m_onStopEditing) m_onStopEditing(m_text);
+                    m_selected = false;
+                } else {
+                    layer->getGame()->startVoidSound(layer->getGame()->m_sfxOof);
+                }
             } else {
                 m_selected = true;
+                m_textOld = m_text;
                 if (m_onSelected) m_onSelected(item, m_text);
             }
             return false;
@@ -31,6 +87,7 @@ bool MenuTextInput::keyCallback(Key key, bool down, short item, MenuLayer* layer
         }
     } else if (m_selected) {
         if (key == Key::Escape) {
+            m_text = m_textOld;
             if (m_onStopEditing) m_onStopEditing(std::nullopt);
             m_selected = false;
             return false;
@@ -42,19 +99,8 @@ bool MenuTextInput::keyCallback(Key key, bool down, short item, MenuLayer* layer
 
     if (!m_selected) return true;
 
-    if (m_inputMode == InputMode::Numeric) {
-        if ((key >= Key::Zero && key <= Key::Nine) || (key >= Key::Kp_0 && key <= Key::Kp_9)) {
-            if (m_text.length() < m_maxLength) m_text += char(key);
-        } else if (m_allowDecimal && (key == Key::Period || key == Key::Kp_decimal)) {
-            if (m_text.length() < m_maxLength) m_text += char(key);
-        } else if (m_allowNegative && (key == Key::Minus || key == Key::Kp_subtract)) {
-            if (m_text.empty() && m_text.length() < m_maxLength) m_text += char(key);
-        }
-    } else if (key != Key::Slash) {
-        if ((key >= Key::First && key <= Key::Z) || (key >= Key::Kp_0 && key <= Key::Kp_equal)) {
-            if (m_text.length() < m_maxLength) m_text += std::tolower((char)key);
-        }
-    }
+    if (validForKey(key)) m_text += std::tolower((char)key);
+
     return false;
 }
 

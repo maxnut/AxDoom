@@ -1,5 +1,6 @@
 #include "engine/core/input.hpp"
 #include "GLFW/glfw3.h"
+#include "engine/core/window.hpp"
 
 void Input::update() {
     m_lastMousePosition = m_mousePosition;
@@ -37,6 +38,9 @@ bool Input::isMouseHeld(MouseButton key) const {
 
 void Input::scrollCallback(double xoffset, double yoffset) {
     m_scrollPosition += glm::vec2(xoffset, yoffset);
+    if(!m_mouseEnabled) {
+        m_lastScrollPosition = m_scrollPosition;
+    }
 }
 
 void Input::keyCallback(int key, int scancode, int action, int mods) {
@@ -55,6 +59,10 @@ void Input::keyCallback(int key, int scancode, int action, int mods) {
 void Input::mouseCallback(double x, double y) {
     m_mousePosition.x = x;
     m_mousePosition.y = y;
+
+    if(!m_mouseEnabled) {
+        m_lastMousePosition = m_mousePosition;
+    }
 }
 
 void Input::buttonCallback(int button, int action, int mods) {
@@ -66,4 +74,10 @@ void Input::buttonCallback(int button, int action, int mods) {
         state.m_frameReleased = m_inputFrame;
 
     m_events.push_back({(MouseButton)button, state.m_down});
+}
+
+void Input::onAttach(Window& window) {
+    double x, y;
+    glfwGetCursorPos(window.getHandle(), &x, &y);
+    m_mousePosition = m_lastMousePosition = {x, y};
 }

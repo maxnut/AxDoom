@@ -37,4 +37,6 @@ VulkanWindow::VulkanWindow(int width, int height, const char* title) {
     glfwSetKeyCallback(m_handle, keyCallback);
     glfwSetScrollCallback(m_handle, scrollCallback);
     glfwSetCharCallback(m_handle, customCharCallback);
+
+    m_inputHandle = attachInput(m_input);
 }

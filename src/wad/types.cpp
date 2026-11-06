@@ -231,10 +231,8 @@ void Post::read(Reader& reader) {
 
     reader.readByte(); //unused
 
-    m_paletteIndices.reserve(len);
-    for (int i = 0; i < len; i++) {
-        m_paletteIndices.push_back(reader.readByte());
-    }
+    m_paletteIndices.resize(len);
+    reader.readBytes((char*)m_paletteIndices.data(), len);
 
     reader.readByte(); //unused
 }
