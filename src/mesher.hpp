@@ -100,6 +100,7 @@ private:
     const doom::Sector* m_lowerUnpeggedSector = nullptr;
     bool m_unpegged = false;
     bool m_inverted = false;
+    SkyWallParams m_sky;
     int64_t m_floorSector = -1;
     int64_t m_ceilingSector = -1;
 
@@ -151,6 +152,13 @@ private:
                               uint32_t sectorIdx,
                               uint32_t sidedefIndex,
                               const doom::Sector* lowerUnpeggedSector = nullptr);
+
+    std::optional<WallResult> skyWallFromSide(const doom::Sidedef& side,
+                                              const doom::Sector* self,
+                                              const doom::Sector* other,
+                                              const doom::Vertex* start,
+                                              const doom::Vertex* end,
+                                              bool ceiling);
 
     std::pair<GroundResult, GroundResult> makeGroundResult(std::shared_ptr<DoomMesh> meshFloor, uint32_t sectorIdx);
     OptimizedWalls optimizeWalls(std::vector<WallResult> meshes);

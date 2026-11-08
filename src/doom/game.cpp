@@ -187,6 +187,8 @@ void Game::loadMap(wad::Map& map, bool newGame, bool reborn) {
 
     playSong(m_map.m_episode, m_map.m_mapNum);
 
+    m_players[m_displayPlayer].calcHeight();
+
     events::mapLoaded();
 }
 

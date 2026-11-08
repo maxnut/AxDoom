@@ -478,11 +478,11 @@ bool Renderer::doWipe(float dt) {
     for (size_t i = 0; i < COLUMNS; i++) {
         if (m_columns[i] < 0.0f) {
             m_columns[i] += TICRATE * dt;
-            if (m_columns[i] > 0.0f) m_columns[i] = 0.0f; // don't overshoot into slide
+            if (m_columns[i] > 0.0f) m_columns[i] = 0.0f;
             done = false;
         } else if (m_columns[i] < 200.0f) {
             float dy = (m_columns[i] < 16.0f) ? (m_columns[i] + 1.0f) : 8.0f;
-            float vel = dy * TICRATE; // pixels per second
+            float vel = dy * TICRATE;
             m_columns[i] += vel * dt;
             if (m_columns[i] > 200.0f) m_columns[i] = 200.0f;
             done = false;

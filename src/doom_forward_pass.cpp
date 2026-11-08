@@ -421,6 +421,7 @@ void DoomForwardPass::createPipelines() {
         pDesc.setInputLayout(inputLayout)
             .setVertexShader(Shaders::getSkyVertexShader()->getHandle())
             .setPixelShader(Shaders::getSkyPixelShader()->getHandle());
+        pDesc.renderState.depthStencilState.setDepthFunc(nvrhi::ComparisonFunc::LessOrEqual);
 
         m_skyPipeline = device->createGraphicsPipeline(pDesc, fbInfo);
     }

@@ -18,7 +18,8 @@ struct SplitPrepare {
                                 m_floorHeight,
                                 m_ceilingHeight,
                                 m_lowerUnpeggedSector,
-                                m_unpegged};
+                                m_unpegged,
+                                m_sky};
         }
 
         std::array<uint64_t, 4> m_vertices;
@@ -29,6 +30,7 @@ struct SplitPrepare {
         const doom::Fixed* m_ceilingHeight = nullptr;
         const doom::Sector* m_lowerUnpeggedSector = nullptr;
         bool m_unpegged = false;
+        SkyWallParams m_sky;
     };
     ankerl::unordered_dense::map<std::shared_ptr<DoomMesh>, std::vector<Entry>> m_affected;
 };
@@ -181,10 +183,14 @@ WallResult Mesher::wallFromHeight(float floorHeight,
     glm::ivec2 sideAndTextureIndex = {sidedefIndex, 0};
     if (type == WallType::MIDDLE)
         sideAndTextureIndex.y = 1;
-    else if(type == WallType::MIDDLE_FLOATING)
+    else if (type == WallType::MIDDLE_FLOATING)
         sideAndTextureIndex.y = 2;
-    else if (type == WallType::LOWER)
+    else if (type == WallType::LOWER || type == WallType::SKY_FLOOR)
         sideAndTextureIndex.y = 3;
+    else if (type == WallType::FLOOD_LOWER)
+        sideAndTextureIndex.y = 4;
+    else if (type == WallType::FLOOD_UPPER)
+        sideAndTextureIndex.y = 5;
 
     mesh->addVertex(DoomVertex(
         {start->m_x.toFloat(), floorHeight, start->m_y.toFloat()}, {x1, y1}, sectorIdx, sideAndTextureIndex));
@@ -209,6 +215,41 @@ WallResult Mesher::wallFromHeight(float floorHeight,
     res.m_wallType = type;
     res.m_lowerUnpeggedSector = lowerUnpeggedSector;
     return res;
+}
+
+std::optional<WallResult> Mesher::skyWallFromSide(const doom::Sidedef& side,
+                                                  const doom::Sector* self,
+                                                  const doom::Sector* other,
+                                                  const doom::Vertex* start,
+                                                  const doom::Vertex* end,
+                                                  bool ceiling) {
+    SkyWallParams sky;
+    sky.m_self = self;
+    sky.m_other = other;
+    sky.m_ceiling = ceiling;
+    sky.m_bias = std::max(side.rowoffset.toFloat(), 0.f);
+    if (other) sky.m_otherSky = utils::isSky(ceiling ? other->ceilingpic.m_name : other->floorpic.m_name);
+
+    auto pair = sky.bounds();
+    bool moving =
+        m_movingSectors.contains(self->m_sectorIndex) || (other && m_movingSectors.contains(other->m_sectorIndex));
+    if (pair.first == pair.second && !moving) return std::nullopt;
+
+    WallResult wall = wallFromHeight(pair.first,
+                                     pair.second,
+                                     start,
+                                     end,
+                                     {1, 1},
+                                     {0, 0},
+                                     false,
+                                     DoomMesh::Kind::SkyWall,
+                                     ceiling ? WallType::SKY_CEILING : WallType::SKY_FLOOR,
+                                     self->m_sectorIndex,
+                                     side.m_index);
+    wall.m_sky = sky;
+    wall.m_floorSector = self->m_sectorIndex;
+    wall.m_ceilingSector = other ? other->m_sectorIndex : self->m_sectorIndex;
+    return wall;
 }
 
 std::vector<WallResult> Mesher::wallsFromLinedef(const doom::Linedef& linedef) {
@@ -246,7 +287,24 @@ std::vector<WallResult> Mesher::wallsFromLinedef(const doom::Linedef& linedef) {
 
     if (!frontSide) return {};
 
+    auto addSkyWalls = [&](std::vector<WallResult>& out,
+                           const doom::Sidedef& side,
+                           const doom::Sector* self,
+                           const doom::Sector* other,
+                           const doom::Vertex* a,
+                           const doom::Vertex* b) {
+        if (utils::isSky(self->ceilingpic.m_name)) {
+            if (auto wall = skyWallFromSide(side, self, other, a, b, true)) out.push_back(*wall);
+        }
+        if (utils::isSky(self->floorpic.m_name)) {
+            if (auto wall = skyWallFromSide(side, self, other, a, b, false)) out.push_back(*wall);
+        }
+    };
+
     if (!backSide) {
+        std::vector<WallResult> oneSided;
+        addSkyWalls(oneSided, *frontSide, frontHeightSector, nullptr, start, end);
+
         if (frontSide->midtexture.m_texture) {
             std::shared_ptr<Texture> tex = frontSide->midtexture.m_texture;
             glm::vec2 texOffset = {frontSide->textureoffset.toFloat(), frontSide->rowoffset.toFloat()};
@@ -267,51 +325,29 @@ std::vector<WallResult> Mesher::wallsFromLinedef(const doom::Linedef& linedef) {
             mesh.m_floorSector = frontHeightSector->m_sectorIndex;
             mesh.m_ceilingSector = frontHeightSector->m_sectorIndex;
 
-            return {mesh};
+            oneSided.push_back(mesh);
         }
 
-        return {};
+        return oneSided;
     }
 
     std::vector<WallResult> meshes;
 
-    std::shared_ptr<Texture> texture;
-    bool sky;
+    std::shared_ptr<Texture> texture = nullptr;
     bool invert;
 
-    auto applySky = [&](const doom::Sector* skySector, doom::Sidedef* target, bool floor) {
-        LumpTexture l;
-        if (floor)
-            l = utils::tryGetFloorSkyLine(m_game, skySector, skySector->floorpic.m_name);
-        else
-            l = utils::tryGetCeilingSkyLine(m_game, skySector, skySector->ceilingpic.m_name);
-        texture = l.m_texture;
-        (floor ? target->bottomtexture : target->toptexture) = l;
-        sky = true;
-    };
+    addSkyWalls(meshes, *frontSide, frontHeightSector, backHeightSector, start, end);
+    addSkyWalls(meshes, *backSide, backHeightSector, frontHeightSector, end, start);
 
-    auto skyTopTexture = [&](doom::Sidedef* target, bool back) {
-        if ((!utils::isSky(frontHeightSector->ceilingpic.m_name)) ||
-            (texture && !utils::isSky(backHeightSector->ceilingpic.m_name))) {
-            return;
-        }
+    const bool skyOnBothCeilings =
+        utils::isSky(frontHeightSector->ceilingpic.m_name) && utils::isSky(backHeightSector->ceilingpic.m_name);
 
-        applySky(frontHeightSector, target, false);
-    };
-    auto skyBottomTexture = [&](doom::Sidedef* target, bool back) {
-        if ((!utils::isSky(frontHeightSector->floorpic.m_name)) ||
-            (texture && !utils::isSky(backHeightSector->floorpic.m_name))) {
-            return;
-        }
-
-        applySky(frontHeightSector, target, true);
-    };
-
-    texture = frontSide->toptexture.m_texture;
-    sky = false;
+    texture = skyOnBothCeilings ? nullptr : frontSide->toptexture.m_texture;
     invert = frontHeightSector->ceilingheight < backHeightSector->ceilingheight;
-    skyTopTexture(frontSide, false);
-    if (texture) {
+    bool isFlood = !texture && !utils::isSky(backSector->ceilingpic.m_name) &&
+        frontHeightSector->ceilingheight > backHeightSector->ceilingheight;
+
+    if (texture || isFlood) {
         glm::vec2 texOffset = {frontSide->textureoffset.toFloat(), frontSide->rowoffset.toFloat()};
 
         WallResult mesh = wallFromHeight(
@@ -319,12 +355,12 @@ std::vector<WallResult> Mesher::wallsFromLinedef(const doom::Linedef& linedef) {
             invert ? backHeightSector->ceilingheight.toFloat() : frontHeightSector->ceilingheight.toFloat(),
             start,
             end,
-            {texture->getWidth(), texture->getHeight()},
+            isFlood ? glm::vec2{0, 0} : glm::vec2{texture->getWidth(), texture->getHeight()},
             texOffset,
             upperUnpegged,
-            sky ? DoomMesh::Kind::SkyWall : DoomMesh::Kind::Wall,
-            WallType::UPPER,
-            frontSector->m_sectorIndex,
+            DoomMesh::Kind::Wall,
+            isFlood ? WallType::FLOOD_UPPER : WallType::UPPER,
+            (isFlood ? backSector : frontSector)->m_sectorIndex,
             frontSide->m_index);
         mesh.m_floorHeight = &backHeightSector->ceilingheight;
         mesh.m_ceilingHeight = &frontHeightSector->ceilingheight;
@@ -340,11 +376,12 @@ std::vector<WallResult> Mesher::wallsFromLinedef(const doom::Linedef& linedef) {
         meshes.push_back(mesh);
     }
 
-    texture = backSide->toptexture.m_texture;
-    sky = false;
+    texture = skyOnBothCeilings ? nullptr : backSide->toptexture.m_texture;
     invert = frontHeightSector->ceilingheight > backHeightSector->ceilingheight;
-    skyTopTexture(backSide, true);
-    if (texture) {
+    isFlood = !texture && !utils::isSky(frontSector->ceilingpic.m_name) &&
+        backHeightSector->ceilingheight > frontHeightSector->ceilingheight;
+
+    if (texture || isFlood) {
         glm::vec2 texOffset = {backSide->textureoffset.toFloat(), backSide->rowoffset.toFloat()};
 
         WallResult mesh = wallFromHeight(
@@ -352,12 +389,12 @@ std::vector<WallResult> Mesher::wallsFromLinedef(const doom::Linedef& linedef) {
             invert ? frontHeightSector->ceilingheight.toFloat() : backHeightSector->ceilingheight.toFloat(),
             end,
             start,
-            {texture->getWidth(), texture->getHeight()},
+            isFlood ? glm::vec2{0, 0} : glm::vec2{texture->getWidth(), texture->getHeight()},
             texOffset,
             upperUnpegged,
-            sky ? DoomMesh::Kind::SkyWall : DoomMesh::Kind::Wall,
-            WallType::UPPER,
-            backSector->m_sectorIndex,
+            DoomMesh::Kind::Wall,
+            isFlood ? WallType::FLOOD_UPPER : WallType::UPPER,
+            (isFlood ? frontSector : backSector)->m_sectorIndex,
             backSide->m_index);
         mesh.m_floorHeight = &frontHeightSector->ceilingheight;
         mesh.m_ceilingHeight = &backHeightSector->ceilingheight;
@@ -374,10 +411,10 @@ std::vector<WallResult> Mesher::wallsFromLinedef(const doom::Linedef& linedef) {
     }
 
     texture = frontSide->bottomtexture.m_texture;
-    sky = false;
     invert = frontHeightSector->floorheight > backHeightSector->floorheight;
-    skyBottomTexture(frontSide, false);
-    if (texture) {
+    isFlood = !texture && !utils::isSky(backSector->floorpic.m_name) &&
+        frontHeightSector->floorheight < backHeightSector->floorheight;
+    if (texture || isFlood) {
         glm::vec2 texOffset = {frontSide->textureoffset.toFloat(), frontSide->rowoffset.toFloat()};
 
         WallResult mesh =
@@ -385,12 +422,12 @@ std::vector<WallResult> Mesher::wallsFromLinedef(const doom::Linedef& linedef) {
                            invert ? frontHeightSector->floorheight.toFloat() : backHeightSector->floorheight.toFloat(),
                            start,
                            end,
-                           {texture->getWidth(), texture->getHeight()},
+                           isFlood ? glm::vec2{0, 0} : glm::vec2{texture->getWidth(), texture->getHeight()},
                            texOffset,
                            lowerUnpegged,
-                           sky ? DoomMesh::Kind::SkyWall : DoomMesh::Kind::Wall,
-                           WallType::LOWER,
-                           frontSector->m_sectorIndex,
+                           DoomMesh::Kind::Wall,
+                           isFlood ? WallType::FLOOD_LOWER : WallType::LOWER,
+                           (isFlood ? backSector : frontSector)->m_sectorIndex,
                            frontSide->m_index,
                            invert ? backHeightSector : frontHeightSector);
         mesh.m_floorHeight = &frontHeightSector->floorheight;
@@ -408,10 +445,10 @@ std::vector<WallResult> Mesher::wallsFromLinedef(const doom::Linedef& linedef) {
     }
 
     texture = backSide->bottomtexture.m_texture;
-    sky = false;
     invert = frontHeightSector->floorheight < backHeightSector->floorheight;
-    skyBottomTexture(backSide, true);
-    if (texture) {
+    isFlood = !texture && !utils::isSky(frontSector->floorpic.m_name) &&
+        backHeightSector->floorheight < frontHeightSector->floorheight;
+    if (texture || isFlood) {
         glm::vec2 texOffset = {backSide->textureoffset.toFloat(), backSide->rowoffset.toFloat()}; //check this for bugs
 
         WallResult mesh =
@@ -419,12 +456,12 @@ std::vector<WallResult> Mesher::wallsFromLinedef(const doom::Linedef& linedef) {
                            invert ? backHeightSector->floorheight.toFloat() : frontHeightSector->floorheight.toFloat(),
                            end,
                            start,
-                           {texture->getWidth(), texture->getHeight()},
+                           isFlood ? glm::vec2{0, 0} : glm::vec2{texture->getWidth(), texture->getHeight()},
                            texOffset,
                            lowerUnpegged,
-                           sky ? DoomMesh::Kind::SkyWall : DoomMesh::Kind::Wall,
-                           WallType::LOWER,
-                           backSector->m_sectorIndex,
+                           DoomMesh::Kind::Wall,
+                           isFlood ? WallType::FLOOD_LOWER : WallType::LOWER,
+                           (isFlood ? frontSector : backSector)->m_sectorIndex,
                            backSide->m_index,
                            invert ? frontHeightSector : backHeightSector);
         mesh.m_floorHeight = &backHeightSector->floorheight;
@@ -583,6 +620,7 @@ OptimizedWalls Mesher::optimizeWalls(std::vector<WallResult> meshes) {
                 entry.m_type = oldMesh.m_wallType;
                 entry.m_unpegged = oldMesh.m_unpegged;
                 entry.m_lowerUnpeggedSector = oldMesh.m_lowerUnpeggedSector;
+                entry.m_sky = oldMesh.m_sky;
                 entry.m_vertices = {v - 4, v - 3, v - 2, v - 1};
             };
 
@@ -1022,7 +1060,9 @@ void Mesher::determineUselessShapes(std::vector<Shape>& shapes, Graph& graph, ui
         if (shape1.m_kind != Shape::Kind::Shape) continue;
         for (int64_t j = i - 1; j >= 0; j--) {
             auto& shape2 = shapes[j];
-            if (shape2.m_kind != Shape::Kind::Shape || !shape1.contains(shape2, m_game.m_map) || !shape1.sharesAnyVertices(shape2)) continue;
+            if (shape2.m_kind != Shape::Kind::Shape || !shape1.contains(shape2, m_game.m_map) ||
+                !shape1.sharesAnyVertices(shape2))
+                continue;
             shape2.m_kind = Shape::Kind::Useless;
         }
     }
