@@ -714,7 +714,7 @@ Graph Mesher::buildGraph(uint32_t sectorIdx) {
     }
 
     for (auto& pair : graph.m_mapping) {
-        std::sort(pair.second.begin(), pair.second.end(), [&](size_t first, size_t second) {
+        std::stable_sort(pair.second.begin(), pair.second.end(), [&](size_t first, size_t second) {
             return graph.m_list[first].m_angle < graph.m_list[second].m_angle;
         });
     }
@@ -814,7 +814,7 @@ std::vector<std::shared_ptr<ShapeTreeNode>> Mesher::buildTrees(std::vector<Shape
         map[ptr] = tree;
     }
 
-    std::sort(shapes.begin(), shapes.end(), [](auto& shape1, auto& shape2) {
+    std::stable_sort(shapes.begin(), shapes.end(), [](auto& shape1, auto& shape2) {
         return std::abs(shape1.m_area) < std::abs(shape2.m_area);
     });
 
@@ -977,7 +977,7 @@ std::shared_ptr<DoomMesh> Mesher::triangulateShape(const Shape* shape, const std
 }
 
 void Mesher::determineUselessShapes(std::vector<Shape>& shapes, Graph& graph, uint32_t sectorIdx) {
-    std::sort(shapes.begin(), shapes.end(), [](auto& shape1, auto& shape2) {
+    std::stable_sort(shapes.begin(), shapes.end(), [](auto& shape1, auto& shape2) {
         return std::abs(shape1.m_area) < std::abs(shape2.m_area);
     });
 
@@ -1022,7 +1022,7 @@ void Mesher::determineUselessShapes(std::vector<Shape>& shapes, Graph& graph, ui
         if (shape1.m_kind != Shape::Kind::Shape) continue;
         for (int64_t j = i - 1; j >= 0; j--) {
             auto& shape2 = shapes[j];
-            if (shape2.m_kind != Shape::Kind::Shape || !shape1.sharesAnyVertices(shape2)) continue;
+            if (shape2.m_kind != Shape::Kind::Shape || !shape1.contains(shape2, m_game.m_map) || !shape1.sharesAnyVertices(shape2)) continue;
             shape2.m_kind = Shape::Kind::Useless;
         }
     }

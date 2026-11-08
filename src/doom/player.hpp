@@ -119,8 +119,8 @@ class Player {
 public:
     void playerThink();
     void deathThink();
-    void kill(Mobj* source);
-    bool dealDamage(Mobj* inflictor, Mobj* source, int& damage);
+    void kill(Mobj* source, Mobj* target);
+    bool dealDamage(Mobj* target, Mobj* inflictor, Mobj* source, int& damage);
     void applySectorDamage(int damage, int leak);
     void applySectorDamageEndLevel();
     void setupPsprites();
@@ -147,7 +147,7 @@ public:
     void handleExCmdLook();
     void giveCard(CardType card);
     void autoSwitchWeapon(WeaponType weapon);
-    void touchSpecialThing(Mobj* special);
+    void touchSpecialThing(Mobj* special, Mobj* toucher);
     void resetAfterTeleport();
     void collectSecret();
     void finishLevel();

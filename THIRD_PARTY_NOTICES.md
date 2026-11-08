@@ -2,7 +2,7 @@
 
 ## DSDA-Doom
 
-This project incorporates substantial portions of the Doom game simulation code and audio playback from [DSDA-Doom](https://github.com/dsda-org/dsda-doom).
+This project incorporates substantial portions of the Doom game simulation code and audio playback, as well as parts of shaders, from [DSDA-Doom](https://github.com/dsda-org/dsda-doom).
 
 DSDA-Doom is developed by its respective contributors and is distributed under the GNU General Public License, version 2 or later (GPL-2.0-or-later), subject to individual component licenses.
 

@@ -1027,7 +1027,7 @@ bool Map::ITCheckThing(Mobj* thing) {
         if (m_tmThing->flags & MF_PICKUP) { // hexen_note: can probably use tmflags here?
             auto tmplayer = m_tmThing->player;
             assert(tmplayer);
-            tmplayer->touchSpecialThing(thing); // can remove thing
+            tmplayer->touchSpecialThing(thing, m_tmThing); // can remove thing
         }
         return !solid;
     }

@@ -151,56 +151,54 @@ void Player::setInitialInventory(Game* game) {
     for (size_t i = 0; i < NUMAMMO; i++) maxammo[i] = game->m_maxAmmo[i];
 }
 
-void Player::kill(Mobj* source) {
+void Player::kill(Mobj* source, Mobj* target) {
     if (!source) {
         frags[getGame()->getPlayerID(this)]++;
     }
 
-    Mobj* mo = this->mo.get();
-
-    mo->flags &= ~MF_SOLID;
-    mo->flags2 &= ~MF2_FLY;
+    target->flags &= ~MF_SOLID;
+    target->flags2 &= ~MF2_FLY;
     powers[pw_flight] = 0;
     powers[pw_weaponlevel2] = 0;
     playerstate = PST_DEAD;
     dropWeapon();
-    if (mo->flags2 & MF2_FIREDAMAGE) { // Player flame death
+    if (target->flags2 & MF2_FIREDAMAGE) { // Player flame death
         switch (pclass) {
         case PCLASS_NULL: // heretic
-            mo->setState(HERETIC_S_PLAY_FDTH1);
+            target->setState(HERETIC_S_PLAY_FDTH1);
             return;
         case PCLASS_FIGHTER:
             // S_StartMobjSound(target, hexen_sfx_player_fighter_burn_death);
-            mo->setState(HEXEN_S_PLAY_F_FDTH1);
+            target->setState(HEXEN_S_PLAY_F_FDTH1);
             return;
         case PCLASS_CLERIC:
             // S_StartMobjSound(target, hexen_sfx_player_cleric_burn_death);
-            mo->setState(HEXEN_S_PLAY_C_FDTH1);
+            target->setState(HEXEN_S_PLAY_C_FDTH1);
             return;
         case PCLASS_MAGE:
             // S_StartMobjSound(target, hexen_sfx_player_mage_burn_death);
-            mo->setState(HEXEN_S_PLAY_M_FDTH1);
+            target->setState(HEXEN_S_PLAY_M_FDTH1);
             return;
         default:
             break;
         }
     }
-    if (mo->flags2 & MF2_ICEDAMAGE) {
+    if (target->flags2 & MF2_ICEDAMAGE) {
         // Player ice death
-        mo->flags &= ~(7 << MF_TRANSSHIFT); //no translation
-        mo->flags |= MF_ICECORPSE;
+        target->flags &= ~(7 << MF_TRANSSHIFT); //no translation
+        target->flags |= MF_ICECORPSE;
         switch (pclass) {
         case PCLASS_FIGHTER:
-            mo->setState(HEXEN_S_FPLAY_ICE);
+            target->setState(HEXEN_S_FPLAY_ICE);
             return;
         case PCLASS_CLERIC:
-            mo->setState(HEXEN_S_CPLAY_ICE);
+            target->setState(HEXEN_S_CPLAY_ICE);
             return;
         case PCLASS_MAGE:
-            mo->setState(HEXEN_S_MPLAY_ICE);
+            target->setState(HEXEN_S_MPLAY_ICE);
             return;
         case PCLASS_PIG:
-            mo->setState(HEXEN_S_PIG_ICE);
+            target->setState(HEXEN_S_PIG_ICE);
             return;
         default:
             break;
@@ -211,12 +209,10 @@ void Player::kill(Mobj* source) {
     //   AM_Stop(true);    // don't die in auto map; switch view prior to dying
 }
 
-bool Player::dealDamage(Mobj* inflictor, Mobj* source, int& damage) {
-    Mobj* mo = this->mo.get();
-
+bool Player::dealDamage(Mobj* target, Mobj* inflictor, Mobj* source, int& damage) {
     // end of game hell hack
-    if (!getGame()->isRaven() && mo->subsector->sector->special == 11 && damage >= mo->health) {
-        damage = mo->health - 1;
+    if (!getGame()->isRaven() && target->subsector->sector->special == 11 && damage >= target->health) {
+        damage = target->health - 1;
     }
 
     // Below certain threshold,
@@ -1685,23 +1681,21 @@ bool Player::giveWeapon(WeaponType weapon, bool dropped) {
     return gaveweapon || gaveammo;
 }
 
-void Player::touchSpecialThing(Mobj* special) {
-    Mobj* mo = this->mo.get();
-
-    Fixed delta = special->z - mo->z;
+void Player::touchSpecialThing(Mobj* special, Mobj* toucher) {
+    Fixed delta = special->z - toucher->z;
 
     // if (heretic)
     //     return Heretic_P_TouchSpecialThing(special, toucher);
     // if (hexen)
     //     return Hexen_P_TouchSpecialThing(special, toucher);
 
-    if (delta > mo->height || delta < -8 * FRACUNIT) return; // out of reach
+    if (delta > toucher->height || delta < -8 * FRACUNIT) return; // out of reach
 
     int sound = sfx_itemup;
 
     // Dead thing touching.
     // Can happen with a sliding player corpse.
-    if (mo->health <= 0) return;
+    if (toucher->health <= 0) return;
 
     // Identify by sprite.
     switch (special->spritenum) {
@@ -1965,7 +1959,7 @@ void Player::touchSpecialThing(Mobj* special) {
     }
 
     if (special->special) {
-        getGame()->m_mapFormat->executeLineSpecial(special->special, special->special_args, NULL, 0, mo);
+        getGame()->m_mapFormat->executeLineSpecial(special->special, special->special_args, NULL, 0, mo.get());
         special->special = 0;
     }
 
@@ -1980,7 +1974,7 @@ void Player::touchSpecialThing(Mobj* special) {
    * where only consoleplayer's pickup sounds are heard */
     // displayplayer, not consoleplayer, for viewing multiplayer demos
     if (!getGame()->m_comp[comp_sound])
-        getGame()->startSound(mo, sound | PICKUP_SOUND); // killough 4/25/98
+        getGame()->startSound(mo.get(), sound | PICKUP_SOUND); // killough 4/25/98
     else if (this == &getGame()->m_players[getGame()->m_displayPlayer])
         getGame()->startVoidSound(sound | PICKUP_SOUND);
 }
@@ -2256,7 +2250,7 @@ void Player::fireOldBFG(Player& player, PspDef& psp) {
 
 void Player::applySectorDamage(int damage, int leak) {
     if (!powers[pw_ironfeet] || (leak && getGame()->m_rng.random(pr_slimehurt) < leak)) {
-        if (!(getGame()->m_playManager.m_levelTime & 0x1f)) dealDamage(nullptr, nullptr, damage);
+        if (!(getGame()->m_playManager.m_levelTime & 0x1f)) dealDamage(mo.get(), nullptr, nullptr, damage);
     }
 }
 

@@ -57,6 +57,7 @@ static std::array<std::vector<std::variant<Key, MouseButton>>, (size_t)Keybind::
     {},
     {},
     {},
+    {},
 };
 
 static nlohmann::json s_settings;
@@ -136,6 +137,7 @@ static std::array<std::string, (size_t)Keybind::Count> s_keybindNames = {
     "Smart Monsters",
     "Kill Monsters",
     "Reveal Map",
+    "Fake Archvile Jump",
 };
 
 static std::array<KeybindCategory, (size_t)Keybind::Count> s_keybindCategories = {
@@ -191,6 +193,7 @@ static std::array<KeybindCategory, (size_t)Keybind::Count> s_keybindCategories =
     KeybindCategory::Cheats,   // CheatSmartMonsters
     KeybindCategory::Cheats,   // CheatKillAll
     KeybindCategory::Cheats,   // CheatMap
+    KeybindCategory::Cheats,   // CheatAvj
 };
 
 static std::array<std::string, (size_t)KeybindCategory::Count> s_keybindCategoryNames = {

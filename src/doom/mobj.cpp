@@ -318,7 +318,7 @@ void Mobj::kill(Mobj* source) {
         }
     }
 
-    if (player) player->kill(source);
+    if (player) player->kill(source, this);
 
     if (m_game->isHexen()) {
         if (flags2 & MF2_FIREDAMAGE) {
@@ -466,7 +466,6 @@ void Mobj::dealDamage(Mobj* inflictor, Mobj* source, int damage) {
         return;
     }
 
-    Player* player = this->player;
     Player* sourcePlayer = source ? source->player : nullptr;
 
     // hexen has a different order of checks
@@ -717,7 +716,7 @@ void Mobj::dealDamage(Mobj* inflictor, Mobj* source, int damage) {
         if (intflags & MIF_FALLING && gear >= MAXGEAR) gear = 0;
     }
 
-    if (player && !player->dealDamage(inflictor, source, damage)) {
+    if (player && !player->dealDamage(this, inflictor, source, damage)) {
         return;
     }
 

@@ -9,6 +9,7 @@
 #include "wad_manager.hpp"
 #include <cctype>
 #include <format>
+#include <variant>
 
 #define PLAYER Player* plyr = &game->m_players[game->m_consolePlayer]
 
@@ -123,8 +124,19 @@ CheatsManager::CheatsManager(Game* game)
     };
 }
 
-void CheatsManager::responder(Key key, bool down) {
-    if (down) findCheats((int)key);
+void CheatsManager::responder(ButtonEvent event) {
+    if (std::holds_alternative<Key>(event.m_button) && event.m_down) findCheats((int)std::get<Key>(event.m_button));
+
+    auto& v = settings::getKeyFor(Keybind::CheatAvj);
+    auto& player = m_game->m_players[m_game->m_consolePlayer];
+
+    if (event.m_down && cheatAllowed(not_demo)) {
+        for (auto variant : v) {
+            if (event.m_button == variant) {
+                player.mo->momz = 1000 * FRACUNIT / player.mo->info->m_mass;
+            }
+        }
+    }
 }
 
 void CheatsManager::activateCheat(const std::string& code) {

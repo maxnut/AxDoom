@@ -50,6 +50,10 @@ GameSession::GameSession(const Args& args) {
 }
 
 void GameSession::handleArgs(const Args& args) {
+    m_game->m_fastParam = args.fastMonsters;
+    m_game->m_respawnParam = args.monstersRespawn;
+    m_game->m_nomonsters = args.noMonsters;
+
     if (args.complevel)
         m_game->m_compLevel = (CompLevel)args.complevel.value();
     else if (auto opt = WadManager::get()->getWadCompLevel()) {
@@ -100,10 +104,6 @@ void GameSession::handleArgs(const Args& args) {
             break;
         }
     }
-
-    m_game->m_fastParam = args.fastMonsters;
-    m_game->m_respawnParam = args.monstersRespawn;
-    m_game->m_nomonsters = args.noMonsters;
 }
 
 void GameSession::reloadMapInternal() {

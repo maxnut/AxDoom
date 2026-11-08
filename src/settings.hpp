@@ -59,6 +59,7 @@ enum class Keybind {
     CheatSmartMonsters,
     CheatKillAll,
     CheatMap,
+    CheatAvj,
     Count
 };
 

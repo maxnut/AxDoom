@@ -1,4 +1,5 @@
 #include "engine/core/window.hpp"
+#include "utils.hpp"
 
 Window::~Window() {
     if (m_handle) glfwDestroyWindow(m_handle);

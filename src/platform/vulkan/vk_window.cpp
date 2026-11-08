@@ -1,4 +1,5 @@
 #include "platform/vulkan/vk_window.hpp"
+#include "GLFW/glfw3.h"
 #include "embedded_icon.hpp"
 #include "settings.hpp"
 #include "stb/stb_image.h"
@@ -28,9 +29,13 @@ VulkanWindow::VulkanWindow(int width, int height, const char* title) {
         settings::set("window.resolution.height", h);
     });
 
+    glfwSetWindowMaximizeCallback(
+        m_handle, [](GLFWwindow* window, int maximized) { settings::set("window.maximized", maximized == GLFW_TRUE ? true : false); });
+
     m_subscriptions.push_back(settings::addCallback(
         "display.fullscreen", [&]() { setFullscreen(settings::get<bool>("display.fullscreen")); }));
-    setFullscreen(settings::get<bool>("display.fullscreen", false));
+    setFullscreen(settings::get("display.fullscreen", false));
+    if (settings::get("window.maximized", false)) glfwMaximizeWindow(m_handle);
 
     glfwSetCursorPosCallback(m_handle, mouseCallback);
     glfwSetMouseButtonCallback(m_handle, buttonCallback);

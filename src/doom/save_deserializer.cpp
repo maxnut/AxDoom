@@ -148,6 +148,9 @@ void SaveDeserializer::deserializeThinkers() {
 
     auto& pl = m_game->m_playManager;
 
+    std::vector<doom::Mobj*> restoreMobj;
+    restoreMobj.reserve(m_game->m_mobjList.size());
+    
     m_game->m_mobjList.clear();
 
     for (auto& thinker : pl.m_thinkers[th_all]) {
@@ -176,8 +179,10 @@ void SaveDeserializer::deserializeThinkers() {
             auto mobj = std::make_shared<Mobj>(m_game);
             read(mobj.get());
             pl.addThinker(mobj);
-            mlist.push_back(mobj);
-            if (!((mobj->flags ^ MF_COUNTKILL) & (MF_FRIEND | MF_COUNTKILL))) {
+            if(mobj->state) mlist.push_back(mobj);
+            restoreMobj.push_back(mobj.get());
+
+            if (!((mobj->flags ^ MF_COUNTKILL) & (MF_FRIEND | MF_COUNTKILL | MF_CORPSE))) {
                 m_game->m_totalLive++;
             }
             break;
@@ -309,7 +314,7 @@ void SaveDeserializer::deserializeThinkers() {
         }
     }
 
-    for (auto& mobj : mlist) {
+    for (Mobj* mobj : restoreMobj) {
         mobj->target = getMobjRef(std::get<1>(mobj->target.m_data));
         mobj->tracer = getMobjRef(std::get<1>(mobj->tracer.m_data));
         mobj->lastenemy = getMobjRef(std::get<1>(mobj->lastenemy.m_data));

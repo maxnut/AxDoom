@@ -586,7 +586,7 @@ int TicCmdBuilder::carryDouble(DoubleCarry c, double value) {
     return truncated_result;
 }
 
-void TicCmdBuilder::responder() {
+void TicCmdBuilder::tick() {
     auto& input = m_game->m_input;
     double mouseSensH = settings::get("camera.sensitivity.horizontal", 20);
     double mouseSensV = settings::get("camera.sensitivity.vertical", 5);

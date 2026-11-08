@@ -53,11 +53,9 @@ void Game::tick(bool paused) {
         }
 
         if (!m_demoPlayback) {
-            m_ticCmdBuilder.responder();
+            m_ticCmdBuilder.tick();
             for (auto& event : m_input.getEvents()) {
-                if (!std::holds_alternative<Key>(event.m_button)) continue;
-                Key key = std::get<Key>(event.m_button);
-                m_cheatsManager.responder(key, event.m_down);
+                m_cheatsManager.responder(event);
             }
         }
 
@@ -75,7 +73,7 @@ void Game::tick(bool paused) {
                 m_rewindManager.saveTic(cmd);
                 if (m_demoRecording) m_demoManager.writeTicCmd(cmd);
             }
-            
+
             m_input.update();
             glfwPollEvents();
         }
@@ -1161,7 +1159,7 @@ void Game::startVoidSound(int sfxId, int loopTimeout) {
 void Game::startSoundAtVolume(SoundOrigin* origin, int sfxId, int volume, int loopTimeout) {
     sfxId &= ~PICKUP_SOUND;
 
-    if (sfxId == sfx_None) return;
+    if (sfxId == sfx_None || m_rewindManager.isRewinding()) return;
 
     SfxInfo& info = m_sfx[sfxId];
     if (!info.data.m_sound.frameCount) return;

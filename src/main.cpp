@@ -108,7 +108,13 @@ static Args parseDoomArgs(int argc, char** argv) {
     options.add_options()("file", "File list", cxxopts::value<std::vector<std::string>>());
 
     options.parse_positional({"files"});
-    auto result = options.parse(argc, argv);
+
+    cxxopts::ParseResult result;
+    try {
+        result = options.parse(argc, argv);
+    } catch (cxxopts::exceptions::exception e) {
+        utils::abort(e.what());
+    }
 
     if (result.count("help")) {
         std::cout << options.help() << "\n";

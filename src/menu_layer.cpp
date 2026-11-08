@@ -205,10 +205,9 @@ void MenuLayer::drawMenus() {
     }
 
     if (!m_currentMenu) return;
-
-    drawNewItems();
-
+    
     m_currentMenu->draw();
+    drawNewItems();
 }
 
 void MenuLayer::toggle(bool state) {

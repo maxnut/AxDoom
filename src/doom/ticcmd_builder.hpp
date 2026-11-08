@@ -13,7 +13,7 @@ public:
     TicCmdBuilder(Game* game)
         : m_game(game) {}
 
-    void responder();
+    void tick();
     void buildTicCmd(TicCmd& cmd);
     void queueExCmdJump() { m_exCmdQueue.actions |= XC_JUMP; }
     void queueExCmdLook(short look) {
