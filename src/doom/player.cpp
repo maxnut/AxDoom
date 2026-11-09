@@ -2250,7 +2250,7 @@ void Player::fireOldBFG(Player& player, PspDef& psp) {
 
 void Player::applySectorDamage(int damage, int leak) {
     if (!powers[pw_ironfeet] || (leak && getGame()->m_rng.random(pr_slimehurt) < leak)) {
-        if (!(getGame()->m_playManager.m_levelTime & 0x1f)) dealDamage(mo.get(), nullptr, nullptr, damage);
+        if (!(getGame()->m_playManager.m_levelTime & 0x1f)) mo->dealDamage(nullptr, nullptr, damage);
     }
 }
 
