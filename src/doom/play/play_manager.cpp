@@ -964,6 +964,7 @@ PlayManager::moveFloorPlane(Sector* sector, Fixed speed, Fixed dest, int crush, 
     Fixed destheight; //jff 02/04/98 used to keep floors from moving thru each other
 
     m_game->m_dirtyHeightSectors.insert(sector);
+    for(Sector* user : sector->m_heightUsers) m_game->m_dirtyHeightSectors.insert(user);
 
     auto& map = m_game->m_map;
 
@@ -1042,10 +1043,8 @@ PlayManager::moveFloorPlane(Sector* sector, Fixed speed, Fixed dest, int crush, 
 
 PlaneMoveResult
 PlayManager::moveCeilingPlane(Sector* sector, Fixed speed, Fixed dest, int crush, int direction, bool hexencrush) {
-    // if (V_IsOpenGLMode()) {
-    //     gld_UpdateSplitData(sector);
-    // }
     m_game->m_dirtyHeightSectors.insert(sector);
+    for(Sector* user : sector->m_heightUsers) m_game->m_dirtyHeightSectors.insert(user);
 
     switch (direction) {
     case -1: {

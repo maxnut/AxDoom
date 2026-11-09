@@ -1823,7 +1823,10 @@ void DoomMapFormat::spawnExtra(Linedef* l, int i) {
     // support for drawn heights coming from different sector
     case 242:
         sec = map.m_sidedefs[l->sidenum[0]].sector->m_sectorIndex;
-        for (Sector* s : map.getSectorsForTag(map.m_linedefs[i].special_args[0])) s->heightsec = sec;
+        for (Sector* s : map.getSectorsForTag(map.m_linedefs[i].special_args[0])) {
+            s->heightsec = sec;
+            map.m_sectors[sec].m_heightUsers.push_back(s);
+        }
         break;
 
     // killough 3/16/98: Add support for setting

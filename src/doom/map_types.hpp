@@ -189,6 +189,7 @@ struct Sector {
     Split m_split;
 
     uint32_t m_sectorIndex = 0;
+    std::vector<Sector*> m_heightUsers;
 };
 
 // //
