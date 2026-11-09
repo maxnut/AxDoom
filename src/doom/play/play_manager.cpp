@@ -1651,13 +1651,10 @@ Fixed PlayManager::findShortestTextureAround(Sector* sec) {
     for (Linedef* line : sec->m_lines) {
         if (isTwoSided(line)) {
             Sidedef* side = getSide(line, 0);
-            // TODO
-            // if (side->bottomtexture > 0) //jff 8/14/98 texture 0 is a placeholder
-            if (side->bottomtexture.m_texture->getHeight() < minsize)
+            if (side->bottomtexture.m_texture && side->bottomtexture.m_texture->getHeight() < minsize)
                 minsize = side->bottomtexture.m_texture->getHeight();
             side = getSide(line, 1);
-            // if (side->bottomtexture > 0) //jff 8/14/98 texture 0 is a placeholder
-            if (side->bottomtexture.m_texture->getHeight() < minsize)
+            if (side->bottomtexture.m_texture && side->bottomtexture.m_texture->getHeight() < minsize)
                 minsize = side->bottomtexture.m_texture->getHeight();
         }
     }
@@ -1671,12 +1668,9 @@ Fixed PlayManager::findShortestUpperAround(Sector* sec) {
     for (Linedef* line : sec->m_lines) {
         if (isTwoSided(line)) {
             Sidedef* side = getSide(line, 0);
-            // TODO
-            // if (side->toptexture > 0) //jff 8/14/98 texture 0 is a placeholder
-            if (side->toptexture.m_texture->getHeight() < minsize) minsize = side->toptexture.m_texture->getHeight();
+            if (side->toptexture.m_texture && side->toptexture.m_texture->getHeight() < minsize) minsize = side->toptexture.m_texture->getHeight();
             side = getSide(line, 1);
-            // if (side->toptexture > 0) //jff 8/14/98 texture 0 is a placeholder
-            if (side->toptexture.m_texture->getHeight() < minsize) minsize = side->toptexture.m_texture->getHeight();
+            if (side->toptexture.m_texture && side->toptexture.m_texture->getHeight() < minsize) minsize = side->toptexture.m_texture->getHeight();
         }
     }
     return minsize;
@@ -1700,16 +1694,17 @@ Sector* PlayManager::getNextSector(Linedef* line, Sector* sec) {
     return line->frontsector;
 }
 
-Sector* PlayManager::findModelFloorSector(Fixed floordestheight, Sector* sec) {
+Sector* PlayManager::findModelFloorSector(Fixed floordestheight, Sector* target) {
     //jff 5/23/98 don't disturb sec->linecount while searching
     // but allow early exit in old demos
+    Sector* sec = target;
     int linecount = sec->m_lines.size();
     for (size_t i = 0;
          i < (m_game->hasDemoCompatibility() && sec->m_lines.size() < linecount ? sec->m_lines.size() : linecount);
          i++) {
-        Linedef* line = sec->m_lines[i];
+        Linedef* line = target->m_lines[i];
         if (isTwoSided(line)) {
-            if (getSide(line, 0)->sector->m_sectorIndex == sec->m_sectorIndex)
+            if (getSide(line, 0)->sector->m_sectorIndex == target->m_sectorIndex)
                 sec = getSide(line, 1)->sector;
             else
                 sec = getSide(line, 0)->sector;
@@ -1720,16 +1715,17 @@ Sector* PlayManager::findModelFloorSector(Fixed floordestheight, Sector* sec) {
     return nullptr;
 }
 
-Sector* PlayManager::findModelCeilingSector(Fixed ceildeshheight, Sector* sec) {
+Sector* PlayManager::findModelCeilingSector(Fixed ceildeshheight, Sector* target) {
     //jff 5/23/98 don't disturb sec->linecount while searching
     // but allow early exit in old demos
+    Sector* sec = target;
     int linecount = sec->m_lines.size();
     for (size_t i = 0;
          i < (m_game->hasDemoCompatibility() && sec->m_lines.size() < linecount ? sec->m_lines.size() : linecount);
          i++) {
-        Linedef* line = sec->m_lines[i];
+        Linedef* line = target->m_lines[i];
         if (isTwoSided(line)) {
-            if (getSide(line, 0)->sector->m_sectorIndex == sec->m_sectorIndex)
+            if (getSide(line, 0)->sector->m_sectorIndex == target->m_sectorIndex)
                 sec = getSide(line, 1)->sector;
             else
                 sec = getSide(line, 0)->sector;

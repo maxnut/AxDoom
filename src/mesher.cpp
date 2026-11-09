@@ -478,12 +478,14 @@ std::vector<WallResult> Mesher::wallsFromLinedef(const doom::Linedef& linedef) {
         meshes.push_back(mesh);
     }
 
+    // middle floating textures dont follow fake floors/ceilings apparently
+    
     if (frontSide->midtexture.m_texture) {
         std::shared_ptr<Texture> tex = frontSide->midtexture.m_texture;
         glm::vec2 texOffset = {frontSide->textureoffset.toFloat(), frontSide->rowoffset.toFloat()};
 
-        float floor = std::max(frontHeightSector->floorheight.toFloat(), backHeightSector->floorheight.toFloat());
-        float ceiling = std::min(frontHeightSector->ceilingheight.toFloat(), backHeightSector->ceilingheight.toFloat());
+        float floor = std::max(frontSector->floorheight.toFloat(), backSector->floorheight.toFloat());
+        float ceiling = std::min(frontSector->ceilingheight.toFloat(), backSector->ceilingheight.toFloat());
 
         WallResult mesh = wallFromHeight(floor,
                                          ceiling,
@@ -496,10 +498,10 @@ std::vector<WallResult> Mesher::wallsFromLinedef(const doom::Linedef& linedef) {
                                          WallType::MIDDLE_FLOATING,
                                          frontSector->m_sectorIndex,
                                          frontSide->m_index);
-        mesh.m_floorSector = frontHeightSector->m_sectorIndex;
-        mesh.m_ceilingSector = frontHeightSector->m_sectorIndex;
-        mesh.m_floorHeight = &frontHeightSector->floorheight;
-        mesh.m_ceilingHeight = &frontHeightSector->ceilingheight;
+        mesh.m_floorSector = frontSector->m_sectorIndex;
+        mesh.m_ceilingSector = frontSector->m_sectorIndex;
+        mesh.m_floorHeight = &frontSector->floorheight;
+        mesh.m_ceilingHeight = &frontSector->ceilingheight;
 
         meshes.push_back(mesh);
     }
@@ -508,8 +510,8 @@ std::vector<WallResult> Mesher::wallsFromLinedef(const doom::Linedef& linedef) {
         std::shared_ptr<Texture> tex = backSide->midtexture.m_texture;
         glm::vec2 texOffset = {backSide->textureoffset.toFloat(), backSide->rowoffset.toFloat()};
 
-        float floor = std::max(frontHeightSector->floorheight.toFloat(), backHeightSector->floorheight.toFloat());
-        float ceiling = std::min(frontHeightSector->ceilingheight.toFloat(), backHeightSector->ceilingheight.toFloat());
+        float floor = std::max(frontSector->floorheight.toFloat(), backSector->floorheight.toFloat());
+        float ceiling = std::min(frontSector->ceilingheight.toFloat(), backSector->ceilingheight.toFloat());
 
         WallResult mesh = wallFromHeight(floor,
                                          ceiling,
@@ -522,10 +524,10 @@ std::vector<WallResult> Mesher::wallsFromLinedef(const doom::Linedef& linedef) {
                                          WallType::MIDDLE_FLOATING,
                                          backSector->m_sectorIndex,
                                          backSide->m_index);
-        mesh.m_floorSector = backHeightSector->m_sectorIndex;
-        mesh.m_ceilingSector = backHeightSector->m_sectorIndex;
-        mesh.m_floorHeight = &backHeightSector->floorheight;
-        mesh.m_ceilingHeight = &backHeightSector->ceilingheight;
+        mesh.m_floorSector = backSector->m_sectorIndex;
+        mesh.m_ceilingSector = backSector->m_sectorIndex;
+        mesh.m_floorHeight = &backSector->floorheight;
+        mesh.m_ceilingHeight = &backSector->ceilingheight;
 
         meshes.push_back(mesh);
     }
