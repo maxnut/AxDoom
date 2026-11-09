@@ -1543,24 +1543,24 @@ floater:
         }
 
         /* Note (id):
-     *  somebody left this after the setting momz to 0,
-     *  kinda useless there.
-     * cph - This was the a bug in the linuxdoom-1.10 source which
-     *  caused it not to sync Doom 2 v1.9 demos. Someone
-     *  added the above comment and moved up the following code. So
-     *  demos would desync in close lost soul fights.
-     * cph - revised 2001/04/15 -
-     * This was a bug in the Doom/Doom 2 source; the following code
-     *  is meant to make charging lost souls bounce off of floors, but it
-     *  was incorrectly placed after momz was set to 0.
-     *  However, this bug was fixed in Doom95, Final/Ultimate Doom, and
-     *  the v1.10 source release (which is one reason why it failed to sync
-     *  some Doom2 v1.9 demos)
-     * I've added a comp_soul compatibility option to make this behavior
-     *  selectable for PrBoom v2.3+. For older demos, we do this here only
-     *  if we're in a compatibility level above Doom 2 v1.9 (in which case we
-     *  mimic the bug and do it further down instead)
-     */
+        *  somebody left this after the setting momz to 0,
+        *  kinda useless there.
+        * cph - This was the a bug in the linuxdoom-1.10 source which
+        *  caused it not to sync Doom 2 v1.9 demos. Someone
+        *  added the above comment and moved up the following code. So
+        *  demos would desync in close lost soul fights.
+        * cph - revised 2001/04/15 -
+        * This was a bug in the Doom/Doom 2 source; the following code
+        *  is meant to make charging lost souls bounce off of floors, but it
+        *  was incorrectly placed after momz was set to 0.
+        *  However, this bug was fixed in Doom95, Final/Ultimate Doom, and
+        *  the v1.10 source release (which is one reason why it failed to sync
+        *  some Doom2 v1.9 demos)
+        * I've added a comp_soul compatibility option to make this behavior
+        *  selectable for PrBoom v2.3+. For older demos, we do this here only
+        *  if we're in a compatibility level above Doom 2 v1.9 (in which case we
+        *  mimic the bug and do it further down instead)
+        */
 
         if (flags & MF_SKULLFLY &&
             (!m_game->m_comp[comp_soul] ||
@@ -1641,11 +1641,11 @@ floater:
         if (!m_game->isHexen()) z = floorz;
 
         /* cph 2001/04/15 -
-     * This is the buggy lost-soul bouncing code referenced above.
-     * We've already set momz = 0 normally by this point, so it's useless.
-     * However we might still have upward momentum, in which case this will
-     * incorrectly reverse it, so we might still need this for demo sync
-     */
+        * This is the buggy lost-soul bouncing code referenced above.
+        * We've already set momz = 0 normally by this point, so it's useless.
+        * However we might still have upward momentum, in which case this will
+        * incorrectly reverse it, so we might still need this for demo sync
+        */
         if (flags & MF_SKULLFLY && m_game->m_compLevel <= doom2_19_compatibility)
             momz = -momz; // the skull slammed into something
 

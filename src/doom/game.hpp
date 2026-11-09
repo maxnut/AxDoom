@@ -165,6 +165,7 @@ public:
     Angle pointToAngleEx2(Fixed x1, Fixed y1, Fixed x, Fixed y);
 
     Fixed getTimeFrac(double doomAccumulator);
+    Fixed angleToSlope(int a);
     Fixed degToSlope(Fixed a);
 
 private:

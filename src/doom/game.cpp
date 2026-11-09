@@ -1237,11 +1237,18 @@ void Game::spawnBrainTargets() {
     }
 }
 
+Fixed Game::angleToSlope(int a) {
+    if (a > ANG90)
+        return m_fineTangent[0];
+    else if (-a > ANG90)
+        return m_fineTangent[FINEANGLES / 2 - 1];
+    else
+        return m_fineTangent[(ANG90 - a) >> ANGLETOFINESHIFT];
+}
+
 Fixed Game::degToSlope(Fixed a) {
-    if (a >= 0) {
-        return a.toAngle().toSlope(*this);
-    }
-    return Angle(-(int)a.toAngle()).toSlope(*this);
+    if (a >= 0) return angleToSlope(int(a.toAngle()));
+    return angleToSlope(-int(Fixed(-a).toAngle()));
 }
 
 void Game::loadMapInfo() {
