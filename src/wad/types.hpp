@@ -277,7 +277,7 @@ struct AnimDef {
 struct Sound {
     uint16_t m_format;
     uint16_t m_sampleRate;
-    uint16_t m_sampleCount;
+    uint32_t m_sampleCount;
     std::vector<uint8_t> m_samples;
 
     static bool checkValid(LumpEntry& lump, Reader& reader);

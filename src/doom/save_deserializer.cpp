@@ -148,8 +148,8 @@ void SaveDeserializer::deserializeThinkers() {
 
     auto& pl = m_game->m_playManager;
 
-    std::vector<doom::Mobj*> restoreMobj;
-    restoreMobj.reserve(m_game->m_mobjList.size());
+    m_restoreMobj.clear();
+    m_restoreMobj.reserve(m_game->m_mobjList.size());
     
     m_game->m_mobjList.clear();
 
@@ -180,7 +180,7 @@ void SaveDeserializer::deserializeThinkers() {
             read(mobj.get());
             pl.addThinker(mobj);
             if(mobj->state) mlist.push_back(mobj);
-            restoreMobj.push_back(mobj.get());
+            m_restoreMobj.push_back(mobj.get());
 
             if (!((mobj->flags ^ MF_COUNTKILL) & (MF_FRIEND | MF_COUNTKILL | MF_CORPSE))) {
                 m_game->m_totalLive++;
@@ -314,7 +314,7 @@ void SaveDeserializer::deserializeThinkers() {
         }
     }
 
-    for (Mobj* mobj : restoreMobj) {
+    for (Mobj* mobj : m_restoreMobj) {
         mobj->target = getMobjRef(std::get<1>(mobj->target.m_data));
         mobj->tracer = getMobjRef(std::get<1>(mobj->tracer.m_data));
         mobj->lastenemy = getMobjRef(std::get<1>(mobj->lastenemy.m_data));
@@ -493,18 +493,18 @@ void SaveDeserializer::deserializeSecNodes() {
 
 doom::Mobj* SaveDeserializer::getMobj(int64_t i) {
     if (i == -1) return nullptr;
-    if (i >= m_game->m_mobjList.size()) {
+    if (i >= m_restoreMobj.size()) {
         utils::abort("Corrupted savegame");
     }
-    return m_game->m_mobjList[i].get();
+    return m_restoreMobj[i];
 }
 
 std::shared_ptr<doom::Mobj> SaveDeserializer::getMobjRef(int64_t i) {
     if (i == -1) return nullptr;
-    if (i >= m_game->m_mobjList.size()) {
+    if (i >= m_restoreMobj.size()) {
         utils::abort("Corrupted savegame");
     }
-    return m_game->m_mobjList[i];
+    return Mobj::ref(m_restoreMobj[i]);
 }
 
 uint8_t SaveDeserializer::readByte() {

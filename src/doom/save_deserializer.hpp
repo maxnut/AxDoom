@@ -42,6 +42,7 @@ private:
 private:
     std::vector<uint8_t> m_data;
     uint8_t* m_ptr = nullptr;
+    std::vector<doom::Mobj*> m_restoreMobj;
 
     doom::Game* m_game = nullptr;
 };

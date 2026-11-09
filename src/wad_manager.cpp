@@ -642,9 +642,9 @@ SoundEntry::SoundEntry(const wad::Sound& sound) {
     const size_t outputSampleCount = (srcSampleCount * OUTPUT_SAMPLE_RATE + srcRate - 1) / srcRate;
 
     std::vector<int16_t> samples(outputSampleCount);
-    const uint32_t step = (uint32_t(srcRate) << 16) / OUTPUT_SAMPLE_RATE;
+    const uint64_t step = (uint64_t(srcRate) << 16) / OUTPUT_SAMPLE_RATE;
 
-    uint32_t position = 0;
+    uint64_t position = 0;
 
     for (size_t i = 0; i < outputSampleCount; ++i) {
         const size_t srcIndex = position >> 16;
