@@ -83,6 +83,9 @@ if(AXDOOM_FLUIDSYNTH STREQUAL "FETCH")
     )
     FetchContent_MakeAvailable(fluidsynth)
     unset(BUILD_SHARED_LIBS CACHE)
+    if(TARGET fluidsynth)
+        set_target_properties(fluidsynth PROPERTIES EXCLUDE_FROM_ALL ON)
+    endif()
 endif()
 
 FetchContent_Declare(
@@ -134,6 +137,7 @@ FetchContent_Declare(
 )
 FetchContent_MakeAvailable(unordered_dense)
 
+set(ZLIB_BUILD_TESTING OFF CACHE BOOL "" FORCE)
 FetchContent_Declare(
     zlib
     GIT_REPOSITORY https://github.com/madler/zlib/
@@ -232,6 +236,7 @@ if(AXDOOM_VORBIS STREQUAL "LOCAL")
     endif()
     list(APPEND AUDIO_DEFINITIONS HAVE_VORBIS)
 elseif(AXDOOM_VORBIS STREQUAL "FETCH")
+    set(BUILD_TESTING OFF CACHE BOOL "" FORCE)
     FetchContent_Declare(
         ogg
         GIT_REPOSITORY https://github.com/xiph/ogg
