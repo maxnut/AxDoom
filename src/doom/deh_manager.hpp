@@ -94,6 +94,7 @@ private:
     int m_dehMaxSoul = 0, m_dehMegaHealth = 0, m_dehMaxHealth = 0;
     int m_helperThing = -1;
     size_t m_mobjStartIndex = 0;
+    size_t m_mobjEndIndex = 0;
     Game* m_game = nullptr;
 };
 

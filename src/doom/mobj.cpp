@@ -184,9 +184,7 @@ bool Mobj::setState(Statenum state) {
             return false;
         }
 
-        if (visited.contains(state)) {
-            return true;
-        }
+        if (visited.contains(state)) break;
 
         auto& st = m_game->m_states[state];
         this->state = &st;
@@ -198,9 +196,7 @@ bool Mobj::setState(Statenum state) {
             st.m_action.mobjFn(*this);
         }
 
-        if (st.m_tics != 0) {
-            return true;
-        }
+        if (tics != 0) break;
 
         visited.insert(state);
 
@@ -4254,7 +4250,9 @@ void Mobj::randomJump(Mobj& mo) {
         !game->m_prboomComp[PC_APPLY_MBF_CODEPOINTERS_TO_ANY_COMPLEVEL].state)
         return;
 
-    if (game->m_rng.random(pr_randomjump) < mo.state->m_misc2) mo.setState((Statenum)mo.state->m_misc1);
+    if (game->m_rng.random(pr_randomjump) < mo.state->m_misc2) {
+        mo.setState((Statenum)mo.state->m_misc1);
+    }
 }
 
 void Mobj::lineEffect(Mobj& mo) {
@@ -4715,11 +4713,8 @@ void Mobj::nightmareRespawn() {
 }
 
 bool Mobj::isInvisible() const {
-    if (isTeleportDestination() || type == MT_BOSSTARGET || (flags & MF_NOSECTOR) || (flags2 & MF_NOSECTOR)) {
-        return true;
-    }
-
-    return player && player->mo.get() == this;
+    return isTeleportDestination() || type == MT_BOSSTARGET || flags & MF_NOSECTOR ||
+        (player && player->mo.get() == this) || flags2 & MF2_DONTDRAW;
 }
 
 }

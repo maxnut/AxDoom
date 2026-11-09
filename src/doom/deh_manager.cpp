@@ -70,7 +70,7 @@ void DehManager::processDehacked(std::istream& stream, bool isLump) {
     }
 
     if (m_mobjStartIndex == 0) {
-        m_mobjStartIndex = m_game->m_mobjInfo.size();
+        m_mobjStartIndex = m_mobjEndIndex = m_game->m_mobjInfo.size();
     }
 
     auto spos = stream.tellg();
@@ -873,11 +873,11 @@ void DehManager::procThing(std::istream& stream, std::string_view line) {
 
 int DehManager::getDehMobjIndex(int index) {
     if (index >= m_mobjStartIndex) {
-        if (auto it = m_mobjIndexMap.find(index); it != m_mobjIndexMap.end()) {
-            return it->second;
+        auto [it, inserted] = m_mobjIndexMap.try_emplace(index, m_mobjEndIndex);
+        if (inserted) {
+            ++m_mobjEndIndex;
         }
-        m_mobjIndexMap[index] = m_game->m_mobjInfo.size() + 1;
-        return m_game->m_mobjInfo.size() + 1;
+        return it->second;
     }
     return index;
 }
@@ -902,7 +902,7 @@ DehState DehManager::getDehState(int index) {
         size_t old = m_game->m_states.size();
         m_game->m_states.resize(index + 1);
         for (size_t i = old; i < m_game->m_states.size(); i++) {
-            m_game->m_states[i].m_sprite = SPR_TROO;
+            m_game->m_states[i].m_sprite = SPR_TNT1;
             m_game->m_states[i].m_tics = -1;
             m_game->m_states[i].m_nextState = (Statenum)i;
         }
