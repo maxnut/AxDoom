@@ -72,7 +72,10 @@ jobs:
             libxrandr-dev \
             libxinerama-dev \
             libxcursor-dev \
-            libxi-dev
+            libxi-dev \
+            libwayland-dev \
+            wayland-protocols \
+            libxkbcommon-dev
 
       - name: Download linuxdeploy
         if: runner.os == 'Linux'
