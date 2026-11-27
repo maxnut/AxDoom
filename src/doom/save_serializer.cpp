@@ -9,6 +9,7 @@
 #include "doom/play/lights.hpp"
 #include "doom/play/plat.hpp"
 #include "doom/save.hpp"
+#include "play/forces.hpp"
 #include "utils.hpp"
 
 #pragma GCC diagnostic push
@@ -253,6 +254,22 @@ void SaveSerializer::serializeThinkers() {
             write(T_PTR(Thinker, elevator), T_SIZE(Thinker));
             write(T_PTR(Elevator, elevator), T_SIZE(Elevator));
             elevator->sector = tmp;
+            continue;
+        }
+
+        if (auto pusher = dyn_cast<Pusher>(thinker)) {
+            auto tmp = replaceMobjWithIndex(pusher->source);
+            writeByte(tc_pusher);
+            write(T_PTR(Thinker, pusher), T_SIZE(Thinker));
+            write(T_PTR(Pusher, pusher), T_SIZE(Pusher));
+            pusher->source = tmp;
+            continue;
+        }
+
+        if (auto friction = dyn_cast<Friction>(thinker)) {
+            writeByte(tc_friction);
+            write(T_PTR(Thinker, friction), T_SIZE(Thinker));
+            write(T_PTR(Friction, friction), T_SIZE(Friction));
             continue;
         }
 

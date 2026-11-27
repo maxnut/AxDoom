@@ -7,6 +7,8 @@
 #include "doom/play/floor.hpp"
 #include "doom/play/plat.hpp"
 #include "doom/specials.hpp"
+#include "doom/math.hpp"
+#include "play/forces.hpp"
 #include "utils.hpp"
 #include "wad_manager.hpp"
 
@@ -2035,6 +2037,119 @@ void DoomMapFormat::postProcessLineSpecial(Linedef* ld, Map& map) {
         for (Linedef* l : map.getLinesForTag(ld->special_args[0])) {
             l->alpha = 0.66f;
         }
+    }
+}
+
+void MapFormat::applySectorFriction(int tag, int value, bool useThinker) {
+    int friction = (0x1EB8 * value) / 0x80 + 0xD000;
+
+    // The following check might seem odd. At the time of movement,
+    // the move distance is multiplied by 'friction/0x10000', so a
+    // higher friction value actually means 'less friction'.
+
+    int movefactor;
+    if (friction > ORIG_FRICTION) // ice
+        movefactor = ((0x10092 - friction) * (0x70)) / 0x158;
+    else
+        movefactor = ((friction - 0xDB34) * (0xA)) / 0x80;
+
+    if (m_game->hasMBFFeatures()) { // killough 8/28/98: prevent odd situations
+        if (friction > FRACUNIT) friction = FRACUNIT;
+        if (friction < 0) friction = 0;
+        if (movefactor < 32) movefactor = 32;
+    }
+
+    for (Sector* sec : m_game->m_map.getSectorsForTag(tag)) {
+        // killough 8/28/98:
+        //
+        // Instead of spawning thinkers, which are slow and expensive,
+        // modify the sector's own friction values. Friction should be
+        // a property of sectors, not objects which reside inside them.
+        // Original code scanned every object in every friction sector
+        // on every tic, adjusting its friction, putting unnecessary
+        // drag on CPU. New code adjusts friction of sector only once
+        // at level startup, and then uses this friction value.
+
+        //e6y: boom's friction code for boom compatibility
+        if (useThinker) {
+            auto f = std::make_shared<Friction>(m_game);
+            f->friction = friction;
+            f->movefactor = movefactor;
+            f->affectee = sec->m_sectorIndex;
+            m_game->m_playManager.addThinker(f);
+        }
+
+        sec->friction = friction;
+        sec->movefactor = movefactor;
+    }
+}
+
+void DoomMapFormat::spawnFriction(Linedef* l) {
+    if (l->special == 223) {
+        int value = approxDistance(l->dx, l->dy) >> FRACBITS;
+        bool useThinker = !m_game->hasDemoCompatibility() && !m_game->hasMBFFeatures() &&
+            !m_game->m_prboomComp[PC_PRBOOM_FRICTION].state;
+
+        applySectorFriction(l->special_args[0], value, useThinker);
+    }
+}
+
+void MapFormat::addPusher(int type, int xMag, int yMag, Mobj* source, int affectee) {
+    auto p = std::make_shared<Pusher>(m_game);
+    p->source = Mobj::ref(source);
+    p->type = static_cast<Pusher::Type>(type);
+    p->x_mag = xMag >> FRACBITS;
+    p->y_mag = yMag >> FRACBITS;
+    p->magnitude = approxDistance(p->x_mag, p->y_mag);
+    if (source) // point source exist?
+    {
+        p->radius = (p->magnitude) << (FRACBITS + 1); // where force goes to zero
+        p->x = p->source->x;
+        p->y = p->source->y;
+    }
+    p->affectee = affectee;
+    m_game->m_playManager.addThinker(p);
+}
+
+/////////////////////////////
+//
+// P_GetPushThing() returns a pointer to an MT_PUSH or MT_PULL thing,
+// NULL otherwise.
+
+static Mobj* getPushThing(Sector* sec) {
+    Mobj* thing = sec->thinglist;
+    while (thing) {
+        switch (thing->type) {
+        case MT_PUSH:
+        case MT_PULL:
+            return thing;
+        default:
+            break;
+        }
+        thing = thing->snext;
+    }
+    return nullptr;
+}
+
+void DoomMapFormat::spawnPusher(Linedef* l) {
+    switch (l->special) {
+    case 224: // wind
+        for (Sector* sec : m_game->m_map.getSectorsForTag(l->special_args[0])) {
+            addPusher(static_cast<int>(Pusher::Type::p_wind), l->dx, l->dy, NULL, sec->m_sectorIndex);
+        }
+        break;
+    case 225: // current
+        for (Sector* sec : m_game->m_map.getSectorsForTag(l->special_args[0])) {
+            addPusher(static_cast<int>(Pusher::Type::p_current), l->dx, l->dy, NULL, sec->m_sectorIndex);
+        }
+        break;
+    case 226: // push/pull
+        for (Sector* sec : m_game->m_map.getSectorsForTag(l->special_args[0])) {
+            Mobj* thing = getPushThing(sec);
+            if (thing) // No MT_P* means no effect
+                addPusher(static_cast<int>(Pusher::Type::p_push), l->dx, l->dy, thing, sec->m_sectorIndex);
+        }
+        break;
     }
 }
 

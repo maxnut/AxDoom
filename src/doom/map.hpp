@@ -6,19 +6,20 @@
 namespace doom {
 
 class Player;
+class Pusher;
 
-constexpr int MAPBLOCKUNITS =   128;
-constexpr int MAPBLOCKSIZE =    (MAPBLOCKUNITS*FRACUNIT);
-constexpr int MAPBLOCKSHIFT =   (FRACBITS+7);
-constexpr int MAPBMASK =        (MAPBLOCKSIZE-1);
-constexpr int MAPBTOFRAC =      (MAPBLOCKSHIFT-FRACBITS);
+constexpr int MAPBLOCKUNITS = 128;
+constexpr int MAPBLOCKSIZE = (MAPBLOCKUNITS * FRACUNIT);
+constexpr int MAPBLOCKSHIFT = (FRACBITS + 7);
+constexpr int MAPBMASK = (MAPBLOCKSIZE - 1);
+constexpr int MAPBTOFRAC = (MAPBLOCKSHIFT - FRACBITS);
 
 constexpr int PT_ADDLINES = 1;
 constexpr int PT_ADDTHINGS = 2;
 constexpr int PT_EARLYOUT = 4;
 
 constexpr int MAPBITS = 12;
-constexpr int FRACTOMAPBITS = (FRACBITS-MAPBITS);
+constexpr int FRACTOMAPBITS = (FRACBITS - MAPBITS);
 
 class Map {
 public:
@@ -56,6 +57,7 @@ public:
     bool ITFindTarget(Mobj* thing);
     bool ITRadiusAttack(Mobj* thing);
     bool ITVileCheck(Mobj* thing);
+    bool ITPushThing(Mobj* thing);
     bool ITAvoidDropoff(Linedef& line);
     bool thingHeightClip(Mobj* thing);
     bool tryMove(Mobj* thing, Fixed x, Fixed y, int dropoff);
@@ -162,7 +164,8 @@ public:
     Mobj* m_corpseHit = nullptr;
     Mobj* m_vileObj = nullptr;
     Linedef* m_bestSlideLine = nullptr;
-    Linedef* m_floorLine = nullptr, *m_blockLine = nullptr, *m_ceilingLine = nullptr;
+    Linedef *m_floorLine = nullptr, *m_blockLine = nullptr, *m_ceilingLine = nullptr;
+    Pusher* m_tmPusher = nullptr;
     Fixed m_bestSlideFrac = 0;
     Fixed m_tmX = 0, m_tmY = 0;
     Fixed m_tmXMove = 0, m_tmYMove = 0;

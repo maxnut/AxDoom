@@ -9,6 +9,7 @@
 #include "doom/game.hpp"
 #include "doom/sounds.hpp"
 #include "doom/unchanged/m_swap.hpp"
+#include "doom/play/forces.hpp"
 #include "utils.hpp"
 #include "wad/wad.hpp"
 
@@ -446,6 +447,14 @@ void Map::spawnSpecials() {
     }
 
     if (m_game->hasDemoCompatibility()) return spawnVanillaExtras();
+
+    for (size_t i = 0; i < m_linedefs.size(); i++) {
+        m_game->m_mapFormat->spawnPusher(&m_linedefs[i]);
+    }
+
+    for (size_t i = 0; i < m_linedefs.size(); i++) {
+        m_game->m_mapFormat->spawnFriction(&m_linedefs[i]);
+    }
 
     for (size_t i = 0; i < m_linedefs.size(); i++) {
         m_game->m_mapFormat->spawnExtra(&m_linedefs[i], i);
@@ -3145,8 +3154,8 @@ int Map::divlineSide(Fixed x, Fixed y, const Divline& node) {
             : x <= node.m_x           ? node.m_dy > 0
                                       : node.m_dy < 0
         : !node.m_dy  ? (m_game->m_compLevel < prboom_4_compatibility ? x : y) == node.m_y ? 2
-             : y <= node.m_y                                                               ? node.m_dx < 0
-                                                                                           : node.m_dx > 0
+            : y <= node.m_y                                                               ? node.m_dx < 0
+                                                                                          : node.m_dx > 0
         : (right = ((y - node.m_y) >> FRACBITS) * (node.m_dx >> FRACBITS)) <
             (left = ((x - node.m_x) >> FRACBITS) * (node.m_dy >> FRACBITS))
         ? 0
@@ -4450,6 +4459,46 @@ Mobj* Map::roughTargetSearch(Mobj* mo, Angle fov, int distance) {
         }
     }
     return nullptr;
+}
+
+bool Map::ITPushThing(Mobj* thing) {
+    /* killough 10/98: made more general */
+    if (!m_game->hasMBFFeatures()
+            ? thing->player && !(thing->flags & (MF_NOCLIP | MF_NOGRAVITY))
+            : (thing->isSentient() || thing->flags & MF_SHOOTABLE) && !(thing->flags & MF_NOCLIP)) {
+        Fixed sx = m_tmPusher->x;
+        Fixed sy = m_tmPusher->y;
+
+        Fixed speed = (m_tmPusher->magnitude - ((approxDistance(thing->x - sx, thing->y - sy) >> FRACBITS) >> 1))
+            << (FRACBITS - PUSH_FACTOR - 1);
+
+        // killough 10/98: make magnitude decrease with square
+        // of distance, making it more in line with real nature,
+        // so long as it's still in range with original formula.
+        //
+        // Removes angular distortion, and makes effort required
+        // to stay close to source, grow increasingly hard as you
+        // get closer, as expected. Still, it doesn't consider z :(
+
+        if (speed > 0 && m_game->hasMBFFeatures()) {
+            int x = (thing->x - sx) >> FRACBITS;
+            int y = (thing->y - sy) >> FRACBITS;
+            speed = (int)(((uint64_t)m_tmPusher->magnitude << 23) / (x * x + y * y + 1));
+        }
+
+        // If speed <= 0, you're outside the effective radius. You also have
+        // to be able to see the push/pull source point.
+
+        if (speed > 0 && checkSight(thing, m_tmPusher->source.get())) {
+            Angle pushangle = m_game->pointToAngle2(thing->x, thing->y, sx, sy);
+            if (m_tmPusher->source->type == MT_PUSH) pushangle.m_value += ANG180; // away
+            pushangle.m_value >>= ANGLETOFINESHIFT;
+            thing->momx += Fixed::mul(speed, m_game->m_fineCosine[pushangle]);
+            thing->momy += Fixed::mul(speed, m_game->m_fineSine[pushangle]);
+            thing->intflags |= MIF_SCROLLING;
+        }
+    }
+    return true;
 }
 
 }

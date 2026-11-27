@@ -3,6 +3,7 @@ name: Build
 on:
   push:
     branches: [main, master]
+    tags: ['v*']
   workflow_dispatch:
 
 jobs:
@@ -173,16 +174,28 @@ jobs:
           path: artifacts
 
       - name: List files
-        run: |
-          find artifacts -type f
+        run: find artifacts -type f
 
       - name: Update Nightly Release
+        if: github.ref_type != 'tag'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: nightly
           name: Nightly Build
           prerelease: true
           make_latest: false
+          files: |
+            artifacts/**/AxDoom-windows.zip
+            artifacts/**/*.AppImage
+
+      - name: Publish Versioned Release
+        if: github.ref_type == 'tag'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.ref_name }}
+          name: AxDoom ${{ github.ref_name }}
+          generate_release_notes: true
+          prerelease: false
           files: |
             artifacts/**/AxDoom-windows.zip
             artifacts/**/*.AppImage

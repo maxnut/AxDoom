@@ -9,6 +9,7 @@
 #include "doom/play/plat.hpp"
 #include "doom/save.hpp"
 #include "doom/game.hpp"
+#include "play/forces.hpp"
 #include "utils.hpp"
 #include "wad_manager.hpp"
 
@@ -150,7 +151,7 @@ void SaveDeserializer::deserializeThinkers() {
 
     m_restoreMobj.clear();
     m_restoreMobj.reserve(m_game->m_mobjList.size());
-    
+
     m_game->m_mobjList.clear();
 
     for (auto& thinker : pl.m_thinkers[th_all]) {
@@ -168,6 +169,7 @@ void SaveDeserializer::deserializeThinkers() {
     }
 
     auto& mlist = m_game->m_mobjList;
+    std::vector<Pusher*> pushers;
 
     size_t buttonIdx = 0;
     while (true) {
@@ -179,7 +181,7 @@ void SaveDeserializer::deserializeThinkers() {
             auto mobj = std::make_shared<Mobj>(m_game);
             read(mobj.get());
             pl.addThinker(mobj);
-            if(mobj->state) mlist.push_back(mobj);
+            if (mobj->state) mlist.push_back(mobj);
             m_restoreMobj.push_back(mobj.get());
 
             if (!((mobj->flags ^ MF_COUNTKILL) & (MF_FRIEND | MF_COUNTKILL | MF_CORPSE))) {
@@ -260,6 +262,21 @@ void SaveDeserializer::deserializeThinkers() {
             pl.addThinker(th);
             break;
         }
+        case tc_friction: {
+            auto th = std::make_shared<Friction>(m_game);
+            read(T_PTR(Thinker, th.get()), T_SIZE(Thinker));
+            read(T_PTR(Friction, th.get()), T_SIZE(Friction));
+            pl.addThinker(th);
+            break;
+        }
+        case tc_pusher: {
+            auto th = std::make_shared<Pusher>(m_game);
+            read(T_PTR(Thinker, th.get()), T_SIZE(Thinker));
+            read(T_PTR(Pusher, th.get()), T_SIZE(Pusher));
+            pl.addThinker(th);
+            pushers.push_back(th.get());
+            break;
+        }
         case tc_scroll_floor_control: {
             auto th = std::make_shared<ControlScroll>(m_game, ControlScroll::Floor);
             read(T_PTR(Thinker, th.get()), T_SIZE(Thinker));
@@ -312,6 +329,10 @@ void SaveDeserializer::deserializeThinkers() {
         default:
             utils::abort("Unknown thinker");
         }
+    }
+
+    for (Pusher* pusher : pushers) {
+        pusher->source = getMobjRef(std::get<1>(pusher->source.m_data));
     }
 
     for (Mobj* mobj : m_restoreMobj) {

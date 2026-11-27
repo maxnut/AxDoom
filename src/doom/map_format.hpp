@@ -54,6 +54,10 @@ public:
 
     int boxOnLineSide(BoundingBox& bbox, const Linedef& line);
 
+protected:
+    void applySectorFriction(int tag, int value, bool useThinker);
+    void addPusher(int type, int xMag, int yMag, Mobj* source, int affectee);
+
 public:
     bool zdoom;
     bool hexen;
@@ -88,8 +92,8 @@ public:
     void playerInSpecialSector(Player*, Sector*) override;
     bool mobjInSpecialSector(Mobj*) override;
     void spawnScroller(Linedef*, int) override;
-    void spawnFriction(Linedef*) override {};
-    void spawnPusher(Linedef*) override {};
+    void spawnFriction(Linedef*) override;
+    void spawnPusher(Linedef*) override;
     void spawnExtra(Linedef*, int) override;
     void crossSpecialLine(Linedef *, int, Mobj *, bool) override;
     void shootSpecialLine(Mobj *, Linedef *) override;

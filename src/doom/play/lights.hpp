@@ -12,8 +12,8 @@ public:
 
     void think() override;
 
-    T_BEGIN(FireFlicker);
     Sector* sector = nullptr;
+    T_BEGIN(FireFlicker);
     int count = 0;
     int maxlight = 0;
     int minlight = 0;
@@ -26,8 +26,8 @@ public:
 
     void think() override;
     
-    T_BEGIN(LightFlash);
     Sector* sector = nullptr;
+    T_BEGIN(LightFlash);
     int count = 0;
     int maxlight = 0;
     int minlight = 0;
@@ -42,8 +42,8 @@ public:
 
     void think() override;
 
-    T_BEGIN(Strobe);
     Sector* sector = nullptr;
+    T_BEGIN(Strobe);
     int count = 0;
     int minlight = 0;
     int maxlight = 0;
@@ -58,8 +58,8 @@ public:
 
     void think() override;
 
-    T_BEGIN(Glow);
     Sector* sector = nullptr;
+    T_BEGIN(Glow);
     int minlight = 0;
     int maxlight = 0;
     int direction = 0;
