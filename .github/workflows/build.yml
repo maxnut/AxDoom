@@ -73,6 +73,8 @@ jobs:
             libxinerama-dev \
             libxcursor-dev \
             libxi-dev \
+            libgl-dev \
+            libegl-dev \
             libwayland-dev \
             wayland-protocols \
             libxkbcommon-dev
