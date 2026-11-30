@@ -41,7 +41,10 @@ public:
     std::vector<AnimationEntry>& getAnimationList();
     std::vector<std::string> getDehackedLumps();
 
-    LumpTexture getTexture(const std::string& name, bool onlyPatch = false);
+    LumpTexture getWallTexture(const std::string& name);
+    LumpTexture getFlatTexture(const std::string& name);
+    LumpTexture getPatchTexture(const std::string& name);
+
     std::optional<SoundEntry> getSound(const std::string& name);
 
     std::shared_ptr<Texture> getPalettesTexture();
@@ -64,13 +67,28 @@ public:
     const SpriteGPUData& getSpriteGPUData(doom::Game& game);
 
 private:
-    std::vector<uint16_t> getTextureAsIndices(const std::string& name,
-                                              size_t* outWidth = nullptr,
-                                              size_t* outHeight = nullptr,
-                                              std::string* outName = nullptr,
-                                              const wad::Patch** outPatch = nullptr,
-                                              bool onlyPatch = false);
-    std::vector<uint16_t> getTextureAsIndices(wad::Wad& source, wad::MapTexture& texture);
+    LumpTexture getTextureInternal(
+        const std::string& name,
+        const std::string& cacheName,
+        LumpTexture::Source source,
+        std::function<std::vector<uint16_t>(const std::string&, size_t&, size_t&, std::string&, const wad::Patch*&)> provider);
+
+    std::vector<uint16_t> getWallTextureAsIndices(const std::string& name,
+                                                  size_t* outWidth = nullptr,
+                                                  size_t* outHeight = nullptr,
+                                                  std::string* outName = nullptr,
+                                                  const wad::Patch** outPatch = nullptr);
+    std::vector<uint16_t> getPatchAsIndices(const std::string& name,
+                                            const wad::Patch*& outPatch,
+                                            size_t* outWidth = nullptr,
+                                            size_t* outHeight = nullptr,
+                                            std::string* outName = nullptr);
+    std::vector<uint16_t> getFlatAsIndices(const std::string& name,
+                                           size_t* outWidth = nullptr,
+                                           size_t* outHeight = nullptr,
+                                           std::string* outName = nullptr);
+
+    std::vector<uint16_t> getMapTextureAsIndices(wad::Wad& source, wad::MapTexture& texture);
 
     std::optional<AnimationEntry> getAnimation(const wad::AnimDef& anim,
                                                const std::vector<const wad::MapTexture*>& allTextures,

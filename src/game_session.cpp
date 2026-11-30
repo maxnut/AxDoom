@@ -176,7 +176,7 @@ void GameSession::reloadMapInternal() {
         m_game->m_map.m_sectors[splitPair.first].m_split = splitPair.second;
     }
 
-    m_bgTexture = WadManager::get()->getTexture(m_game->m_mapInfoManager.getBorderTexture());
+    m_bgTexture = WadManager::get()->getWallTexture(m_game->m_mapInfoManager.getBorderTexture());
     m_statusBar->start();
 
     m_automap.emplace(m_guiRenderer, m_game.get(), save1, save2);

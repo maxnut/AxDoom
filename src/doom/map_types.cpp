@@ -19,8 +19,8 @@ Sector::Sector(const wad::Sector& sector) {
     lightlevel = LittleShort(sector.m_lightLevel);
     special = LittleShort(sector.m_special);
     tag = LittleShort(sector.m_tag);
-    if (sector.m_floorTextureName != "-") floorpic = WadManager::get()->getTexture(sector.m_floorTextureName);
-    if (sector.m_ceilingTextureName != "-") ceilingpic = WadManager::get()->getTexture(sector.m_ceilingTextureName);
+    if (sector.m_floorTextureName != "-") floorpic = WadManager::get()->getFlatTexture(sector.m_floorTextureName);
+    if (sector.m_ceilingTextureName != "-") ceilingpic = WadManager::get()->getFlatTexture(sector.m_ceilingTextureName);
 }
 
 void Sector::addLine(Linedef* line) {
@@ -181,9 +181,9 @@ Sidedef::Sidedef(const wad::Sidedef& sidedef, Map& map) {
     //   }
     sector = &map.m_sectors[sector_num];
 
-    if (sidedef.m_upperTextureName != "-") toptexture = WadManager::get()->getTexture(sidedef.m_upperTextureName);
-    if (sidedef.m_middleTextureName != "-") midtexture = WadManager::get()->getTexture(sidedef.m_middleTextureName);
-    if (sidedef.m_lowerTextureName != "-") bottomtexture = WadManager::get()->getTexture(sidedef.m_lowerTextureName);
+    if (sidedef.m_upperTextureName != "-") toptexture = WadManager::get()->getWallTexture(sidedef.m_upperTextureName);
+    if (sidedef.m_middleTextureName != "-") midtexture = WadManager::get()->getWallTexture(sidedef.m_middleTextureName);
+    if (sidedef.m_lowerTextureName != "-") bottomtexture = WadManager::get()->getWallTexture(sidedef.m_lowerTextureName);
 }
 
 Blockmap::Blockmap(const wad::Blockmap& blockmap) {

@@ -12,6 +12,7 @@ struct SpriteEntry {
 };
 
 struct LumpTexture {
+    enum Source { Wall, Flat, Patch, Count } m_source = Count;
     std::string m_name = "";
     std::shared_ptr<Texture> m_texture = nullptr;
     const wad::Patch* m_patch = nullptr;

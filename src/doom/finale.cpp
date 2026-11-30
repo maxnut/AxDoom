@@ -530,8 +530,8 @@ void FinaleScreen::bunnyScroll(GUIRenderer& renderer) {
     WadManager* wm = WadManager::get();
 
     if (finalecount == 0) {
-        auto p1 = wm->getTexture(scrollpic1, true);
-        auto p2 = wm->getTexture(scrollpic2, true);
+        auto p1 = wm->getPatchTexture(scrollpic1);
+        auto p2 = wm->getPatchTexture(scrollpic2);
 
         p2width = p2.m_patch->m_width;
         if (p1.m_patch->m_width == 320) {

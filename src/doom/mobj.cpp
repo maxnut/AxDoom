@@ -1113,7 +1113,7 @@ void Mobj::XYMovement() {
                 // explode a missile
                 if (map.m_ceilingLine && map.m_ceilingLine->backsector &&
                     map.m_ceilingLine->backsector->ceilingpic.m_textureTableIndex ==
-                        WadManager::get()->getTexture(m_game->m_skyFlatName).m_textureTableIndex) {
+                        WadManager::get()->getFlatTexture(m_game->m_skyFlatName).m_textureTableIndex) {
                     if (m_game->isRaven() && type == m_game->m_mtSkullPop) {
                         momx = momy = 0;
                         momz = -FRACUNIT;

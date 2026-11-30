@@ -1,4 +1,5 @@
 #include "mesher.hpp"
+#include "ankerl/unordered_dense.h"
 #include "doom/specials.hpp"
 #include "shaders.hpp"
 #include "split.hpp"
@@ -58,36 +59,43 @@ Mesher::Mesher(doom::Game& game)
 
     auto& map = m_game.m_map;
 
-    m_usefulLinesForSector.resize(map.m_sectors.size());
+    // all of this section serves as a fix for broken/malformed sectors
+    // like doom2 map21 sectors 49 and 50
+    // we merge them so they get treated as one sector by the meshing process
+    // not perfect, but it works 
+    // ----------------------------------------
+
+    computeUsefulLines(false);
+
+    m_sectorMapping.resize(map.m_sectors.size());
+
+    ankerl::unordered_dense::map<size_t, std::vector<doom::Sector*>> odds;
+    for (auto& sector : map.m_sectors) {
+        m_sectorMapping[sector.m_sectorIndex] = &sector;
+        auto key = oddHash(sector);
+        if (!key) continue;
+        odds[key.value()].push_back(&sector);
+    }
+
+    for (auto& pair : odds) {
+        if (pair.second.size() < 2) continue;
+        doom::Sector* anchor = pair.second[0];
+        for (size_t i = 1; i < pair.second.size(); i++) {
+            m_sectorMapping[pair.second[i]->m_sectorIndex] = anchor;
+        }
+    }
+
+    // ----------------------------------------
+
+    computeUsefulLines(true);
+
     ankerl::unordered_dense::map<int16_t, std::vector<uint32_t>> tags;
 
     for (uint32_t i = 0; i < map.m_sectors.size(); i++) {
-        tags[map.m_sectors[i].tag].push_back(i);
-        m_usefulLinesForSector[i].reserve(map.m_sectors[i].m_lines.size());
+        tags[map.m_sectors[i].tag].push_back(m_sectorMapping[i]->m_sectorIndex);
     }
 
     for (auto& line : map.m_linedefs) {
-        doom::Sector* front = nullptr;
-        doom::Sector* back = nullptr;
-
-        if (line.sidenum[0] != -1) {
-            const doom::Sidedef& f = map.m_sidedefs[line.sidenum[0]];
-            front = f.sector;
-        }
-        if (line.sidenum[1] != -1) {
-            const doom::Sidedef& b = map.m_sidedefs[line.sidenum[1]];
-            back = b.sector;
-        }
-
-        if (front != back) {
-            if (front) {
-                m_usefulLinesForSector[front->m_sectorIndex].push_back(&line);
-            }
-            if (back) {
-                m_usefulLinesForSector[back->m_sectorIndex].push_back(&line);
-            }
-        }
-
         int type = line.special;
         if (type == 0) continue;
         short tag = line.special_args[0];
@@ -96,7 +104,8 @@ Mesher::Mesher(doom::Game& game)
             if (!tags.contains(tag)) continue;
             for (auto& sec : tags.at(tag)) m_movingSectors.insert(sec);
         } else if (line.sidenum[1] != -1 && (s_manualDoors.contains(type) || isGenDoor)) {
-            m_movingSectors.insert(map.m_sidedefs.at(line.sidenum[1]).sector->m_sectorIndex);
+            m_movingSectors.insert(
+                m_sectorMapping.at(map.m_sidedefs.at(line.sidenum[1]).sector->m_sectorIndex)->m_sectorIndex);
         }
     }
 
@@ -284,16 +293,16 @@ std::vector<WallResult> Mesher::wallsFromLinedef(const doom::Linedef& linedef) {
 
     if (linedef.sidenum[0] != -1) {
         frontSide = &map.m_sidedefs.at(linedef.sidenum[0]);
-        frontSector = frontHeightSector = frontSide->sector;
+        frontSector = frontHeightSector = m_sectorMapping.at(frontSide->sector->m_sectorIndex);
         if (frontSector->heightsec != -1) {
-            frontHeightSector = &map.m_sectors[frontSector->heightsec];
+            frontHeightSector = m_sectorMapping.at(frontSector->heightsec);
         }
     }
     if (linedef.sidenum[1] != -1) {
         backSide = &map.m_sidedefs.at(linedef.sidenum[1]);
-        backSector = backHeightSector = backSide->sector;
+        backSector = backHeightSector = m_sectorMapping.at(backSide->sector->m_sectorIndex);
         if (backSector->heightsec != -1) {
-            backHeightSector = &map.m_sectors[backSector->heightsec];
+            backHeightSector = m_sectorMapping.at(backSector->heightsec);
         }
     }
 
@@ -562,8 +571,8 @@ std::pair<GroundResult, GroundResult> Mesher::makeGroundResult(std::shared_ptr<D
         meshCeiling->getIndices().end(), meshFloor->getIndices().rbegin(), meshFloor->getIndices().rend());
     resultCeiling.m_mesh = meshCeiling;
 
-    const doom::Sector& sector = m_game.m_map.m_sectors[sectorIdx];
-    const doom::Sector& heightsec = sector.heightsec == -1 ? sector : m_game.m_map.m_sectors[sector.heightsec];
+    const doom::Sector& sector = *m_sectorMapping.at(sectorIdx);
+    const doom::Sector& heightsec = sector.heightsec == -1 ? sector : *m_sectorMapping.at(sector.heightsec);
 
     resultFloor.m_height = heightsec.floorheight.toFloat();
     resultCeiling.m_height = heightsec.ceilingheight.toFloat();
@@ -1083,4 +1092,62 @@ void Mesher::determineUselessShapes(std::vector<Shape>& shapes, Graph& graph, ui
     }
 
     std::erase_if(shapes, [](const Shape& shape) { return shape.m_kind == Shape::Kind::Useless; });
+}
+
+std::optional<size_t> Mesher::oddHash(const doom::Sector& sector) {
+    ankerl::unordered_dense::map<uint32_t, size_t> appear;
+
+    for (const doom::Linedef* line : m_usefulLinesForSector[sector.m_sectorIndex]) {
+        appear[line->v1->m_index]++;
+        appear[line->v2->m_index]++;
+    }
+
+    std::vector<uint32_t> odd;
+
+    for (auto& pair : appear) {
+        if (pair.second % 2 == 0) continue;
+        odd.push_back(pair.first);
+    }
+
+    if (odd.empty()) return std::nullopt;
+
+    std::sort(odd.begin(), odd.end());
+
+    size_t seed = 0;
+    for (uint32_t idx : odd) nvrhi::hash_combine(seed, idx);
+    return seed;
+}
+
+void Mesher::computeUsefulLines(bool useMapping) {
+    auto& map = m_game.m_map;
+
+    m_usefulLinesForSector.clear();
+    m_usefulLinesForSector.resize(map.m_sectors.size());
+
+    for (uint32_t i = 0; i < map.m_sectors.size(); i++) {
+        m_usefulLinesForSector[i].reserve(map.m_sectors[i].m_lines.size());
+    }
+
+    for (auto& line : map.m_linedefs) {
+        doom::Sector* front = nullptr;
+        doom::Sector* back = nullptr;
+
+        if (line.sidenum[0] != -1) {
+            const doom::Sidedef& f = map.m_sidedefs[line.sidenum[0]];
+            front = useMapping ? m_sectorMapping.at(f.sector->m_sectorIndex) : f.sector;
+        }
+        if (line.sidenum[1] != -1) {
+            const doom::Sidedef& b = map.m_sidedefs[line.sidenum[1]];
+            back = useMapping ? m_sectorMapping.at(b.sector->m_sectorIndex) : b.sector;
+        }
+
+        if (front != back) {
+            if (front) {
+                m_usefulLinesForSector[front->m_sectorIndex].push_back(&line);
+            }
+            if (back) {
+                m_usefulLinesForSector[back->m_sectorIndex].push_back(&line);
+            }
+        }
+    }
 }

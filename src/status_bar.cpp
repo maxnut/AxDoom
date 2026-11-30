@@ -22,30 +22,30 @@ StatusBar::StatusBar(GUIRenderer& guiRenderer, doom::Game* game)
 
     // Load the numbers, tall and short
     for (i = 0; i < 10; i++) {
-        m_tallnum[i] = wm->getTexture(std::format("STTNUM{}", i));
-        m_shortnum[i] = wm->getTexture(std::format("STYSNUM{}", i));
+        m_tallnum[i] = wm->getPatchTexture(std::format("STTNUM{}", i));
+        m_shortnum[i] = wm->getPatchTexture(std::format("STYSNUM{}", i));
     }
 
     // Load percent key.
-    m_tallPercent = wm->getTexture("STTPRCNT");
+    m_tallPercent = wm->getPatchTexture("STTPRCNT");
 
     // key cards
     for (i = 0; i < DOOM_NUMCARDS + 3; i++) //jff 2/23/98 show both keys too
     {
-        m_keys[i] = wm->getTexture(std::format("STKEYS{}", i));
+        m_keys[i] = wm->getPatchTexture(std::format("STKEYS{}", i));
     }
 
     //e6y: status bar background
-    m_background = wm->getTexture("STBAR");
-    // m_border = wm->getTexture("brdr_b");
+    m_background = wm->getPatchTexture("STBAR");
+    // m_border = wm->getPatchTexture("brdr_b");
 
     // arms background
-    m_armsBg = wm->getTexture("STARMS");
+    m_armsBg = wm->getPatchTexture("STARMS");
 
     // arms ownership widgets
     for (i = 0; i < 6; i++) {
         // gray #
-        m_arms[i][0] = wm->getTexture(std::format("STGNUM{}", i + 2));
+        m_arms[i][0] = wm->getPatchTexture(std::format("STGNUM{}", i + 2));
 
         // yellow #
         m_arms[i][1] = m_shortnum[i + 2];
@@ -54,7 +54,7 @@ StatusBar::StatusBar(GUIRenderer& guiRenderer, doom::Game* game)
     // face backgrounds for different color players
     // killough 3/7/98: add better support for spy mode by loading all
     // player face backgrounds and using displayplayer to choose them:
-    m_faceBack = wm->getTexture("STFB0");
+    m_faceBack = wm->getPatchTexture("STFB0");
 
     // face states
     facenum = 0;
@@ -62,21 +62,21 @@ StatusBar::StatusBar(GUIRenderer& guiRenderer, doom::Game* game)
         int j;
         for (j = 0; j < ST_NUMSTRAIGHTFACES; j++) {
             snprintf(namebuf, sizeof(namebuf), "STFST%d%d", i, j);
-            m_faces[facenum++] = wm->getTexture(namebuf);
+            m_faces[facenum++] = wm->getPatchTexture(namebuf);
         }
         snprintf(namebuf, sizeof(namebuf), "STFTR%d0", i); // turn right
-        m_faces[facenum++] = wm->getTexture(namebuf);
+        m_faces[facenum++] = wm->getPatchTexture(namebuf);
         snprintf(namebuf, sizeof(namebuf), "STFTL%d0", i); // turn left
-        m_faces[facenum++] = wm->getTexture(namebuf);
+        m_faces[facenum++] = wm->getPatchTexture(namebuf);
         snprintf(namebuf, sizeof(namebuf), "STFOUCH%d", i); // ouch!
-        m_faces[facenum++] = wm->getTexture(namebuf);
+        m_faces[facenum++] = wm->getPatchTexture(namebuf);
         snprintf(namebuf, sizeof(namebuf), "STFEVL%d", i); // evil grin ;)
-        m_faces[facenum++] = wm->getTexture(namebuf);
+        m_faces[facenum++] = wm->getPatchTexture(namebuf);
         snprintf(namebuf, sizeof(namebuf), "STFKILL%d", i); // pissed off
-        m_faces[facenum++] = wm->getTexture(namebuf);
+        m_faces[facenum++] = wm->getPatchTexture(namebuf);
     }
-    m_faces[facenum++] = wm->getTexture("STFGOD0");
-    m_faces[facenum++] = wm->getTexture("STFDEAD0");
+    m_faces[facenum++] = wm->getPatchTexture("STFGOD0");
+    m_faces[facenum++] = wm->getPatchTexture("STFDEAD0");
 
     // [FG] support widescreen status bar backgrounds
     setScaledWidth();

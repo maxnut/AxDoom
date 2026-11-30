@@ -16,7 +16,7 @@ void Font::init(doom::Game* game) {
     // j = HU_FONTSTART;
     // for (i = 0; i < HU_FONTSIZE - 1; i++, j++) {
     //     snprintf(buffer, sizeof(buffer), "DIG%.3d", j);
-    //     s_exHudFont.m_textures[i] = wm->getTexture(buffer);
+    //     s_exHudFont.m_textures[i] = wm->getPatchTexture(buffer);
     // }
 
     j = HU_FONTSTART;
@@ -26,20 +26,20 @@ void Font::init(doom::Game* game) {
                 snprintf(buffer, sizeof(buffer), "FONTA%.2d", j - 32);
             else
                 snprintf(buffer, sizeof(buffer), "STCFN%.3d", j);
-            s_hudFont->m_textures[i] = wm->getTexture(buffer);
+            s_hudFont->m_textures[i] = wm->getPatchTexture(buffer);
         } else if ('A' <= j && j <= 'Z') {
             if (game->isRaven())
                 snprintf(buffer, sizeof(buffer), "FONTA%.2d", j - 32);
             else
                 snprintf(buffer, sizeof(buffer), "STCFN%.3d", j);
-            s_hudFont->m_textures[i] = wm->getTexture(buffer);
+            s_hudFont->m_textures[i] = wm->getPatchTexture(buffer);
         } else if (!game->isRaven() && j < 97) {
             snprintf(buffer, sizeof(buffer), "STCFN%.3d", j);
-            s_hudFont->m_textures[i] = wm->getTexture(buffer);
+            s_hudFont->m_textures[i] = wm->getPatchTexture(buffer);
             //jff 2/23/98 make all font chars defined, useful or not
         } else if (game->isRaven() && j < 91) {
             snprintf(buffer, sizeof(buffer), "FONTA%.2d", j - 32);
-            s_hudFont->m_textures[i] = wm->getTexture(buffer);
+            s_hudFont->m_textures[i] = wm->getPatchTexture(buffer);
             //jff 2/23/98 make all font chars defined, useful or not
         } /*else {
             s_hudFont->m_textures[i] = s_exHudFont.m_textures[i]; //jff 2/16/98 account for gap

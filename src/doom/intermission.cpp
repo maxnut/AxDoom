@@ -116,48 +116,47 @@ static const char bstar[] = {"STFDEAD0"};
 // "red P[1..g_maxplayers]"
 static const char facebackp[] = {"STPB0"};
 
-static Point lnodes[NUMEPISODES][NUMMAPS] = {
-    // Episode 0 World Map
-    {
-        {185, 164}, // location of level 0 (CJ)
-        {148, 143}, // location of level 1 (CJ)
-        {69, 122}, // location of level 2 (CJ)
-        {209, 102}, // location of level 3 (CJ)
-        {116, 89}, // location of level 4 (CJ)
-        {166, 55}, // location of level 5 (CJ)
-        {71, 56}, // location of level 6 (CJ)
-        {135, 29}, // location of level 7 (CJ)
-        {71, 24} // location of level 8 (CJ)
-    },
+static Point lnodes[NUMEPISODES][NUMMAPS] = {// Episode 0 World Map
+                                             {
+                                                 {185, 164}, // location of level 0 (CJ)
+                                                 {148, 143}, // location of level 1 (CJ)
+                                                 {69, 122}, // location of level 2 (CJ)
+                                                 {209, 102}, // location of level 3 (CJ)
+                                                 {116, 89}, // location of level 4 (CJ)
+                                                 {166, 55}, // location of level 5 (CJ)
+                                                 {71, 56}, // location of level 6 (CJ)
+                                                 {135, 29}, // location of level 7 (CJ)
+                                                 {71, 24} // location of level 8 (CJ)
+                                             },
 
-    // Episode 1 World Map should go here
-    {
-        {254, 25}, // location of level 0 (CJ)
-        {97, 50}, // location of level 1 (CJ)
-        {188, 64}, // location of level 2 (CJ)
-        {128, 78}, // location of level 3 (CJ)
-        {214, 92}, // location of level 4 (CJ)
-        {133, 130}, // location of level 5 (CJ)
-        {208, 136}, // location of level 6 (CJ)
-        {148, 140}, // location of level 7 (CJ)
-        {235, 158} // location of level 8 (CJ)
-    },
+                                             // Episode 1 World Map should go here
+                                             {
+                                                 {254, 25}, // location of level 0 (CJ)
+                                                 {97, 50}, // location of level 1 (CJ)
+                                                 {188, 64}, // location of level 2 (CJ)
+                                                 {128, 78}, // location of level 3 (CJ)
+                                                 {214, 92}, // location of level 4 (CJ)
+                                                 {133, 130}, // location of level 5 (CJ)
+                                                 {208, 136}, // location of level 6 (CJ)
+                                                 {148, 140}, // location of level 7 (CJ)
+                                                 {235, 158} // location of level 8 (CJ)
+                                             },
 
-    // Episode 2 World Map should go here
-    {
-        {156, 168}, // location of level 0 (CJ)
-        {48, 154}, // location of level 1 (CJ)
-        {174, 95}, // location of level 2 (CJ)
-        {265, 75}, // location of level 3 (CJ)
-        {130, 48}, // location of level 4 (CJ)
-        {279, 23}, // location of level 5 (CJ)
-        {198, 48}, // location of level 6 (CJ)
-        {140, 25}, // location of level 7 (CJ)
-        {281, 136} // location of level 8 (CJ)
-    }};
+                                             // Episode 2 World Map should go here
+                                             {
+                                                 {156, 168}, // location of level 0 (CJ)
+                                                 {48, 154}, // location of level 1 (CJ)
+                                                 {174, 95}, // location of level 2 (CJ)
+                                                 {265, 75}, // location of level 3 (CJ)
+                                                 {130, 48}, // location of level 4 (CJ)
+                                                 {279, 23}, // location of level 5 (CJ)
+                                                 {198, 48}, // location of level 6 (CJ)
+                                                 {140, 25}, // location of level 7 (CJ)
+                                                 {281, 136} // location of level 8 (CJ)
+                                             }};
 
 int IntermissionScreen::ngStatsX() {
-    return 32 + WadManager::get()->getTexture(star, true).m_patch->m_width / 2 + 32 * !dofrags;
+    return 32 + WadManager::get()->getPatchTexture(star).m_patch->m_width / 2 + 32 * !dofrags;
 }
 
 void IntermissionScreen::start() {
@@ -203,7 +202,7 @@ void IntermissionScreen::loadData() {
                     if (wminfo.epsd != 1 || j != 8) {
                         // animations
                         snprintf(name, sizeof(name), "WIA%d%.2d%.2d", wminfo.epsd, j, i);
-                        a->p[i] = WadManager::get()->getTexture(name, true);
+                        a->p[i] = WadManager::get()->getPatchTexture(name);
                     } else {
                         // HACK ALERT!
                         if (m_game->m_map.m_mapNum == 8)
@@ -219,7 +218,7 @@ void IntermissionScreen::loadData() {
     for (int i = 0; i < 10; i++) {
         // numbers 0-9
         snprintf(name, sizeof(name), "WINUM%d", i);
-        num[i] = WadManager::get()->getTexture(name, true);
+        num[i] = WadManager::get()->getPatchTexture(name);
     }
 }
 
@@ -675,7 +674,7 @@ void IntermissionScreen::drawLF(GUIRenderer& renderer) {
         if (!WadManager::get()->lumpExists(lname)) return;
 
         // CPhipps - patch drawing updated
-        auto tex = WadManager::get()->getTexture(lname, true);
+        auto tex = WadManager::get()->getPatchTexture(lname);
         renderer.drawTexture((320 - tex.m_patch->m_width) / 2.f, y, tex, true, VPT_STRETCH);
 
         y += (5 * tex.m_patch->m_height) / 4;
@@ -689,7 +688,7 @@ void IntermissionScreen::drawLF(GUIRenderer& renderer) {
 
     // CPhipps - patch drawing updated
     // draw "Finished!"
-    auto tex = WadManager::get()->getTexture(finished, true);
+    auto tex = WadManager::get()->getPatchTexture(finished);
     renderer.drawTexture((320 - tex.m_patch->m_width) / 2.f, y, tex, false, VPT_STRETCH);
 }
 
@@ -778,8 +777,8 @@ void IntermissionScreen::drawPercent(GUIRenderer& renderer, int x, int y, int p)
 void IntermissionScreen::drawTime(GUIRenderer& renderer, int x, int y, int t) {
     if (t < 0) return;
 
-    auto colonTex = WadManager::get()->getTexture(colon, true);
-    auto sucksTex = WadManager::get()->getTexture(sucks, true);
+    auto colonTex = WadManager::get()->getPatchTexture(colon);
+    auto sucksTex = WadManager::get()->getPatchTexture(sucks);
 
     if (t < 100 * 60 * 60)
         for (;;) {
@@ -849,7 +848,7 @@ void IntermissionScreen::drawEL(GUIRenderer& renderer) {
     int y = WI_TITLEY;
     char lname[9];
 
-    auto enteringTex = WadManager::get()->getTexture(entering, true);
+    auto enteringTex = WadManager::get()->getPatchTexture(entering);
 
     // draw "Entering"
     // CPhipps - patch drawing updated
@@ -873,7 +872,7 @@ void IntermissionScreen::drawEL(GUIRenderer& renderer) {
 
         if (!WadManager::get()->lumpExists(lname)) return;
 
-        auto tex = WadManager::get()->getTexture(lname, true);
+        auto tex = WadManager::get()->getPatchTexture(lname);
 
         // fullscreen cwilv graphic
         if (tex.m_patch->m_height == 200) y = WI_TITLEY;
@@ -902,7 +901,7 @@ void IntermissionScreen::drawOnLNode(GUIRenderer& renderer, int n, const char* c
         int top;
         int right;
         int bottom;
-        const LumpTexture tex = WadManager::get()->getTexture(c[i], true);
+        const LumpTexture tex = WadManager::get()->getPatchTexture(c[i]);
         const wad::Patch* patch = tex.m_patch;
 
         left = lnodes[wminfo.epsd][n].x - patch->m_leftOffset;

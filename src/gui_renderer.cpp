@@ -179,7 +179,7 @@ GUIRenderer::GUIRenderer() {
 
 void GUIRenderer::drawTexture(
     float x, float y, const std::string& name, bool center, PatchTranslation flags, glm::vec4 tint) {
-    drawTexture(x, y, WadManager::get()->getTexture(name, true), center, flags, tint);
+    drawTexture(x, y, WadManager::get()->getPatchTexture(name), center, flags, tint);
 }
 
 void GUIRenderer::drawTexture(
@@ -239,7 +239,7 @@ void GUIRenderer::drawTexture(
 
 void GUIRenderer::fillTexture(
     float x, float y, const std::string& name, float width, float height, PatchTranslation flags) {
-    fillTexture(x, y, WadManager::get()->getTexture(name), width, height, flags);
+    fillTexture(x, y, WadManager::get()->getPatchTexture(name), width, height, flags);
 }
 
 void GUIRenderer::fillTexture(
@@ -306,8 +306,7 @@ void GUIRenderer::fillRect(float x, float y, float width, float height, int col,
     auto toNdcX = [&](float v) { return (v / fbi.width) * 2.0f - 1.0f; };
     auto toNdcY = [&](float v) { return 1.0f - (v / fbi.height) * 2.0f; };
 
-    InstanceData data{
-        (uint32_t)col, 0, 0, toNdcX(xpos), toNdcX(xpos + w), toNdcY(ypos), toNdcY(ypos + h), 1, 1, true};
+    InstanceData data{(uint32_t)col, 0, 0, toNdcX(xpos), toNdcX(xpos + w), toNdcY(ypos), toNdcY(ypos + h), 1, 1, true};
     data.color = glm::vec4{0.f, 0.f, 0.f, alpha};
     m_draws.push_back(data);
 }
@@ -327,16 +326,14 @@ void GUIRenderer::clearBorder() {
     bordbottom = stretch.wide_offset2y - stretch.wide_offsety;
 
     if (bordtop > 0) {
-        
         fillBlock(0, 0, fbi.width, bordtop, 0);
-        
+
         fillBlock(0, fbi.height - bordbottom, fbi.width, bordbottom, 0);
     }
 
     if (bordleft > 0) {
-        
         fillBlock(0, bordtop, bordleft, fbi.height - bordbottom - bordtop, 0);
-        
+
         fillBlock(fbi.width - bordright, bordtop, bordright, fbi.height - bordbottom - bordtop, 0);
     }
 }

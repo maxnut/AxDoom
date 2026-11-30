@@ -171,10 +171,14 @@ private:
                               std::vector<std::pair<const Shape*, std::vector<const Shape*>>>& res);
     std::shared_ptr<DoomMesh> triangulateShape(const Shape* shape, const std::vector<const Shape*>& holes);
 
+    std::optional<size_t> oddHash(const doom::Sector& sector);
+    void computeUsefulLines(bool useMapping);
+
 private:
     doom::Game& m_game;
     ankerl::unordered_dense::map<std::string, std::shared_ptr<Texture>> m_cachedSkyboxes;
     ankerl::unordered_dense::set<uint32_t> m_movingSectors;
+    std::vector<doom::Sector*> m_sectorMapping;
     std::vector<std::vector<const doom::Linedef*>> m_usefulLinesForSector;
 
     std::shared_ptr<Shader> m_vs = nullptr, m_ps = nullptr;

@@ -6,6 +6,7 @@
 #include "shaders.hpp"
 #include "utils.hpp"
 #include "wad/types.hpp"
+#include "wm_types.hpp"
 
 #include <iterator>
 #include <ranges>
@@ -96,16 +97,60 @@ const std::vector<SpriteEntry>& WadManager::getSprites() {
     return m_cachedSprites;
 }
 
-LumpTexture WadManager::getTexture(const std::string& name, bool onlyPatch) {
+LumpTexture WadManager::getWallTexture(const std::string& name) {
+    return getTextureInternal(name,
+                              "WALL_" + name,
+                              LumpTexture::Wall,
+                              [&](const std::string& name,
+                                  size_t& outWidth,
+                                  size_t& outHeight,
+                                  std::string& outName,
+                                  const wad::Patch*& outPatch) {
+                                  return getWallTextureAsIndices(name, &outWidth, &outHeight, &outName, &outPatch);
+                              });
+}
+
+LumpTexture WadManager::getFlatTexture(const std::string& name) {
+    return getTextureInternal(name,
+                              "FLAT_" + name,
+                              LumpTexture::Flat,
+                              [&](const std::string& name,
+                                  size_t& outWidth,
+                                  size_t& outHeight,
+                                  std::string& outName,
+                                  const wad::Patch*& outPatch) {
+                                  outPatch = nullptr;
+                                  return getFlatAsIndices(name, &outWidth, &outHeight, &outName);
+                              });
+}
+
+LumpTexture WadManager::getPatchTexture(const std::string& name) {
+    return getTextureInternal(name,
+                              "PATCH_" + name,
+                              LumpTexture::Patch,
+                              [&](const std::string& name,
+                                  size_t& outWidth,
+                                  size_t& outHeight,
+                                  std::string& outName,
+                                  const wad::Patch*& outPatch) {
+                                  return getPatchAsIndices(name, outPatch, &outWidth, &outHeight, &outName);
+                              });
+}
+
+LumpTexture WadManager::getTextureInternal(
+    const std::string& name,
+    const std::string& cacheName,
+    LumpTexture::Source source,
+    std::function<std::vector<uint16_t>(const std::string&, size_t&, size_t&, std::string&, const wad::Patch*&)>
+        provider) {
     assert(m_iwad);
 
-    std::string cacheName = name + (onlyPatch ? "OP" : "");
     if (m_cachedTextures.count(cacheName) > 0) return m_cachedTextures.at(cacheName);
 
     size_t width, height;
     std::string outname;
     const wad::Patch* outpatch;
-    std::vector<uint16_t> data = getTextureAsIndices(name, &width, &height, &outname, &outpatch, onlyPatch);
+    std::vector<uint16_t> data = provider(name, width, height, outname, outpatch);
 
     if (data.empty()) return {};
 
@@ -117,7 +162,7 @@ LumpTexture WadManager::getTexture(const std::string& name, bool onlyPatch) {
 
     auto texture =
         App::get()->getAssetManager()->getTexture((uint8_t*)data.data(), width, height, nvrhi::Format::R16_UINT);
-    LumpTexture entry = {outname, texture, outpatch, (uint16_t)index};
+    LumpTexture entry = {source, outname, texture, outpatch, (uint16_t)index};
     m_cachedTextures.insert({cacheName, entry});
 
     nvrhi::BindingSetItem item = nvrhi::BindingSetItem::Texture_SRV(index, texture->getHandle());
@@ -133,12 +178,8 @@ LumpTexture WadManager::getTexture(const std::string& name, bool onlyPatch) {
     return entry;
 }
 
-std::vector<uint16_t> WadManager::getTextureAsIndices(const std::string& name,
-                                                      size_t* outWidth,
-                                                      size_t* outHeight,
-                                                      std::string* outName,
-                                                      const wad::Patch** outPatch,
-                                                      bool onlyPatch) {
+std::vector<uint16_t> WadManager::getWallTextureAsIndices(
+    const std::string& name, size_t* outWidth, size_t* outHeight, std::string* outName, const wad::Patch** outPatch) {
     assert(m_iwad);
 
     std::vector<uint16_t> data;
@@ -154,25 +195,12 @@ std::vector<uint16_t> WadManager::getTextureAsIndices(const std::string& name,
     for (wad::Wad* wad : getWadList()) {
         bool isLowercase = false;
 
-        if (onlyPatch) {
-            // this SUCKS but i dont want to move stuff around now so guess it will have to do
-            if ((isLowercase = wad->getPatches().contains(name), isLowercase) ||
-                wad->getPatches().contains(nameUpper)) {
-                const wad::Patch& patch = wad->getPatches().at(isLowercase ? name : nameUpper);
-                width = patch.m_width;
-                height = patch.m_height;
-                data = wad->getPatchAsIndices(patch);
-                foundName = isLowercase ? name : nameUpper;
-                foundPatch = &patch;
-
-                break;
-            }
-        } else if ((isLowercase = wad->getTexture1().m_textures.contains(name), isLowercase) ||
-                   wad->getTexture1().m_textures.contains(nameUpper)) {
+        if ((isLowercase = wad->getTexture1().m_textures.contains(name), isLowercase) ||
+            wad->getTexture1().m_textures.contains(nameUpper)) {
             wad::MapTexture texture = wad->getTexture1().m_textures.at(isLowercase ? name : nameUpper);
             width = texture.m_width;
             height = texture.m_height;
-            data = getTextureAsIndices(*wad, texture);
+            data = getMapTextureAsIndices(*wad, texture);
             foundName = isLowercase ? name : nameUpper;
 
             break;
@@ -181,7 +209,7 @@ std::vector<uint16_t> WadManager::getTextureAsIndices(const std::string& name,
             wad::MapTexture texture = wad->getTexture2().m_textures.at(isLowercase ? name : nameUpper);
             width = texture.m_width;
             height = texture.m_height;
-            data = getTextureAsIndices(*wad, texture);
+            data = getMapTextureAsIndices(*wad, texture);
             foundName = isLowercase ? name : nameUpper;
 
             break;
@@ -195,7 +223,72 @@ std::vector<uint16_t> WadManager::getTextureAsIndices(const std::string& name,
             foundPatch = &patch;
 
             break;
-        } else if ((isLowercase = wad->getFlats().contains(name), isLowercase) || wad->getFlats().contains(nameUpper)) {
+        }
+    }
+
+    if (outWidth) *outWidth = width;
+    if (outHeight) *outHeight = height;
+    if (outName) *outName = foundName;
+    if (outPatch) {
+        *outPatch = foundPatch;
+    }
+    return data;
+}
+
+std::vector<uint16_t> WadManager::getPatchAsIndices(
+    const std::string& name, const wad::Patch*& outPatch, size_t* outWidth, size_t* outHeight, std::string* outName) {
+    assert(m_iwad);
+
+    std::vector<uint16_t> data;
+    std::string foundName;
+    const wad::Patch* foundPatch = nullptr;
+    size_t width = 0;
+    size_t height = 0;
+
+    std::string nameUpper = name;
+
+    std::transform(name.begin(), name.end(), nameUpper.begin(), ::toupper);
+
+    for (wad::Wad* wad : getWadList()) {
+        bool isLowercase = false;
+
+        if ((isLowercase = wad->getPatches().contains(name), isLowercase) || wad->getPatches().contains(nameUpper)) {
+            const wad::Patch& patch = wad->getPatches().at(isLowercase ? name : nameUpper);
+            width = patch.m_width;
+            height = patch.m_height;
+            data = wad->getPatchAsIndices(patch);
+            foundName = isLowercase ? name : nameUpper;
+            foundPatch = &patch;
+
+            break;
+        }
+    }
+
+    if (outWidth) *outWidth = width;
+    if (outHeight) *outHeight = height;
+    if (outName) *outName = foundName;
+    outPatch = foundPatch;
+    return data;
+}
+
+std::vector<uint16_t>
+WadManager::getFlatAsIndices(const std::string& name, size_t* outWidth, size_t* outHeight, std::string* outName) {
+    assert(m_iwad);
+
+    std::vector<uint16_t> data;
+    std::string foundName;
+    const wad::Patch* foundPatch = nullptr;
+    size_t width = 0;
+    size_t height = 0;
+
+    std::string nameUpper = name;
+
+    std::transform(name.begin(), name.end(), nameUpper.begin(), ::toupper);
+
+    for (wad::Wad* wad : getWadList()) {
+        bool isLowercase = false;
+
+        if ((isLowercase = wad->getFlats().contains(name), isLowercase) || wad->getFlats().contains(nameUpper)) {
             wad::Flat flat = wad->getFlats().at(isLowercase ? name : nameUpper);
             width = 64;
             height = 64;
@@ -209,9 +302,6 @@ std::vector<uint16_t> WadManager::getTextureAsIndices(const std::string& name,
     if (outWidth) *outWidth = width;
     if (outHeight) *outHeight = height;
     if (outName) *outName = foundName;
-    if (outPatch) {
-        *outPatch = foundPatch;
-    }
     return data;
 }
 
@@ -319,7 +409,7 @@ const std::vector<wad::Switch>& WadManager::getSwitchList() {
     return m_switchList;
 }
 
-std::vector<uint16_t> WadManager::getTextureAsIndices(wad::Wad& source, wad::MapTexture& texture) {
+std::vector<uint16_t> WadManager::getMapTextureAsIndices(wad::Wad& source, wad::MapTexture& texture) {
     std::vector<uint16_t> pixels;
     pixels.resize(texture.m_width * texture.m_height);
 
@@ -554,7 +644,7 @@ WadManager::getAnimation(const wad::AnimDef& anim,
         entry.m_speed = anim.m_speed;
 
         for (size_t i = first.value(); i <= last.value(); i++) {
-            entry.m_frames.push_back(getTexture(allTextures[i]->m_name));
+            entry.m_frames.push_back(getWallTexture(allTextures[i]->m_name));
             entry.m_previousFrames.push_back(entry.m_previousFrames.size());
         }
 
@@ -572,7 +662,7 @@ WadManager::getAnimation(const wad::AnimDef& anim,
     entry.m_speed = anim.m_speed;
 
     for (size_t i = first.value(); i <= last.value(); i++) {
-        entry.m_frames.push_back(getTexture(allFlats[i].first));
+        entry.m_frames.push_back(getFlatTexture(allFlats[i].first));
         entry.m_previousFrames.push_back(entry.m_previousFrames.size());
     }
 

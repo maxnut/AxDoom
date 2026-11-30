@@ -402,8 +402,8 @@ Game::Game(Input& input)
         if (!(isHexen() || sw.m_episode <= episode)) continue;
         if (!sw.m_episode) break;
 
-        auto tex1 = WadManager::get()->getTexture(sw.m_name1);
-        auto tex2 = WadManager::get()->getTexture(sw.m_name2);
+        auto tex1 = WadManager::get()->getWallTexture(sw.m_name1);
+        auto tex2 = WadManager::get()->getWallTexture(sw.m_name2);
 
         if (!tex1.m_texture || !tex2.m_texture) continue;
 
@@ -760,7 +760,7 @@ void Game::interpolateView(Player* player, Fixed frac) {
             // m_viewAngle = R_SmoothPlaying_Get(player);
             m_viewAngle = mo->angle;
             // m_viewPitch = dsda_PlayerPitch(player);
-            m_viewPitch = (-(Angle)(player->lookdir * ANG1 / M_PI));
+            m_viewPitch = (-(Angle)(player->lookdir * float(ANG1) / M_PI));
         }
     }
 
@@ -1375,7 +1375,7 @@ void Game::doCompleted() {
     // if (hexen)
     //     totalleveltimes = players[consoleplayer].worldTimer;
     // else
-        m_totalLevelTimes += m_playManager.m_levelTime - m_playManager.m_levelTime % 35;
+    m_totalLevelTimes += m_playManager.m_levelTime - m_playManager.m_levelTime % 35;
     // ++levels_completed;
 
     m_gameAction = ga_nothing;

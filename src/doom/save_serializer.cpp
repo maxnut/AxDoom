@@ -505,6 +505,7 @@ void SaveSerializer::write(Mobj* mobj) {
 }
 
 void SaveSerializer::write(LumpTexture& lumpTexture) {
+    write(lumpTexture.m_source);
     writeByte(lumpTexture.m_name.length());
     for (char c : lumpTexture.m_name) {
         writeByte(c);

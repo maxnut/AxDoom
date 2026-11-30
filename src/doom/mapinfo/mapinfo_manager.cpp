@@ -1398,7 +1398,7 @@ bool MapInfoManager::doomSkyTexture(LumpTexture& out) {
         return false;
     }
 
-    out = WadManager::get()->getTexture(m_doomCurrentMap->sky1.lump);
+    out = WadManager::get()->getWallTexture(m_doomCurrentMap->sky1.lump);
     return true;
 }
 
@@ -1407,7 +1407,7 @@ bool MapInfoManager::uSkyTexture(LumpTexture& out) {
         return false;
     }
 
-    out = WadManager::get()->getTexture(m_uCurrentMap->skytexture);
+    out = WadManager::get()->getWallTexture(m_uCurrentMap->skytexture);
     return true;
 }
 
@@ -1421,31 +1421,31 @@ bool MapInfoManager::legacySkyTexture(LumpTexture& out) {
         static const char* sky_lump_names[5] = {"SKY1", "SKY2", "SKY3", "SKY1", "SKY3"};
 
         if (m_game->m_map.m_episode < 6)
-            out = wm->getTexture(sky_lump_names[m_game->m_map.m_episode - 1]);
+            out = wm->getWallTexture(sky_lump_names[m_game->m_map.m_episode - 1]);
         else
-            out = wm->getTexture("SKY1");
+            out = wm->getWallTexture("SKY1");
     } else if (wm->getGameMode() == commercial) {
-        out = wm->getTexture("SKY3");
+        out = wm->getWallTexture("SKY3");
         if (m_game->m_map.m_mapNum < 12)
-            out = wm->getTexture("SKY1");
+            out = wm->getWallTexture("SKY1");
         else if (m_game->m_map.m_mapNum < 21)
-            out = wm->getTexture("SKY2");
+            out = wm->getWallTexture("SKY2");
     } else {
         switch (m_game->m_map.m_episode) {
         case 1:
-            out = wm->getTexture("SKY1");
+            out = wm->getWallTexture("SKY1");
             break;
         case 2:
-            out = wm->getTexture("SKY2");
+            out = wm->getWallTexture("SKY2");
             break;
         case 3:
-            out = wm->getTexture("SKY3");
+            out = wm->getWallTexture("SKY3");
             break;
         case 4: // Special Edition sky
-            out = wm->getTexture("SKY4");
+            out = wm->getWallTexture("SKY4");
             break;
         default:
-            out = wm->getTexture("SKY1");
+            out = wm->getWallTexture("SKY1");
             break;
         }
     }

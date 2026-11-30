@@ -12,6 +12,7 @@
 #include "play/forces.hpp"
 #include "utils.hpp"
 #include "wad_manager.hpp"
+#include "wm_types.hpp"
 
 #include <cstring>
 
@@ -574,12 +575,23 @@ void SaveDeserializer::read(doom::Mobj* mobj) {
 }
 
 LumpTexture SaveDeserializer::readLumpTexture() {
+    LumpTexture::Source source = read<LumpTexture::Source>();
     uint8_t size = readByte();
     if (size == 0) return {};
     std::string str;
     str.resize(size);
     read(str.data(), size);
-    return WadManager::get()->getTexture(str);
+    switch (source) {
+    case LumpTexture::Wall:
+        return WadManager::get()->getWallTexture(str);
+    case LumpTexture::Flat:
+        return WadManager::get()->getFlatTexture(str);
+    case LumpTexture::Patch:
+        return WadManager::get()->getPatchTexture(str);
+    case LumpTexture::Count:
+        break;
+    }
+    return {};
 }
 
 #pragma GCC diagnostic pop

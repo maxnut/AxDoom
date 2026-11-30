@@ -24,7 +24,7 @@ LumpTexture utils::tryGetFloorSkyLine(doom::Game& game, const doom::Sector* sec,
     LumpTexture res{};
     if (skyline) res = map.m_sidedefs[skyline->sidenum[0]].toptexture;
     if (!res.m_texture) {
-        res = isSky(fallback) ? game.m_mapInfoManager.getSkyTexture() : WadManager::get()->getTexture(fallback);
+        res = isSky(fallback) ? game.m_mapInfoManager.getSkyTexture() : WadManager::get()->getFlatTexture(fallback);
     }
     return res;
 }
@@ -40,7 +40,7 @@ LumpTexture utils::tryGetCeilingSkyLine(doom::Game& game, const doom::Sector* se
     LumpTexture res{};
     if (skyline) res = map.m_sidedefs[skyline->sidenum[0]].toptexture;
     if (!res.m_texture) {
-        res = isSky(fallback) ? game.m_mapInfoManager.getSkyTexture() : WadManager::get()->getTexture(fallback);
+        res = isSky(fallback) ? game.m_mapInfoManager.getSkyTexture() : WadManager::get()->getFlatTexture(fallback);
     }
     return res;
 }
