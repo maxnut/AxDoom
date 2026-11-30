@@ -77,7 +77,7 @@ void MenuLayer::saveGame(MenuLayer* menuLayer, int choice) {
 }
 
 void MenuLayer::loadGame(MenuLayer* menuLayer, int choice) {
-    if(menuLayer->getGame()->m_demoRecording) return;
+    if (menuLayer->getGame()->m_demoRecording) return;
     menuLayer->setCurrentMenu(MenuKind::LoadMenu);
 }
 
@@ -205,7 +205,7 @@ void MenuLayer::drawMenus() {
     }
 
     if (!m_currentMenu) return;
-    
+
     m_currentMenu->draw();
     drawNewItems();
 }
@@ -393,13 +393,15 @@ void MenuLayer::drawPanelFrame() {
     m_guiRenderer->fillRect(px, py + ph - 14, pw, 1, 0, VPT_STRETCH);
 
     if (!menu->m_title.empty()) {
-        drawTextShadowed(px + pw / 2 - Font::getHudFont().getStringWidth(menu->m_title) / 2, py + 5, menu->m_title,
-                         "\\c(FFFFFF)");
+        drawTextShadowed(
+            px + pw / 2 - Font::getHudFont().getStringWidth(menu->m_title) / 2, py + 5, menu->m_title, "\\c(FFFFFF)");
     }
 
     if (!menu->m_footer.empty()) {
-        drawTextShadowed(px + pw / 2 - Font::getHudFont().getStringWidth(menu->m_footer) / 2, py + ph - 11,
-                         menu->m_footer, "\\c(7FB8E0)");
+        drawTextShadowed(px + pw / 2 - Font::getHudFont().getStringWidth(menu->m_footer) / 2,
+                         py + ph - 11,
+                         menu->m_footer,
+                         "\\c(7FB8E0)");
     }
 }
 
@@ -544,8 +546,10 @@ void MenuLayer::drawPanelItems() {
             drawTextShadowed(arrowX, menu->m_panelY + 22 - (int)bob, "^", "\\c(7FD4FF)");
         }
         if (menu->m_scrollOffset + menu->m_visibleItems < (int)items.size()) {
-            drawTextShadowed(arrowX, menu->m_panelY + 26 + (menu->m_visibleItems - 1) * menu->m_rowHeight + (int)bob,
-                             "v", "\\c(7FD4FF)");
+            drawTextShadowed(arrowX,
+                             menu->m_panelY + 26 + (menu->m_visibleItems - 1) * menu->m_rowHeight + (int)bob,
+                             "v",
+                             "\\c(7FD4FF)");
         }
     }
 }
@@ -614,7 +618,7 @@ void MenuLayer::visitor(MenuTextInput* item, int x, int y, int i) {
     }
 }
 
-void MenuLayer::visitor(MenuSlider* item, int x, int y, int) {
+void MenuLayer::visitor(MenuSlider* item, int x, int y, int idx) {
     auto& font = Font::getHudFont();
     y -= 2;
 
@@ -640,8 +644,27 @@ void MenuLayer::visitor(MenuSlider* item, int x, int y, int) {
 
     m_guiRenderer->drawTexture(opos, y, "M_THERMO", false, VPT_STRETCH);
 
-    std::string num = std::to_string((int)std::lround(frac * 100.f)) + "%";
-    drawTextShadowed(cx + 12, y + 2, num, "\\c(AED6FF)");
+    switch (item->m_style) {
+    case MenuSlider::Percent: {
+        std::string num = std::to_string((int)std::lround(frac * 100.f)) + "%";
+        drawTextShadowed(cx + 12, y + 2, num, "\\c(AED6FF)");
+        break;
+    }
+    case MenuSlider::Value: {
+        std::string num = std::format("{:g}", value);
+        drawTextShadowed(cx + 12, y + 2, num, "\\c(AED6FF)");
+        break;
+    }
+    case MenuSlider::Input:
+        if (item->m_input.m_selected) {
+            visitor(&item->m_input, cx + 12, y + 2, idx);
+        } else {
+            drawTextShadowed(cx + 12, y + 2, item->formatValue(), "\\c(AED6FF)");
+        }
+        break;
+    case MenuSlider::None:
+        break;
+    }
 }
 
 void MenuLayer::visitor(MenuKeybind* item, int x, int y, int) {
@@ -666,7 +689,8 @@ void MenuLayer::visitor(MenuKeybind* item, int x, int y, int) {
         text = "None";
     }
 
-    std::string c = item->m_waitingForInput ? "\\c(FFFFFF)" : (item->m_bindings.empty() ? "\\c(6688AA)" : "\\c(9BE0FF)");
+    std::string c =
+        item->m_waitingForInput ? "\\c(FFFFFF)" : (item->m_bindings.empty() ? "\\c(6688AA)" : "\\c(9BE0FF)");
     drawTextShadowed(x, y, text, c);
 }
 
@@ -711,7 +735,6 @@ void MenuLayer::drawTabs(const char** pages, int page, int m, int y) {
     int cr_tab = 0;
     int cr_tab_highlight = 8;
 
-    
     if (page > s) {
         while (pages[page + i] != NULL) i++;
 
@@ -724,18 +747,15 @@ void MenuLayer::drawTabs(const char** pages, int page, int m, int y) {
         }
     }
 
-    
     for (i = start_i; (i <= end_i && pages[i] != NULL); i++) {
         w = font.getPixelWidth(pages[i]);
         x += w + 6;
     }
     x = (320 - x) / 2;
 
-    
     if (start_i > 0) drawString(x - font.getPixelWidth("<-") - 2, y, "<-");
     if (pages[i] != NULL) drawString(320 - x + 2, y, "->");
 
-    
     for (i = start_i; (i <= end_i && pages[i] != NULL); i++) {
         drawString(x, y, pages[i]);
 

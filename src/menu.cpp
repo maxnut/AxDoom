@@ -458,7 +458,7 @@ SoundMenu::SoundMenu(GUIRenderer* renderer, MenuLayer* menuLayer)
         s->m_max = volumeSteps;
         s->m_step = 1;
         s->m_value = (int)std::lround(settings::get<float>("music.volume", 8) * volumeSteps / musicVolumeMax);
-        s->m_onChanged = [](int v) { settings::set("music.volume", v * musicVolumeMax / volumeSteps); };
+        s->m_onChanged = [](float v) { settings::set("music.volume", v * musicVolumeMax / volumeSteps); };
         m_menuItems.push_back(std::move(s));
         m_subscriptions.push_back(settings::addCallback("music.volume", [&]() {
             item<MenuSlider>(0)->m_value =
@@ -472,7 +472,7 @@ SoundMenu::SoundMenu(GUIRenderer* renderer, MenuLayer* menuLayer)
         s->m_value = settings::get<int>("sfx.volume", 80);
         s->m_max = 127;
         s->m_step = 127 / volumeSteps;
-        s->m_onChanged = [](int v) { settings::set("sfx.volume", v); };
+        s->m_onChanged = [](float v) { settings::set("sfx.volume", (int)std::lround(v)); };
         m_subscriptions.push_back(settings::addCallback(
             "sfx.volume", [&]() { item<MenuSlider>(1)->m_value = settings::get<int>("sfx.volume"); }));
         m_menuItems.push_back(std::move(s));
@@ -480,7 +480,7 @@ SoundMenu::SoundMenu(GUIRenderer* renderer, MenuLayer* menuLayer)
 
     {
         auto t = std::make_unique<MenuTextInput>();
-        t->numeric().notDecimal().notNegative().maxLength(4);
+        t->numeric(false, 4, 0);
         t->m_prefix = "Max Sfx playing:";
         t->m_drawBackground = false;
         t->m_text = std::to_string(settings::get("sfx.max_playing", 32));
@@ -540,7 +540,7 @@ DisplayMenu::DisplayMenu(GUIRenderer* renderer, MenuLayer* menuLayer)
 
     {
         auto t = std::make_unique<MenuTextInput>();
-        t->numeric().notDecimal().notNegative().maxLength(6);
+        t->numeric(false, 6, 0);
         t->m_prefix = "Resolution width: ";
         t->m_drawBackground = false;
         t->m_interactable = !autoRes;
@@ -558,7 +558,7 @@ DisplayMenu::DisplayMenu(GUIRenderer* renderer, MenuLayer* menuLayer)
     {
         auto t = std::make_unique<MenuTextInput>();
         t->m_prefix = "Resolution height: ";
-        t->numeric().notDecimal().notNegative().maxLength(6);
+        t->numeric(false, 6, 0);
         t->m_drawBackground = false;
         t->m_interactable = !autoRes;
         t->m_text = std::to_string(settings::get("display.resolution.height", 200));
@@ -574,7 +574,7 @@ DisplayMenu::DisplayMenu(GUIRenderer* renderer, MenuLayer* menuLayer)
 
     {
         auto t = std::make_unique<MenuTextInput>();
-        t->numeric().notDecimal().notNegative().maxLength(5);
+        t->numeric(false, 5, 0);
         t->m_prefix = "Max FPS: ";
         t->m_drawBackground = false;
         t->m_text = std::to_string(settings::get("display.fps", 0));
@@ -720,9 +720,10 @@ GameplayMenu::GameplayMenu(GUIRenderer* renderer, MenuLayer* menuLayer)
     y = m_panelY + 26;
 }
 
-static std::unique_ptr<MenuTextInput> makeIntInput(const std::string& prefix, const std::string& key, int def, size_t maxLen) {
+static std::unique_ptr<MenuTextInput>
+makeIntInput(const std::string& prefix, const std::string& key, int def, int digits) {
     auto t = std::make_unique<MenuTextInput>();
-    t->numeric().notDecimal().notNegative().maxLength(maxLen);
+    t->numeric(false, digits, 0);
     t->m_prefix = prefix;
     t->m_drawBackground = false;
     t->m_text = std::to_string(settings::get(key, def));
@@ -734,6 +735,20 @@ static std::unique_ptr<MenuTextInput> makeIntInput(const std::string& prefix, co
         settings::set(key, v);
     };
     return t;
+}
+
+static std::unique_ptr<MenuSlider>
+makeFloatSlider(const std::string& prefix, const std::string& key, float def, float min, float max) {
+    auto s = std::make_unique<MenuSlider>();
+    s->m_prefix = prefix;
+    s->m_min = min;
+    s->m_max = max;
+    s->m_step = 1.f;
+    s->m_decimals = 2;
+    s->m_value = settings::get(key, def);
+    s->m_onChanged = [key](float v) { settings::set(key, v); };
+    s->m_style = MenuSlider::Input;
+    return s;
 }
 
 RewindMenu::RewindMenu(GUIRenderer* renderer, MenuLayer* menuLayer)
@@ -761,9 +776,8 @@ RewindMenu::RewindMenu(GUIRenderer* renderer, MenuLayer* menuLayer)
     m_subscriptions.push_back(settings::addCallback("rewind.timeout", [&]() {
         item<MenuTextInput>(3)->m_text = std::to_string(settings::get("rewind.timeout", 250));
     }));
-    m_subscriptions.push_back(settings::addCallback("rewind.tics", [&]() {
-        item<MenuTextInput>(4)->m_text = std::to_string(settings::get("rewind.tics", 35));
-    }));
+    m_subscriptions.push_back(settings::addCallback(
+        "rewind.tics", [&]() { item<MenuTextInput>(4)->m_text = std::to_string(settings::get("rewind.tics", 35)); }));
 
     m_panelStyle = true;
     m_title = "REWIND";
@@ -777,53 +791,27 @@ RewindMenu::RewindMenu(GUIRenderer* renderer, MenuLayer* menuLayer)
 
 CameraMenu::CameraMenu(GUIRenderer* renderer, MenuLayer* menuLayer)
     : Menu(renderer, menuLayer, MenuKind::MainMenu) {
-    {
-        auto s = std::make_unique<MenuSlider>();
-        s->m_prefix = "Turn sensitivity: ";
-        s->m_min = 1;
-        s->m_max = 50;
-        s->m_step = 1;
-        s->m_value = settings::get("camera.sensitivity.horizontal", 20);
-        s->m_onChanged = [](int v) { settings::set("camera.sensitivity.horizontal", v); };
-        m_menuItems.push_back(std::move(s));
-    }
-
-    {
-        auto s = std::make_unique<MenuSlider>();
-        s->m_prefix = "Vertical sensitivity: ";
-        s->m_min = 1;
-        s->m_max = 50;
-        s->m_step = 1;
-        s->m_value = settings::get("camera.sensitivity.vertical", 5);
-        s->m_onChanged = [](int v) { settings::set("camera.sensitivity.vertical", v); };
-        m_menuItems.push_back(std::move(s));
-    }
-
-    {
-        auto s = std::make_unique<MenuSlider>();
-        s->m_prefix = "Free-aim sensitivity: ";
-        s->m_min = 1;
-        s->m_max = 50;
-        s->m_step = 1;
-        s->m_value = settings::get("camera.sensitivity.mouselook", 20);
-        s->m_onChanged = [](int v) { settings::set("camera.sensitivity.mouselook", v); };
-        m_menuItems.push_back(std::move(s));
-    }
+    m_menuItems.push_back(makeFloatSlider("Turn sensitivity: ", "camera.sensitivity.horizontal", 20.f, 1.f, 50.f));
+    m_menuItems.push_back(makeFloatSlider("Vertical sensitivity: ", "camera.sensitivity.vertical", 5.f, 1.f, 50.f));
+    m_menuItems.push_back(makeFloatSlider("Free-aim sensitivity: ", "camera.sensitivity.mouselook", 20.f, 1.f, 50.f));
+    m_menuItems.push_back(makeFloatSlider("FOV: ", "camera.fov", 90.f, 60.f, 130.f));
 
     m_subscriptions.push_back(settings::addCallback("camera.sensitivity.horizontal", [&]() {
-        item<MenuSlider>(0)->m_value = settings::get("camera.sensitivity.horizontal", 20);
+        item<MenuSlider>(0)->m_value = settings::get("camera.sensitivity.horizontal", 20.f);
     }));
     m_subscriptions.push_back(settings::addCallback("camera.sensitivity.vertical", [&]() {
-        item<MenuSlider>(1)->m_value = settings::get("camera.sensitivity.vertical", 5);
+        item<MenuSlider>(1)->m_value = settings::get("camera.sensitivity.vertical", 5.f);
     }));
     m_subscriptions.push_back(settings::addCallback("camera.sensitivity.mouselook", [&]() {
-        item<MenuSlider>(2)->m_value = settings::get("camera.sensitivity.mouselook", 20);
+        item<MenuSlider>(2)->m_value = settings::get("camera.sensitivity.mouselook", 20.f);
     }));
+    m_subscriptions.push_back(settings::addCallback(
+        "camera.fov", [&]() { item<MenuSlider>(3)->m_value = settings::get("camera.fov", 90.f); }));
 
     m_panelStyle = true;
     m_title = "CAMERA";
     m_footer = "BKSP BACK    ESC CLOSE";
-    m_panelWidth = 260;
+    m_panelWidth = 300;
     m_panelX = 160 - m_panelWidth / 2;
     m_panelY = 60;
     x = m_panelX + 14;

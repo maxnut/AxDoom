@@ -31,6 +31,9 @@ GameSession::GameSession(const Args& args) {
         m_viewportSize.y = settings::get("display.resolution.height", 200);
         m_resizeRequested = true;
     }));
+    m_subscriptions.push_back(settings::addCallback("camera.fov", [this]() {
+        m_doomCamera.setFOV(settings::get("camera.fov", 90.f));
+    }));
 
     m_subscriptions.push_back(events::preLoad.subscribe([&]() {
         m_loadMapSubscription.unsubscribe();
@@ -41,7 +44,7 @@ GameSession::GameSession(const Args& args) {
         m_loadMapSubscription = events::mapLoaded.subscribe([&]() { reloadMapInternal(); });
     }));
 
-    m_doomCamera.setFOV(90.f);
+    m_doomCamera.setFOV(settings::get("camera.fov", 90.f));
 
     m_statusBar.emplace(m_guiRenderer, m_game.get());
     m_automap.emplace(m_guiRenderer, m_game.get());
@@ -176,7 +179,7 @@ void GameSession::reloadMapInternal() {
         m_game->m_map.m_sectors[splitPair.first].m_split = splitPair.second;
     }
 
-    m_bgTexture = WadManager::get()->getWallTexture(m_game->m_mapInfoManager.getBorderTexture());
+    m_bgTexture = WadManager::get()->getFlatTexture(m_game->m_mapInfoManager.getBorderTexture());
     m_statusBar->start();
 
     m_automap.emplace(m_guiRenderer, m_game.get(), save1, save2);

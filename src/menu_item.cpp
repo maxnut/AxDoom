@@ -1,7 +1,40 @@
 #include "menu_item.hpp"
 #include "menu_layer.hpp"
 #include "doom/game.hpp"
+#include <algorithm>
+#include <cctype>
+#include <charconv>
+#include <cmath>
+#include <cstdlib>
+#include <format>
+#include <system_error>
 #include <variant>
+
+static char keyToChar(Key key) {
+    if (key >= Key::Kp_0 && key <= Key::Kp_9) return char('0' + ((int)key - (int)Key::Kp_0));
+    switch (key) {
+    case Key::Kp_decimal:
+        return '.';
+    case Key::Kp_divide:
+        return '/';
+    case Key::Kp_multiply:
+        return '*';
+    case Key::Kp_subtract:
+        return '-';
+    case Key::Kp_add:
+        return '+';
+    case Key::Kp_equal:
+        return '=';
+    case Key::Kp_enter:
+        return 0;
+    default:
+        return (char)std::tolower((char)key);
+    }
+}
+
+static bool isDigit(char c) {
+    return std::isdigit((unsigned char)c) != 0;
+}
 
 bool MenuActionable::keyCallback(Key key, bool down, short item, MenuLayer* layer) {
     if (key == Key::Enter && down) {
@@ -14,19 +47,6 @@ bool MenuActionable::keyCallback(Key key, bool down, short item, MenuLayer* laye
 
 bool MenuTextInput::validKeyFilter(Key key, const std::string& str) {
     return (key >= Key::First && key <= Key::Z) || (key >= Key::Kp_0 && key <= Key::Kp_equal);
-}
-
-bool MenuTextInput::numericFilter(Key key, const std::string& str) {
-    return (key >= Key::Zero && key <= Key::Nine) || (key >= Key::Kp_0 && key <= Key::Kp_9) ||
-        (key == Key::Period || key == Key::Kp_decimal || key == Key::Minus || key == Key::Kp_subtract);
-}
-
-bool MenuTextInput::notNegativeFilter(Key key, const std::string& str) {
-    return key != Key::Minus && key != Key::Kp_subtract;
-}
-
-bool MenuTextInput::notDecimalFilter(Key key, const std::string& str) {
-    return key != Key::Period && key != Key::Kp_decimal;
 }
 
 bool MenuTextInput::validForConfirm() {
@@ -43,18 +63,19 @@ bool MenuTextInput::validForKey(Key key) {
     return true;
 }
 
-MenuTextInput& MenuTextInput::numeric() {
-    m_keyFilters.push_back(numericFilter);
-    return *this;
-}
+MenuTextInput& MenuTextInput::numeric(bool negative, int digits, int decimal) {
+    m_keyFilters.push_back([negative, digits, decimal](Key key, const std::string& str) {
+        char c = keyToChar(key);
+        int count = (int)std::count_if(str.begin(), str.end(), isDigit);
+        size_t dot = str.find('.');
 
-MenuTextInput& MenuTextInput::notNegative() {
-    m_keyFilters.push_back(notNegativeFilter);
-    return *this;
-}
-
-MenuTextInput& MenuTextInput::notDecimal() {
-    m_keyFilters.push_back(notDecimalFilter);
+        if (c == '-') return negative && str.empty();
+        if (c == '.') return decimal > 0 && dot == std::string::npos && count > 0 && count < digits;
+        if (!isDigit(c)) return false;
+        if (count >= digits) return false;
+        return dot == std::string::npos || (int)(str.size() - dot - 1) < decimal;
+    });
+    m_confirmFilters.push_back([](const std::string& str) { return std::any_of(str.begin(), str.end(), isDigit); });
     return *this;
 }
 
@@ -99,18 +120,64 @@ bool MenuTextInput::keyCallback(Key key, bool down, short item, MenuLayer* layer
 
     if (!m_selected) return true;
 
-    if (validForKey(key)) m_text += std::tolower((char)key);
+    if (validForKey(key)) {
+        char c = keyToChar(key);
+        if (c) m_text += c;
+    }
 
     return false;
 }
 
+static int digitCount(int v) {
+    int n = 1;
+    while (v >= 10) {
+        v /= 10;
+        n++;
+    }
+    return n;
+}
+
+static float roundTo(float v, int decimals) {
+    float scale = std::pow(10.f, (float)decimals);
+    return std::round(v * scale) / scale;
+}
+
+std::string MenuSlider::formatValue() const {
+    std::string str = std::format("{:.{}f}", m_value, std::max(0, m_decimals));
+    if (str.find('.') != std::string::npos) {
+        while (str.back() == '0') str.pop_back();
+        if (str.back() == '.') str.pop_back();
+    }
+    return str;
+}
+
 bool MenuSlider::keyCallback(Key key, bool down, short item, MenuLayer* layer) {
+    if (m_style == Input && (m_input.m_selected || (down && key == Key::Enter))) {
+        if (!m_input.m_selected) {
+            int intDigits = digitCount((int)std::max(std::abs(m_min), std::abs(m_max)));
+            m_input = MenuTextInput(formatValue());
+            m_input.numeric(m_min < 0, intDigits + m_decimals, m_decimals);
+            m_input.m_drawBackground = false;
+            m_input.m_onStopEditing = [this](std::optional<std::string> s) {
+                if (!s) return;
+                float v;
+                auto res = std::from_chars(s->data(), s->data() + s->size(), v);
+                if (res.ec != std::errc{}) return;
+                v = std::clamp(roundTo(v, m_decimals), m_min, m_max);
+                if (v == m_value) return;
+                m_value = v;
+                if (m_onChanged) m_onChanged(m_value);
+            };
+        }
+        return m_input.keyCallback(key, down, item, layer);
+    }
+
     if (!down) return true;
 
-    int old = m_value;
+    float old = m_value;
 
-    if (key == Key::Left) m_value = std::max(m_min, m_value - m_step);
-    if (key == Key::Right) m_value = std::min(m_max, m_value + m_step);
+    if (key == Key::Left) m_value = std::max(m_min, roundTo(m_value - m_step, m_decimals));
+    if (key == Key::Right) m_value = std::min(m_max, roundTo(m_value + m_step, m_decimals));
 
     if (old != m_value) {
         if (m_onChanged) m_onChanged(m_value);

@@ -588,9 +588,9 @@ int TicCmdBuilder::carryDouble(DoubleCarry c, double value) {
 
 void TicCmdBuilder::tick() {
     auto& input = m_game->m_input;
-    double mouseSensH = settings::get("camera.sensitivity.horizontal", 20);
-    double mouseSensV = settings::get("camera.sensitivity.vertical", 5);
-    double mouseSensM = settings::get("camera.sensitivity.mouselook", 20);
+    double mouseSensH = settings::get("camera.sensitivity.horizontal", 20.0f);
+    double mouseSensV = settings::get("camera.sensitivity.vertical", 5.0f);
+    double mouseSensM = settings::get("camera.sensitivity.mouselook", 20.0f);
     double value = input.getMouseDelta().x * mouseSensH;
     m_mousex += carryDouble(carry_mousex, value);
     if (settings::get("game.freeaim", false)) {

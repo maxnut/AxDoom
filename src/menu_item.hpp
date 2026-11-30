@@ -18,6 +18,7 @@ public:
 
     Kind getKind() const { return m_kind; }
 
+public:
     std::string m_prefix;
 
 private:
@@ -37,6 +38,7 @@ public:
 
     bool keyCallback(Key key, bool down, short item, MenuLayer* layer);
 
+public:
     std::string m_picName;
     std::string m_altText;
     std::function<void(MenuLayer*, int)> m_routine = nullptr;
@@ -59,17 +61,12 @@ public:
 
     bool keyCallback(Key key, bool down, short item, MenuLayer* layer);
 
-    MenuTextInput& numeric();
-    MenuTextInput& notNegative();
-    MenuTextInput& notDecimal();
+    MenuTextInput& numeric(bool negative, int digits, int decimal);
     MenuTextInput& maxLength(size_t max);
 
 private:
     static bool notEmptyFilter(const std::string& str) { return !str.empty(); }
     static bool validKeyFilter(Key key, const std::string& str);
-    static bool numericFilter(Key key, const std::string& str);
-    static bool notNegativeFilter(Key key, const std::string& str);
-    static bool notDecimalFilter(Key key, const std::string& str);
 
     bool validForConfirm();
     bool validForKey(Key key);
@@ -92,16 +89,24 @@ private:
 class MenuSlider : public MenuItem {
 public:
     MenuSlider()
-        : MenuItem(Kind::Slider) {}
-
-    int m_value = 0;
-    int m_min = 0;
-    int m_max = 10;
-    int m_step = 1;
-
-    std::function<void(int)> m_onChanged = nullptr;
+        : MenuItem(Kind::Slider) {
+        m_input.m_drawBackground = false;
+    }
 
     bool keyCallback(Key key, bool down, short item, MenuLayer* layer) override;
+
+public:
+    std::string formatValue() const;
+
+public:
+    std::function<void(float)> m_onChanged = nullptr;
+    float m_value = 0;
+    float m_min = 0;
+    float m_max = 10;
+    float m_step = 1;
+    int m_decimals = 0;
+    enum Style { Percent, Value, Input, None } m_style = Percent;
+    MenuTextInput m_input;
 };
 
 class MenuKeybind : public MenuItem {
@@ -109,14 +114,13 @@ public:
     MenuKeybind()
         : MenuItem(Kind::Keybind) {}
 
-    std::vector<std::variant<Key, MouseButton>> m_bindings;
-
-    bool m_waitingForInput = false;
-
-    std::function<void(const std::vector<std::variant<Key, MouseButton>>&)> m_onChanged;
-
     bool keyCallback(Key key, bool down, short item, MenuLayer* layer) override;
     bool mouseCallback(MouseButton button, bool down, short item, MenuLayer* layer) override;
+
+public:
+    std::vector<std::variant<Key, MouseButton>> m_bindings;
+    bool m_waitingForInput = false;
+    std::function<void(const std::vector<std::variant<Key, MouseButton>>&)> m_onChanged;
 };
 
 class MenuToggle : public MenuItem {
@@ -130,6 +134,7 @@ public:
 
     bool keyCallback(Key key, bool down, short item, MenuLayer* layer) override;
 
+public:
     bool m_value = false;
 
     std::string m_trueText = "ON";
@@ -154,6 +159,7 @@ public:
 
     bool keyCallback(Key key, bool down, short item, MenuLayer* layer) override;
 
+public:
     std::vector<std::string> m_options;
     int m_selectedIndex = 0;
     int m_tempIndex = 0;
