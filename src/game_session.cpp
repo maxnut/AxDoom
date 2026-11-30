@@ -229,7 +229,7 @@ void GameSession::update(const FrameContext& ctx) {
     double frac = m_doomAccumulator / getDoomDT();
 
     if (m_pauseReasons == 0 && m_game->m_gameState == GS_LEVEL) {
-        // App::get()->getWindow()->setCursorMode(CursorMode::Disabled);
+        App::get()->getWindow()->setCursorMode(CursorMode::Disabled);
     } else {
         App::get()->getWindow()->setCursorMode(CursorMode::Visible);
         return;
