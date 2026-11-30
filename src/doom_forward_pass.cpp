@@ -111,7 +111,7 @@ void DoomForwardPass::draw(const DoomRenderContext& ctx, std::span<std::shared_p
     if (settings::get("video.clear_screen", false)) {
         nvrhi::utils::ClearColorAttachment(cmd, m_framebuffer, 0, nvrhi::Color(0, 0, 0, 1));
     }
-    nvrhi::utils::ClearDepthStencilAttachment(cmd, m_framebuffer, 1.0f, 0);
+    nvrhi::utils::ClearDepthStencilAttachment(cmd, m_framebuffer, 0.0f, 0);
 
     auto fbi = m_framebuffer->getFramebufferInfo();
     Renderer* r = App::get()->getRenderer();
@@ -406,6 +406,7 @@ void DoomForwardPass::createPipelines() {
         pDesc.setInputLayout(inputLayout)
             .setVertexShader(Shaders::getBaseVertexShader()->getHandle())
             .setPixelShader(Shaders::getBasePixelShader()->getHandle());
+        pDesc.renderState.depthStencilState.setDepthFunc(nvrhi::ComparisonFunc::Greater);
 
         m_pipeline = device->createGraphicsPipeline(pDesc, fbInfo);
     }
@@ -421,7 +422,7 @@ void DoomForwardPass::createPipelines() {
         pDesc.setInputLayout(inputLayout)
             .setVertexShader(Shaders::getSkyVertexShader()->getHandle())
             .setPixelShader(Shaders::getSkyPixelShader()->getHandle());
-        pDesc.renderState.depthStencilState.setDepthFunc(nvrhi::ComparisonFunc::LessOrEqual);
+        pDesc.renderState.depthStencilState.setDepthFunc(nvrhi::ComparisonFunc::GreaterOrEqual);
 
         m_skyPipeline = device->createGraphicsPipeline(pDesc, fbInfo);
     }
@@ -438,6 +439,7 @@ void DoomForwardPass::createPipelines() {
         pDesc.setInputLayout(inputLayout)
             .setVertexShader(Shaders::getPspriteVertexShader()->getHandle())
             .setPixelShader(Shaders::getPspritePixelShader()->getHandle());
+        pDesc.renderState.depthStencilState.setDepthFunc(nvrhi::ComparisonFunc::Less);
         pDesc.renderState.blendState.setRenderTarget(0,
                                                      nvrhi::BlendState::RenderTarget()
                                                          .enableBlend()

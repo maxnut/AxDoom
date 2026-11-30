@@ -23,10 +23,10 @@ void DoomCamera::computeProjectionMatrix(const glm::vec2& size, float vfov, floa
     m[0] = f / ratio;
     m[5] = f;
 
-    m[10] = 1.0f;
+    m[10] = 0.0f;
     m[11] = 1.0f;
 
-    m[14] = -znear;
+    m[14] = znear;
     m_size = size;
 }
 

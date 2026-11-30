@@ -3,6 +3,7 @@
 #include "doom/cheats_manager.hpp"
 #include "doom/defs.hpp"
 #include "doom/game.hpp"
+#include "doom/map_format.hpp"
 #include "doom/map_types.hpp"
 #include "engine/render/vertex.hpp"
 #include "glm/ext.hpp"
@@ -11,6 +12,7 @@
 #include "nvrhi/nvrhi.h"
 #include "shaders.hpp"
 #include "utils.hpp"
+#include "wad_manager.hpp"
 #include <cmath>
 
 using namespace doom;
@@ -414,9 +416,11 @@ void Automap::rebuild() {
     m_vertices.clear();
 
     for (auto& ll : m_game->m_map.m_linedefs) {
-        if (dontDraw(ll)) continue;
-        m_vertices.emplace_back(glm::vec2{ll.v1->m_x.toFloat(), ll.v1->m_y.toFloat()});
-        m_vertices.emplace_back(glm::vec2{ll.v2->m_x.toFloat(), ll.v2->m_y.toFloat()});
+        AutomapStyle style = styleForLine(ll);
+        if (style == ams_invisible) continue;
+        glm::vec3 color = colorForStyle(style);
+        m_vertices.emplace_back(glm::vec2{ll.v1->m_x.toFloat(), ll.v1->m_y.toFloat()}, color);
+        m_vertices.emplace_back(glm::vec2{ll.v2->m_x.toFloat(), ll.v2->m_y.toFloat()}, color);
     }
 
     reallocateBuffer(
@@ -424,11 +428,6 @@ void Automap::rebuild() {
 
     nvrhi::ICommandList* cmd = App::get()->getDeviceManager()->getCommandList();
     cmd->writeBuffer(m_vtxBuffer, m_vertices.data(), m_vertices.size() * sizeof(LineVertex));
-}
-
-bool Automap::dontDraw(const Linedef& ll) {
-    AutomapStyle style = styleForLine(ll);
-    return style == ams_invisible;
 }
 
 void Automap::reallocateBuffer(nvrhi::BufferHandle& buffer,
@@ -487,7 +486,7 @@ void Automap::update(const FrameContext& ctx) {
         }
     }
 
-    if (!settings::get("automap.follow", false)) {
+    if (!settings::get("automap.follow", false) && m_offset != INVALID_OFFSET) {
         if (m_game->m_automapActive) {
             float h =
                 utils::isKeybindHeld(Keybind::AutomapRight, input) - utils::isKeybindHeld(Keybind::AutomapLeft, input);
@@ -786,7 +785,7 @@ void Automap::processSubsector(int ssi, Fixed x, Fixed y, Angle a, float fov, Cl
 
     for (int i = 0; i < ss.numlines; i++) {
         const Seg& seg = m_game->m_map.m_segs[ss.firstline + i];
-        if(!seg.linedef) continue;
+        if (!seg.linedef) continue;
 
         AngleInterval interval = getInterval(seg.linedef, {x.toDouble(), y.toDouble()});
         if (interval.isFullyOut(cameraInterval)) continue;
@@ -839,18 +838,20 @@ AutomapStyle Automap::styleForLine(const doom::Linedef& ll) {
     bool drawHiddenSecrets = false;
     bool drawRevealedSecrets = false;
 
+    auto& mf = m_game->m_mapFormat;
+
     if (revealAutomap || (ll.flags & ML_MAPPED)) {
         if ((ll.flags & ML_DONTDRAW) && !revealAutomap) return ams_invisible;
 
-        // if (!(ll.flags & ML_SECRET) && dsda_DoorType(i) != -1) return ams_locked;
+        if (!(ll.flags & ML_SECRET) && mf->doorType(ll) != doom::MapFormat::door_type_none) return ams_locked;
 
-        // if (mapcolor_p->exitsecr && (dsda_IsSecretExitLine(i) && !dsda_IsExitLine(i))) return ams_exit_secret;
+        if ((mf->isSecretExitLine(ll) && !mf->isExitLine(ll))) return ams_exit_secret;
 
-        // if (mapcolor_p->exit && (dsda_IsExitLine(i) || dsda_IsSecretExitLine(i))) return ams_exit;
+        if ((mf->isExitLine(ll) || mf->isSecretExitLine(ll))) return ams_exit;
 
-        // if (mapcolor_p->exitsecr && (dsda_IsDeathSecretExitLine(i) && !dsda_IsDeathExitLine(i))) return ams_exit_secret;
+        if ((mf->isDeathSecretExitLine(ll) && !mf->isDeathExitLine(ll))) return ams_exit_secret;
 
-        // if (mapcolor_p->exit && (dsda_IsDeathExitLine(i) || dsda_IsDeathSecretExitLine(i))) return ams_exit;
+        if ((mf->isDeathExitLine(ll) || mf->isDeathSecretExitLine(ll))) return ams_exit;
 
         if (!ll.backsector) // 1-sided
         {
@@ -899,4 +900,37 @@ AutomapStyle Automap::styleForLine(const doom::Linedef& ll) {
     }
 
     return ams_invisible;
+}
+
+glm::vec3 Automap::colorForStyle(doom::AutomapStyle style) {
+    WadManager* wm = WadManager::get();
+
+    switch (style) {
+    case ams_one_sided:
+        return wm->getPaletteColor(23);
+    case ams_two_sided:
+        return wm->getPaletteColor(88);
+    case ams_floor_diff:
+        return wm->getPaletteColor(55);
+    case ams_ceiling_diff:
+        return wm->getPaletteColor(215);
+    case ams_closed_door:
+        return wm->getPaletteColor(208);
+    case ams_locked:
+        return wm->getPaletteColor(175);
+    case ams_teleport:
+        return wm->getPaletteColor(119);
+    case ams_secret:
+        return wm->getPaletteColor(252);
+    case ams_revealed_secret:
+        return wm->getPaletteColor(112);
+    case ams_exit:
+    case ams_exit_secret:
+        return wm->getPaletteColor(23);
+    case ams_unseen:
+    case ams_unseen_secret:
+        return wm->getPaletteColor(104);
+    default:
+        return glm::vec3(0.0f);
+    }
 }

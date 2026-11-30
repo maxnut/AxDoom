@@ -1019,7 +1019,7 @@ void DoomMapFormat::shootSpecialLine(Mobj* thing, Linedef* line) {
 
     case 46:
         // 46 GR open door, stay open
-        p.doDoor(line, (DoorType)m_game->m_doorOpen);
+        p.doDoor(line, (doom::DoorType)m_game->m_doorOpen);
         p.changeSwitchTexture(line, 1);
         break;
 
@@ -2151,6 +2151,125 @@ void DoomMapFormat::spawnPusher(Linedef* l) {
         }
         break;
     }
+}
+
+MapFormat::DoorType MapFormat::doorType(const Linedef& line) {
+    int special = line.special;
+
+    if (this->zdoom) {
+        int lock;
+
+        if (special == 13)
+            lock = line.special_args[3];
+        else
+            lock = line.locknumber;
+
+        switch (lock) {
+        case zk_none:
+            return door_type_none;
+        case zk_red_card:
+        case zk_red_skull:
+        case zk_red:
+        case zk_redx:
+            return door_type_red;
+        case zk_blue_card:
+        case zk_blue_skull:
+        case zk_blue:
+        case zk_bluex:
+            return door_type_blue;
+        case zk_yellow_card:
+        case zk_yellow_skull:
+        case zk_yellow:
+        case zk_yellowx:
+            return door_type_yellow;
+        default:
+            return door_type_unknown;
+        }
+    }
+
+    if (this->hexen) {
+        if (special == 13 || special == 83) return door_type_unknown;
+
+        return door_type_none;
+    }
+
+    if (m_game->isHeretic() && special > 34) return door_type_none;
+
+    if (GenLockedBase <= special && special < GenDoorBase) {
+        special -= GenLockedBase;
+        special = (special & LockedKey) >> LockedKeyShift;
+        if (!special || special == 7)
+            return door_type_multiple;
+        else
+            return static_cast<MapFormat::DoorType>((special - 1) % 3);
+    }
+
+    switch (special) {
+    case 26:
+    case 32:
+    case 99:
+    case 133:
+        return door_type_blue;
+    case 27:
+    case 34:
+    case 136:
+    case 137:
+        return door_type_yellow;
+    case 28:
+    case 33:
+    case 134:
+    case 135:
+        return door_type_red;
+    default:
+        return door_type_none;
+    }
+}
+
+bool MapFormat::isExitLine(const Linedef& line) {
+    int special = line.special;
+
+    if (this->hexen) return special == 74 || special == 75;
+
+    return special == 11 || special == 52 || special == 197;
+}
+
+bool MapFormat::isSecretExitLine(const Linedef& line) {
+    if (this->hexen) return false;
+
+    int special = line.special;
+    return special == 51 || special == 124 || special == 198;
+}
+
+bool MapFormat::isDeathExitLine(const Linedef& line) {
+    if (m_game->isRaven()) return false;
+
+    const Sector* sec = line.frontsector;
+
+    if (sec->special < 32) {
+        return (sec->special == 11);
+    } else if (m_game->isMBF21() && sec->special & DEATH_MASK) {
+        const int i = (sec->special & DAMAGE_MASK) >> DAMAGE_SHIFT;
+
+        return (i == 2);
+    }
+
+    return false;
+}
+
+bool MapFormat::isDeathSecretExitLine(const Linedef& line) {
+    if (m_game->isRaven()) return false;
+
+    const Sector* sec = line.frontsector;
+
+    if (sec->special < 32) {
+        return (sec->special == 11);
+    } else if (m_game->isMBF21() && sec->special & DEATH_MASK) {
+        const int i = (sec->special & DAMAGE_MASK) >> DAMAGE_SHIFT;
+
+        return (i == 3);
+    }
+
+    return false;
 }
 
 }

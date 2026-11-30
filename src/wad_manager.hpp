@@ -45,6 +45,7 @@ public:
     std::optional<SoundEntry> getSound(const std::string& name);
 
     std::shared_ptr<Texture> getPalettesTexture();
+    glm::vec3 getPaletteColor(uint8_t index);
     std::shared_ptr<Texture> getColormapTexture();
     std::shared_ptr<Texture> getFuzzyTexture();
     nvrhi::DescriptorTableHandle getSpriteTable();

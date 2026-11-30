@@ -392,6 +392,17 @@ std::shared_ptr<Texture> WadManager::getPalettesTexture() {
     return m_palettesTexture;
 }
 
+glm::vec3 WadManager::getPaletteColor(uint8_t index) {
+    for (wad::Wad* wad : getWadList()) {
+        if (wad->getPalettes().empty()) continue;
+
+        const wad::Color& c = wad->getPalettes().front().m_color[index];
+        return glm::vec3(c.m_red, c.m_green, c.m_blue) / 255.0f;
+    }
+
+    return glm::vec3(0.0f);
+}
+
 std::shared_ptr<Texture> WadManager::getColormapTexture() {
     if (m_colormapTexture) return m_colormapTexture;
 

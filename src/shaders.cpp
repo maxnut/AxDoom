@@ -207,9 +207,8 @@ float4 indexRGB(uint colorIndex, uint lightIndex) {
     return g_palettes.Load(int3(paletteIndex, palette, 0));
 }
 
-float linearizeDepth(float z, float nearZ, float farZ)
-{
-    return nearZ / (farZ - z * (farZ - nearZ));
+float linearizeDepth(float z, float nearZ, float farZ) {
+    return 1.0 / (1.0 + 99.0 * z);
 }
 
 void PSMain(
@@ -380,9 +379,8 @@ float4 indexRGB(uint colorIndex, uint li) {
     return g_palettes.Load(int3(paletteIndex, palette, 0));
 }
 
-float linearizeDepth(float z, float nearZ, float farZ)
-{
-    return nearZ / (farZ - z * (farZ - nearZ));
+float linearizeDepth(float z, float nearZ, float farZ) {
+    return 1.0 / (1.0 + 99.0 * z);
 }
 
 void PSMain(
@@ -647,7 +645,7 @@ void VSMain(
     o_r = float2(atan2(forward.x, forward.z), forward.y / forward.w);
     o_p = mul(transform, float4(pos, 1));
     o_pos = o_p;
-    if(g_obj.kind != 3) o_pos.z = o_pos.w;
+    if(g_obj.kind != 3) o_pos.z = 0;
 }
 
 Texture2D g_palettes : register(t3);
@@ -681,8 +679,19 @@ float2 calculateUVs(float4 p, float2 r, uint2 texSize)
 
     float skyOffsetY = 1.0 - skyScaleY;
 
-    uv.x -= 4.0 * r.x / PI;
-    uv.y += 1.0 + r.y;
+    float camRot = atan2(-cameraRight.z, cameraRight.x);
+    float halfFov = atan(1.0 / proj[0][0]);
+    float screenRot = -uv.x * halfFov;
+    uv.x = (screenRot - camRot) * (2.0 / PI);
+
+    float screenAspect = proj[0][0] / proj[1][1];
+    float textureAspect = float(texSize.x) / float(texSize.y);
+    float verticalScale = screenAspect * textureAspect * halfFov * (2.0 / PI);
+    uv.y = (uv.y + 1.0) * verticalScale + r.y;
+
+    // other gl based ports also apparently do this
+    // to match software scale
+    uv /= 0.8;
 
     uv.x *= skyScaleX;
     uv.y = skyOffsetY + uv.y * skyScaleY;
@@ -826,8 +835,7 @@ float4 indexRGB(uint colorIndex, uint li) {
     return g_palettes.Load(int3(paletteIndex, palette, 0));
 }
 
-float linearizeDepth(float z, float nearZ, float farZ)
-{
+float linearizeDepth(float z, float nearZ, float farZ) {
     return nearZ / (farZ - z * (farZ - nearZ));
 }
 
@@ -994,9 +1002,8 @@ float4 indexRGB(uint colorIndex, uint li) {
     return g_palettes.Load(int3(paletteIndex, palette, 0));
 }
 
-float linearizeDepth(float z, float nearZ, float farZ)
-{
-    return nearZ / (farZ - z * (farZ - nearZ));
+float linearizeDepth(float z, float nearZ, float farZ) {
+    return 1.0 / (1.0 + 99.0 * z);
 }
 
 void PSMain(

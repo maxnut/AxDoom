@@ -66,6 +66,7 @@ InstanceGroup::InstanceGroup(Buffer sectorBuffer, doom::Game* game, nvrhi::Bindi
         pipelineDesc.addBindingLayout(m_sceneBindingSet->getLayout());
         pipelineDesc.addBindingLayout(m_bindingLayout);
         pipelineDesc.addBindingLayout(WadManager::get()->getSpriteTable()->getLayout());
+        pipelineDesc.renderState.depthStencilState.setDepthFunc(nvrhi::ComparisonFunc::Greater);
 
         nvrhi::FramebufferInfo info;
         info.sampleCount = 1;
@@ -99,6 +100,7 @@ InstanceGroup::InstanceGroup(Buffer sectorBuffer, doom::Game* game, nvrhi::Bindi
         pipelineDesc.addBindingLayout(m_bindingLayout);
         pipelineDesc.addBindingLayout(m_fuzzyLayout);
         pipelineDesc.addBindingLayout(WadManager::get()->getSpriteTable()->getLayout());
+        pipelineDesc.renderState.depthStencilState.setDepthFunc(nvrhi::ComparisonFunc::Greater);
 
         nvrhi::FramebufferInfo info;
         info.sampleCount = 1;

@@ -124,6 +124,7 @@ void DoomTransparencyPass::createPipelines() {
     base.renderState.depthStencilState.enableDepthTest();
     base.renderState.depthStencilState.disableDepthWrite();
     base.renderState.rasterState.cullMode = nvrhi::RasterCullMode::Back;
+    base.renderState.depthStencilState.setDepthFunc(nvrhi::ComparisonFunc::Greater);
 
     base.renderState.blendState.setRenderTarget(0,
                                                 nvrhi::BlendState::RenderTarget()

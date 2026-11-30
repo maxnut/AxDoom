@@ -7,6 +7,7 @@
 #include "engine/render/buffer.hpp"
 #include "engine/render/mesh.hpp"
 #include <future>
+#include <limits>
 
 namespace doom {
 class Game;
@@ -23,7 +24,7 @@ struct LineVertex {
 
 class Automap {
 public:
-    Automap(GUIRenderer& guiRenderer, doom::Game* game, float zoom = 0.5f, glm::vec2 offset = {0, 0});
+    Automap(GUIRenderer& guiRenderer, doom::Game* game, float zoom = 0.5f, glm::vec2 offset = INVALID_OFFSET);
     ~Automap();
 
     void update(const FrameContext& ctx);
@@ -48,9 +49,12 @@ private:
     void testAngleInterval();
 
     bool isOccluder(const doom::Linedef& ll);
-    bool dontDraw(const doom::Linedef& ll);
 
     doom::AutomapStyle styleForLine(const doom::Linedef& ll);
+    glm::vec3 colorForStyle(doom::AutomapStyle style);
+
+public:
+    static constexpr glm::vec2 INVALID_OFFSET = glm::vec2{std::numeric_limits<float>::max()};
 
 private:
     struct alignas(16) AutomapInstanceData {
@@ -77,7 +81,7 @@ private:
     MeshTemplate<LineVertex> m_playerMesh;
     MeshTemplate<LineVertex> m_thingMesh;
     doom::IDDTState m_prevIDDTState = doom::IDDTState::Count;
-    glm::vec2 m_offset{};
+    glm::vec2 m_offset = INVALID_OFFSET;
     bool m_rebuild = false;
     float m_zoom = 0.5f;
     bool m_prevComputerMap = false;
