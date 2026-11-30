@@ -274,6 +274,7 @@ public:
     int m_bloodSplatterWeight;
     int m_jump;
     int m_telefogHeight = 0;
+    int m_totalLevelTimes = 0;
     Fixed m_viewX = 0, m_viewY = 0, m_viewZ = 0;
     Angle m_viewAngle = 0, m_viewPitch = 0;
     WeaponType m_wpPistol;

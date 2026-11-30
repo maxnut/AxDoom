@@ -21,8 +21,7 @@ public:
     int crush = 0;
     Sector* sector = nullptr;
     int direction = 0;
-    NewSpecial newspecial;
-    LumpTexture texture;
+    NewSpecial newspecial{};
     Fixed floordestheight = 0;
     Fixed speed = 0;
 
@@ -40,6 +39,8 @@ public:
     bool hexencrush = false;
 
     T_END(Floor);
+
+    LumpTexture texture{};
 };
 
 }

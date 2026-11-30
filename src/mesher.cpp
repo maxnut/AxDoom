@@ -99,6 +99,21 @@ Mesher::Mesher(doom::Game& game)
             m_movingSectors.insert(map.m_sidedefs.at(line.sidenum[1]).sector->m_sectorIndex);
         }
     }
+
+    if (WadManager::get()->getGameMode() == doom::commercial) {
+        if (map.m_mapNum == 7) {
+            for (auto& sec : tags.at(666)) m_movingSectors.insert(sec);
+            for (auto& sec : tags.at(667)) m_movingSectors.insert(sec);
+        }
+    } else {
+        if (map.m_episode == 1 && map.m_mapNum == 8) {
+            for (auto& sec : tags.at(666)) m_movingSectors.insert(sec);
+        }
+
+        if (map.m_episode == 4 && (map.m_mapNum == 6 || map.m_mapNum == 8)) {
+            for (auto& sec : tags.at(666)) m_movingSectors.insert(sec);
+        }
+    }
 }
 
 bool pointInsideAABB(const glm::dvec4& aabb, const glm::dvec2& point) {
@@ -479,7 +494,7 @@ std::vector<WallResult> Mesher::wallsFromLinedef(const doom::Linedef& linedef) {
     }
 
     // middle floating textures dont follow fake floors/ceilings apparently
-    
+
     if (frontSide->midtexture.m_texture) {
         std::shared_ptr<Texture> tex = frontSide->midtexture.m_texture;
         glm::vec2 texOffset = {frontSide->textureoffset.toFloat(), frontSide->rowoffset.toFloat()};
@@ -970,10 +985,8 @@ bool Shape::containsPoint(const glm::dvec2& point, const doom::Map& map) const {
         double px = point.x;
         double py = point.y;
 
-        
         if (pointOnSegment(px, py, x0, y0, x1, y1)) return true;
 
-        
         bool intersects = ((y0 > py) != (y1 > py)) && (px < (x1 - x0) * (py - y0) / (y1 - y0) + x0);
 
         if (intersects) inside = !inside;

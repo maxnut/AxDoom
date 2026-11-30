@@ -1375,7 +1375,7 @@ void Game::doCompleted() {
     // if (hexen)
     //     totalleveltimes = players[consoleplayer].worldTimer;
     // else
-    //     totalleveltimes += leveltime - leveltime % 35;
+        m_totalLevelTimes += m_playManager.m_levelTime - m_playManager.m_levelTime % 35;
     // ++levels_completed;
 
     m_gameAction = ga_nothing;
@@ -1423,7 +1423,7 @@ void Game::doCompleted() {
         std::memcpy(iinfo.plyr[i].frags.data(), pl.frags.data(), sizeof(iinfo.plyr[i].frags));
     }
 
-    // iinfo.totaltimes = totalleveltimes;
+    iinfo.totaltimes = m_totalLevelTimes;
 
     m_gameState = GS_INTERMISSION;
     // automap_active = false;

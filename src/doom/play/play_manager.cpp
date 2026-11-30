@@ -2852,6 +2852,7 @@ int PlayManager::doPlat(Linedef* line, PlatType type, int amount) {
             plat->status = up;
             sec->resetSpecial();
 
+            m_game->m_dirtyOtherSectors.insert(sec);
             m_game->startSectorSound(sec, m_game->m_sfxStnmovPlats);
             break;
 
@@ -2861,7 +2862,8 @@ int PlayManager::doPlat(Linedef* line, PlatType type, int amount) {
             plat->high = sec->floorheight + amount * FRACUNIT;
             plat->wait = 0;
             plat->status = up;
-
+            
+            m_game->m_dirtyOtherSectors.insert(sec);
             m_game->startSectorSound(sec, m_game->m_sfxStnmovPlats);
             break;
 
@@ -3048,6 +3050,7 @@ int PlayManager::doFloor(Linedef* line, FloorMoveType floortype) {
             floor->floordestheight = floor->sector->floorheight + 24 * FRACUNIT;
             sec->floorpic = line->frontsector->floorpic;
             sec->copySpecial(*line->frontsector);
+            m_game->m_dirtyOtherSectors.insert(sec);
             break;
 
         case raiseToTexture: {

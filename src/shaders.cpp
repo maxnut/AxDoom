@@ -807,7 +807,7 @@ void VSMain(
             break;
     }
 
-    o_pos = float4(pos, 0, 1);
+    o_pos = float4(pos, 1, 1);
     o_uv = i_uv;
     o_lightLevel = lightLevel / 256.f;
 }
@@ -836,7 +836,7 @@ float4 indexRGB(uint colorIndex, uint li) {
 }
 
 float linearizeDepth(float z, float nearZ, float farZ) {
-    return nearZ / (farZ - z * (farZ - nearZ));
+    return 1.0 / (1.0 + 99.0 * z);
 }
 
 float random(float2 n) {

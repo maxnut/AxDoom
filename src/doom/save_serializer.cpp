@@ -170,6 +170,7 @@ void SaveSerializer::serializeThinkers() {
             writeByte(tc_ceiling);
             write(T_PTR(Thinker, ceil), T_SIZE(Thinker));
             write(T_PTR(Ceiling, ceil), T_SIZE(Ceiling));
+            write(ceil->texture);
             ceil->sector = tmp;
             continue;
         }
@@ -180,6 +181,7 @@ void SaveSerializer::serializeThinkers() {
             writeByte(tc_floor);
             write(T_PTR(Thinker, floor), T_SIZE(Thinker));
             write(T_PTR(Floor, floor), T_SIZE(Floor));
+            write(floor->texture);
             floor->sector = tmp;
             continue;
         }

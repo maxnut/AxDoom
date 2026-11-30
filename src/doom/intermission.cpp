@@ -228,6 +228,9 @@ void IntermissionScreen::initStats() {
     acceleratestage = 0;
     sp_state = 1;
 
+    cnt_kills.clear();
+    cnt_items.clear();
+    cnt_secret.clear();
     cnt_kills.push_back(-1);
     cnt_items.push_back(-1);
     cnt_secret.push_back(-1);

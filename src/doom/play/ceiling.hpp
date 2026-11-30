@@ -26,7 +26,6 @@ public:
 
     //jff 02/04/98 add these to support ceiling changers
     NewSpecial newspecial{};
-    LumpTexture texture{};
 
     // 1 = up, 0 = waiting, -1 = down
     int direction = 0;
@@ -41,6 +40,8 @@ public:
     byte silent = 0;
 
     T_END(Ceiling);
+
+    LumpTexture texture{};
 };
 
 }

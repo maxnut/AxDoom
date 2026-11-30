@@ -193,6 +193,7 @@ void SaveDeserializer::deserializeThinkers() {
             auto th = std::make_shared<Ceiling>(m_game);
             read(T_PTR(Thinker, th.get()), T_SIZE(Thinker));
             read(T_PTR(Ceiling, th.get()), T_SIZE(Ceiling));
+            th->texture = readLumpTexture();
             th->sector = &m_game->m_map.m_sectors[(size_t)th->sector];
             pl.addThinker(th);
             break;
@@ -201,6 +202,7 @@ void SaveDeserializer::deserializeThinkers() {
             auto th = std::make_shared<Floor>(m_game);
             read(T_PTR(Thinker, th.get()), T_SIZE(Thinker));
             read(T_PTR(Floor, th.get()), T_SIZE(Floor));
+            th->texture = readLumpTexture();
             th->sector = &m_game->m_map.m_sectors[(size_t)th->sector];
             pl.addThinker(th);
             break;

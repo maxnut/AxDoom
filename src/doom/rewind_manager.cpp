@@ -1,4 +1,5 @@
 #include "rewind_manager.hpp"
+#include "events.hpp"
 #include "save_deserializer.hpp"
 #include "save_serializer.hpp"
 #include "settings.hpp"
@@ -102,14 +103,18 @@ RewindManager::RewindManager(Game* game)
     : m_game(game) {
     m_subscriptions.push_back(events::mapLoaded.subscribe([&]() {
         if (m_rewinding) return;
-
         resetTimeout();
+        m_forceSnapshot = true;
+    }));
+
+    m_subscriptions.push_back(events::cheatActivated.subscribe([&](const doom::CheatSequence&) {
+        if (m_rewinding || m_timeout) return;
         m_forceSnapshot = true;
     }));
 
     m_subscriptions.push_back(settings::addCallback("rewind.enabled", [&]() {
         bool enabled = settings::get("rewind.enabled", true);
-        if(!enabled) m_snapshots.clear();
+        if (!enabled) m_snapshots.clear();
     }));
 }
 

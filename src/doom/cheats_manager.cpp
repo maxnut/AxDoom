@@ -5,6 +5,7 @@
 #include "doom/game.hpp"
 #include "doom/play/thinker.hpp"
 #include "doom/strings.hpp"
+#include "events.hpp"
 #include "utils.hpp"
 #include "wad_manager.hpp"
 #include <cctype>
@@ -145,6 +146,7 @@ void CheatsManager::activateCheat(const std::string& code) {
         if (cheat.arg < 0) continue;
         if (!cheatAllowed(cheat.when)) continue;
         cheat.func(m_game, {cheat.arg});
+        events::cheatActivated(cheat);
         return;
     }
 }
@@ -189,9 +191,11 @@ bool CheatsManager::findCheats(int key) {
                 }
 
                 cheat.func(m_game, argbuf);
+                events::cheatActivated(cheat);
             } else {
                 // call cheat handler
                 cheat.func(m_game, {cheat.arg});
+                events::cheatActivated(cheat);
 
                 if (cheat.repeatable) {
                     --cheat.chars_read;

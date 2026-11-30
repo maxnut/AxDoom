@@ -439,7 +439,7 @@ void DoomForwardPass::createPipelines() {
         pDesc.setInputLayout(inputLayout)
             .setVertexShader(Shaders::getPspriteVertexShader()->getHandle())
             .setPixelShader(Shaders::getPspritePixelShader()->getHandle());
-        pDesc.renderState.depthStencilState.setDepthFunc(nvrhi::ComparisonFunc::Less);
+        pDesc.renderState.depthStencilState.setDepthFunc(nvrhi::ComparisonFunc::Greater);
         pDesc.renderState.blendState.setRenderTarget(0,
                                                      nvrhi::BlendState::RenderTarget()
                                                          .enableBlend()

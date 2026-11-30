@@ -1484,6 +1484,7 @@ void DoomMapFormat::moveFloor(Floor* floor) {
                     //fall thru
                 case genFloorChg:
                     floor->sector->floorpic = floor->texture;
+                    m_game->m_dirtyOtherSectors.insert(floor->sector);
                     break;
                 default:
                     break;
@@ -1500,6 +1501,7 @@ void DoomMapFormat::moveFloor(Floor* floor) {
                     //fall thru
                 case genFloorChg:
                     floor->sector->floorpic = floor->texture;
+                    m_game->m_dirtyOtherSectors.insert(floor->sector);
                     break;
                 default:
                     break;
@@ -1579,6 +1581,7 @@ void DoomMapFormat::moveCeiling(Ceiling* ceiling) {
                 // fallthrough
             case genCeilingChg:
                 ceiling->sector->ceilingpic = ceiling->texture;
+                m_game->m_dirtyOtherSectors.insert(ceiling->sector);
                 p.removeActiveCeiling(ceiling);
                 break;
 
@@ -1651,6 +1654,7 @@ void DoomMapFormat::moveCeiling(Ceiling* ceiling) {
                 // fallthrough
             case genCeilingChg:
                 ceiling->sector->ceilingpic = ceiling->texture;
+                m_game->m_dirtyOtherSectors.insert(ceiling->sector);
                 p.removeActiveCeiling(ceiling);
                 break;
 

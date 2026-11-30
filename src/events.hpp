@@ -1,5 +1,6 @@
 #pragma once
 
+#include "doom/cheats_manager.hpp"
 #include <limits>
 
 class EventBase {
@@ -95,5 +96,6 @@ inline Event<void(doom::Mobj*)> mobjAdded;
 inline Event<void(doom::Mobj*)> mobjRemoved;
 inline Event<void()> preLoad;
 inline Event<void()> postLoad;
+inline Event<void(const doom::CheatSequence& cheat)> cheatActivated;
 
 }
