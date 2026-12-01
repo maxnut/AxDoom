@@ -586,7 +586,7 @@ void FinaleScreen::textWrite(GUIRenderer& renderer) {
         renderer.clearBorder();
         renderer.drawTexture(0, 0, finalepatch, true, VPT_STRETCH);
     } else
-        renderer.fillTexture(0, 0, finaleflat, fbi.width, fbi.height, VPT_STRETCH);
+        renderer.fillFlat(0, 0, finaleflat, fbi.width, fbi.height, VPT_STRETCH);
 
     { // draw some of the text onto the screen
         int cx = 10;

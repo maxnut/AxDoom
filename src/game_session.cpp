@@ -31,9 +31,8 @@ GameSession::GameSession(const Args& args) {
         m_viewportSize.y = settings::get("display.resolution.height", 200);
         m_resizeRequested = true;
     }));
-    m_subscriptions.push_back(settings::addCallback("camera.fov", [this]() {
-        m_doomCamera.setFOV(settings::get("camera.fov", 90.f));
-    }));
+    m_subscriptions.push_back(
+        settings::addCallback("camera.fov", [this]() { m_doomCamera.setFOV(settings::get("camera.fov", 90.f)); }));
 
     m_subscriptions.push_back(events::preLoad.subscribe([&]() {
         m_loadMapSubscription.unsubscribe();
@@ -42,6 +41,9 @@ GameSession::GameSession(const Args& args) {
     m_subscriptions.push_back(events::postLoad.subscribe([&]() {
         reloadMapInternal();
         m_loadMapSubscription = events::mapLoaded.subscribe([&]() { reloadMapInternal(); });
+    }));
+    m_subscriptions.push_back(events::rewindTick.subscribe([&]() {
+        if (m_automap) m_automap->startDiscovery();
     }));
 
     m_doomCamera.setFOV(settings::get("camera.fov", 90.f));
@@ -231,6 +233,18 @@ void GameSession::update(const FrameContext& ctx) {
 
     double frac = m_doomAccumulator / getDoomDT();
 
+    if (utils::isKeybindPressed(Keybind::Pause, ctx.input)) {
+        bool paused = !(m_pauseReasons & static_cast<uint8_t>(PauseReason::Pause));
+
+        if (paused) {
+            pause(PauseReason::Pause);
+            App::get()->getMusicManager().pauseSong();
+        } else {
+            unpause(PauseReason::Pause);
+            App::get()->getMusicManager().resumeSong();
+        }
+    }
+
     if (m_pauseReasons == 0 && m_game->m_gameState == GS_LEVEL) {
         App::get()->getWindow()->setCursorMode(CursorMode::Disabled);
     } else {
@@ -283,10 +297,10 @@ void GameSession::update(const FrameContext& ctx) {
         } else {
             m_game->loadMap(m_game->m_map.m_episode, m_game->m_map.m_mapNum, false, true);
         }
-    } else if (utils::isKeybindPressed(Keybind::BlockUp, ctx.input)) {
+    } else if (utils::isKeybindPressed(Keybind::BlockUp, ctx.input) && !m_game->m_automapActive) {
         int cur = settings::get("display.blocks", 10);
         if (cur < 11) settings::set("display.blocks", cur + 1);
-    } else if (utils::isKeybindPressed(Keybind::BlockDown, ctx.input)) {
+    } else if (utils::isKeybindPressed(Keybind::BlockDown, ctx.input) && !m_game->m_automapActive) {
         int cur = settings::get("display.blocks", 10);
         if (cur > 10) settings::set("display.blocks", cur - 1);
     } else if (utils::isKeybindPressed(Keybind::NextMap, ctx.input) && !m_game->m_demoRecording &&
@@ -301,6 +315,8 @@ void GameSession::update(const FrameContext& ctx) {
         }
     } else if (utils::isKeybindPressed(Keybind::Automap, ctx.input)) {
         m_game->m_automapActive = !m_game->m_automapActive;
+        App::get()->getRenderer()->changeViewHeight(
+            m_game->m_automapActive ? false : settings::get<int>("display.blocks", 10) == 11);
     } else if (utils::isKeybindPressed(Keybind::GameSpeedDecrease, ctx.input)) {
         m_speedLevel = std::max(m_speedLevel - 1, -10);
         m_game->m_messageManager.addMessage(std::format("Speed increase {}", m_speedLevel));
@@ -364,6 +380,7 @@ void GameSession::draw(const FrameContext& ctx) {
             m_automap->draw(ctx);
 
         drawMessage();
+        drawPause();
         m_extendedHud->draw(ctx);
         m_guiRenderer.draw();
 
@@ -372,17 +389,20 @@ void GameSession::draw(const FrameContext& ctx) {
     case GS_INTERMISSION: {
         m_game->m_intermissionScreen.draw(m_guiRenderer);
         drawMessage();
+        drawPause();
         m_guiRenderer.draw();
         break;
     }
     case GS_FINALE: {
         m_game->m_finaleScreen.draw(m_guiRenderer);
         drawMessage();
+        drawPause();
         m_guiRenderer.draw();
         break;
     }
     default:
         drawMessage();
+        drawPause();
         m_guiRenderer.draw();
         break;
     }
@@ -491,4 +511,10 @@ void GameSession::drawMessage() {
             if (x >= 320) break;
         }
     }
+}
+
+void GameSession::drawPause() {
+    if (!(m_pauseReasons & static_cast<uint8_t>(PauseReason::Pause))) return;
+    auto pause = WadManager::get()->getPatchTexture("M_PAUSE");
+    m_guiRenderer.drawTexture((320 - pause.m_patch->m_width) / 2.f, 4, pause, false, VPT_STRETCH);
 }

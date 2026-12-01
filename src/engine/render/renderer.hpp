@@ -20,6 +20,7 @@ public:
     void drawGameplayFramebuffer(const FrameContext& ctx);
     void drawFullScreenQuad(nvrhi::GraphicsState& state);
     void startWipe();
+    void changeViewHeight(bool fullheight);
 
     nvrhi::FramebufferHandle getFramebuffer() { return m_gameplayFramebuffer; }
     Stretch& getStretch() { return m_stretch; }
@@ -41,7 +42,6 @@ protected:
 private:
     void gameplayResize(glm::ivec2 size, DeviceManager* dm);
     void createGameplayFramebuffer(glm::ivec2 size, DeviceManager* dm);
-    void changeViewHeight();
 
     bool doWipe(float dt);
 

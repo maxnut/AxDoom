@@ -29,6 +29,7 @@ public:
 
     void update(const FrameContext& ctx);
     void draw(const FrameContext& ctx);
+    void startDiscovery();
 
     glm::vec2 getOffset() const { return m_offset; }
     float getZoom() const { return m_zoom; }
@@ -38,9 +39,9 @@ private:
     void drawLinedefs();
     void drawMobjs();
     void drawPlayer();
+    void drawDot();
     void rebuild();
 
-    void startDiscovery();
     void discover(doom::Fixed x, doom::Fixed y, doom::Angle angle);
     void traverseBSP(int nodenum, doom::Fixed x, doom::Fixed y, doom::Angle angle, Clipper& clipper);
     void processSubsector(int subsector, doom::Fixed x, doom::Fixed y, doom::Angle angle, float fov, Clipper& clipper);
@@ -80,6 +81,7 @@ private:
     Buffer m_instanceBuffer;
     MeshTemplate<LineVertex> m_playerMesh;
     MeshTemplate<LineVertex> m_thingMesh;
+    MeshTemplate<LineVertex> m_dotMesh;
     doom::IDDTState m_prevIDDTState = doom::IDDTState::Count;
     glm::vec2 m_offset = INVALID_OFFSET;
     bool m_rebuild = false;

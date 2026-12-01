@@ -6,6 +6,7 @@
 #include "doom/map_format.hpp"
 #include "doom/map_types.hpp"
 #include "engine/render/vertex.hpp"
+#include "font.hpp"
 #include "glm/ext.hpp"
 #include "glm/trigonometric.hpp"
 #include "gui_renderer.hpp"
@@ -228,6 +229,12 @@ Automap::Automap(GUIRenderer& guiRenderer, Game* game, float zoom, glm::vec2 off
     m_playerMesh.addVertex(LineVertex{{-16.f, -4.f}, {0, 1, 0}});
     m_playerMesh.build(true);
 
+    m_dotMesh.addVertex(LineVertex{{-2, 0}});
+    m_dotMesh.addVertex(LineVertex{{2, 0}});
+    m_dotMesh.addVertex(LineVertex{{0, -2}});
+    m_dotMesh.addVertex(LineVertex{{0, 2}});
+    m_dotMesh.build(true);
+
     m_thingMesh.addVertex(LineVertex{{-1.f, -1.f}});
     m_thingMesh.addVertex(LineVertex{{1.f, -1.f}});
     m_thingMesh.addVertex(LineVertex{{1.f, -1.f}});
@@ -282,9 +289,47 @@ void Automap::draw(const FrameContext& ctx) {
         drawMobjs();
     }
 
-    std::string mapName;
-    m_game->m_mapInfoManager.mapName(mapName);
-    utils::drawString(m_guiRenderer, 0, 160, PatchTranslation(VPT_TRANS | VPT_STRETCH | VPT_ALIGN_LEFT), mapName);
+    if (!settings::get("automap.follow", false)) {
+        glm::mat4 projection = glm::ortho(-static_cast<float>(fbi.width),
+                                          static_cast<float>(fbi.width),
+                                          -static_cast<float>(fbi.height),
+                                          static_cast<float>(fbi.height),
+                                          -1.0f,
+                                          1.0f);
+        con.m_viewProjection = projection * glm::mat4(1.f);
+        m_sceneConstants.write(cmd, &con);
+        drawDot();
+    }
+
+    if (settings::get("hud.automap.show_name", true)) {
+        std::string mapName;
+        m_game->m_mapInfoManager.mapName(mapName);
+        utils::drawString(m_guiRenderer, 0, 160, PatchTranslation(VPT_TRANS | VPT_STRETCH | VPT_ALIGN_LEFT), mapName);
+    }
+
+    if (settings::get("hud.automap.show_coordinates", false)) {
+        auto& p = m_game->m_players[m_game->m_displayPlayer];
+        if (m_game->m_playerInfo[m_game->m_displayPlayer].m_inGame && p.mo) {
+            std::string coord = std::format("X: {:.1f}", m_game->m_players[m_game->m_displayPlayer].mo->x.toDouble());
+            utils::drawString(m_guiRenderer,
+                              305 - Font::getHudFont().getStringWidth(coord),
+                              10,
+                              PatchTranslation(VPT_TRANS | VPT_STRETCH | VPT_ALIGN_RIGHT_TOP),
+                              coord);
+            coord = std::format("Y: {:.1f}", m_game->m_players[m_game->m_displayPlayer].mo->y.toDouble());
+            utils::drawString(m_guiRenderer,
+                              305 - Font::getHudFont().getStringWidth(coord),
+                              20,
+                              PatchTranslation(VPT_TRANS | VPT_STRETCH | VPT_ALIGN_RIGHT_TOP),
+                              coord);
+            coord = std::format("Z: {:.1f}", m_game->m_players[m_game->m_displayPlayer].mo->z.toDouble());
+            utils::drawString(m_guiRenderer,
+                              305 - Font::getHudFont().getStringWidth(coord),
+                              30,
+                              PatchTranslation(VPT_TRANS | VPT_STRETCH | VPT_ALIGN_RIGHT_TOP),
+                              coord);
+        }
+    }
 }
 
 void Automap::drawLinedefs() {
@@ -400,6 +445,28 @@ void Automap::drawPlayer() {
     cmd->draw(args);
 }
 
+void Automap::drawDot() {
+    nvrhi::ICommandList* cmd = App::get()->getDeviceManager()->getCommandList();
+    Renderer* r = App::get()->getRenderer();
+    auto fb = r->getFramebuffer();
+
+    nvrhi::GraphicsState state;
+    state.pipeline = m_gPipeline;
+    state.viewport.addViewport(fb->getFramebufferInfo().getViewport());
+    state.viewport.addScissorRect({0, (int)fb->getFramebufferInfo().width, 0, r->getViewHeight()});
+    state.framebuffer = fb;
+    state.addBindingSet(m_set);
+    state.vertexBuffers = {{m_dotMesh.getVertexBuffer(), 0, 0}};
+    cmd->setGraphicsState(state);
+
+    AutomapPushConstants pc{glm::mat4{1.f}};
+    cmd->setPushConstants(&pc, sizeof(AutomapPushConstants));
+
+    nvrhi::DrawArguments args;
+    args.setVertexCount(m_dotMesh.getVertices().size());
+    cmd->draw(args);
+}
+
 void Automap::clearScreen() {
     Renderer* r = App::get()->getRenderer();
     auto fb = r->getFramebuffer();
@@ -511,6 +578,9 @@ void Automap::update(const FrameContext& ctx) {
 }
 
 void Automap::startDiscovery() {
+    auto& player = m_game->m_players[m_game->m_displayPlayer];
+    if (!player.mo) return;
+
     if (m_future.valid()) m_future.wait();
 
     for (Linedef* ll : m_discoveredFrame) {
@@ -520,8 +590,7 @@ void Automap::startDiscovery() {
 
     m_discoveredFrame.clear();
 
-    m_future =
-        utils::getThreadPool().submit_task([&]() { discover(m_game->m_viewX, m_game->m_viewY, m_game->m_viewAngle); });
+    m_future = utils::getThreadPool().submit_task([&]() { discover(player.mo->x, player.mo->y, player.mo->angle); });
 }
 
 class Clipper {

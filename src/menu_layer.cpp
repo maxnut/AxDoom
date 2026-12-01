@@ -67,6 +67,23 @@ void MenuLayer::selectSkill(MenuLayer* menuLayer, int choice) {
 }
 
 void MenuLayer::selectEpisode(MenuLayer* menuLayer, int choice) {
+    auto gamemode = WadManager::get()->getGameMode();
+    auto* game = menuLayer->getGame();
+
+    if (gamemode == shareware && choice && !game->m_episodes[choice].vanilla) {
+        menuLayer->startMessage(s_SWSTRING, NULL, false); // Ty 03/27/98 - externalized
+        return;
+    }
+
+    // Heretic shareware is different than Doom shareware in that it shows
+    // the episode select, but will display a message when selecting
+    // other episodes. This code shows that message and avoids a crash.
+    //
+    // if (game->isHeretic() && gamemode == shareware && choice && game->m_episodes[choice].vanilla) {
+    //     menuLayer->startMessage(HERETIC_SWSTRING, NULL, false); // externalized
+    //     return;
+    // }
+
     menuLayer->m_chosenEpisode = choice;
     menuLayer->setCurrentMenu(MenuKind::SkillMenu);
 }
@@ -81,12 +98,29 @@ void MenuLayer::loadGame(MenuLayer* menuLayer, int choice) {
     menuLayer->setCurrentMenu(MenuKind::LoadMenu);
 }
 
+void MenuLayer::readThis(MenuLayer* menuLayer, int choice) {
+    menuLayer->setCurrentMenu(MenuKind::ReadDef1);
+}
+
 MenuLayer::MenuLayer(GameSession& gameSession)
     : m_gameSession(gameSession) {
     m_guiRenderer = std::make_unique<GUIRenderer>();
     auto mainMenu = std::make_unique<MainMenu>(m_guiRenderer.get(), this);
-    if (WadManager::get()->getGameMode() == doom::commercial) {
-        mainMenu->y += 8;
+    auto readDef1 = std::make_unique<ReadDef1>(m_guiRenderer.get(), this);
+    if (!getGame()->isRaven()) {
+        auto gamemode = WadManager::get()->getGameMode();
+        if (gamemode == doom::commercial) {
+            mainMenu->y += 8;
+            readDef1->m_routine = drawReadThis2;
+            readDef1->x = 330;
+            readDef1->y = 165;
+        } else {
+            if (getGame()->m_pwadHelp2Check || gamemode == shareware)
+                readDef1->y = 15;
+            else {
+                readDef1->m_routine = drawReadThis2;
+            }
+        }
     }
     m_menus[(size_t)MenuKind::MainMenu] = std::move(mainMenu);
     m_menus[(size_t)MenuKind::EpisodeMenu] = std::make_unique<EpisodeMenu>(m_guiRenderer.get(), this);
@@ -112,6 +146,9 @@ MenuLayer::MenuLayer(GameSession& gameSession)
     m_menus[(size_t)MenuKind::RewindMenu] = std::make_unique<RewindMenu>(m_guiRenderer.get(), this);
     m_menus[(size_t)MenuKind::CameraMenu] = std::make_unique<CameraMenu>(m_guiRenderer.get(), this);
     m_menus[(size_t)MenuKind::BehaviorMenu] = std::make_unique<BehaviorMenu>(m_guiRenderer.get(), this);
+    m_menus[(size_t)MenuKind::ReadDef1] = std::move(readDef1);
+    m_menus[(size_t)MenuKind::HudExHudMenu] = std::make_unique<HudExHudMenu>(m_guiRenderer.get(), this);
+    m_menus[(size_t)MenuKind::HudAutomapMenu] = std::make_unique<HudAutomapMenu>(m_guiRenderer.get(), this);
 }
 
 void MenuLayer::onInit() {
@@ -267,6 +304,9 @@ void MenuLayer::responder(Key key) {
             if (m_currentMenu) m_currentMenu->onOpen();
         }
         break;
+    case Key::F1:
+        toggleMenu(MenuKind::ReadDef1);
+        break;
     case Key::F2:
         toggleMenu(MenuKind::SaveMenu);
         break;
@@ -275,6 +315,13 @@ void MenuLayer::responder(Key key) {
         break;
     case Key::F4:
         toggleMenu(MenuKind::SoundMenu);
+        break;
+    case Key::F10:
+        if (!getState()) {
+            m_gameSession.getGame()->startVoidSound(m_gameSession.getGame()->m_sfxSwtchn);
+            setAndToggleMenu(MenuKind::MainMenu);
+        }
+        quitGame(this, 0);
         break;
     default:
         break;

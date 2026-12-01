@@ -30,9 +30,9 @@ void ExtendedHud::draw(const FrameContext& ctx) {
     }
 
     uint32_t x = 0;
-    uint32_t y = 160;
+    uint32_t y = partial ? 160 : 10;
 
-    if (settings::get("hud.show_kills", false) && !m_game->m_automapActive && partial) {
+    if (settings::get("hud.show_kills", false) && !m_game->m_automapActive) {
         std::string killsString =
             std::format("\\c(FFFF00)k\\c {}/{}", m_game->m_totalKills - m_game->m_totalLive, m_game->m_totalKills);
 
@@ -41,7 +41,7 @@ void ExtendedHud::draw(const FrameContext& ctx) {
         if (y == 160) y -= 10;
     }
 
-    if (settings::get("hud.show_items", false) && !m_game->m_automapActive && partial) {
+    if (settings::get("hud.show_items", false) && !m_game->m_automapActive) {
         size_t itemcount = 0;
         for(size_t i = 0; i < m_game->m_maxPlayers; i++) {
             if(!m_game->m_playerInfo[i].m_inGame) continue;
@@ -56,7 +56,7 @@ void ExtendedHud::draw(const FrameContext& ctx) {
         if (y == 160) y -= 10;
     }
 
-    if (settings::get("hud.show_secrets", false) && !m_game->m_automapActive && partial) {
+    if (settings::get("hud.show_secrets", false) && !m_game->m_automapActive) {
         size_t secretcount = 0;
         for(size_t i = 0; i < m_game->m_maxPlayers; i++) {
             if(!m_game->m_playerInfo[i].m_inGame) continue;
@@ -71,7 +71,7 @@ void ExtendedHud::draw(const FrameContext& ctx) {
         if (y == 160) y -= 10;
     }
 
-    if (settings::get("hud.show_timer", false) && !m_game->m_automapActive && partial) {
+    if (settings::get("hud.show_timer", false) && !m_game->m_automapActive) {
         double millis = m_game->m_playManager.m_levelTime * doom::DOOM_DT * 1000.0;
 
         uint64_t totalMillis = static_cast<uint64_t>(millis);

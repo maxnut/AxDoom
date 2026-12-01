@@ -24,6 +24,7 @@ public:
     void drawTexture(float x, float y, const std::string& name, bool center, PatchTranslation flags, glm::vec4 tint = glm::vec4{0.f});
     void drawTexture(float x, float y, const LumpTexture& texture, bool center, PatchTranslation flags, glm::vec4 tint = glm::vec4{0.f});
     void fillTexture(float x, float y, const std::string& name, float width, float height, PatchTranslation flags);
+    void fillFlat(float x, float y, const std::string& name, float width, float height, PatchTranslation flags);
     void fillTexture(float x, float y, const LumpTexture& texture, float width, float height, PatchTranslation flags);
     void fillBlock(int x, int y, int width, int height, int col);
     void fillRect(float x, float y, float width, float height, int col, PatchTranslation flags, float alpha = 1.0f);

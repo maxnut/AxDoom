@@ -97,5 +97,6 @@ inline Event<void(doom::Mobj*)> mobjRemoved;
 inline Event<void()> preLoad;
 inline Event<void()> postLoad;
 inline Event<void(const doom::CheatSequence& cheat)> cheatActivated;
+inline Event<void()> rewindTick;
 
 }

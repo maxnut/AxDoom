@@ -33,6 +33,9 @@ enum class MenuKind {
     RewindMenu,
     CameraMenu,
     BehaviorMenu,
+    ReadDef1,
+    HudExHudMenu,
+    HudAutomapMenu,
     Count
 };
 enum LoadEntries { load1, load2, load3, load4, load5, load6, load7, load_end, load_count };
@@ -181,4 +184,27 @@ public:
 class BehaviorMenu : public Menu {
 public:
     BehaviorMenu(GUIRenderer* renderer, MenuLayer* menuLayer);
+};
+
+void drawReadThis1(GUIRenderer* renderer, MenuLayer* menuLayer);
+void drawReadThis2(GUIRenderer* renderer, MenuLayer* menuLayer);
+
+class ReadDef1 : public Menu {
+public:
+    ReadDef1(GUIRenderer* renderer, MenuLayer* menuLayer);
+
+    void draw() override { m_routine(m_renderer, m_menuLayer); }
+
+public:
+    std::function<void(GUIRenderer*, MenuLayer*)> m_routine = nullptr;
+};
+
+class HudExHudMenu : public Menu {
+public:
+    HudExHudMenu(GUIRenderer* renderer, MenuLayer* menuLayer);
+};
+
+class HudAutomapMenu : public Menu {
+public:
+    HudAutomapMenu(GUIRenderer* renderer, MenuLayer* menuLayer);
 };

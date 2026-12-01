@@ -174,6 +174,7 @@ void RewindManager::rewind(size_t frames) {
     for (size_t i = 0; i < to; i++) {
         m_game->m_rewindCmd = &target->m_tics.at(i);
         m_game->tick(false);
+        events::rewindTick();
     }
     m_game->m_rewindCmd = nullptr;
 

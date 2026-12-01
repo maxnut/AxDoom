@@ -1462,19 +1462,19 @@ void Game::worldDone() {
 
     if (doneBehavior & WD_VICTORY) {
         // if (dsda_Flag(dsda_arg_chain_episodes)) {
-        auto map = m_mapInfoManager.nextMap();
+        //     auto map = m_mapInfoManager.nextMap();
 
-        if (map->getEpisode() != 1 || map->getMapNumber() != 1) {
-            int i;
+        //     if (map->getEpisode() != 1 || map->getMapNumber() != 1) {
+        //         int i;
 
-            for (i = 0; i < m_maxPlayers; ++i)
-                if (m_playerInfo[i].m_inGame) m_players[i].playerstate = PST_DEAD;
+        //         for (i = 0; i < m_maxPlayers; ++i)
+        //             if (m_playerInfo[i].m_inGame) m_players[i].playerstate = PST_DEAD;
 
-            m_intermissionScreen.wminfo.nextep = map->getEpisode() - 1;
-            m_intermissionScreen.wminfo.next = map->getMapNumber() - 1;
+        //         m_intermissionScreen.wminfo.nextep = map->getEpisode() - 1;
+        //         m_intermissionScreen.wminfo.next = map->getMapNumber() - 1;
 
-            return;
-        }
+        //         return;
+        //     }
         // }
 
         m_gameAction = ga_victory;

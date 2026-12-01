@@ -86,13 +86,15 @@ Renderer::Renderer(DeviceManager* deviceManager, AssetManager* assetManager)
     auto resize = [this]() { m_gameplayResize = true; };
     m_subscriptions.push_back(settings::addCallback("display.resolution.width", resize));
     m_subscriptions.push_back(settings::addCallback("display.resolution.height", resize));
-    m_subscriptions.push_back(settings::addCallback("display.blocks", [this]() { changeViewHeight(); }));
+    m_subscriptions.push_back(settings::addCallback(
+        "display.blocks", [this]() { changeViewHeight(settings::get<int>("display.blocks", 10) == 11); }));
     m_subscriptions.push_back(settings::addCallback("display.auto_resolution", [this]() {
         if (!settings::get("display.auto_resolution", true)) return;
         auto& fbi = getSwapchainFramebuffer()->getFramebufferInfo();
         settings::set("display.resolution.width", fbi.width);
         settings::set("display.resolution.height", fbi.height);
     }));
+    m_subscriptions.push_back(settings::addCallback("display.aspect", resize));
 
     m_vs = assetManager->getShaderFromCode(s_shader, "VSMain", ShaderType::Vertex, ShaderLanguage::HLSL);
     m_ps = assetManager->getShaderFromCode(s_shader, "PSMain", ShaderType::Pixel, ShaderLanguage::HLSL);
@@ -196,16 +198,57 @@ bool Renderer::beginFrame() {
     return true;
 }
 
+static nvrhi::Viewport getGameplayViewport(uint32_t winW, uint32_t winH, uint32_t w, uint32_t h) {
+    float winAspect = static_cast<float>(winW) / static_cast<float>(winH);
+    float targetAspect = static_cast<float>(w) / static_cast<float>(h);
+
+    switch (settings::get("display.aspect", 0)) {
+    case 1:
+        targetAspect = 16.0f / 9.0f;
+        break;
+    case 2:
+        targetAspect = 16.0f / 10.0f;
+        break;
+    case 3:
+        targetAspect = 4.0f / 3.0f;
+        break;
+    case 4:
+        targetAspect = 5.0f / 4.0f;
+        break;
+    default:
+        break;
+    }
+
+    float vpW = static_cast<float>(winW);
+    float vpH = static_cast<float>(winH);
+
+    if (winAspect > targetAspect) {
+        vpW = vpH * targetAspect;
+    } else {
+        vpH = vpW / targetAspect;
+    }
+
+    float minX = (static_cast<float>(winW) - vpW) * 0.5f;
+    float minY = (static_cast<float>(winH) - vpH) * 0.5f;
+
+    return nvrhi::Viewport(minX, minX + vpW, minY, minY + vpH, 0.0f, 1.0f);
+}
+
 void Renderer::drawGameplayFramebuffer(const FrameContext& ctx) {
     nvrhi::ICommandList* cmd = App::get()->getDeviceManager()->getCommandList();
     nvrhi::IFramebuffer* fb = getSwapchainFramebuffer();
+    const auto& fbi = fb->getFramebufferInfo();
+    auto& gameplayFbi = getFramebuffer()->getFramebufferInfo();
+
     cmd->clearState();
+
+    nvrhi::Viewport vp = getGameplayViewport(fbi.width, fbi.height, gameplayFbi.width, gameplayFbi.height);
 
     if (!m_wiping) {
         nvrhi::GraphicsState state;
         state.pipeline = m_gPipeline;
         state.bindings = {m_set};
-        state.viewport.addViewportAndScissorRect(fb->getFramebufferInfo().getViewport());
+        state.viewport.addViewportAndScissorRect(vp);
         state.framebuffer = fb;
         drawFullScreenQuad(state);
     } else {
@@ -221,7 +264,7 @@ void Renderer::drawGameplayFramebuffer(const FrameContext& ctx) {
         nvrhi::GraphicsState state;
         state.pipeline = m_gWipePipeline;
         state.bindings = {m_wipeSet};
-        state.viewport.addViewportAndScissorRect(fb->getFramebufferInfo().getViewport());
+        state.viewport.addViewportAndScissorRect(vp);
         state.framebuffer = fb;
         drawFullScreenQuad(state);
     }
@@ -263,10 +306,9 @@ void Renderer::resizeInternal(glm::ivec2 res) {
     }
 }
 
-void Renderer::changeViewHeight() {
+void Renderer::changeViewHeight(bool fullheight) {
     auto& fbi = getFramebuffer()->getFramebufferInfo();
-    int blocks = settings::get<int>("display.blocks", 10);
-    if (blocks == 11) {
+    if (fullheight) {
         m_viewHeight = fbi.height;
     } else {
         m_viewHeight = fbi.height - m_stretch.m_scaledHeight;
@@ -352,7 +394,8 @@ void Renderer::gameplayResize(glm::ivec2 res, DeviceManager* dm) {
     m_stretch.evaluatePatchScale();
     m_stretch.setupParams();
 
-    changeViewHeight();
+    int blocks = settings::get<int>("display.blocks", 10);
+    changeViewHeight(blocks == 11);
     m_viewWidth = res.x;
 }
 

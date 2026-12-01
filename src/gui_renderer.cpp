@@ -242,6 +242,11 @@ void GUIRenderer::fillTexture(
     fillTexture(x, y, WadManager::get()->getPatchTexture(name), width, height, flags);
 }
 
+void GUIRenderer::fillFlat(
+    float x, float y, const std::string& name, float width, float height, PatchTranslation flags) {
+    fillTexture(x, y, WadManager::get()->getFlatTexture(name), width, height, flags);
+}
+
 void GUIRenderer::fillTexture(
     float x, float y, const LumpTexture& texture, float width, float height, PatchTranslation flags) {
     float fU2, fV2;

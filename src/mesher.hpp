@@ -171,8 +171,11 @@ private:
                               std::vector<std::pair<const Shape*, std::vector<const Shape*>>>& res);
     std::shared_ptr<DoomMesh> triangulateShape(const Shape* shape, const std::vector<const Shape*>& holes);
 
+    std::vector<uint32_t> oddVertices(const doom::Sector& sector);
     std::optional<size_t> oddHash(const doom::Sector& sector);
     void computeUsefulLines(bool useMapping);
+    bool vertexClosesIncompleteSector(uint32_t x, uint32_t y, uint32_t sectorIdx);
+    void propagateStairs(const doom::Sector& sector);
 
 private:
     doom::Game& m_game;
@@ -180,6 +183,7 @@ private:
     ankerl::unordered_dense::set<uint32_t> m_movingSectors;
     std::vector<doom::Sector*> m_sectorMapping;
     std::vector<std::vector<const doom::Linedef*>> m_usefulLinesForSector;
+    std::vector<std::vector<std::pair<uint32_t, uint32_t>>> m_closingVertices;
 
     std::shared_ptr<Shader> m_vs = nullptr, m_ps = nullptr;
     std::shared_ptr<Shader> m_skyVs = nullptr, m_skyPs = nullptr;

@@ -11,7 +11,7 @@
 #include "status_bar.hpp"
 #include "doom/game.hpp"
 
-enum class PauseReason { Menu = 1 << 0, ImGui = 1 << 1 };
+enum class PauseReason : uint8_t { Menu = 1 << 0, Pause = 1 << 1, ImGui = 1 << 2 };
 
 class GameSession {
 public:
@@ -34,6 +34,7 @@ private:
     void updateAnimations();
 
     void drawMessage();
+    void drawPause();
 
     double speedForLevel(int level) const { return std::pow(2.0, level / 2.0); }
     double getDoomDT() const { return doom::DOOM_DT / speedForLevel(m_speedLevel); }

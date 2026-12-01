@@ -198,7 +198,7 @@ private:
                                                       {ANIM_ALWAYS, TICRATE / 3, 3, {80, 16}},
                                                       {ANIM_ALWAYS, TICRATE / 3, 3, {64, 24}}};
 
-    std::array<IntermissionAnim, 10> epsd1animinfo = {IntermissionAnim{ANIM_LEVEL, TICRATE / 3, 1, {128, 136}, 1},
+    std::array<IntermissionAnim, 9> epsd1animinfo = {IntermissionAnim{ANIM_LEVEL, TICRATE / 3, 1, {128, 136}, 1},
                                                       {ANIM_LEVEL, TICRATE / 3, 1, {128, 136}, 2},
                                                       {ANIM_LEVEL, TICRATE / 3, 1, {128, 136}, 3},
                                                       {ANIM_LEVEL, TICRATE / 3, 1, {128, 136}, 4},
@@ -208,7 +208,7 @@ private:
                                                       {ANIM_LEVEL, TICRATE / 3, 3, {192, 144}, 8},
                                                       {ANIM_LEVEL, TICRATE / 3, 1, {128, 136}, 8}};
 
-    std::array<IntermissionAnim, 10> epsd2animinfo = {IntermissionAnim{ANIM_ALWAYS, TICRATE / 3, 3, {104, 168}},
+    std::array<IntermissionAnim, 6> epsd2animinfo = {IntermissionAnim{ANIM_ALWAYS, TICRATE / 3, 3, {104, 168}},
                                                       {ANIM_ALWAYS, TICRATE / 3, 3, {40, 136}},
                                                       {ANIM_ALWAYS, TICRATE / 3, 3, {160, 96}},
                                                       {ANIM_ALWAYS, TICRATE / 3, 3, {104, 80}},

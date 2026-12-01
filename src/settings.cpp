@@ -39,8 +39,8 @@ static std::array<std::vector<std::variant<Key, MouseButton>>, (size_t)Keybind::
     {Key::L},
     {Key::F},
     {Key::R},
-    {Key::P},
-    {Key::O},
+    {Key::Equal},
+    {Key::Minus},
     {},
     {},
     {},
@@ -58,6 +58,7 @@ static std::array<std::vector<std::variant<Key, MouseButton>>, (size_t)Keybind::
     {},
     {},
     {},
+    {Key::Pause},
 };
 
 static nlohmann::json s_settings;
@@ -138,6 +139,7 @@ static std::array<std::string, (size_t)Keybind::Count> s_keybindNames = {
     "Kill Monsters",
     "Reveal Map",
     "Fake Archvile Jump",
+    "Pause",
 };
 
 static std::array<KeybindCategory, (size_t)Keybind::Count> s_keybindCategories = {
@@ -149,51 +151,52 @@ static std::array<KeybindCategory, (size_t)Keybind::Count> s_keybindCategories =
     KeybindCategory::Movement, // TurnRight
     KeybindCategory::Movement, // Strafe
     KeybindCategory::Movement, // Walk
-    KeybindCategory::Weapons,  // Shoot
+    KeybindCategory::Weapons, // Shoot
     KeybindCategory::Movement, // Use
-    KeybindCategory::Weapons,  // Fist
-    KeybindCategory::Weapons,  // Pistol
-    KeybindCategory::Weapons,  // Shotgun
-    KeybindCategory::Weapons,  // Chaingun
-    KeybindCategory::Weapons,  // RocketLauncher
-    KeybindCategory::Weapons,  // Plasma
-    KeybindCategory::Weapons,  // BFG
-    KeybindCategory::Weapons,  // Chainsaw
-    KeybindCategory::Weapons,  // SSG
+    KeybindCategory::Weapons, // Fist
+    KeybindCategory::Weapons, // Pistol
+    KeybindCategory::Weapons, // Shotgun
+    KeybindCategory::Weapons, // Chaingun
+    KeybindCategory::Weapons, // RocketLauncher
+    KeybindCategory::Weapons, // Plasma
+    KeybindCategory::Weapons, // BFG
+    KeybindCategory::Weapons, // Chainsaw
+    KeybindCategory::Weapons, // SSG
     KeybindCategory::Movement, // Turn180
-    KeybindCategory::Game,     // PrevMap
-    KeybindCategory::Game,     // NextMap
-    KeybindCategory::Game,     // VertMouseMovement
-    KeybindCategory::Game,     // FreeAim
-    KeybindCategory::Game,     // ReloadMap
-    KeybindCategory::Game,     // BlockUp
-    KeybindCategory::Game,     // BlockDown
-    KeybindCategory::Automap,  // Automap
-    KeybindCategory::Automap,  // AutomapForward
-    KeybindCategory::Automap,  // AutomapBackward
-    KeybindCategory::Automap,  // AutomapLeft
-    KeybindCategory::Automap,  // AutomapRight
-    KeybindCategory::Automap,  // AutomapFollow
-    KeybindCategory::Automap,  // AutomapRotate
-    KeybindCategory::Automap,  // AutomapZoomIn
-    KeybindCategory::Automap,  // AutomapZoomOut
-    KeybindCategory::Game,     // GameSpeedIncrease
-    KeybindCategory::Game,     // GameSpeedDecrease
-    KeybindCategory::Game,     // GameSpeedReset
-    KeybindCategory::Game,     // Autorun
-    KeybindCategory::Game,     // Rewind
-    KeybindCategory::Cheats,   // CheatGod
-    KeybindCategory::Cheats,   // CheatNoClip
-    KeybindCategory::Cheats,   // CheatFullAmmo
-    KeybindCategory::Cheats,   // CheatFullAmmoKeys
-    KeybindCategory::Cheats,   // CheatChainsaw
-    KeybindCategory::Cheats,   // CheatFly
-    KeybindCategory::Cheats,   // CheatNoTarget
-    KeybindCategory::Cheats,   // CheatFastMonsters
-    KeybindCategory::Cheats,   // CheatSmartMonsters
-    KeybindCategory::Cheats,   // CheatKillAll
-    KeybindCategory::Cheats,   // CheatMap
-    KeybindCategory::Cheats,   // CheatAvj
+    KeybindCategory::Game, // PrevMap
+    KeybindCategory::Game, // NextMap
+    KeybindCategory::Game, // VertMouseMovement
+    KeybindCategory::Game, // FreeAim
+    KeybindCategory::Game, // ReloadMap
+    KeybindCategory::Game, // BlockUp
+    KeybindCategory::Game, // BlockDown
+    KeybindCategory::Automap, // Automap
+    KeybindCategory::Automap, // AutomapForward
+    KeybindCategory::Automap, // AutomapBackward
+    KeybindCategory::Automap, // AutomapLeft
+    KeybindCategory::Automap, // AutomapRight
+    KeybindCategory::Automap, // AutomapFollow
+    KeybindCategory::Automap, // AutomapRotate
+    KeybindCategory::Automap, // AutomapZoomIn
+    KeybindCategory::Automap, // AutomapZoomOut
+    KeybindCategory::Game, // GameSpeedIncrease
+    KeybindCategory::Game, // GameSpeedDecrease
+    KeybindCategory::Game, // GameSpeedReset
+    KeybindCategory::Game, // Autorun
+    KeybindCategory::Game, // Rewind
+    KeybindCategory::Cheats, // CheatGod
+    KeybindCategory::Cheats, // CheatNoClip
+    KeybindCategory::Cheats, // CheatFullAmmo
+    KeybindCategory::Cheats, // CheatFullAmmoKeys
+    KeybindCategory::Cheats, // CheatChainsaw
+    KeybindCategory::Cheats, // CheatFly
+    KeybindCategory::Cheats, // CheatNoTarget
+    KeybindCategory::Cheats, // CheatFastMonsters
+    KeybindCategory::Cheats, // CheatSmartMonsters
+    KeybindCategory::Cheats, // CheatKillAll
+    KeybindCategory::Cheats, // CheatMap
+    KeybindCategory::Cheats, // CheatAvj
+    KeybindCategory::Game, // Pause
 };
 
 static std::array<std::string, (size_t)KeybindCategory::Count> s_keybindCategoryNames = {

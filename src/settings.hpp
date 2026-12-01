@@ -60,6 +60,7 @@ enum class Keybind {
     CheatKillAll,
     CheatMap,
     CheatAvj,
+    Pause,
     Count
 };
 

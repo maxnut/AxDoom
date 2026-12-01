@@ -1,5 +1,6 @@
 #include "mesher.hpp"
 #include "ankerl/unordered_dense.h"
+#include "doom/map_types.hpp"
 #include "doom/specials.hpp"
 #include "shaders.hpp"
 #include "split.hpp"
@@ -49,6 +50,10 @@ static std::unordered_set<int16_t> s_moving{
 
 static std::unordered_set<int16_t> s_manualDoors{1, 26, 27, 28, 31, 32, 33, 34, 117, 118};
 
+static std::unordered_set<int16_t> s_starbuilders{7, 8, 100, 127, 256, 257, 258, 259};
+
+static std::unordered_set<int16_t> s_donuts{9, 146, 155, 191};
+
 Mesher::Mesher(doom::Game& game)
     : m_game(game) {
     auto assetManager = App::get()->getAssetManager();
@@ -61,13 +66,13 @@ Mesher::Mesher(doom::Game& game)
 
     // all of this section serves as a fix for broken/malformed sectors
     // like doom2 map21 sectors 49 and 50
-    // we merge them so they get treated as one sector by the meshing process
-    // not perfect, but it works 
+    // or doom1 e1m3 sector 7
     // ----------------------------------------
 
     computeUsefulLines(false);
 
     m_sectorMapping.resize(map.m_sectors.size());
+    m_closingVertices.resize(map.m_sectors.size());
 
     ankerl::unordered_dense::map<size_t, std::vector<doom::Sector*>> odds;
     for (auto& sector : map.m_sectors) {
@@ -78,10 +83,23 @@ Mesher::Mesher(doom::Game& game)
     }
 
     for (auto& pair : odds) {
-        if (pair.second.size() < 2) continue;
-        doom::Sector* anchor = pair.second[0];
-        for (size_t i = 1; i < pair.second.size(); i++) {
-            m_sectorMapping[pair.second[i]->m_sectorIndex] = anchor;
+        if (pair.second.size() > 1) {
+            doom::Sector* anchor = pair.second[0];
+            for (size_t i = 1; i < pair.second.size(); i++) {
+                m_sectorMapping[pair.second[i]->m_sectorIndex] = anchor;
+            }
+        } else {
+            doom::Sector* sec = pair.second.back();
+            if (m_sectorMapping[sec->m_sectorIndex] != sec) continue;
+            auto odd = oddVertices(*sec);
+            if (odd.size() <= 1) continue;
+
+            for (uint32_t x : odd) {
+                for (uint32_t y : odd) {
+                    if (x == y || !vertexClosesIncompleteSector(x, y, sec->m_sectorIndex)) continue;
+                    m_closingVertices[sec->m_sectorIndex].push_back({x, y});
+                }
+            }
         }
     }
 
@@ -100,9 +118,21 @@ Mesher::Mesher(doom::Game& game)
         if (type == 0) continue;
         short tag = line.special_args[0];
         bool isGenDoor = !(type < doom::GenLockedBase || type >= doom::GenCeilingBase);
+        bool isGenStairs = (type >= doom::GenStairsBase && type < doom::GenLiftBase);
+
         if (s_moving.contains(type) || (type >= doom::GenCrusherBase) || (isGenDoor && tag != 0)) {
             if (!tags.contains(tag)) continue;
-            for (auto& sec : tags.at(tag)) m_movingSectors.insert(sec);
+            for (auto& sec : tags.at(tag)) {
+                m_movingSectors.insert(sec);
+                if (s_starbuilders.contains(type) || isGenStairs) {
+                    propagateStairs(map.m_sectors.at(sec));
+                } else if (s_donuts.contains(type) && !map.m_sectors[sec].m_lines.empty()) {
+                    const auto* firstLine = map.m_sectors[sec].m_lines[0];
+                    const doom::Sector* ring =
+                        (firstLine->frontsector->m_sectorIndex == sec) ? firstLine->backsector : firstLine->frontsector;
+                    if (ring) m_movingSectors.insert(ring->m_sectorIndex);
+                }
+            }
         } else if (line.sidenum[1] != -1 && (s_manualDoors.contains(type) || isGenDoor)) {
             m_movingSectors.insert(
                 m_sectorMapping.at(map.m_sidedefs.at(line.sidenum[1]).sector->m_sectorIndex)->m_sectorIndex);
@@ -125,7 +155,26 @@ Mesher::Mesher(doom::Game& game)
     }
 }
 
-bool pointInsideAABB(const glm::dvec4& aabb, const glm::dvec2& point) {
+static bool vertexInLine(const doom::Vertex& p, const doom::Vertex& a, const doom::Vertex& b) {
+    int64_t ax = a.m_x, ay = a.m_y;
+    int64_t bx = b.m_x, by = b.m_y;
+    int64_t px = p.m_x, py = p.m_y;
+    int64_t dx = bx - ax, dy = by - ay;
+    if (dx * (py - ay) - dy * (px - ax) != 0) return false;
+    int64_t dot = (px - ax) * dx + (py - ay) * dy;
+    return dot > 0 && dot < dx * dx + dy * dy;
+}
+
+bool Mesher::vertexClosesIncompleteSector(uint32_t x, uint32_t y, uint32_t sectorIdx) {
+    for (const doom::Linedef* ll : m_usefulLinesForSector[sectorIdx]) {
+        if (ll->v1->m_index == x || ll->v2->m_index == x) continue;
+        if (ll->v1->m_index != y && ll->v2->m_index != y) continue;
+        if (vertexInLine(m_game.m_map.m_vertices[x], *ll->v1, *ll->v2)) return true;
+    }
+    return false;
+}
+
+static bool pointInsideAABB(const glm::dvec4& aabb, const glm::dvec2& point) {
     return point.x >= aabb.x && point.x <= aabb.z && point.y >= aabb.y && point.y <= aabb.w;
 }
 
@@ -777,6 +826,32 @@ Graph Mesher::buildGraph(uint32_t sectorIdx) {
         hb.m_twin = graph.m_list.size() - 2;
     }
 
+    for (auto pair : m_closingVertices[sectorIdx]) {
+        graph.m_list.emplace_back();
+        graph.m_list.emplace_back();
+        const size_t ia = graph.m_list.size() - 2, ib = graph.m_list.size() - 1;
+
+        const doom::Vertex& va = m_game.m_map.m_vertices[pair.first];
+        const doom::Vertex& vb = m_game.m_map.m_vertices[pair.second];
+
+        HalfEdge& ha = graph.m_list[ia];
+        ha.m_linedef = nullptr;
+        ha.m_from = pair.first;
+        ha.m_to = pair.second;
+        ha.m_angle = glm::degrees(atan2(vb.m_y.toDouble() - va.m_y.toDouble(), vb.m_x.toDouble() - va.m_x.toDouble()));
+        ha.m_twin = ib;
+
+        HalfEdge& hb = graph.m_list[ib];
+        hb.m_linedef = nullptr;
+        hb.m_from = pair.second;
+        hb.m_to = pair.first;
+        hb.m_angle = glm::degrees(atan2(va.m_y.toDouble() - vb.m_y.toDouble(), va.m_x.toDouble() - vb.m_x.toDouble()));
+        hb.m_twin = ia;
+
+        graph.m_mapping[pair.first].push_back(ia);
+        graph.m_mapping[pair.second].push_back(ib);
+    }
+
     for (auto& pair : graph.m_mapping) {
         std::stable_sort(pair.second.begin(), pair.second.end(), [&](size_t first, size_t second) {
             return graph.m_list[first].m_angle < graph.m_list[second].m_angle;
@@ -1033,7 +1108,7 @@ std::shared_ptr<DoomMesh> Mesher::triangulateShape(const Shape* shape, const std
         mesh->getVertices().insert(mesh->getVertices().end(), poly.begin(), poly.end());
     }
 
-    for (DoomVertex& vert : mesh->getVertices()) vert.m_texCoord = {vert.m_position.x, vert.m_position.z};
+    for (DoomVertex& vert : mesh->getVertices()) vert.m_texCoord = {vert.m_position.x, -vert.m_position.z};
 
     return mesh;
 }
@@ -1063,7 +1138,9 @@ void Mesher::determineUselessShapes(std::vector<Shape>& shapes, Graph& graph, ui
             culprit = edge.m_linedef;
             break;
         }
-        assert(culprit);
+
+        if (!culprit) continue;
+
         bool sameDirection = from == culprit->v1->m_index;
         bool ccw = shape.m_area > 0;
 
@@ -1074,7 +1151,8 @@ void Mesher::determineUselessShapes(std::vector<Shape>& shapes, Graph& graph, ui
             interior = sameDirection ? culprit->sidenum[0] : culprit->sidenum[1];
         }
 
-        if (interior == -1 || m_game.m_map.m_sidedefs[interior].sector->m_sectorIndex != sectorIdx) {
+        if (interior == -1 ||
+            m_sectorMapping.at(m_game.m_map.m_sidedefs[interior].sector->m_sectorIndex)->m_sectorIndex != sectorIdx) {
             shape.m_kind = Shape::Kind::Hole;
         }
     }
@@ -1094,7 +1172,7 @@ void Mesher::determineUselessShapes(std::vector<Shape>& shapes, Graph& graph, ui
     std::erase_if(shapes, [](const Shape& shape) { return shape.m_kind == Shape::Kind::Useless; });
 }
 
-std::optional<size_t> Mesher::oddHash(const doom::Sector& sector) {
+std::vector<uint32_t> Mesher::oddVertices(const doom::Sector& sector) {
     ankerl::unordered_dense::map<uint32_t, size_t> appear;
 
     for (const doom::Linedef* line : m_usefulLinesForSector[sector.m_sectorIndex]) {
@@ -1108,6 +1186,12 @@ std::optional<size_t> Mesher::oddHash(const doom::Sector& sector) {
         if (pair.second % 2 == 0) continue;
         odd.push_back(pair.first);
     }
+
+    return odd;
+}
+
+std::optional<size_t> Mesher::oddHash(const doom::Sector& sector) {
+    std::vector<uint32_t> odd = oddVertices(sector);
 
     if (odd.empty()) return std::nullopt;
 
@@ -1150,4 +1234,35 @@ void Mesher::computeUsefulLines(bool useMapping) {
             }
         }
     }
+}
+
+void Mesher::propagateStairs(const doom::Sector& sector) {
+    bool ok = false;
+    int oldsecnum = sector.m_sectorIndex;
+    std::string texture = sector.floorpic.m_name;
+    const doom::Sector* sec = &sector;
+
+    do {
+        ok = false;
+
+        for (size_t i = 0; i < sec->m_lines.size(); i++) {
+            const auto* line = sec->m_lines[i];
+            if (!(line->flags & doom::ML_TWOSIDED)) continue;
+
+            const doom::Sector* tsec = line->frontsector;
+            if (!tsec || tsec->m_sectorIndex != oldsecnum) continue;
+
+            tsec = line->backsector;
+            if (!tsec) continue;
+
+            if (tsec->floorpic.m_name != texture) continue;
+            if (m_movingSectors.contains(tsec->m_sectorIndex)) continue;
+
+            m_movingSectors.insert(tsec->m_sectorIndex);
+            sec = tsec;
+            oldsecnum = tsec->m_sectorIndex;
+            ok = true;
+            break;
+        }
+    } while (ok);
 }

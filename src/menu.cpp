@@ -1,4 +1,5 @@
 #include "menu.hpp"
+#include "doom/defs.hpp"
 #include "doom/save_deserializer.hpp"
 #include "doom/save_serializer.hpp"
 #include "doom/game.hpp"
@@ -20,7 +21,7 @@ using namespace doom;
 bool Menu::keyCallback(Key key, bool down) {
     Game* game = m_menuLayer->getGame();
 
-    if (!m_menuItems[m_itemOn]->keyCallback(key, down, m_itemOn, m_menuLayer)) {
+    if (!m_menuItems.empty() && !m_menuItems[m_itemOn]->keyCallback(key, down, m_itemOn, m_menuLayer)) {
         return false;
     }
 
@@ -78,7 +79,7 @@ MainMenu::MainMenu(GUIRenderer* renderer, MenuLayer* menuLayer)
         "M_OPTION", "OPTIONS", [](MenuLayer* ml, int) { ml->setCurrentMenu(MenuKind::OptionsMenu); }));
     m_menuItems.push_back(std::make_unique<MenuActionable>("M_LOADG", "LOAD GAME", MenuLayer::loadGame));
     m_menuItems.push_back(std::make_unique<MenuActionable>("M_SAVEG", "SAVE GAME", MenuLayer::saveGame));
-    m_menuItems.push_back(std::make_unique<MenuActionable>("M_RDTHIS", "READ THIS", nullptr));
+    m_menuItems.push_back(std::make_unique<MenuActionable>("M_RDTHIS", "READ THIS", MenuLayer::readThis));
     m_menuItems.push_back(std::make_unique<MenuActionable>("M_QUITG", "QUIT GAME", MenuLayer::quitGame));
 
     x = 97;
@@ -573,6 +574,16 @@ DisplayMenu::DisplayMenu(GUIRenderer* renderer, MenuLayer* menuLayer)
     }
 
     {
+        std::vector<std::string> options = {"Auto", "16:9", "16:10", "4:3", "5:4"};
+        auto t = std::make_unique<MenuSelection>(
+            options, settings::get("display.aspect", 0), [](int v, const std::string& label) {
+                settings::set("display.aspect", v);
+            });
+        t->m_prefix = "Aspect ratio: ";
+        m_menuItems.push_back(std::move(t));
+    }
+
+    {
         auto t = std::make_unique<MenuTextInput>();
         t->numeric(false, 5, 0);
         t->m_prefix = "Max FPS: ";
@@ -614,61 +625,29 @@ DisplayMenu::DisplayMenu(GUIRenderer* renderer, MenuLayer* menuLayer)
         item<MenuTextInput>(4)->m_text = std::to_string(settings::get("display.resolution.height", 200));
     }));
     m_subscriptions.push_back(settings::addCallback(
-        "display.fps", [&]() { item<MenuTextInput>(5)->m_text = std::to_string(settings::get("display.fps", 0)); }));
+        "display.aspect", [&]() { item<MenuSelection>(5)->m_selectedIndex = settings::get("display.aspect", 0); }));
     m_subscriptions.push_back(settings::addCallback(
-        "display.fullscreen", [&]() { item<MenuToggle>(6)->m_value = settings::get("display.wipe_screen", true); }));
+        "display.fps", [&]() { item<MenuTextInput>(6)->m_text = std::to_string(settings::get("display.fps", 0)); }));
+    m_subscriptions.push_back(settings::addCallback(
+        "display.wipe_screen", [&]() { item<MenuToggle>(7)->m_value = settings::get("display.wipe_screen", true); }));
 
     m_panelStyle = true;
     m_title = "DISPLAY";
     m_footer = "BKSP BACK    ESC CLOSE";
     m_panelWidth = 260;
     m_panelX = 160 - m_panelWidth / 2;
-    m_panelY = 24;
+    m_panelY = 15;
     x = m_panelX + 14;
     y = m_panelY + 26;
 }
 
 HudMenu::HudMenu(GUIRenderer* renderer, MenuLayer* menuLayer)
     : Menu(renderer, menuLayer, MenuKind::MainMenu) {
-    {
-        auto t = std::make_unique<MenuToggle>();
-        t->m_prefix = "Show fps: ";
-        t->m_value = settings::get("hud.show_fps", false);
-        t->m_onChanged = [](bool v) { settings::set("hud.show_fps", v); };
-        m_menuItems.push_back(std::move(t));
-    }
+    m_menuItems.push_back(std::make_unique<MenuActionable>(
+        "", "Extended Hud", [](MenuLayer* ml, short) { ml->setCurrentMenu(MenuKind::HudExHudMenu); }));
 
-    {
-        auto t = std::make_unique<MenuToggle>();
-        t->m_prefix = "Show timer: ";
-        t->m_value = settings::get("hud.show_timer", false);
-        t->m_onChanged = [](bool v) { settings::set("hud.show_timer", v); };
-        m_menuItems.push_back(std::move(t));
-    }
-
-    {
-        auto t = std::make_unique<MenuToggle>();
-        t->m_prefix = "Show kills: ";
-        t->m_value = settings::get("hud.show_kills", false);
-        t->m_onChanged = [](bool v) { settings::set("hud.show_kills", v); };
-        m_menuItems.push_back(std::move(t));
-    }
-
-    {
-        auto t = std::make_unique<MenuToggle>();
-        t->m_prefix = "Show items: ";
-        t->m_value = settings::get("hud.show_items", false);
-        t->m_onChanged = [](bool v) { settings::set("hud.show_items", v); };
-        m_menuItems.push_back(std::move(t));
-    }
-
-    {
-        auto t = std::make_unique<MenuToggle>();
-        t->m_prefix = "Show secrets: ";
-        t->m_value = settings::get("hud.show_secrets", false);
-        t->m_onChanged = [](bool v) { settings::set("hud.show_secrets", v); };
-        m_menuItems.push_back(std::move(t));
-    }
+    m_menuItems.push_back(std::make_unique<MenuActionable>(
+        "", "Automap", [](MenuLayer* ml, short) { ml->setCurrentMenu(MenuKind::HudAutomapMenu); }));
 
     {
         auto t = std::make_unique<MenuToggle>();
@@ -679,24 +658,14 @@ HudMenu::HudMenu(GUIRenderer* renderer, MenuLayer* menuLayer)
     }
 
     m_subscriptions.push_back(settings::addCallback(
-        "hud.show_fps", [&]() { item<MenuToggle>(0)->m_value = settings::get("hud.show_fps", false); }));
-    m_subscriptions.push_back(settings::addCallback(
-        "hud.show_timer", [&]() { item<MenuToggle>(1)->m_value = settings::get("hud.show_timer", false); }));
-    m_subscriptions.push_back(settings::addCallback(
-        "hud.show_kills", [&]() { item<MenuToggle>(2)->m_value = settings::get("hud.show_kills", false); }));
-    m_subscriptions.push_back(settings::addCallback(
-        "hud.show_items", [&]() { item<MenuToggle>(3)->m_value = settings::get("hud.show_items", false); }));
-    m_subscriptions.push_back(settings::addCallback(
-        "hud.show_secrets", [&]() { item<MenuToggle>(4)->m_value = settings::get("hud.show_secrets", false); }));
-    m_subscriptions.push_back(settings::addCallback(
-        "hud.smooth_menu", [&]() { item<MenuToggle>(5)->m_value = settings::get("hud.smooth_menu", false); }));
+        "hud.smooth_menu", [&]() { item<MenuToggle>(2)->m_value = settings::get("hud.smooth_menu", false); }));
 
     m_panelStyle = true;
     m_title = "HUD";
     m_footer = "BKSP BACK    ESC CLOSE";
     m_panelWidth = 220;
     m_panelX = 160 - m_panelWidth / 2;
-    m_panelY = 30;
+    m_panelY = 50;
     x = m_panelX + 14;
     y = m_panelY + 26;
 }
@@ -869,6 +838,150 @@ BehaviorMenu::BehaviorMenu(GUIRenderer* renderer, MenuLayer* menuLayer)
     m_panelWidth = 260;
     m_panelX = 160 - m_panelWidth / 2;
     m_panelY = 50;
+    x = m_panelX + 14;
+    y = m_panelY + 26;
+}
+
+static void drawCredits(GUIRenderer* renderer, MenuLayer* menuLayer) {
+    renderer->clearBorder();
+    renderer->drawTexture(0, 0, "CREDIT", false, VPT_STRETCH);
+}
+
+static void drawAd(GUIRenderer* renderer, MenuLayer* menuLayer) {
+    renderer->clearBorder();
+    if (menuLayer->getGame()->m_pwadHelp2Check || WadManager::get()->getGameMode() == doom::shareware)
+        renderer->drawTexture(0, 0, "HELP2", false, VPT_STRETCH);
+    else
+        drawCredits(renderer, menuLayer);
+}
+
+static void drawHelp(GUIRenderer* renderer, MenuLayer* menuLayer) {
+    const char* helplump = (WadManager::get()->getGameMode() == doom::commercial) ? "HELP" : "HELP1";
+
+    renderer->clearBorder();
+    renderer->drawTexture(0, 0, helplump, false, VPT_STRETCH);
+}
+
+void drawReadThis1(GUIRenderer* renderer, MenuLayer* menuLayer) {
+    if (menuLayer->getGame()->m_pwadHelp2Check || WadManager::get()->getGameMode() == doom::shareware)
+        drawAd(renderer, menuLayer);
+    else
+        drawCredits(renderer, menuLayer);
+}
+
+void drawReadThis2(GUIRenderer* renderer, MenuLayer* menuLayer) {
+    auto* wm = WadManager::get();
+
+    const char* helplump = (wm->getGameMode() == doom::commercial) ? "HELP" : "HELP1";
+    bool pwadmaps = wm->pwadLumpExists("THINGS") || wm->pwadLumpExists("TEXTMAP");
+
+    if (wm->pwadLumpExists(helplump) || !pwadmaps)
+        drawHelp(renderer, menuLayer);
+    else
+        drawCredits(renderer, menuLayer);
+}
+
+ReadDef1::ReadDef1(GUIRenderer* renderer, MenuLayer* menuLayer)
+    : Menu(renderer, menuLayer, MenuKind::ReadDef1) {
+    x = 330;
+    y = 175;
+    m_routine = drawReadThis1;
+}
+
+HudExHudMenu::HudExHudMenu(GUIRenderer* renderer, MenuLayer* menuLayer)
+    : Menu(renderer, menuLayer, MenuKind::HudExHudMenu) {
+    {
+        auto t = std::make_unique<MenuToggle>();
+        t->m_prefix = "Show fps: ";
+        t->m_value = settings::get("hud.show_fps", false);
+        t->m_onChanged = [](bool v) { settings::set("hud.show_fps", v); };
+        m_menuItems.push_back(std::move(t));
+    }
+
+    {
+        auto t = std::make_unique<MenuToggle>();
+        t->m_prefix = "Show timer: ";
+        t->m_value = settings::get("hud.show_timer", false);
+        t->m_onChanged = [](bool v) { settings::set("hud.show_timer", v); };
+        m_menuItems.push_back(std::move(t));
+    }
+
+    {
+        auto t = std::make_unique<MenuToggle>();
+        t->m_prefix = "Show kills: ";
+        t->m_value = settings::get("hud.show_kills", false);
+        t->m_onChanged = [](bool v) { settings::set("hud.show_kills", v); };
+        m_menuItems.push_back(std::move(t));
+    }
+
+    {
+        auto t = std::make_unique<MenuToggle>();
+        t->m_prefix = "Show items: ";
+        t->m_value = settings::get("hud.show_items", false);
+        t->m_onChanged = [](bool v) { settings::set("hud.show_items", v); };
+        m_menuItems.push_back(std::move(t));
+    }
+
+    {
+        auto t = std::make_unique<MenuToggle>();
+        t->m_prefix = "Show secrets: ";
+        t->m_value = settings::get("hud.show_secrets", false);
+        t->m_onChanged = [](bool v) { settings::set("hud.show_secrets", v); };
+        m_menuItems.push_back(std::move(t));
+    }
+
+    m_subscriptions.push_back(settings::addCallback(
+        "hud.show_fps", [&]() { item<MenuToggle>(0)->m_value = settings::get("hud.show_fps", false); }));
+    m_subscriptions.push_back(settings::addCallback(
+        "hud.show_timer", [&]() { item<MenuToggle>(1)->m_value = settings::get("hud.show_timer", false); }));
+    m_subscriptions.push_back(settings::addCallback(
+        "hud.show_kills", [&]() { item<MenuToggle>(2)->m_value = settings::get("hud.show_kills", false); }));
+    m_subscriptions.push_back(settings::addCallback(
+        "hud.show_items", [&]() { item<MenuToggle>(3)->m_value = settings::get("hud.show_items", false); }));
+    m_subscriptions.push_back(settings::addCallback(
+        "hud.show_secrets", [&]() { item<MenuToggle>(4)->m_value = settings::get("hud.show_secrets", false); }));
+
+    m_panelStyle = true;
+    m_title = "EXTENDED HUD";
+    m_footer = "BKSP BACK    ESC CLOSE";
+    m_panelWidth = 260;
+    m_panelX = 160 - m_panelWidth / 2;
+    m_panelY = 40;
+    x = m_panelX + 14;
+    y = m_panelY + 26;
+}
+
+HudAutomapMenu::HudAutomapMenu(GUIRenderer* renderer, MenuLayer* menuLayer)
+    : Menu(renderer, menuLayer, MenuKind::HudAutomapMenu) {
+    {
+        auto t = std::make_unique<MenuToggle>();
+        t->m_prefix = "Show coordinates: ";
+        t->m_value = settings::get("hud.automap.show_coordinates", false);
+        t->m_onChanged = [](bool v) { settings::set("hud.automap.show_coordinates", v); };
+        m_menuItems.push_back(std::move(t));
+    }
+
+    {
+        auto t = std::make_unique<MenuToggle>();
+        t->m_prefix = "Show map name: ";
+        t->m_value = settings::get("hud.automap.show_name", true);
+        t->m_onChanged = [](bool v) { settings::set("hud.automap.show_name", v); };
+        m_menuItems.push_back(std::move(t));
+    }
+
+    m_subscriptions.push_back(settings::addCallback("hud.automap.show_coordinates", [&]() {
+        item<MenuToggle>(0)->m_value = settings::get("hud.automap.show_coordinates", false);
+    }));
+    m_subscriptions.push_back(settings::addCallback("hud.automap.show_name", [&]() {
+        item<MenuToggle>(1)->m_value = settings::get("hud.automap.show_name", true);
+    }));
+
+    m_panelStyle = true;
+    m_title = "AUTOMAP";
+    m_footer = "BKSP BACK    ESC CLOSE";
+    m_panelWidth = 260;
+    m_panelX = 160 - m_panelWidth / 2;
+    m_panelY = 60;
     x = m_panelX + 14;
     y = m_panelY + 26;
 }

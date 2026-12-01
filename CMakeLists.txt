@@ -3,7 +3,7 @@ set(CMAKE_CXX_STANDARD 23)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 project(
     AxDoom
-    VERSION 0.2.2
+    VERSION 0.3.0
 )
 
 option(NVRHI_WITH_VULKAN "Enable Vulkan backend" ON)

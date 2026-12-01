@@ -45,6 +45,7 @@ public:
     static void selectEpisode(MenuLayer* menuLayer, int choice);
     static void saveGame(MenuLayer* menuLayer, int choice);
     static void loadGame(MenuLayer* menuLayer, int choice);
+    static void readThis(MenuLayer* menuLayer, int choice);
 
     static void quitResponse(MenuLayer* menuLayer, int choice);
 
