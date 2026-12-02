@@ -141,17 +141,17 @@ Mesher::Mesher(doom::Game& game)
 
     if (WadManager::get()->getGameMode() == doom::commercial) {
         if (map.m_mapNum == 7) {
-            for (auto& sec : tags.at(666)) m_movingSectors.insert(sec);
-            for (auto& sec : tags.at(667)) m_movingSectors.insert(sec);
+            if (tags.contains(666)) {
+                for (auto& sec : tags.at(666)) m_movingSectors.insert(sec);
+            }
+            if (tags.contains(667)) {
+                for (auto& sec : tags.at(667)) m_movingSectors.insert(sec);
+            }
         }
-    } else {
-        if (map.m_episode == 1 && map.m_mapNum == 8) {
-            for (auto& sec : tags.at(666)) m_movingSectors.insert(sec);
-        }
-
-        if (map.m_episode == 4 && (map.m_mapNum == 6 || map.m_mapNum == 8)) {
-            for (auto& sec : tags.at(666)) m_movingSectors.insert(sec);
-        }
+    } else if (tags.contains(666) &&
+               ((map.m_episode == 1 && map.m_mapNum == 8) ||
+                (map.m_episode == 4 && (map.m_mapNum == 6 || map.m_mapNum == 8)))) {
+        for (auto& sec : tags.at(666)) m_movingSectors.insert(sec);
     }
 }
 

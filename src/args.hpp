@@ -8,7 +8,7 @@ struct Args {
 
     std::optional<int> skill;
     std::optional<int> complevel;
-    std::optional<int> warpMap;
-    std::optional<int> warpEpisode;
+    std::vector<int> warp;
+    std::optional<int> episode;
     bool fastMonsters = false, monstersRespawn = false, noMonsters = false;
 };

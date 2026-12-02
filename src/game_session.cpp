@@ -54,10 +54,36 @@ GameSession::GameSession(const Args& args) {
     handleArgs(args);
 }
 
+static std::pair<int, int> resolveStartMap(const Args& args, bool episodicFormat) {
+    if (!args.warp.empty()) {
+        if (episodicFormat) {
+            int episode = args.warp[0];
+            int map = args.warp.size() > 1 ? args.warp[1] : 1;
+
+            return {episode, map};
+        }
+
+        return {1, args.warp[0]};
+    }
+
+    if (episodicFormat && args.episode) {
+        return {args.episode.value(), 1};
+    }
+
+    return {1, 1};
+}
+
 void GameSession::handleArgs(const Args& args) {
     m_game->m_fastParam = args.fastMonsters;
     m_game->m_respawnParam = args.monstersRespawn;
     m_game->m_nomonsters = args.noMonsters;
+
+    bool episodic = false;
+
+    {
+        auto* map = WadManager::get()->getMaps().front();
+        episodic = !map->getId().empty() && map->getId()[0] == 'E' && map->getId()[2] == 'M';
+    }
 
     if (args.complevel)
         m_game->m_compLevel = (CompLevel)args.complevel.value();
@@ -76,8 +102,9 @@ void GameSession::handleArgs(const Args& args) {
         if (!args.skill) utils::abort("Missing -skill arg!");
         if (!args.complevel) utils::abort("Missing -complevel arg!");
 
-        m_startEpisode = args.warpEpisode ? args.warpEpisode.value() : 1;
-        m_startMap = args.warpMap ? args.warpMap.value() : 1;
+        auto pair = resolveStartMap(args, episodic);
+        m_startEpisode = pair.first;
+        m_startMap = pair.second;
 
         m_game->m_demoRecording = true;
         m_game->loadMap(m_startEpisode, m_startMap, true, true);
@@ -86,21 +113,23 @@ void GameSession::handleArgs(const Args& args) {
         return;
     } else {
         m_game->m_gameState = GS_DEMOSCREEN;
+        auto pair = resolveStartMap(args, episodic);
+
         switch (WadManager::get()->getGameMode()) {
         case shareware:
         case registered:
         case retail: {
-            if (args.warpEpisode && args.warpMap) {
-                m_game->loadMap(args.warpEpisode.value(), args.warpMap.value(), true, true);
-                return;
+            if (!args.warp.empty()) {
+                m_game->loadMap(pair.first, pair.second, true, true);
+                break;
             }
             m_game->playSong(MusicEnum::mus_intro);
             break;
         }
         case commercial: {
-            if (args.warpMap) {
-                m_game->loadMap(1, args.warpMap.value(), true, true);
-                return;
+            if (!args.warp.empty()) {
+                m_game->loadMap(pair.first, pair.second, true, true);
+                break;
             }
             m_game->playSong(MusicEnum::mus_dm2ttl);
             break;

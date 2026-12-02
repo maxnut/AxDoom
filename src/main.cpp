@@ -99,7 +99,8 @@ static Args parseDoomArgs(int argc, char** argv) {
     options.add_options()("iwad", "IWAD file", cxxopts::value<std::string>())(
         "skill", "Skill level (e.g. 1-5)", cxxopts::value<int>())
 
-        ("warp", "Warp to map (e.g. 1 or 01)", cxxopts::value<int>())("episode", "Episode warp", cxxopts::value<int>())(
+        ("warp", "Warp to episode/map (e.g. -warp 1 or -warp 1 -warp 2)", cxxopts::value<std::vector<int>>())(
+            "episode", "Warp to episode's first map", cxxopts::value<int>())(
             "record", "Demo recording file", cxxopts::value<std::string>())
 
             ("complevel", "Compatibility level (9, 21...)", cxxopts::value<int>())("respawn", "Monster respawning")(
@@ -149,9 +150,9 @@ static Args parseDoomArgs(int argc, char** argv) {
 
     if (result.count("skill")) args.skill = result["skill"].as<int>();
 
-    if (result.count("warp")) args.warpMap = result["warp"].as<int>();
+    if (result.count("warp")) args.warp = result["warp"].as<std::vector<int>>();
 
-    if (result.count("episode")) args.warpEpisode = result["episode"].as<int>();
+    if (result.count("episode")) args.episode = result["episode"].as<int>();
 
     if (result.count("complevel")) args.complevel = result["complevel"].as<int>();
 
