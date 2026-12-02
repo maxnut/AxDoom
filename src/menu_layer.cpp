@@ -392,7 +392,7 @@ void MenuLayer::drawNewItems() {
     if (!items.empty()) {
         int skullY = m_currentMenu->y + (m_currentMenu->getItemOn() - first) * LINEHEIGHT;
         int skullX =
-            (x + SKULLXOFF) - Font::getHudFont().getPixelWidth(items[m_currentMenu->getItemOn()]->m_prefix) - 20;
+            x + SKULLXOFF - Font::getHudFont().getPixelWidth(items[m_currentMenu->getItemOn()]->m_prefix);
 
         m_guiRenderer->drawTexture(skullX, skullY - 5, skullName[m_whichSkull], false, VPT_STRETCH);
     }

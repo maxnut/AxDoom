@@ -30,15 +30,16 @@ void ExtendedHud::draw(const FrameContext& ctx) {
     }
 
     uint32_t x = 0;
-    uint32_t y = partial ? 160 : 10;
+    uint32_t yBase = partial ? 160 : 190;
+    uint32_t y = yBase;
 
     if (settings::get("hud.show_kills", false) && !m_game->m_automapActive) {
         std::string killsString =
             std::format("\\c(FFFF00)k\\c {}/{}", m_game->m_totalKills - m_game->m_totalLive, m_game->m_totalKills);
 
-        utils::drawString(m_guiRenderer, x, 160, PatchTranslation(VPT_TRANS | VPT_STRETCH | VPT_ALIGN_LEFT), killsString);
+        utils::drawString(m_guiRenderer, x, yBase, PatchTranslation(VPT_TRANS | VPT_STRETCH | VPT_ALIGN_LEFT), killsString);
         x += Font::getHudFont().getStringWidth(utils::stripColorCodes(killsString)) + 10;
-        if (y == 160) y -= 10;
+        if (y == yBase) y -= 10;
     }
 
     if (settings::get("hud.show_items", false) && !m_game->m_automapActive) {
@@ -51,9 +52,9 @@ void ExtendedHud::draw(const FrameContext& ctx) {
         std::string itemsString =
             std::format("\\c(FFFF00)i\\c {}/{}", itemcount, m_game->m_totalItems);
 
-        utils::drawString(m_guiRenderer, x, 160, PatchTranslation(VPT_TRANS | VPT_STRETCH | VPT_ALIGN_LEFT), itemsString);
+        utils::drawString(m_guiRenderer, x, yBase, PatchTranslation(VPT_TRANS | VPT_STRETCH | VPT_ALIGN_LEFT), itemsString);
         x += Font::getHudFont().getStringWidth(utils::stripColorCodes(itemsString)) + 10;
-        if (y == 160) y -= 10;
+        if (y == yBase) y -= 10;
     }
 
     if (settings::get("hud.show_secrets", false) && !m_game->m_automapActive) {
@@ -66,9 +67,9 @@ void ExtendedHud::draw(const FrameContext& ctx) {
         std::string secretsString =
             std::format("\\c(FFFF00)s\\c {}/{}", secretcount, m_game->m_totalSecret);
 
-        utils::drawString(m_guiRenderer, x, 160, PatchTranslation(VPT_TRANS | VPT_STRETCH | VPT_ALIGN_LEFT), secretsString);
+        utils::drawString(m_guiRenderer, x, yBase, PatchTranslation(VPT_TRANS | VPT_STRETCH | VPT_ALIGN_LEFT), secretsString);
         x += Font::getHudFont().getStringWidth(utils::stripColorCodes(secretsString)) + 10;
-        if (y == 160) y -= 10;
+        if (y == yBase) y -= 10;
     }
 
     if (settings::get("hud.show_timer", false) && !m_game->m_automapActive) {

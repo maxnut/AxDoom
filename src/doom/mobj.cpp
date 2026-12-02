@@ -243,23 +243,21 @@ void Mobj::kill(Mobj* source) {
         }
     }
 
-    Player* sourcePlayer = source ? source->player : nullptr;
-    if (sourcePlayer) {
+    if (source && source->player) {
         // count for intermission
-        if (flags & MF_COUNTKILL) {
+        if (this->flags & MF_COUNTKILL) {
             // dsda_WatchKill(source->player, this);
-            sourcePlayer->killcount++;
+            source->player->killcount++;
         }
-        sourcePlayer->killcount++;
         if (this->player) {
-            sourcePlayer->frags[m_game->getPlayerID(this->player)]++;
+            source->player->frags[m_game->getPlayerID(this->player)]++;
 
             if (m_game->isHeretic() && this != source) {
-                if (sourcePlayer == &m_game->m_players[m_game->m_consolePlayer]) {
+                if (source->player == &m_game->m_players[m_game->m_consolePlayer]) {
                     m_game->startVoidSound(heretic_sfx_gfrag);
                 }
                 if (source->player->chickenTics) { // Make a super chicken
-                    sourcePlayer->givePower(pw_weaponlevel2);
+                    source->player->givePower(pw_weaponlevel2);
                 }
             }
         }
