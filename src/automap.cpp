@@ -590,7 +590,7 @@ void Automap::startDiscovery() {
 
     m_discoveredFrame.clear();
 
-    m_future = utils::getThreadPool().submit_task([&]() { discover(player.mo->x, player.mo->y, player.mo->angle); });
+    m_future = m_pool.submit_task([&]() { discover(player.mo->x, player.mo->y, player.mo->angle); });
 }
 
 class Clipper {

@@ -6,6 +6,7 @@
 #include "engine/core/frame_context.hpp"
 #include "engine/render/buffer.hpp"
 #include "engine/render/mesh.hpp"
+#include "BS_thread_pool.hpp"
 #include <future>
 #include <limits>
 
@@ -88,4 +89,5 @@ private:
     float m_zoom = 0.5f;
     bool m_prevComputerMap = false;
     GUIRenderer& m_guiRenderer;
+    BS::light_thread_pool m_pool;
 };

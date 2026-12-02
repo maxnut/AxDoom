@@ -45,13 +45,6 @@ struct alignas(16) InstanceData {
         ApplyVerticalOffset = 1 << 1
     };
 
-    void setFlag(uint32_t flag, bool active) {
-        if (active)
-            m_flags |= flag;
-        else
-            m_flags &= ~flag;
-    }
-
     glm::vec3 m_position;
     uint32_t m_frameIndex = 0;
     uint32_t m_sectorIndex = 0;

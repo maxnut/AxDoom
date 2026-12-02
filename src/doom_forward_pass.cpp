@@ -42,8 +42,9 @@ DoomForwardPass::DoomForwardPass(
         if (mobj->isInvisible()) return;
         auto& group = mobj->flags & MF_SHADOW ? getFuzzGroup() : getDynamicGroup();
         assert(group.m_mobjs.size() == group.m_instances.size());
-        group.m_mobjs.push_back({mobj});
+        group.m_mobjs.push_back(mobj);
         group.m_instances.emplace_back();
+        group.resize();
     });
 
     m_removeMobjSubscription = events::mobjRemoved.subscribe([&](Mobj* mobj) {
@@ -52,12 +53,13 @@ DoomForwardPass::DoomForwardPass(
             auto& group = *rit;
 
             auto it = std::find_if(
-                group.m_mobjs.begin(), group.m_mobjs.end(), [mobj](MobjData& data) { return data.m_mobj == mobj; });
+                group.m_mobjs.begin(), group.m_mobjs.end(), [mobj](doom::Mobj* data) { return data == mobj; });
             if (it != group.m_mobjs.end()) {
                 assert(group.m_mobjs.size() == group.m_instances.size());
                 int64_t index = std::distance(group.m_mobjs.begin(), it);
                 group.m_mobjs.erase(group.m_mobjs.begin() + index);
                 group.m_instances.erase(group.m_instances.begin() + index);
+                group.resize();
                 break;
             }
         }
@@ -304,7 +306,8 @@ void DoomForwardPass::createInstanceGroups(const std::vector<doom::Mobj*>& mobjs
         InstanceGroup group(m_sectorBuffer, game, set, fuzzy);
 
         for (doom::Mobj* mobj : range) {
-            group.m_mobjs.push_back({mobj});
+            if (mobj->isInvisible()) continue;
+            group.m_mobjs.push_back(mobj);
 
             if (group.m_mobjs.size() == InstanceGroup::INSTANCE_SIZE) {
                 m_groups.push_back(std::move(group));

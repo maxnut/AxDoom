@@ -1,6 +1,5 @@
 #pragma once
 
-#include "BS_thread_pool.hpp"
 #include "doom/map_types.hpp"
 #include "engine/render/buffer.hpp"
 #include "engine/render/stretch.hpp"
@@ -18,11 +17,6 @@ bool isSky(const std::string& name);
 bool partialView();
 
 int icompare(std::string_view a, std::string_view b);
-
-inline BS::light_thread_pool& getThreadPool() {
-    static BS::light_thread_pool pool;
-    return pool;
-}
 
 std::string expandLongPath(const std::string& path);
 

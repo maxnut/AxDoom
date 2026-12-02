@@ -134,25 +134,11 @@ void InstanceGroup::draw(nvrhi::ICommandList* cmd, nvrhi::GraphicsState& state) 
 
     cmd->clearState();
 
-    doom::Game* game = m_mobjs.front().m_mobj->getGame();
+    doom::Game* game = m_mobjs.front()->getGame();
     glm::vec3 pos = {game->m_viewX.toFloat(), game->m_viewZ.toFloat(), game->m_viewY.toFloat()};
 
     if (m_instances.size() != m_mobjs.size()) {
         resize();
-    } else if (m_mobjs.size() > 15000) {
-        const BS::multi_future<void> loopFuture =
-            utils::getThreadPool().submit_loop(0, m_mobjs.size(), [&](const size_t i) {
-                MobjData& entry = m_mobjs[i];
-                InstanceData& data = m_instances[i];
-                updateInstance(entry.m_mobj, data);
-            });
-        loopFuture.wait();
-    } else {
-        for (size_t i = 0; i < m_mobjs.size(); i++) {
-            MobjData& entry = m_mobjs[i];
-            InstanceData& data = m_instances[i];
-            updateInstance(entry.m_mobj, data);
-        }
     }
 
     m_instanceBuffer.write(cmd, m_instances.data(), sizeof(InstanceData) * m_instances.size());
@@ -188,20 +174,6 @@ void InstanceGroup::draw(nvrhi::ICommandList* cmd, nvrhi::GraphicsState& state) 
 void InstanceGroup::resize() {
     m_instances.resize(m_mobjs.size());
     for (size_t i = 0; i < m_mobjs.size(); i++) {
-        MobjData& entry = m_mobjs[i];
-        InstanceData& data = m_instances[i];
-        updateInstance(entry.m_mobj, data);
+        m_mobjs[i]->m_gpuData = &m_instances[i];
     }
-}
-
-void InstanceGroup::updateInstance(doom::Mobj* mobj, InstanceData& instance) {
-    instance.m_position = {mobj->x.toFloat(), mobj->z.toFloat(), mobj->y.toFloat()};
-    instance.m_angleInt = mobj->angle;
-    instance.m_sectorIndex = mobj->m_sectorIndex;
-    instance.m_frameIndex = m_spriteGPUData->spriteRanges[mobj->spritenum] + (mobj->frame & doom::FF_FRAMEMASK);
-    instance.setFlag(InstanceData::Fullbright, mobj->frame & doom::FF_FULLBRIGHT);
-    instance.setFlag(
-        InstanceData::ApplyVerticalOffset,
-        (!(mobj->flags & (doom::MF_SPAWNCEILING | doom::MF_FLOAT | doom::MF_MISSILE | doom::MF_NOGRAVITY)) &&
-         !(mobj->flags & doom::MF_CORPSE && mobj->tics == -1)));
 }

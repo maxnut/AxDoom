@@ -5,6 +5,7 @@
 #include "doom/map_types.hpp"
 #include "doom/play/thinker.hpp"
 #include "doom/save.hpp"
+#include "shaders.hpp"
 #include "sounds.hpp"
 #include <variant>
 
@@ -185,6 +186,10 @@ public:
     static void addFlags(Mobj& actor);
     static void removeFlags(Mobj& actor);
 
+private:
+    void thinkInternal();
+    void updateGpuData();
+
 public:
     T_BEGIN(Mobj);
 
@@ -312,6 +317,8 @@ public:
     T_END(Mobj);
 
     LumpTexture floorpic; // contacted sec floorpic
+    
+    InstanceData* m_gpuData = nullptr;
 };
 
 constexpr int MAXMOVE = (30 * FRACUNIT);

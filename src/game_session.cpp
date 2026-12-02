@@ -119,7 +119,7 @@ void GameSession::handleArgs(const Args& args) {
         case shareware:
         case registered:
         case retail: {
-            if (!args.warp.empty()) {
+            if (!args.warp.empty() || args.episode) {
                 m_game->loadMap(pair.first, pair.second, true, true);
                 break;
             }
@@ -127,7 +127,7 @@ void GameSession::handleArgs(const Args& args) {
             break;
         }
         case commercial: {
-            if (!args.warp.empty()) {
+            if (!args.warp.empty() || args.episode) {
                 m_game->loadMap(pair.first, pair.second, true, true);
                 break;
             }
