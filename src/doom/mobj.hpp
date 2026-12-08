@@ -318,7 +318,7 @@ public:
 
     LumpTexture floorpic; // contacted sec floorpic
     
-    InstanceData* m_gpuData = nullptr;
+    InstanceData m_gpuData{};
 };
 
 constexpr int MAXMOVE = (30 * FRACUNIT);

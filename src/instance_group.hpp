@@ -6,7 +6,6 @@
 
 namespace doom {
 class Game;
-class Mobj;
 };
 
 class SpriteGPUData;
@@ -20,7 +19,7 @@ public:
     void resize();
 
 public:
-    std::vector<doom::Mobj*> m_mobjs;
+    std::vector<InstanceData*> m_mobjData;
     std::vector<InstanceData> m_instances;
 
     static constexpr size_t INSTANCE_SIZE = 1 << 17;
@@ -37,5 +36,5 @@ private:
     Buffer m_instanceBuffer;
     bool m_fuzz = false;
 
-    const SpriteGPUData* m_spriteGPUData = nullptr;
+    doom::Game* m_game = nullptr;
 };

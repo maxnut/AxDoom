@@ -42,7 +42,7 @@ DoomForwardPass::DoomForwardPass(
         if (mobj->isInvisible()) return;
         auto& group = mobj->flags & MF_SHADOW ? getFuzzGroup() : getDynamicGroup();
         assert(group.m_mobjs.size() == group.m_instances.size());
-        group.m_mobjs.push_back(mobj);
+        group.m_mobjData.push_back(&mobj->m_gpuData);
         group.m_instances.emplace_back();
         group.resize();
     });
@@ -53,11 +53,11 @@ DoomForwardPass::DoomForwardPass(
             auto& group = *rit;
 
             auto it = std::find_if(
-                group.m_mobjs.begin(), group.m_mobjs.end(), [mobj](doom::Mobj* data) { return data == mobj; });
-            if (it != group.m_mobjs.end()) {
+                group.m_mobjData.begin(), group.m_mobjData.end(), [mobj](InstanceData* data) { return data == &mobj->m_gpuData; });
+            if (it != group.m_mobjData.end()) {
                 assert(group.m_mobjs.size() == group.m_instances.size());
-                int64_t index = std::distance(group.m_mobjs.begin(), it);
-                group.m_mobjs.erase(group.m_mobjs.begin() + index);
+                int64_t index = std::distance(group.m_mobjData.begin(), it);
+                group.m_mobjData.erase(group.m_mobjData.begin() + index);
                 group.m_instances.erase(group.m_instances.begin() + index);
                 group.resize();
                 break;
@@ -307,15 +307,15 @@ void DoomForwardPass::createInstanceGroups(const std::vector<doom::Mobj*>& mobjs
 
         for (doom::Mobj* mobj : range) {
             if (mobj->isInvisible()) continue;
-            group.m_mobjs.push_back(mobj);
+            group.m_mobjData.push_back(&mobj->m_gpuData);
 
-            if (group.m_mobjs.size() == InstanceGroup::INSTANCE_SIZE) {
+            if (group.m_mobjData.size() == InstanceGroup::INSTANCE_SIZE) {
                 m_groups.push_back(std::move(group));
                 group = InstanceGroup(m_sectorBuffer, game, set, fuzzy);
             }
         }
 
-        if (!group.m_mobjs.empty()) {
+        if (!group.m_mobjData.empty()) {
             m_groups.push_back(std::move(group));
         }
     };

@@ -4721,20 +4721,18 @@ bool Mobj::isInvisible() const {
 }
 
 void Mobj::updateGpuData() {
-    if (!m_gpuData) return;
-
     bool applyVerticalOffset =
         (!(this->flags & (doom::MF_SPAWNCEILING | doom::MF_FLOAT | doom::MF_MISSILE | doom::MF_NOGRAVITY)) &&
          !(this->flags & doom::MF_CORPSE && this->tics == -1));
 
     auto& spriteRanges = WadManager::get()->getSpriteGPUData(*m_game).spriteRanges;
 
-    m_gpuData->m_position = {this->x.toFloat(), this->z.toFloat(), this->y.toFloat()};
-    m_gpuData->m_angleInt = this->angle;
-    m_gpuData->m_sectorIndex = this->m_sectorIndex;
-    m_gpuData->m_frameIndex = spriteRanges[this->spritenum] + (this->frame & doom::FF_FRAMEMASK);
-    m_gpuData->m_flags = this->frame & doom::FF_FULLBRIGHT ? InstanceData::Fullbright : 0;
-    m_gpuData->m_flags |= applyVerticalOffset ? InstanceData::ApplyVerticalOffset : 0;
+    m_gpuData.m_position = {this->x.toFloat(), this->z.toFloat(), this->y.toFloat()};
+    m_gpuData.m_angleInt = this->angle;
+    m_gpuData.m_sectorIndex = this->m_sectorIndex;
+    m_gpuData.m_frameIndex = spriteRanges[this->spritenum] + (this->frame & doom::FF_FRAMEMASK);
+    m_gpuData.m_flags = this->frame & doom::FF_FULLBRIGHT ? InstanceData::Fullbright : 0;
+    m_gpuData.m_flags |= applyVerticalOffset ? InstanceData::ApplyVerticalOffset : 0;
 }
 
 }

@@ -89,5 +89,4 @@ private:
     float m_zoom = 0.5f;
     bool m_prevComputerMap = false;
     GUIRenderer& m_guiRenderer;
-    BS::light_thread_pool m_pool;
 };

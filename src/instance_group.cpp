@@ -1,13 +1,12 @@
 #include "instance_group.hpp"
-#include "BS_thread_pool.hpp"
 #include "app.hpp"
-#include "doom/player.hpp"
 #include "engine/render/buffer.hpp"
 #include "nvrhi/nvrhi.h"
 #include "shaders.hpp"
 #include "utils.hpp"
 #include "wad_manager.hpp"
 #include "doom/game.hpp"
+#include <algorithm>
 
 struct FuzzPushConstants {
     float m_ratio;
@@ -17,7 +16,7 @@ struct FuzzPushConstants {
 InstanceGroup::InstanceGroup(Buffer sectorBuffer, doom::Game* game, nvrhi::BindingSetHandle sceneSet, bool fuzz)
     : m_sceneBindingSet(sceneSet)
     , m_fuzz(fuzz)
-    , m_spriteGPUData(&WadManager::get()->getSpriteGPUData(*game)) {
+    , m_game(game) {
     auto device = App::get()->getDeviceManager()->getDevice();
 
     m_mesh.addVertex({{0.f, -1.f, 0.0f}, {0.0f, 1.0f}});
@@ -113,11 +112,13 @@ InstanceGroup::InstanceGroup(Buffer sectorBuffer, doom::Game* game, nvrhi::Bindi
     m_instanceBuffer = utils::getStructuredBuffer(App::get()->getDeviceManager(), sizeof(InstanceData), INSTANCE_SIZE);
 
     {
+        auto gpuData = &WadManager::get()->getSpriteGPUData(*game);
+
         nvrhi::BindingSetDesc setDesc;
         setDesc.addItem(nvrhi::BindingSetItem::StructuredBuffer_SRV(1, m_instanceBuffer.getHandle()));
         setDesc.addItem(nvrhi::BindingSetItem::StructuredBuffer_SRV(2, sectorBuffer.getHandle()));
-        setDesc.addItem(nvrhi::BindingSetItem::StructuredBuffer_SRV(6, m_spriteGPUData->spriteDefBuffer.getHandle()));
-        setDesc.addItem(nvrhi::BindingSetItem::StructuredBuffer_SRV(7, m_spriteGPUData->spriteDataBuffer.getHandle()));
+        setDesc.addItem(nvrhi::BindingSetItem::StructuredBuffer_SRV(6, gpuData->spriteDefBuffer.getHandle()));
+        setDesc.addItem(nvrhi::BindingSetItem::StructuredBuffer_SRV(7, gpuData->spriteDataBuffer.getHandle()));
         m_bindingSet = device->createBindingSet(setDesc, m_bindingLayout);
     }
 
@@ -129,16 +130,72 @@ InstanceGroup::InstanceGroup(Buffer sectorBuffer, doom::Game* game, nvrhi::Bindi
     }
 }
 
+static size_t getMobjThreshold() {
+    auto& pool = utils::getThreadPool();
+    if (pool.get_thread_count() <= 1) {
+        return std::numeric_limits<size_t>::max();
+    }
+
+    std::random_device rd;
+    std::mt19937 g(rd());
+
+    constexpr size_t maxTestSize = 65536;
+    std::vector<InstanceData> dummyMobjs(maxTestSize);
+    std::vector<InstanceData*> dummyPtrs(maxTestSize);
+    std::vector<InstanceData> dummyOut(maxTestSize);
+    
+    std::shuffle(dummyPtrs.begin(), dummyPtrs.end(), g);
+
+    for (size_t i = 0; i < maxTestSize; ++i) {
+        dummyPtrs[i] = &dummyMobjs[i];
+    }
+
+    pool.submit_loop(0, maxTestSize, [&](size_t i) { dummyOut[i] = *dummyPtrs[i]; }).wait();
+
+    for (size_t n = 256; n <= maxTestSize; n *= 2) {
+        constexpr int runs = 5;
+
+        auto t0 = std::chrono::steady_clock::now();
+        for (int r = 0; r < runs; ++r) {
+            for (size_t i = 0; i < n; ++i) {
+                dummyOut[i] = *dummyPtrs[i];
+            }
+        }
+        auto singleTime = std::chrono::steady_clock::now() - t0;
+
+        auto t1 = std::chrono::steady_clock::now();
+        for (int r = 0; r < runs; ++r) {
+            pool.submit_loop(0, n, [&](size_t i) { dummyOut[i] = *dummyPtrs[i]; }).wait();
+        }
+        auto threadedTime = std::chrono::steady_clock::now() - t1;
+
+        if (threadedTime < singleTime) {
+            return n;
+        }
+    }
+
+    return std::numeric_limits<size_t>::max();
+}
+
 void InstanceGroup::draw(nvrhi::ICommandList* cmd, nvrhi::GraphicsState& state) {
-    if (m_mobjs.empty()) return;
+    if (m_mobjData.empty()) return;
 
     cmd->clearState();
 
-    doom::Game* game = m_mobjs.front()->getGame();
-    glm::vec3 pos = {game->m_viewX.toFloat(), game->m_viewZ.toFloat(), game->m_viewY.toFloat()};
-
-    if (m_instances.size() != m_mobjs.size()) {
+    if (m_instances.size() != m_mobjData.size()) {
         resize();
+    }
+
+    static const size_t s_threadThreshold = getMobjThreshold();
+
+    if (m_mobjData.size() >= s_threadThreshold) {
+        auto future = utils::getThreadPool().submit_loop(
+            0, m_mobjData.size(), [&](const size_t i) { m_instances[i] = *m_mobjData[i]; });
+        future.wait();
+    } else {
+        for (size_t i = 0; i < m_mobjData.size(); ++i) {
+            m_instances[i] = *m_mobjData[i];
+        }
     }
 
     m_instanceBuffer.write(cmd, m_instances.data(), sizeof(InstanceData) * m_instances.size());
@@ -158,7 +215,7 @@ void InstanceGroup::draw(nvrhi::ICommandList* cmd, nvrhi::GraphicsState& state) 
         constexpr int factor = 1103515245;
         int seed = 0xD00D;
 
-        seed = seed * factor + game->m_gameTic;
+        seed = seed * factor + m_game->m_gameTic;
         seed = seed * factor + (-1);
         seed *= factor;
         FuzzPushConstants pc = {0, float(seed) / INT_MAX};
@@ -172,8 +229,5 @@ void InstanceGroup::draw(nvrhi::ICommandList* cmd, nvrhi::GraphicsState& state) 
 }
 
 void InstanceGroup::resize() {
-    m_instances.resize(m_mobjs.size());
-    for (size_t i = 0; i < m_mobjs.size(); i++) {
-        m_mobjs[i]->m_gpuData = &m_instances[i];
-    }
+    m_instances.resize(m_mobjData.size());
 }
