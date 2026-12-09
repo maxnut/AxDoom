@@ -4,6 +4,7 @@
 #include "doom/mobj.hpp"
 #include "doom/specials.hpp"
 #include "thinker.hpp"
+#include <list>
 
 namespace doom {
 
@@ -124,7 +125,6 @@ public:
 
 private:
     void runThinkers();
-    void cleanThinkers();
     void updateSpecials();
 
     MobjType findDoomedNum(short type);
@@ -135,7 +135,7 @@ private:
     void spawnMobj(std::shared_ptr<Mobj> mobj, Fixed x, Fixed y, Fixed z, MobjType type);
 
 public:
-    std::array<std::vector<std::shared_ptr<Thinker>>, th_all + 1> m_thinkers;
+    std::array<std::list<std::shared_ptr<Thinker>>, th_all + 1> m_thinkers;
     std::vector<Thing> m_deathmatchStarts;
     std::vector<Linedef*> m_specHits;
     std::vector<Plat*> m_activePlats;

@@ -499,10 +499,8 @@ void CheatsManager::massacre(Game* game, std::vector<int> args) {
     // killough 7/20/98: kill friendly monsters only if no others to kill
     uint64_t mask = MF_FRIEND;
     game->m_map.mapStart();
-    auto& list = game->m_playManager.m_thinkers[th_all];
     do
-        for (size_t i = 0; i < list.size(); i++) {
-            auto& thinker = list[i];
+        for (auto& thinker : game->m_playManager.m_thinkers[th_all]) {
             Mobj* mobj = dyn_cast<Mobj>(thinker.get());
             if (mobj && !(mobj->flags & mask) && // killough 7/20/98
                 (mobj->flags & MF_COUNTKILL || mobj->type == MT_SKULL)) { // killough 3/6/98: kill even if PE is dead

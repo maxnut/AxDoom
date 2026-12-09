@@ -31,6 +31,8 @@ public:
     Game* getGame() const { return m_game; }
 
 public:
+    std::list<std::shared_ptr<Thinker>>::iterator allIt{}, classIt{};
+
     T_BEGIN(Thinker);
 
 protected:

@@ -781,12 +781,11 @@ void Mobj::dealDamage(Mobj* inflictor, Mobj* source, int damage) {
         * "finish it off", but its main purpose is to alert friends of danger.
         */
         if (health * 2 < getSpawnHealth()) {
-            auto& container = m_game->m_playManager.m_thinkers[flags & MF_FRIEND ? th_friends : th_enemies];
-            auto it = std::find(container.begin(), container.end(), shared_from_this());
-            if (it != container.end()) {
-                container.erase(it);
-            }
-            container.push_back(shared_from_this());
+            auto& target = m_game->m_playManager.m_thinkers[flags & MF_FRIEND ? th_friends : th_enemies];
+            auto& classList = m_game->m_playManager.m_thinkers[getClass()];
+            assert(&target == &classList);
+            target.splice(target.end(), classList, classIt);
+            setClass(flags & MF_FRIEND ? th_friends : th_enemies);
         }
     }
 
@@ -2045,17 +2044,16 @@ bool Mobj::lookForMonsters(bool allAround) {
 
         { // Random number of monsters, to prevent patterns from forming
             int n = (m_game->m_rng.random(pr_friends) & 31) + 15;
-            const int searchedCount = n;
 
-            for (auto& th : list) {
+            for (auto it = list.begin(); it != list.end(); ++it) {
                 if (--n < 0) {
                     // Only a subset of the monsters were searched. Move all of
                     // the ones which were searched so far, to the end of the list.
-
-                    std::rotate(list.begin(), list.begin() + searchedCount, list.end()); // TODO is this correct
+                    list.splice(list.end(), list, list.begin(), it);
                     break;
-                } else if (!map.ITFindTarget((Mobj*)th.get())) // If target sighted
+                } else if (!map.ITFindTarget(cast<Mobj>(it->get()))) {
                     return true;
+                }
             }
         }
     }
@@ -2554,8 +2552,7 @@ bool Mobj::helpFriend() {
     // Possibly help a friend under 50% health
     auto& list = m_game->m_playManager.m_thinkers[flags & MF_FRIEND ? th_friends : th_enemies];
 
-    for (size_t i = 0; i < list.size(); i++) {
-        auto& thinker = list[i];
+    for (auto& thinker : list) {
         Mobj* mo = (Mobj*)thinker.get();
         if (mo->health * 2 >= mo->getSpawnHealth()) {
             if (m_game->m_rng.random(pr_helpfriend) < 180) break;

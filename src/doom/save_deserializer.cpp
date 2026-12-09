@@ -177,6 +177,7 @@ void SaveDeserializer::deserializeThinkers() {
         case tc_mobj: {
             auto mobj = std::make_shared<Mobj>(m_game);
             read(mobj.get());
+            mobj->setClass(th_null);
             pl.addThinker(mobj);
             m_restoreMobj.push_back(mobj.get());
 
@@ -394,8 +395,8 @@ void SaveDeserializer::deserializeThinkerSubclass(doom::ThinkerClass tclass) {
         Mobj* mobj = getMobj(read<size_t>());
         if (!mobj) utils::abort("mobj does not exist!");
 
-        std::erase(pl.m_thinkers[mobj->getClass()], mobj->shared_from_this());
-        pl.m_thinkers[tclass].push_back(mobj->shared_from_this());
+        if (tclass != mobj->getClass()) pl.m_thinkers[mobj->getClass()].erase(mobj->classIt);
+        mobj->classIt = pl.m_thinkers[tclass].insert(pl.m_thinkers[tclass].end(), mobj->shared_from_this());
     }
 }
 

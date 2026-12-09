@@ -58,28 +58,20 @@ void PlayManager::tick() {
 }
 
 void PlayManager::runThinkers() {
-    bool needClean = false;
-    for (size_t i = 0; i < m_thinkers[th_all].size(); i++) {
-        auto& thinker = m_thinkers[th_all][i];
+    for (auto& thinker : m_thinkers[th_all]) {
         if (thinker->isMarkedForDeletion()) {
-            if (thinker.use_count() <= 2) needClean = true;
+            if (thinker.use_count() <= 2) {
+                m_thinkers[th_all].erase(thinker->allIt);
+                m_thinkers[thinker->getClass()].erase(thinker->classIt);
+            }
             continue;
         }
         thinker->think();
     }
-
-    if (needClean) cleanThinkers();
-}
-
-void PlayManager::cleanThinkers() {
-    for (auto& tclass : m_thinkers) {
-        std::erase_if(tclass,
-                      [](std::shared_ptr<Thinker>& t) { return t->isMarkedForDeletion() && t.use_count() <= 2; });
-    }
 }
 
 void PlayManager::addThinker(std::shared_ptr<Thinker> thinker) {
-    m_thinkers[th_all].push_back(thinker);
+    thinker->allIt = m_thinkers[th_all].insert(m_thinkers[th_all].end(), thinker);
     updateThinkerClass(thinker);
 }
 
@@ -94,12 +86,12 @@ void PlayManager::updateThinkerClass(std::shared_ptr<Thinker> thinker) {
 
     assert(thinker->getClass() != th_all);
     if (thinker->getClass() != th_null) {
-        std::erase(m_thinkers[thinker->getClass()], thinker);
+        m_thinkers[thinker->getClass()].erase(thinker->classIt);
     }
 
     assert(tclass != th_all);
     thinker->setClass(tclass);
-    m_thinkers[tclass].push_back(thinker);
+    thinker->classIt = m_thinkers[tclass].insert(m_thinkers[tclass].end(), thinker);
 }
 
 void PlayManager::removeThinker(std::shared_ptr<Thinker> thinker) {

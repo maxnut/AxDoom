@@ -320,8 +320,8 @@ void DoomForwardPass::createInstanceGroups(const std::vector<doom::Mobj*>& mobjs
     makeGroups(noFuzzy, false);
     makeGroups(fuzzy, true);
 
-    m_groups.push_back(InstanceGroup(m_sectorBuffer, game, set, false, 1 << 17));
-    m_groups.push_back(InstanceGroup(m_sectorBuffer, game, set, true, 1 << 17));
+    m_groups.push_back(InstanceGroup(m_sectorBuffer, game, set, false, std::ranges::distance(noFuzzy) + (1 << 15)));
+    m_groups.push_back(InstanceGroup(m_sectorBuffer, game, set, true, std::ranges::distance(fuzzy) + (1 << 15)));
 
     for (auto& group : m_groups) group.resize();
 }

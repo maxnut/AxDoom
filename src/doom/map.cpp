@@ -3986,10 +3986,11 @@ bool Map::ITFindTarget(Mobj* mo) {
     // list, so that it gets searched last next time.
 
     {
-        auto& container = m_game->m_playManager.m_thinkers[mo->flags & MF_FRIEND ? th_friends : th_enemies];
-        auto it = std::find(container.begin(), container.end(), mo->shared_from_this());
-        if (it != container.end()) container.erase(it);
-        container.push_back(mo->shared_from_this());
+        auto& target = m_game->m_playManager.m_thinkers[mo->flags & MF_FRIEND ? th_friends : th_enemies];
+        auto& classList = m_game->m_playManager.m_thinkers[mo->getClass()];
+        assert(&target == &classList);
+        target.splice(target.end(), classList, mo->classIt);
+        mo->setClass(mo->flags & MF_FRIEND ? th_friends : th_enemies);
     }
 
     return false;
