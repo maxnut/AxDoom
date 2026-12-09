@@ -134,7 +134,6 @@ void Game::loadMap(wad::Map& map, bool newGame, bool reborn) {
     m_totalSecret = 0;
     m_playerStarts.fill({});
     m_playerInfo.fill({});
-    m_mobjList.clear();
     m_playManager = PlayManager(this);
     m_playerInfo.front().m_inGame = true;
     m_ticCmdBuilder.m_doubleCarry.fill(0);
@@ -146,8 +145,6 @@ void Game::loadMap(wad::Map& map, bool newGame, bool reborn) {
 
     m_map = Map(this, map);
     m_mapInfoManager.updateMapInfo();
-
-    m_mobjList.reserve(m_map.m_things.size());
 
     for (auto& thing : m_map.m_things) {
         if (!isDoomnumAllowed(thing.type)) continue;

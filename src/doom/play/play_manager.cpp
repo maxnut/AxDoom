@@ -232,7 +232,6 @@ void PlayManager::spawnMobj(std::shared_ptr<Mobj> mobj, Fixed x, Fixed y, Fixed 
         // we do this in spawn player function otherwise
         events::mobjAdded(mobj.get());
     }
-    m_game->m_mobjList.push_back(mobj);
 }
 
 static int typeToPlayer(short type) {
@@ -522,7 +521,6 @@ void PlayManager::removeMobj(std::shared_ptr<Mobj> mobj) {
         // S_StopSound(mobj);
         removeThinker(mobj);
         events::mobjRemoved(mobj.get());
-        std::erase(m_game->m_mobjList, mobj);
         return;
     }
 
@@ -581,7 +579,6 @@ void PlayManager::removeMobj(std::shared_ptr<Mobj> mobj) {
 
     removeThinker(mobj);
     events::mobjRemoved(mobj.get());
-    std::erase(m_game->m_mobjList, mobj);
 }
 
 std::shared_ptr<Mobj> PlayManager::spawnMapThing(const Thing& mthing) {

@@ -151,9 +151,6 @@ void SaveDeserializer::deserializeThinkers() {
     auto& pl = m_game->m_playManager;
 
     m_restoreMobj.clear();
-    m_restoreMobj.reserve(m_game->m_mobjList.size());
-
-    m_game->m_mobjList.clear();
 
     for (auto& thinker : pl.m_thinkers[th_all]) {
         if (auto mobj = dyn_cast<Mobj>(thinker)) {
@@ -169,7 +166,6 @@ void SaveDeserializer::deserializeThinkers() {
         list.clear();
     }
 
-    auto& mlist = m_game->m_mobjList;
     std::vector<Pusher*> pushers;
 
     size_t buttonIdx = 0;
@@ -182,7 +178,6 @@ void SaveDeserializer::deserializeThinkers() {
             auto mobj = std::make_shared<Mobj>(m_game);
             read(mobj.get());
             pl.addThinker(mobj);
-            if (mobj->state) mlist.push_back(mobj);
             m_restoreMobj.push_back(mobj.get());
 
             if (!((mobj->flags ^ MF_COUNTKILL) & (MF_FRIEND | MF_COUNTKILL | MF_CORPSE))) {

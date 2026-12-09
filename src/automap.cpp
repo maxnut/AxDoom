@@ -359,50 +359,54 @@ void Automap::drawLinedefs() {
 void Automap::drawMobjs() {
     auto deviceManager = App::get()->getDeviceManager();
 
-    if (m_instanceData.size() < m_game->m_mobjList.size()) {
-        size_t size = m_game->m_mobjList.size();
-        if (size < 100) size = 100;
-        m_instanceData.resize(size * 2);
-        m_instanceBuffer = utils::getStructuredBuffer<AutomapInstanceData>(deviceManager, m_instanceData.size());
+    size_t i = 0;
+    for (auto& thinker : m_game->m_playManager.m_thinkers[th_all]) {
+        if (Mobj* mobj = dyn_cast<Mobj>(thinker.get())) {
+            if (m_instanceData.size() <= i) {
+                size_t size = i + 1;
+                if (size < 100) size = 100;
+                m_instanceData.resize(size * 2);
+                m_instanceBuffer =
+                    utils::getStructuredBuffer<AutomapInstanceData>(deviceManager, m_instanceData.size());
 
-        nvrhi::BindingSetDesc setDesc;
-        setDesc.addItem(nvrhi::BindingSetItem::ConstantBuffer(0, m_sceneConstants.getHandle()))
-            .addItem(nvrhi::BindingSetItem::StructuredBuffer_SRV(0, m_instanceBuffer.getHandle()));
-        m_instanceSet = deviceManager->getDevice()->createBindingSet(setDesc, m_instanceLayout);
-    }
+                nvrhi::BindingSetDesc setDesc;
+                setDesc.addItem(nvrhi::BindingSetItem::ConstantBuffer(0, m_sceneConstants.getHandle()))
+                    .addItem(nvrhi::BindingSetItem::StructuredBuffer_SRV(0, m_instanceBuffer.getHandle()));
+                m_instanceSet = deviceManager->getDevice()->createBindingSet(setDesc, m_instanceLayout);
+            }
 
-    for (size_t i = 0; i < m_game->m_mobjList.size(); i++) {
-        Mobj* mobj = m_game->m_mobjList[i].get();
-        auto& data = m_instanceData[i];
+            auto& data = m_instanceData[i];
 
-        bool isPlayer = mobj->player && mobj->player->mo == mobj;
+            bool isPlayer = mobj->player && mobj->player->mo == mobj;
 
-        data.m_angle = -glm::radians(90.f - mobj->angle.toFixed().toFloat());
-        data.m_radius = mobj->radius.toFloat();
-        data.m_x = mobj->x.toFloat();
-        data.m_y = mobj->y.toFloat();
+            data.m_angle = -glm::radians(90.f - mobj->angle.toFixed().toFloat());
+            data.m_radius = mobj->radius.toFloat();
+            data.m_x = mobj->x.toFloat();
+            data.m_y = mobj->y.toFloat();
 
-        data.m_overrideColor = {0.65f, 0.65f, 0.65f, 1.f};
+            data.m_overrideColor = {0.65f, 0.65f, 0.65f, 1.f};
 
-        if (isPlayer) {
-            data.m_overrideColor = {0.2f, 1.0f, 0.2f, 0.f};
-        } else if (mobj->flags & MF_MISSILE) {
-            data.m_overrideColor = {1.0f, 0.2f, 0.8f, 1.f};
-        } else if (mobj->flags & MF_COUNTKILL) {
-            data.m_overrideColor = {1.0f, 0.15f, 0.1f, 1.f};
-        } else if (mobj->flags & MF_SPECIAL) {
-            data.m_overrideColor = {1.0f, 0.85f, 0.1f, 1.f};
-        } else if (mobj->flags & MF_CORPSE) {
-            data.m_overrideColor = {0.35f, 0.35f, 0.35f, 1.f};
-        } else if (mobj->flags & MF_SOLID) {
-            data.m_overrideColor = {0.2f, 0.65f, 1.0f, 1.f};
+            if (isPlayer) {
+                data.m_overrideColor = {0.2f, 1.0f, 0.2f, 0.f};
+            } else if (mobj->flags & MF_MISSILE) {
+                data.m_overrideColor = {1.0f, 0.2f, 0.8f, 1.f};
+            } else if (mobj->flags & MF_COUNTKILL) {
+                data.m_overrideColor = {1.0f, 0.15f, 0.1f, 1.f};
+            } else if (mobj->flags & MF_SPECIAL) {
+                data.m_overrideColor = {1.0f, 0.85f, 0.1f, 1.f};
+            } else if (mobj->flags & MF_CORPSE) {
+                data.m_overrideColor = {0.35f, 0.35f, 0.35f, 1.f};
+            } else if (mobj->flags & MF_SOLID) {
+                data.m_overrideColor = {0.2f, 0.65f, 1.0f, 1.f};
+            }
+            i++;
         }
     }
 
     nvrhi::ICommandList* cmd = deviceManager->getCommandList();
     Renderer* r = App::get()->getRenderer();
     auto fb = r->getFramebuffer();
-    m_instanceBuffer.write(cmd, m_instanceData.data(), sizeof(AutomapInstanceData) * m_game->m_mobjList.size());
+    m_instanceBuffer.write(cmd, m_instanceData.data(), sizeof(AutomapInstanceData) * i);
 
     nvrhi::GraphicsState state;
     state.pipeline = m_iPipeline;
@@ -415,7 +419,7 @@ void Automap::drawMobjs() {
 
     nvrhi::DrawArguments args;
     args.setVertexCount(m_thingMesh.getVertices().size());
-    args.setInstanceCount(m_game->m_mobjList.size());
+    args.setInstanceCount(i);
     cmd->draw(args);
 }
 

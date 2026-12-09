@@ -192,9 +192,11 @@ void GameSession::reloadMapInternal() {
         utils::getStructuredBuffer<SidedefData>(deviceManager, m_sidedefData.size(), m_sidedefData.data());
 
     std::vector<Mobj*> mobjs;
-    for (auto& mobj : m_game->m_mobjList) {
-        if (mobj->isInvisible()) continue;
-        mobjs.push_back(mobj.get());
+    for (auto& thinker : m_game->m_playManager.m_thinkers[th_all]) {
+        if (Mobj* mobj = dyn_cast<Mobj>(thinker.get())) {
+            if (mobj->isInvisible()) continue;
+            mobjs.push_back(mobj);
+        }
     }
 
     std::vector<std::shared_ptr<DoomMesh>> allMeshes;

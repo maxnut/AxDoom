@@ -196,7 +196,6 @@ public:
     MessageManager m_messageManager{this};
     RewindManager m_rewindManager{this};
     std::unique_ptr<MapFormat> m_mapFormat = nullptr;
-    std::vector<std::shared_ptr<Mobj>> m_mobjList;
     std::vector<Mobj*> m_brainTargets;
 
     std::vector<SpriteDef> m_spriteDefs;
