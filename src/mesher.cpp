@@ -204,6 +204,9 @@ WallResult Mesher::wallFromHeight(float floorHeight,
                                   const doom::Sector* lowerUnpeggedSector) {
     std::shared_ptr<DoomMesh> mesh = std::make_shared<DoomMesh>(kind);
 
+    float ogf = floorHeight, ogc = ceilingHeight;
+    float remf = 0, remc = 0;
+
     if (type == WallType::MIDDLE_FLOATING) {
         if (!unpegged)
             floorHeight = ceilingHeight - texRes.y;
@@ -212,6 +215,16 @@ WallResult Mesher::wallFromHeight(float floorHeight,
 
         floorHeight += texOff.y;
         ceilingHeight += texOff.y;
+
+        if (floorHeight < ogf) {
+            remf = ogf - floorHeight;
+            floorHeight = ogf;
+        }
+
+        if (ceilingHeight > ogc) {
+            remc = ceilingHeight - ogc;
+            ceilingHeight = ogc;
+        }
     }
 
     float len = glm::distance(glm::vec2(start->m_x.toFloat(), start->m_y.toFloat()),
@@ -246,6 +259,9 @@ WallResult Mesher::wallFromHeight(float floorHeight,
             y2 = texRes.y - height + sectorHeight;
         } else
             followCeiling();
+    } else if (type == WallType::MIDDLE_FLOATING) {
+        y1 = texRes.y - remf;
+        y2 = remc;
     } else {
         if (unpegged)
             followFloor();

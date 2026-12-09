@@ -97,8 +97,8 @@ DoomSceneRenderer::DoomSceneRenderer(const std::vector<doom::Mobj*>& mobjs,
         .addItem(nvrhi::BindingLayoutItem::Texture_SRV(2))
         .addItem(nvrhi::BindingLayoutItem::Sampler(0));
 
-    nvrhi::InputLayoutHandle inputLayout = deviceManager->getDevice()->createInputLayout(
-        Vertex::attributes.data(), uint32_t(Vertex::attributes.size()), m_vs->getHandle());
+    nvrhi::InputLayoutHandle inputLayout =
+        deviceManager->getDevice()->createInputLayout(Vertex::attributes.data(), uint32_t(Vertex::attributes.size()));
 
     nvrhi::GraphicsPipelineDesc desc;
     desc.setPrimType(nvrhi::PrimitiveType::TriangleList);

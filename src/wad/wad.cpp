@@ -505,7 +505,7 @@ void Wad::loadMap(Map& map) {
         break;
     }
     case NodeVersion::DeepBspV4Nodes: {
-        m_reader.seek(map.m_subsectorsLump->m_pos + 8);
+        m_reader.seek(map.m_subsectorsLump->m_pos);
         addLumpToArray<Subsector>(
             6, map.m_subsectors, map.m_subsectorsLump->m_size, [&](Subsector& e) { e.readV4(m_reader); });
         m_reader.seek(map.m_nodesLump->m_pos + 8);

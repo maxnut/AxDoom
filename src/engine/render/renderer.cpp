@@ -133,7 +133,7 @@ Renderer::Renderer(DeviceManager* deviceManager, AssetManager* assetManager)
 
     {
         nvrhi::InputLayoutHandle inputLayout = deviceManager->getDevice()->createInputLayout(
-            Vertex::attributes.data(), uint32_t(Vertex::attributes.size()), m_vs->getHandle());
+            Vertex::attributes.data(), uint32_t(Vertex::attributes.size()));
 
         nvrhi::GraphicsPipelineDesc desc;
         desc.setPrimType(nvrhi::PrimitiveType::TriangleList);
@@ -148,7 +148,7 @@ Renderer::Renderer(DeviceManager* deviceManager, AssetManager* assetManager)
 
     {
         nvrhi::InputLayoutHandle inputLayout = deviceManager->getDevice()->createInputLayout(
-            Vertex::attributes.data(), uint32_t(Vertex::attributes.size()), m_wipeVs->getHandle());
+            Vertex::attributes.data(), uint32_t(Vertex::attributes.size()));
 
         nvrhi::GraphicsPipelineDesc desc;
         desc.setPrimType(nvrhi::PrimitiveType::TriangleList);

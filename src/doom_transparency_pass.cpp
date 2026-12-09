@@ -144,9 +144,8 @@ void DoomTransparencyPass::createPipelines() {
                                                     .setSrcBlend(nvrhi::BlendFactor::Zero));
 
     {
-        nvrhi::InputLayoutHandle inputLayout = device->createInputLayout(DoomVertex::attributes.data(),
-                                                                         uint32_t(DoomVertex::attributes.size()),
-                                                                         Shaders::getBaseVertexShader()->getHandle());
+        nvrhi::InputLayoutHandle inputLayout =
+            device->createInputLayout(DoomVertex::attributes.data(), uint32_t(DoomVertex::attributes.size()));
 
         nvrhi::GraphicsPipelineDesc pDesc = base;
         pDesc.bindingLayouts.push_back(m_sceneBindingSet->getLayout());

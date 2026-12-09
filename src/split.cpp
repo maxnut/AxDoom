@@ -16,7 +16,8 @@ std::pair<float, float> SkyWallParams::bounds() const {
         if (m_otherSky && otherCeiling <= otherFloor) return {otherFloor + m_bias, SKY_WALL_EXTENT};
         if (m_otherSky && otherCeiling > selfFloor) return {selfCeiling, selfCeiling};
 
-        float base = selfCeiling < otherFloor ? std::min(selfCeiling, otherCeiling) : std::max(selfCeiling, otherCeiling);
+        float base =
+            selfCeiling < otherFloor ? std::min(selfCeiling, otherCeiling) : std::max(selfCeiling, otherCeiling);
         return {base, SKY_WALL_EXTENT};
     }
 
@@ -33,8 +34,7 @@ std::pair<float, float> SkyWallParams::bounds() const {
 }
 
 void Split::recalculate() {
-    for (auto& entry : m_affectedLinedefs)
-        entry.recalculateVertices();
+    for (auto& entry : m_affectedLinedefs) entry.recalculateVertices();
 }
 
 void Split::Entry::recalculateVertices() {
@@ -50,6 +50,9 @@ void Split::Entry::recalculateVertices() {
     float floorHeight = m_floorHeight->toFloat();
     float ceilingHeight = m_ceilingHeight->toFloat();
 
+    float ogf = floorHeight, ogc = ceilingHeight;
+    float remf = 0, remc = 0;
+
     if (m_type == WallType::MIDDLE_FLOATING) {
         if (!m_unpegged)
             floorHeight = ceilingHeight - m_texResY;
@@ -58,6 +61,16 @@ void Split::Entry::recalculateVertices() {
 
         floorHeight += m_texOffY;
         ceilingHeight += m_texOffY;
+
+        if (floorHeight < ogf) {
+            remf = ogf - floorHeight;
+            floorHeight = ogf;
+        }
+
+        if (ceilingHeight > ogc) {
+            remc = ceilingHeight - ogc;
+            ceilingHeight = ogc;
+        }
     }
 
     float height = std::max(ceilingHeight - floorHeight, 0.f);
@@ -90,6 +103,9 @@ void Split::Entry::recalculateVertices() {
             y2 = m_texResY - height + sectorHeight;
         } else
             followCeiling();
+    } else if (m_type == WallType::MIDDLE_FLOATING) {
+        y1 = m_texResY - remf;
+        y2 = remc;
     } else {
         if (m_unpegged)
             followFloor();

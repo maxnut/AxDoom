@@ -164,7 +164,7 @@ Automap::Automap(GUIRenderer& guiRenderer, Game* game, float zoom, glm::vec2 off
     m_set = deviceManager->getDevice()->createBindingSet(setDesc, layout);
 
     nvrhi::InputLayoutHandle inputLayout =
-        deviceManager->getDevice()->createInputLayout(attributes.data(), uint32_t(attributes.size()), vs->getHandle());
+        deviceManager->getDevice()->createInputLayout(attributes.data(), uint32_t(attributes.size()));
 
     {
         nvrhi::GraphicsPipelineDesc desc;
@@ -181,7 +181,7 @@ Automap::Automap(GUIRenderer& guiRenderer, Game* game, float zoom, glm::vec2 off
 
     {
         nvrhi::InputLayoutHandle inputLayout = deviceManager->getDevice()->createInputLayout(
-            ::Vertex::attributes.data(), uint32_t(::Vertex::attributes.size()), cvs->getHandle());
+            ::Vertex::attributes.data(), uint32_t(::Vertex::attributes.size()));
 
         nvrhi::GraphicsPipelineDesc desc;
         desc.setPrimType(nvrhi::PrimitiveType::TriangleList);

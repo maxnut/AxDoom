@@ -29,7 +29,7 @@ void ExtendedHud::draw(const FrameContext& ctx) {
                           fpsString);
     }
 
-    uint32_t x = 0;
+    uint32_t x = 2;
     uint32_t yBase = partial ? 160 : 190;
     uint32_t y = yBase;
 
@@ -89,7 +89,7 @@ void ExtendedHud::draw(const FrameContext& ctx) {
         else
             timerString = std::format("\\c(00FF00){}:{:02}.{:02}", minutes, seconds, milliseconds);
 
-        utils::drawString(m_guiRenderer, 0, y, PatchTranslation(VPT_TRANS | VPT_STRETCH | VPT_ALIGN_LEFT), timerString);
+        utils::drawString(m_guiRenderer, 2, y, PatchTranslation(VPT_TRANS | VPT_STRETCH | VPT_ALIGN_LEFT), timerString);
         y -= 10;
     }
 }

@@ -115,7 +115,7 @@ void Subsector::readZNode(Reader& reader) {
 
 void Subsector::readV4(Reader& reader) {
     m_numSeg = reader.readUShort();
-    m_firstSeg = reader.readUInt();
+    m_firstSeg = reader.readInt();
 }
 
 void Node::readDefault(Reader& reader) {

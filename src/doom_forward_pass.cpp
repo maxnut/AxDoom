@@ -41,7 +41,7 @@ DoomForwardPass::DoomForwardPass(
     m_addMobjSubscription = events::mobjAdded.subscribe([&](Mobj* mobj) {
         if (mobj->isInvisible()) return;
         auto& group = mobj->flags & MF_SHADOW ? getFuzzGroup() : getDynamicGroup();
-        assert(group.m_mobjs.size() == group.m_instances.size());
+        assert(group.m_mobjData.size() == group.m_instances.size());
         group.m_mobjData.push_back(&mobj->m_gpuData);
         group.m_instances.emplace_back();
         group.resize();
@@ -52,10 +52,11 @@ DoomForwardPass::DoomForwardPass(
         for (auto rit = m_groups.rbegin(); rit != m_groups.rend(); rit++) {
             auto& group = *rit;
 
-            auto it = std::find_if(
-                group.m_mobjData.begin(), group.m_mobjData.end(), [mobj](InstanceData* data) { return data == &mobj->m_gpuData; });
+            auto it = std::find_if(group.m_mobjData.begin(), group.m_mobjData.end(), [mobj](InstanceData* data) {
+                return data == &mobj->m_gpuData;
+            });
             if (it != group.m_mobjData.end()) {
-                assert(group.m_mobjs.size() == group.m_instances.size());
+                assert(group.m_mobjData.size() == group.m_instances.size());
                 int64_t index = std::distance(group.m_mobjData.begin(), it);
                 group.m_mobjData.erase(group.m_mobjData.begin() + index);
                 group.m_instances.erase(group.m_instances.begin() + index);
@@ -399,9 +400,8 @@ void DoomForwardPass::createPipelines() {
     base.renderState.rasterState.cullMode = nvrhi::RasterCullMode::Back;
 
     {
-        nvrhi::InputLayoutHandle inputLayout = device->createInputLayout(DoomVertex::attributes.data(),
-                                                                         uint32_t(DoomVertex::attributes.size()),
-                                                                         Shaders::getBaseVertexShader()->getHandle());
+        nvrhi::InputLayoutHandle inputLayout =
+            device->createInputLayout(DoomVertex::attributes.data(), uint32_t(DoomVertex::attributes.size()));
 
         nvrhi::GraphicsPipelineDesc pDesc = base;
         pDesc.bindingLayouts.push_back(m_sceneBindingSet->getLayout());
@@ -415,9 +415,8 @@ void DoomForwardPass::createPipelines() {
     }
 
     {
-        nvrhi::InputLayoutHandle inputLayout = device->createInputLayout(DoomVertex::attributes.data(),
-                                                                         uint32_t(DoomVertex::attributes.size()),
-                                                                         Shaders::getSkyVertexShader()->getHandle());
+        nvrhi::InputLayoutHandle inputLayout =
+            device->createInputLayout(DoomVertex::attributes.data(), uint32_t(DoomVertex::attributes.size()));
 
         nvrhi::GraphicsPipelineDesc pDesc = base;
         pDesc.bindingLayouts.push_back(m_sceneBindingSet->getLayout());
@@ -432,9 +431,7 @@ void DoomForwardPass::createPipelines() {
 
     {
         nvrhi::InputLayoutHandle inputLayout =
-            device->createInputLayout(::Vertex::attributes.data(),
-                                      uint32_t(::Vertex::attributes.size()),
-                                      Shaders::getPspriteVertexShader()->getHandle());
+            device->createInputLayout(::Vertex::attributes.data(), uint32_t(::Vertex::attributes.size()));
 
         nvrhi::GraphicsPipelineDesc pDesc = base;
         pDesc.bindingLayouts.push_back(m_pspriteBindingSet->getLayout());

@@ -675,7 +675,8 @@ float2 calculateUVs(float4 p, float2 r, uint2 texSize)
 {
     float2 uv = float2(p.x, p.y) / p.w * float2(1, -1);
 
-    float skyScaleX = DOOM_SKY_WIDTH / float(texSize.x);
+    float tilesPerTurn = max(1.0, round(5.0 * DOOM_SKY_WIDTH / float(texSize.x)));
+    float skyScaleX = tilesPerTurn / 5.0;
     float skyScaleY = DOOM_SKY_HEIGHT / float(texSize.y);
 
     float skyOffsetY = 1.0 - skyScaleY;
@@ -686,8 +687,7 @@ float2 calculateUVs(float4 p, float2 r, uint2 texSize)
     uv.x = (screenRot - camRot) * (2.0 / PI);
 
     float screenAspect = proj[0][0] / proj[1][1];
-    float textureAspect = float(texSize.x) / float(texSize.y);
-    float verticalScale = screenAspect * textureAspect * halfFov * (2.0 / PI);
+    float verticalScale = screenAspect * (DOOM_SKY_WIDTH / DOOM_SKY_HEIGHT) * halfFov * (2.0 / PI);
     uv.y = (uv.y + 1.0) * verticalScale + r.y;
 
     // other gl based ports also apparently do this

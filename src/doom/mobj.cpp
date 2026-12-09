@@ -4261,21 +4261,28 @@ void Mobj::randomJump(Mobj& mo) {
 void Mobj::lineEffect(Mobj& mo) {
     Game* game = mo.m_game;
     if (game->m_compLevel < lxdoom_1_compatibility &&
-        !game->m_prboomComp[PC_APPLY_MBF_CODEPOINTERS_TO_ANY_COMPLEVEL].state)
+        !game->m_prboomComp[PC_APPLY_MBF_CODEPOINTERS_TO_ANY_COMPLEVEL].state) {
         return;
+    }
 
-    Linedef junk;
-    Player player;
-    Player* oldplayer = mo.player;
-    mo.player = &player;
-    player.playerHealth = 100;
-    junk.special = (short)mo.state->m_misc1;
-    if (!junk.special) return;
-    junk.special_args[0] = (short)mo.state->m_misc2;
-    if (!game->m_playManager.useSpecialLine(&mo, &junk, 0, false))
-        game->m_mapFormat->crossSpecialLine(&junk, 0, &mo, false);
-    mo.state->m_misc1 = junk.special;
-    mo.player = oldplayer;
+    if (!(mo.intflags & MIF_LINEDONE)) // Unless already used up
+    {
+        Linedef junk = mo.m_game->m_map.m_linedefs.front(); // Fake linedef set to 1st
+        if ((junk.special = (short)mo.state->m_misc1)) // Linedef type
+        {
+            // [FG] made static
+            Player player; // Remember player status
+            Player* oldplayer = mo.player; // Remember player status
+            mo.player = &player; // Fake player
+            player.playerHealth = 100; // Alive player
+            junk.special_args[0] = (short)mo.state->m_misc2; // Sector tag for linedef
+            if (!game->m_playManager.useSpecialLine(&mo, &junk, 0, false)) // Try using it
+                game->m_mapFormat->crossSpecialLine(&junk, 0, &mo, false); // Try crossing it
+            if (!junk.special) // If type cleared,
+                mo.intflags |= MIF_LINEDONE; // no more for this thing
+            mo.player = oldplayer; // Restore player status
+        }
+    }
 }
 
 void Mobj::spawnObject(Mobj& actor) {

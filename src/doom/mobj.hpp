@@ -28,6 +28,19 @@ struct MobjHandle {
     std::variant<std::shared_ptr<Mobj>, int64_t> m_data;
 };
 
+enum {
+  MIF_FALLING               = (1<<0), // Object is falling
+  MIF_ARMED                 = (1<<1), // Object is armed (for MF_TOUCHY objects)
+  MIF_SCROLLING             = (1<<2), // Object is affected by scroller / pusher / puller
+  MIF_PLAYER_DAMAGED_BARREL = (1<<3),
+  MIF_SPAWNED_BY_ICON       = (1<<4),
+  MIF_SPAWNED_BY_DSPARIL    = (1<<5),
+  MIF_DSPARIL_FIRST_PHASE   = (1<<6), // [AR] Skip the double kill of D'Sparil's phases
+  MIF_FAKE                  = (1<<7), // Not a real thing, transient (e.g., for cheats)
+  MIF_LINEDONE              = (1<<8), // Object has activated W1 or S1 linedef via DEH frame
+  MIF_INTERP_CAPTURE        = (1<<9), // [AR] Capture interpolation once per tic
+};
+
 struct Specialval {
     int i = 0;
     MobjHandle m = nullptr;
@@ -458,18 +471,6 @@ constexpr uint64_t MF_ALTSHADOW = 0x0000040000000000ull; // alternate translucen
 constexpr uint64_t MF_ICECORPSE = 0x0000080000000000ull; // a frozen corpse (for blasting)
 
 // hexen_note: MF_TRANSLATION covers doom's (MF_TRANSLATION | MF_UNUSED2)
-
-// killough 9/15/98: Same, but internal flags, not intended for .deh
-// (some degree of opaqueness is good, to avoid compatibility woes)
-
-enum {
-    MIF_FALLING = 1, // Object is falling
-    MIF_ARMED = 2, // Object is armed (for MF_TOUCHY objects)
-    MIF_SCROLLING = 4, // Object is affected by scroller / pusher / puller
-    MIF_PLAYER_DAMAGED_BARREL = 8,
-    MIF_SPAWNED_BY_ICON = 16,
-    MIF_FAKE = 32, // Not a real thing, transient (e.g., for cheats)
-};
 
 // --- mobj.flags2 ---
 

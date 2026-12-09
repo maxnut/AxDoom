@@ -54,7 +54,7 @@ InstanceGroup::InstanceGroup(Buffer sectorBuffer, doom::Game* game, nvrhi::Bindi
         auto ps = Shaders::getInstancePixelShader();
 
         nvrhi::InputLayoutHandle inputLayout =
-            device->createInputLayout(Vertex::attributes.data(), uint32_t(Vertex::attributes.size()), vs->getHandle());
+            device->createInputLayout(Vertex::attributes.data(), uint32_t(Vertex::attributes.size()));
 
         nvrhi::GraphicsPipelineDesc pipelineDesc;
         pipelineDesc.setPrimType(nvrhi::PrimitiveType::TriangleList);
@@ -78,7 +78,7 @@ InstanceGroup::InstanceGroup(Buffer sectorBuffer, doom::Game* game, nvrhi::Bindi
         auto ps = Shaders::getFuzzPixelShader();
 
         nvrhi::InputLayoutHandle inputLayout =
-            device->createInputLayout(Vertex::attributes.data(), uint32_t(Vertex::attributes.size()), vs->getHandle());
+            device->createInputLayout(Vertex::attributes.data(), uint32_t(Vertex::attributes.size()));
 
         nvrhi::GraphicsPipelineDesc pipelineDesc;
         pipelineDesc.setPrimType(nvrhi::PrimitiveType::TriangleList);
@@ -143,7 +143,7 @@ static size_t getMobjThreshold() {
     std::vector<InstanceData> dummyMobjs(maxTestSize);
     std::vector<InstanceData*> dummyPtrs(maxTestSize);
     std::vector<InstanceData> dummyOut(maxTestSize);
-    
+
     std::shuffle(dummyPtrs.begin(), dummyPtrs.end(), g);
 
     for (size_t i = 0; i < maxTestSize; ++i) {
