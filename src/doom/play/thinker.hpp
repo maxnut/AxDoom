@@ -1,6 +1,7 @@
 #pragma once
 
 #include "doom/save.hpp"
+#include <list>
 namespace doom {
 
 enum ThinkerClass {
