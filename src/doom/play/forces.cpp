@@ -1,6 +1,7 @@
 #include "forces.hpp"
 #include "doom/map_types.hpp"
 #include "doom/game.hpp"
+#include "doom/map_iterators.hpp"
 
 namespace doom {
 

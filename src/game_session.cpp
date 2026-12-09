@@ -238,7 +238,8 @@ void GameSession::update(const FrameContext& ctx) {
         m_doomAccumulator += ctx.dt;
     }
 
-    while (m_doomAccumulator >= getDoomDT()) {
+    size_t frames = 0, limit = settings::get("game.max_tics", 4);
+    while (m_doomAccumulator >= getDoomDT() && (limit == 0 || frames++ < limit)) {
         switch (m_game->m_gameState) {
         case GS_LEVEL:
             m_game->tick(m_pauseReasons != 0);

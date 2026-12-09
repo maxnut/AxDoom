@@ -12,7 +12,7 @@ class SpriteGPUData;
 
 class InstanceGroup {
 public:
-    InstanceGroup(Buffer sectorBuffer, doom::Game* game, nvrhi::BindingSetHandle sceneSet, bool fuzz);
+    InstanceGroup(Buffer sectorBuffer, doom::Game* game, nvrhi::BindingSetHandle sceneSet, bool fuzz, size_t size);
     InstanceGroup& operator=(const InstanceGroup& a) = default;
 
     void draw(nvrhi::ICommandList* cmd, nvrhi::GraphicsState& state);
@@ -21,8 +21,6 @@ public:
 public:
     std::vector<InstanceData*> m_mobjData;
     std::vector<InstanceData> m_instances;
-
-    static constexpr size_t INSTANCE_SIZE = 1 << 17;
 
 private:
     nvrhi::BindingSetHandle m_bindingSet = nullptr;

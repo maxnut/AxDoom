@@ -304,16 +304,11 @@ void DoomForwardPass::createInstanceGroups(const std::vector<doom::Mobj*>& mobjs
 
     m_groups.clear();
     auto makeGroups = [&](auto range, bool fuzzy) {
-        InstanceGroup group(m_sectorBuffer, game, set, fuzzy);
+        InstanceGroup group(m_sectorBuffer, game, set, fuzzy, std::ranges::distance(range));
 
         for (doom::Mobj* mobj : range) {
             if (mobj->isInvisible()) continue;
             group.m_mobjData.push_back(&mobj->m_gpuData);
-
-            if (group.m_mobjData.size() == InstanceGroup::INSTANCE_SIZE) {
-                m_groups.push_back(std::move(group));
-                group = InstanceGroup(m_sectorBuffer, game, set, fuzzy);
-            }
         }
 
         if (!group.m_mobjData.empty()) {
@@ -325,8 +320,8 @@ void DoomForwardPass::createInstanceGroups(const std::vector<doom::Mobj*>& mobjs
     makeGroups(noFuzzy, false);
     makeGroups(fuzzy, true);
 
-    m_groups.push_back(InstanceGroup(m_sectorBuffer, game, set, false));
-    m_groups.push_back(InstanceGroup(m_sectorBuffer, game, set, true));
+    m_groups.push_back(InstanceGroup(m_sectorBuffer, game, set, false, 1 << 17));
+    m_groups.push_back(InstanceGroup(m_sectorBuffer, game, set, true, 1 << 17));
 
     for (auto& group : m_groups) group.resize();
 }

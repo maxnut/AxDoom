@@ -782,7 +782,7 @@ CameraMenu::CameraMenu(GUIRenderer* renderer, MenuLayer* menuLayer)
     m_footer = "BKSP BACK    ESC CLOSE";
     m_panelWidth = 300;
     m_panelX = 160 - m_panelWidth / 2;
-    m_panelY = 60;
+    m_panelY = 50;
     x = m_panelX + 14;
     y = m_panelY + 26;
 }
@@ -821,6 +821,8 @@ BehaviorMenu::BehaviorMenu(GUIRenderer* renderer, MenuLayer* menuLayer)
         m_menuItems.push_back(std::move(t));
     }
 
+    m_menuItems.push_back(makeIntInput("Max tics per frame: ", "game.max_tics", 4, 2));
+
     m_subscriptions.push_back(settings::addCallback(
         "game.autorun", [&]() { item<MenuToggle>(0)->m_value = settings::get("game.autorun", true); }));
     m_subscriptions.push_back(settings::addCallback("game.switch_weapon_on_pickup", [&]() {
@@ -831,13 +833,16 @@ BehaviorMenu::BehaviorMenu(GUIRenderer* renderer, MenuLayer* menuLayer)
     }));
     m_subscriptions.push_back(settings::addCallback(
         "game.freeaim", [&]() { item<MenuToggle>(3)->m_value = settings::get("game.freeaim", false); }));
+    m_subscriptions.push_back(settings::addCallback("game.max_tics", [&]() {
+        item<MenuTextInput>(4)->m_text = std::to_string(settings::get("game.max_tics", 4));
+    }));
 
     m_panelStyle = true;
     m_title = "BEHAVIOR";
     m_footer = "BKSP BACK    ESC CLOSE";
     m_panelWidth = 260;
     m_panelX = 160 - m_panelWidth / 2;
-    m_panelY = 50;
+    m_panelY = 40;
     x = m_panelX + 14;
     y = m_panelY + 26;
 }

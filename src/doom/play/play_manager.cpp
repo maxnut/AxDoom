@@ -964,7 +964,7 @@ PlayManager::moveFloorPlane(Sector* sector, Fixed speed, Fixed dest, int crush, 
     Fixed destheight; //jff 02/04/98 used to keep floors from moving thru each other
 
     m_game->m_dirtyHeightSectors.insert(sector);
-    for(Sector* user : sector->m_heightUsers) m_game->m_dirtyHeightSectors.insert(user);
+    for (Sector* user : sector->m_heightUsers) m_game->m_dirtyHeightSectors.insert(user);
 
     auto& map = m_game->m_map;
 
@@ -1044,7 +1044,7 @@ PlayManager::moveFloorPlane(Sector* sector, Fixed speed, Fixed dest, int crush, 
 PlaneMoveResult
 PlayManager::moveCeilingPlane(Sector* sector, Fixed speed, Fixed dest, int crush, int direction, bool hexencrush) {
     m_game->m_dirtyHeightSectors.insert(sector);
-    for(Sector* user : sector->m_heightUsers) m_game->m_dirtyHeightSectors.insert(user);
+    for (Sector* user : sector->m_heightUsers) m_game->m_dirtyHeightSectors.insert(user);
 
     switch (direction) {
     case -1: {
@@ -1667,9 +1667,11 @@ Fixed PlayManager::findShortestUpperAround(Sector* sec) {
     for (Linedef* line : sec->m_lines) {
         if (isTwoSided(line)) {
             Sidedef* side = getSide(line, 0);
-            if (side->toptexture.m_texture && side->toptexture.m_texture->getHeight() < minsize) minsize = side->toptexture.m_texture->getHeight();
+            if (side->toptexture.m_texture && side->toptexture.m_texture->getHeight() < minsize)
+                minsize = side->toptexture.m_texture->getHeight();
             side = getSide(line, 1);
-            if (side->toptexture.m_texture && side->toptexture.m_texture->getHeight() < minsize) minsize = side->toptexture.m_texture->getHeight();
+            if (side->toptexture.m_texture && side->toptexture.m_texture->getHeight() < minsize)
+                minsize = side->toptexture.m_texture->getHeight();
         }
     }
     return minsize;
@@ -1784,7 +1786,7 @@ void PlayManager::changeSwitchTexture(Linedef* line, int useAgain) {
     if (texture == nullptr) return; /* no switch texture was found to change */
     *texture = m_game->m_switchList[i ^ 1];
     *tData = texture->m_textureTableIndex;
-   m_game->m_dirtySidedefRange = {std::min(m_game->m_dirtySidedefRange.x, side.m_index),
+    m_game->m_dirtySidedefRange = {std::min(m_game->m_dirtySidedefRange.x, side.m_index),
                                    std::max(m_game->m_dirtySidedefRange.y, side.m_index)};
 
     DegenMobj* soundorg = nullptr;
@@ -2862,7 +2864,7 @@ int PlayManager::doPlat(Linedef* line, PlatType type, int amount) {
             plat->high = sec->floorheight + amount * FRACUNIT;
             plat->wait = 0;
             plat->status = up;
-            
+
             m_game->m_dirtyOtherSectors.insert(sec);
             m_game->startSectorSound(sec, m_game->m_sfxStnmovPlats);
             break;

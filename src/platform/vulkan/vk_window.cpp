@@ -5,6 +5,13 @@
 #include "stb/stb_image.h"
 
 VulkanWindow::VulkanWindow(int width, int height, const char* title) {
+    if (settings::get("window.resolution.width", width) <= 0) {
+        settings::set("window.resolution.width", width);
+    }
+    if (settings::get("window.resolution.height", height) <= 0) {
+        settings::set("window.resolution.height", height);
+    }
+
     glfwWindowHint(GLFW_CLIENT_API, GLFW_NO_API);
     glfwWindowHint(GLFW_DECORATED, GLFW_TRUE);
     m_handle = glfwCreateWindow(settings::get("window.resolution.width", width),
@@ -29,8 +36,9 @@ VulkanWindow::VulkanWindow(int width, int height, const char* title) {
         settings::set("window.resolution.height", h);
     });
 
-    glfwSetWindowMaximizeCallback(
-        m_handle, [](GLFWwindow* window, int maximized) { settings::set("window.maximized", maximized == GLFW_TRUE ? true : false); });
+    glfwSetWindowMaximizeCallback(m_handle, [](GLFWwindow* window, int maximized) {
+        settings::set("window.maximized", maximized == GLFW_TRUE ? true : false);
+    });
 
     m_subscriptions.push_back(settings::addCallback(
         "display.fullscreen", [&]() { setFullscreen(settings::get<bool>("display.fullscreen")); }));

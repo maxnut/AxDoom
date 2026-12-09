@@ -46,9 +46,11 @@ public:
     void recursiveSound(Sector* sec, int soundblocks, Mobj* soundtarget);
     void noiseAlert(Mobj* target, Mobj* emitter);
 
-    bool blockLinesIterator(int x, int y, std::function<bool(Linedef&)> func);
+    template <typename F>
+    bool blockLinesIterator(int x, int y, F&& func);
     bool blockLinesIterator2(int x, int y, std::function<bool(Linedef&)> func);
-    bool blockThingsIterator(int x, int y, std::function<bool(Mobj*)> func);
+    template <typename F>
+    bool blockThingsIterator(int x, int y, F&& func);
     bool pathTraverse(Fixed x1, Fixed y1, Fixed x2, Fixed y2, int flags, std::function<bool(Intercept&)> func);
     bool checkPosition(Mobj* thing, Fixed x, Fixed y);
     bool checkSector(Sector* sector, int crunch);

@@ -13,7 +13,7 @@ struct FuzzPushConstants {
     float m_seed;
 };
 
-InstanceGroup::InstanceGroup(Buffer sectorBuffer, doom::Game* game, nvrhi::BindingSetHandle sceneSet, bool fuzz)
+InstanceGroup::InstanceGroup(Buffer sectorBuffer, doom::Game* game, nvrhi::BindingSetHandle sceneSet, bool fuzz, size_t size)
     : m_sceneBindingSet(sceneSet)
     , m_fuzz(fuzz)
     , m_game(game) {
@@ -109,7 +109,7 @@ InstanceGroup::InstanceGroup(Buffer sectorBuffer, doom::Game* game, nvrhi::Bindi
         m_fuzzyPipeline = device->createGraphicsPipeline(pipelineDesc, info);
     }
 
-    m_instanceBuffer = utils::getStructuredBuffer(App::get()->getDeviceManager(), sizeof(InstanceData), INSTANCE_SIZE);
+    m_instanceBuffer = utils::getStructuredBuffer(App::get()->getDeviceManager(), sizeof(InstanceData), size);
 
     {
         auto gpuData = &WadManager::get()->getSpriteGPUData(*game);
@@ -152,7 +152,7 @@ static size_t getMobjThreshold() {
 
     pool.submit_loop(0, maxTestSize, [&](size_t i) { dummyOut[i] = *dummyPtrs[i]; }).wait();
 
-    for (size_t n = 256; n <= maxTestSize; n *= 2) {
+    for (size_t n = 256; n <= maxTestSize; n = n * 5 / 4) {
         constexpr int runs = 5;
 
         auto t0 = std::chrono::steady_clock::now();

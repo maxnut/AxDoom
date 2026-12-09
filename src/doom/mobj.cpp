@@ -7,6 +7,7 @@
 #include "doom/linespecial.hpp"
 #include "doom/math.hpp"
 #include "doom/play/ceiling.hpp"
+#include "doom/map_iterators.hpp"
 #include "doom/play/map.hpp"
 #include "doom/play/plat.hpp"
 #include "doom/play/thinker.hpp"
